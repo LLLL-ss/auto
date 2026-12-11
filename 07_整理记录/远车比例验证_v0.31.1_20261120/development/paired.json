@@ -1,0 +1,416 @@
+{
+  "coverage": {
+    "old": {
+      "ref_instances": 329,
+      "matched": 321,
+      "with_range": 320
+    },
+    "new": {
+      "ref_instances": 329,
+      "matched": 321,
+      "with_range": 320
+    }
+  },
+  "lost": [],
+  "gained": [],
+  "all": {
+    "n": 320,
+    "tracks": 22,
+    "old": {
+      "median": 0.195,
+      "p90": 3.542,
+      "within": 145,
+      "too_close": 113
+    },
+    "new": {
+      "median": 0.079,
+      "p90": 2.995,
+      "within": 153,
+      "too_close": 123
+    },
+    "better": 20,
+    "worse": 24,
+    "better_1m": 17,
+    "worse_1m": 1,
+    "worst": {
+      "key": "0056",
+      "frame": 63,
+      "gt_track": 3,
+      "nearest": 73.457,
+      "furthest": 77.28,
+      "old_m": 75.02,
+      "new_m": 72.18,
+      "old_error": 0.0,
+      "new_error": 1.277,
+      "delta": 1.277,
+      "old_source": "metric3d",
+      "new_source": "metric3d"
+    },
+    "best": {
+      "key": "0056",
+      "frame": 67,
+      "gt_track": 3,
+      "nearest": 61.288,
+      "furthest": 65.126,
+      "old_m": 73.75,
+      "new_m": 63.91,
+      "old_error": 8.624,
+      "new_error": 0.0,
+      "delta": -8.624,
+      "old_source": "metric3d",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "near": {
+    "n": 292,
+    "tracks": 21,
+    "old": {
+      "median": 0.057,
+      "p90": 2.787,
+      "within": 144,
+      "too_close": 112
+    },
+    "new": {
+      "median": 0.004,
+      "p90": 2.589,
+      "within": 146,
+      "too_close": 116
+    },
+    "better": 7,
+    "worse": 23,
+    "better_1m": 4,
+    "worse_1m": 0,
+    "worst": {
+      "key": "0056",
+      "frame": 74,
+      "gt_track": 3,
+      "nearest": 40.194,
+      "furthest": 44.094,
+      "old_m": 43.76,
+      "new_m": 39.69,
+      "old_error": 0.0,
+      "new_error": 0.504,
+      "delta": 0.504,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    },
+    "best": {
+      "key": "0056",
+      "frame": 76,
+      "gt_track": 4,
+      "nearest": 44.885,
+      "furthest": 49.053,
+      "old_m": 53.87,
+      "new_m": 46.83,
+      "old_error": 4.817,
+      "new_error": 0.0,
+      "delta": -4.817,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "far": {
+    "n": 28,
+    "tracks": 4,
+    "old": {
+      "median": 6.219,
+      "p90": 8.134,
+      "within": 1,
+      "too_close": 1
+    },
+    "new": {
+      "median": 2.22,
+      "p90": 7.82,
+      "within": 7,
+      "too_close": 7
+    },
+    "better": 13,
+    "worse": 1,
+    "better_1m": 13,
+    "worse_1m": 1,
+    "worst": {
+      "key": "0056",
+      "frame": 63,
+      "gt_track": 3,
+      "nearest": 73.457,
+      "furthest": 77.28,
+      "old_m": 75.02,
+      "new_m": 72.18,
+      "old_error": 0.0,
+      "new_error": 1.277,
+      "delta": 1.277,
+      "old_source": "metric3d",
+      "new_source": "metric3d"
+    },
+    "best": {
+      "key": "0056",
+      "frame": 67,
+      "gt_track": 3,
+      "nearest": 61.288,
+      "furthest": 65.126,
+      "old_m": 73.75,
+      "new_m": 63.91,
+      "old_error": 8.624,
+      "new_error": 0.0,
+      "delta": -8.624,
+      "old_source": "metric3d",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "sequences": {
+    "0009": {
+      "n": 72,
+      "tracks": 10,
+      "old": {
+        "median": 0.245,
+        "p90": 3.083,
+        "within": 31,
+        "too_close": 27
+      },
+      "new": {
+        "median": 0.257,
+        "p90": 3.092,
+        "within": 30,
+        "too_close": 28
+      },
+      "better": 0,
+      "worse": 15,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0009",
+        "frame": 67,
+        "gt_track": 12,
+        "nearest": 8.463,
+        "furthest": 12.192,
+        "old_m": 8.49,
+        "new_m": 8.42,
+        "old_error": 0.0,
+        "new_error": 0.043,
+        "delta": 0.043,
+        "old_source": "metric3d",
+        "new_source": "metric3d"
+      },
+      "best": {
+        "key": "0009",
+        "frame": 40,
+        "gt_track": 8,
+        "nearest": 41.771,
+        "furthest": 46.323,
+        "old_m": 42.76,
+        "new_m": 42.7,
+        "old_error": 0.0,
+        "new_error": 0.0,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0013": {
+      "n": 64,
+      "tracks": 3,
+      "old": {
+        "median": 0.039,
+        "p90": 1.706,
+        "within": 31,
+        "too_close": 33
+      },
+      "new": {
+        "median": 0.039,
+        "p90": 1.706,
+        "within": 31,
+        "too_close": 33
+      },
+      "better": 0,
+      "worse": 6,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0013",
+        "frame": 74,
+        "gt_track": 4,
+        "nearest": 42.557,
+        "furthest": 47.1,
+        "old_m": 33.74,
+        "new_m": 33.46,
+        "old_error": 8.817,
+        "new_error": 9.097,
+        "delta": 0.28,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      },
+      "best": {
+        "key": "0013",
+        "frame": 40,
+        "gt_track": 0,
+        "nearest": 16.587,
+        "furthest": 20.887,
+        "old_m": 17.0,
+        "new_m": 17.0,
+        "old_error": 0.0,
+        "new_error": 0.0,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0018": {
+      "n": 98,
+      "tracks": 6,
+      "old": {
+        "median": 1.492,
+        "p90": 4.355,
+        "within": 24,
+        "too_close": 45
+      },
+      "new": {
+        "median": 1.492,
+        "p90": 4.355,
+        "within": 24,
+        "too_close": 45
+      },
+      "better": 1,
+      "worse": 0,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0018",
+        "frame": 40,
+        "gt_track": 1,
+        "nearest": 60.649,
+        "furthest": 65.28,
+        "old_m": 72.49,
+        "new_m": 72.49,
+        "old_error": 7.21,
+        "new_error": 7.21,
+        "delta": 0.0,
+        "old_source": "ground_height",
+        "new_source": "ground_height"
+      },
+      "best": {
+        "key": "0018",
+        "frame": 80,
+        "gt_track": 8,
+        "nearest": 33.728,
+        "furthest": 37.961,
+        "old_m": 41.03,
+        "new_m": 40.95,
+        "old_error": 3.069,
+        "new_error": 2.989,
+        "delta": -0.08,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0056": {
+      "n": 86,
+      "tracks": 3,
+      "old": {
+        "median": 0.0,
+        "p90": 4.71,
+        "within": 59,
+        "too_close": 8
+      },
+      "new": {
+        "median": 0.0,
+        "p90": 0.519,
+        "within": 68,
+        "too_close": 17
+      },
+      "better": 19,
+      "worse": 3,
+      "better_1m": 17,
+      "worse_1m": 1,
+      "worst": {
+        "key": "0056",
+        "frame": 63,
+        "gt_track": 3,
+        "nearest": 73.457,
+        "furthest": 77.28,
+        "old_m": 75.02,
+        "new_m": 72.18,
+        "old_error": 0.0,
+        "new_error": 1.277,
+        "delta": 1.277,
+        "old_source": "metric3d",
+        "new_source": "metric3d"
+      },
+      "best": {
+        "key": "0056",
+        "frame": 67,
+        "gt_track": 3,
+        "nearest": 61.288,
+        "furthest": 65.126,
+        "old_m": 73.75,
+        "new_m": 63.91,
+        "old_error": 8.624,
+        "new_error": 0.0,
+        "delta": -8.624,
+        "old_source": "metric3d",
+        "new_source": "ground_depth_fused"
+      }
+    }
+  },
+  "frame_field_changes": {
+    "0009": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0013": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0018": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0056": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    }
+  },
+  "same_detection_rows": {
+    "0009": true,
+    "0013": true,
+    "0018": true,
+    "0056": true
+  },
+  "example": {
+    "key": "0056",
+    "frame": 67,
+    "gt_track": 3,
+    "nearest": 61.288,
+    "furthest": 65.126,
+    "old_m": 73.75,
+    "new_m": 63.91,
+    "old_error": 8.624,
+    "new_error": 0.0,
+    "delta": -8.624,
+    "old_source": "metric3d",
+    "new_source": "ground_depth_fused"
+  }
+}

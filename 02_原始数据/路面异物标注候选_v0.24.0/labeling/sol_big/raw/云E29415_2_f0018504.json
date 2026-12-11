@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018504",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 86,
+    "y1": 253,
+    "y2": 294
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 61,
+    "y1": 311,
+    "y2": 362
+   },
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 95,
+    "y1": 307,
+    "y2": 331
+   },
+   {
+    "label": "rock",
+    "x1": 123,
+    "x2": 157,
+    "y1": 314,
+    "y2": 329
+   }
+  ],
+  "note": "Rock piles and several large rocks obstruct the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 285,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 151
+  }
+ },
+ "seconds": 19.8
+}

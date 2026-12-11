@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0015664",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 164,
+    "y1": 428,
+    "y2": 583
+   },
+   {
+    "label": "rock",
+    "x1": 163,
+    "x2": 252,
+    "y1": 431,
+    "y2": 522
+   },
+   {
+    "label": "rock",
+    "x1": 168,
+    "x2": 188,
+    "y1": 547,
+    "y2": 564
+   },
+   {
+    "label": "rock",
+    "x1": 119,
+    "x2": 140,
+    "y1": 578,
+    "y2": 596
+   }
+  ],
+  "note": "Large boulder and scattered rubble cover the left paved shoulder, with two separate stones nearby.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 641,
+  "output_tokens_details": {
+   "reasoning_tokens": 505
+  },
+  "total_tokens": 2479,
+  "attribution": {
+   "items": {
+    "msg_0517805040126dd0016afae34e10ac87d299ed4707bbf35f60": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0517805040126dd0016afae367560887d2832c73195238a10a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 136,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 136
+      }
+     ]
+    },
+    "rs_0517805040126dd0016afae366c71487d290826a7d2afee204": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 505
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 31.8
+}

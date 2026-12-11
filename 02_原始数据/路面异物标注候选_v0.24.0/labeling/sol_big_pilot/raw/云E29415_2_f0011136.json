@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0011136",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 257,
+    "x2": 479,
+    "y1": 337,
+    "y2": 491
+   },
+   {
+    "label": "rock",
+    "x1": 640,
+    "x2": 730,
+    "y1": 305,
+    "y2": 356
+   }
+  ],
+  "note": "Two large boulders lie on the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 374,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 293
+  }
+ },
+ "seconds": 19.6
+}

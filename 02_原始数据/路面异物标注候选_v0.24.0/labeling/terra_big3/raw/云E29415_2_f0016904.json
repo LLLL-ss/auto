@@ -1,0 +1,87 @@
+{
+ "stem": "云E29415_2_f0016904",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet mountain road with no clearly qualifying large obstacles; only small scattered marks are visible.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 225,
+  "output_tokens_details": {
+   "reasoning_tokens": 188
+  },
+  "total_tokens": 2148,
+  "attribution": {
+   "items": {
+    "msg_037073bb3a40c860016afb1afca17887d080c01a67dc2a51d7": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_037073bb3a40c860016afb1b065c6487d09cfe7c71ddd42435": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 37,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 37
+      }
+     ]
+    },
+    "rs_037073bb3a40c860016afb1b05e0ac87d0af32b55871531077": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 188
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 16.4
+}

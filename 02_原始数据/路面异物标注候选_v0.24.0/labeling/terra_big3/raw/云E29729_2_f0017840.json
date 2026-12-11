@@ -1,0 +1,95 @@
+{
+ "stem": "云E29729_2_f0017840",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 297,
+    "x2": 382,
+    "y1": 378,
+    "y2": 420
+   }
+  ],
+  "note": "Rock debris is scattered along the left pavement edge; a dog farther ahead is not labeled.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 347,
+  "output_tokens_details": {
+   "reasoning_tokens": 283
+  },
+  "total_tokens": 2270,
+  "attribution": {
+   "items": {
+    "msg_031caad6b110ebee016afb1aff7ac487d185c8a2707dc566ac": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_031caad6b110ebee016afb1b0c6f7887d1a1ca25006c473df0": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 64,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 64
+      }
+     ]
+    },
+    "rs_031caad6b110ebee016afb1b0bfa7087d19679eb0c26a9f7a6": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 283
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 20.9
+}

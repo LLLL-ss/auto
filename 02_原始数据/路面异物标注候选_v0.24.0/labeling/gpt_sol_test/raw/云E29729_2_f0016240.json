@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0016240",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 633,
+    "x2": 1044,
+    "y1": 481,
+    "y2": 719
+   }
+  ],
+  "note": "Loose gravel forms a continuous strip along the right pavement edge and shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 152,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 91
+  }
+ },
+ "seconds": 23.9
+}

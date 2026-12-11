@@ -1,0 +1,24 @@
+# v0.32.4 快照上的车辆、启动出错和录像读取测试
+# 生成：2026-12-04 12:58:38，脚本 脚本/rerun_tests_20261204.py
+# 源码：转向输出提速_v0.32.5_20261204/v0.32.4_修改前.zip（SHA-256 da940884ac1aa79438eace649fc410006303a66bad938319e7100269e0ecd73f），解压到临时空目录
+# Python：3.10.5；命令：python -m pytest -p no:cacheprovider -q -rfE --tb=short [--continue-on-collection-errors] <下列文件>
+# 测试文件：test_startup_errors.py, test_vehicle_anchored_guidance.py, test_vehicle_cli.py, test_vehicle_config.py, test_vehicle_controller.py, test_vehicle_gui.py, test_vehicle_link.py, test_vehicle_protocol.py, test_vehicle_turn.py, test_video_source.py
+# 退出码 0，用时 193 秒
+# 各文件收集到的项数：
+     9  tests/test_startup_errors.py
+    19  tests/test_vehicle_anchored_guidance.py
+     6  tests/test_vehicle_cli.py
+    49  tests/test_vehicle_config.py
+    59  tests/test_vehicle_controller.py
+    15  tests/test_vehicle_gui.py
+    38  tests/test_vehicle_link.py
+    27  tests/test_vehicle_protocol.py
+     7  tests/test_vehicle_turn.py
+     2  tests/test_video_source.py
+  合计 231 项；pytest：tests/test_vehicle_link.py::test_an_error_before_any_driving_command_sends_nothing_and_connecting_again_works / 231 tests collected in 8.13s
+
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+........................................................................ [ 93%]
+...............                                                          [100%]
+231 passed in 191.29s (0:03:11)

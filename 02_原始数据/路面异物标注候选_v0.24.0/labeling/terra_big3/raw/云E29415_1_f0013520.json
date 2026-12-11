@@ -1,0 +1,95 @@
+{
+ "stem": "云E29415_1_f0013520",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 901,
+    "x2": 1279,
+    "y1": 369,
+    "y2": 656
+   }
+  ],
+  "note": "A substantial soil and rock pile borders the right edge of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 296,
+  "output_tokens_details": {
+   "reasoning_tokens": 235
+  },
+  "total_tokens": 2219,
+  "attribution": {
+   "items": {
+    "msg_026c1f7bc16c02c4016afb1a99f3a887d093ff62bdd26dc7a4": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_026c1f7bc16c02c4016afb1a9ed4fc87d0a9e1b5b342ccf3ae": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 61,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 61
+      }
+     ]
+    },
+    "rs_026c1f7bc16c02c4016afb1a9ea6d487d0a4f396d567fdf5c2": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 235
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 12.4
+}

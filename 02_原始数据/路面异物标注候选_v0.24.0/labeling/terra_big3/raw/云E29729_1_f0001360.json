@@ -1,0 +1,87 @@
+{
+ "stem": "云E29729_1_f0001360",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Paved urban road with vehicles, markings, curbs, and roadside vegetation; no qualifying obstacles.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 60,
+  "output_tokens_details": {
+   "reasoning_tokens": 20
+  },
+  "total_tokens": 1983,
+  "attribution": {
+   "items": {
+    "msg_0d464349ebbadc0f016afb1aa7d91487d0a06ae93544ec9095": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0d464349ebbadc0f016afb1aaa111087d09f391e1e7937716b": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 40,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 40
+      }
+     ]
+    },
+    "rs_0d464349ebbadc0f016afb1aa9874887d0aab892f1a34e16d5": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 20
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 8.9
+}

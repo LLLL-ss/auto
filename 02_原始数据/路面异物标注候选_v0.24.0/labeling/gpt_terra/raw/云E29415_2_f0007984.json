@@ -1,0 +1,165 @@
+{
+ "stem": "云E29415_2_f0007984",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 620,
+    "y1": 278,
+    "y2": 610
+   },
+   {
+    "label": "rock",
+    "x1": 136,
+    "x2": 184,
+    "y1": 443,
+    "y2": 478
+   },
+   {
+    "label": "rock",
+    "x1": 145,
+    "x2": 176,
+    "y1": 493,
+    "y2": 512
+   },
+   {
+    "label": "rock",
+    "x1": 143,
+    "x2": 175,
+    "y1": 526,
+    "y2": 542
+   },
+   {
+    "label": "rock",
+    "x1": 211,
+    "x2": 234,
+    "y1": 541,
+    "y2": 558
+   },
+   {
+    "label": "rock",
+    "x1": 326,
+    "x2": 348,
+    "y1": 448,
+    "y2": 469
+   },
+   {
+    "label": "rock",
+    "x1": 411,
+    "x2": 447,
+    "y1": 479,
+    "y2": 511
+   },
+   {
+    "label": "rock",
+    "x1": 484,
+    "x2": 503,
+    "y1": 402,
+    "y2": 417
+   },
+   {
+    "label": "rock",
+    "x1": 734,
+    "x2": 756,
+    "y1": 381,
+    "y2": 400
+   },
+   {
+    "label": "rock",
+    "x1": 1098,
+    "x2": 1151,
+    "y1": 510,
+    "y2": 539
+   },
+   {
+    "label": "rock",
+    "x1": 113,
+    "x2": 181,
+    "y1": 693,
+    "y2": 719
+   }
+  ],
+  "note": "Rubble spills across the left lane, with several larger rocks scattered on the pavement and edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 823,
+  "output_tokens_details": {
+   "reasoning_tokens": 516
+  },
+  "total_tokens": 2661,
+  "attribution": {
+   "items": {
+    "msg_007c16b94b6adb61016afae328a6a487d0becabf527ccbb0f0": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_007c16b94b6adb61016afae34359b887d0a4a6ac70f85708a1": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 307,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 307
+      }
+     ]
+    },
+    "rs_007c16b94b6adb61016afae342f8a087d0a7b399f9fbff509c": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 38.7
+}

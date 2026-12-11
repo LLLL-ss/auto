@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_1_f0012928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 419,
+    "x2": 542,
+    "y1": 504,
+    "y2": 518
+   }
+  ],
+  "note": "A long fallen branch or pole lies on the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 117,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 59
+  }
+ },
+ "seconds": 34.9
+}

@@ -1,0 +1,139 @@
+{
+ "version": "6.3.1",
+ "flags": {
+  "empty": false,
+  "unsure": false
+ },
+ "shapes": [
+  {
+   "label": "rock",
+   "points": [
+    [
+     0.0,
+     327.0
+    ],
+    [
+     31.0,
+     346.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     0.0,
+     390.0
+    ],
+    [
+     29.0,
+     404.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     92.0,
+     440.0
+    ],
+    [
+     113.0,
+     458.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     136.0,
+     433.0
+    ],
+    [
+     176.0,
+     455.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     186.0,
+     487.0
+    ],
+    [
+     221.0,
+     516.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     230.0,
+     418.0
+    ],
+    [
+     264.0,
+     436.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     398.0,
+     384.0
+    ],
+    [
+     413.0,
+     397.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../images/云E29415_2_f0017792.jpg",
+ "imageData": null,
+ "imageHeight": 720,
+ "imageWidth": 1280
+}

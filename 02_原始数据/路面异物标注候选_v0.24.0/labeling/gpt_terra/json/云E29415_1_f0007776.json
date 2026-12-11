@@ -1,0 +1,85 @@
+{
+ "version": "6.3.1",
+ "flags": {
+  "empty": false,
+  "unsure": false
+ },
+ "shapes": [
+  {
+   "label": "debris",
+   "points": [
+    [
+     800.0,
+     365.0
+    ],
+    [
+     1075.0,
+     650.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "object",
+   "points": [
+    [
+     1158.0,
+     401.0
+    ],
+    [
+     1223.0,
+     466.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "object",
+   "points": [
+    [
+     1145.0,
+     513.0
+    ],
+    [
+     1195.0,
+     527.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     1208.0,
+     485.0
+    ],
+    [
+     1228.0,
+     499.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../images/云E29415_1_f0007776.jpg",
+ "imageData": null,
+ "imageHeight": 720,
+ "imageWidth": 1280
+}

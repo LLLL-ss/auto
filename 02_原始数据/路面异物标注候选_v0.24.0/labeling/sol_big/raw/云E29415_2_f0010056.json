@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0010056",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 148,
+    "x2": 612,
+    "y1": 291,
+    "y2": 374
+   },
+   {
+    "label": "rock",
+    "x1": 391,
+    "x2": 433,
+    "y1": 305,
+    "y2": 333
+   },
+   {
+    "label": "debris",
+    "x1": 608,
+    "x2": 725,
+    "y1": 279,
+    "y2": 296
+   }
+  ],
+  "note": "Rockfall encroaches from the left; another cluster lies farther ahead on the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 316,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 203
+  }
+ },
+ "seconds": 28.4
+}

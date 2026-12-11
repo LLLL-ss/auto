@@ -1,0 +1,139 @@
+{
+ "version": "6.3.1",
+ "flags": {
+  "empty": false,
+  "unsure": false
+ },
+ "shapes": [
+  {
+   "label": "rock",
+   "points": [
+    [
+     578.0,
+     537.0
+    ],
+    [
+     625.0,
+     566.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     460.0,
+     367.0
+    ],
+    [
+     506.0,
+     398.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     198.0,
+     337.0
+    ],
+    [
+     223.0,
+     367.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     378.0,
+     380.0
+    ],
+    [
+     401.0,
+     403.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     289.0,
+     422.0
+    ],
+    [
+     327.0,
+     444.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     326.0,
+     405.0
+    ],
+    [
+     349.0,
+     420.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     47.0,
+     398.0
+    ],
+    [
+     73.0,
+     424.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../images/云E29415_2_f0002104.jpg",
+ "imageData": null,
+ "imageHeight": 720,
+ "imageWidth": 1280
+}

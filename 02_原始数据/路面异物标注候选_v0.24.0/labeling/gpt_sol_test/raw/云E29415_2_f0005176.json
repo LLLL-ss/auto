@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0005176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 174,
+    "x2": 351,
+    "y1": 329,
+    "y2": 367
+   },
+   {
+    "label": "debris",
+    "x1": 399,
+    "x2": 533,
+    "y1": 266,
+    "y2": 285
+   },
+   {
+    "label": "rock",
+    "x1": 477,
+    "x2": 496,
+    "y1": 263,
+    "y2": 279
+   }
+  ],
+  "note": "Two patches of stones along the left road edge, with one larger fallen rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 300,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 189
+  }
+ },
+ "seconds": 15.2
+}

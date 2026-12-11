@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0002000",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 537,
+    "x2": 576,
+    "y1": 457,
+    "y2": 463
+   },
+   {
+    "label": "object",
+    "x1": 1127,
+    "x2": 1152,
+    "y1": 575,
+    "y2": 585
+   },
+   {
+    "label": "object",
+    "x1": 1163,
+    "x2": 1201,
+    "y1": 645,
+    "y2": 656
+   }
+  ],
+  "note": "Three small sticks lie on the wet pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 276,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 170
+  }
+ },
+ "seconds": 16.1
+}

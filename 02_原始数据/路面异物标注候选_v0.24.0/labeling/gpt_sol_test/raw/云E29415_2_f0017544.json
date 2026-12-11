@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017544",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 36,
+    "x2": 65,
+    "y1": 386,
+    "y2": 403
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 123,
+    "y1": 387,
+    "y2": 421
+   },
+   {
+    "label": "debris",
+    "x1": 295,
+    "x2": 431,
+    "y1": 308,
+    "y2": 341
+   }
+  ],
+  "note": "Small rubble patches along the left shoulder, including one larger stone.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 413,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 305
+  }
+ },
+ "seconds": 27.8
+}

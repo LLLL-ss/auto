@@ -1,0 +1,121 @@
+{
+ "version": "6.3.1",
+ "flags": {
+  "empty": false,
+  "unsure": false
+ },
+ "shapes": [
+  {
+   "label": "debris",
+   "points": [
+    [
+     2.0,
+     286.0
+    ],
+    [
+     477.0,
+     360.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     289.0,
+     260.0
+    ],
+    [
+     348.0,
+     294.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     340.0,
+     300.0
+    ],
+    [
+     390.0,
+     328.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     428.0,
+     274.0
+    ],
+    [
+     466.0,
+     301.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     454.0,
+     253.0
+    ],
+    [
+     514.0,
+     271.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     815.0,
+     313.0
+    ],
+    [
+     834.0,
+     328.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-sol",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../images/云E29415_2_f0018832.jpg",
+ "imageData": null,
+ "imageHeight": 720,
+ "imageWidth": 1280
+}

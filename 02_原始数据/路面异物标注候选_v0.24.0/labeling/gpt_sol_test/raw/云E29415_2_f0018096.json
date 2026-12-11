@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018096",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 238,
+    "x2": 263,
+    "y1": 356,
+    "y2": 372
+   },
+   {
+    "label": "rock",
+    "x1": 553,
+    "x2": 591,
+    "y1": 300,
+    "y2": 326
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 127,
+    "y1": 344,
+    "y2": 383
+   },
+   {
+    "label": "debris",
+    "x1": 522,
+    "x2": 623,
+    "y1": 314,
+    "y2": 340
+   }
+  ],
+  "note": "Two fallen rocks and small rubble patches along the left road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 340,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 208
+  }
+ },
+ "seconds": 14.2
+}

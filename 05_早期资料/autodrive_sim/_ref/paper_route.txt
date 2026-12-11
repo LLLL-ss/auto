@@ -1,0 +1,633 @@
+校园低速车纯视觉自主导航
+中科院二区论文技术路线
+少标注单目 BEV 可通行性 + 校准不确定性 + 风险感知规划 + 实车闭环
+含顶刊调研与查新、目标期刊核实、两篇论文规划、关卡与降级方案
+2026 年 11 月 1 日
+目录
+## [Heading 1] 0 一页结论
+研究主线：少标注的单目 BEV 可通行性学习，配合校准过的不确定性和风险感知规划，用在校园低速车的避障上。这里的“少标注”指：不依赖密集人工训练标注；少量人工标注用于可靠度与概率校准，以及独立评测。
+具体做法分三步：
+离线教师：用度量深度、SAM 3 语义和车辆自身行驶轨迹三种信号，自动生成俯视（BEV）可通行性伪标签，并给每个栅格算一个可靠度。
+在线学生：把伪标签蒸馏到一个能实时运行的单目 BEV 网络，输出“哪里能走、哪里有障碍”，同时输出经过校准的不确定性。
+风险感知规划：规划器根据代价和不确定性决定怎么绕、开多快，最后在公开数据集和校园实车上验证。
+为什么能满足导师要求：导师要的流程是“障碍物检测与坐标距离 → 界面展示 → 路径规划避障 → 发指令控车”。这条路线里，俯视可通行性图同时回答了“障碍物在哪、离多远、哪里能走”，界面直接把这张图和规划轨迹画出来，规划器在图上避障并输出转角和车速。整个流程就是导师说的“先做人的眼睛，再决定往哪走，再转成指令”。
+为什么够得上二区：
+已经有人做过的部分：轨迹自监督、基础模型伪标签、单目 BEV、风险感知 MPPI。这些单独拿出来都不新。
+可以作为创新的组合点（查新结论见第 3 章）：
+三源一致性给出的逐栅格可靠度，以及这个可靠度的校准验证；
+用车速和相机高度闭合单目尺度；
+树荫造成的“假障碍”问题；
+用校准过的不确定性驱动 CVaR 代价和限速，并做实车闭环。
+难度定位：T-ITS、RA-L 这一档可以争取，冲 CVPR 级别不现实。
+发表策略：两篇递进论文，每篇都有降级路径。
+[TABLE]
+论文 | 内容 | 二区首投 | 被拒后（二区备选） | 三区保底 | 计划投稿
+P1 感知篇 | 少标注单目 BEV 可通行性 + 不确定性校准 + 树荫鲁棒 + 校园基准 | Measurement、IEEE TIM | Neurocomputing | IEEE Sensors Journal、MST | 2027 年 6 月
+P2 系统篇 | P1 的感知 + 风险感知 MPPI + 实车闭环 | IEEE T-ITS、RA-L | JFR、RAS | Autonomous Robots、IET ITS | 2027 年 10 月
+[/TABLE]
+为什么建议拆成两篇：
+P1 不依赖车辆接口，导师的软件什么时候更新完都不影响它。
+两篇各有一次冲二区的机会，单篇被拒不至于全盘落空。
+P2 引用 P1，系统篇的创新点更集中，也更好写。
+最大的风险：
+车辆接口迟迟不来，P2 的实车闭环就做不了。
+这个方向更新很快，比如 FLINT 是 2026 年 9 月才出现的，需要每月查新。
+入门阶段一个人完成，工作量大。
+第 12 章的“关卡”机制规定：每一步达不到标准时，缩小研究范围，保留能独立评测的研究问题，再根据实验结果调整投稿目标。
+和毕业要求的关系：按云南大学信息学院的积分办法（院字〔2025〕6 号），在信息领域或信息学科交叉领域的中科院 I、II、III 区期刊发表论文 1 篇，计 2 分，达到科研成果积分要求（详见第 2.0 节）。期刊是否属于信息领域，以学位点审核为准。二区是比积分要求更高的目标。
+## [Heading 1] 1 需求分析
+## [Heading 2] 1.1 导师要求与本路线的对应
+[TABLE]
+导师要求 | 本路线中的对应部分 | 什么时候能演示
+先做障碍物检测、坐标位置、距离判断的原型 | 第一个月：campus_demo 原型（检测、跟踪、地面测距、俯视图）上真实相机；之后升级为 BEV 可通行性 + 动态目标分支 | 2026 年 11 月底
+在界面上做形象展示 | HMI：相机画面 + BEV 可通行性图（含不确定性）+ 规划轨迹 + 状态栏 | 第一版 11 月底，完整版 2027 年 4 月
+然后做路径规划，比如避障 | 风险感知 MPPI（第 8 章） | 回放演示 2027 年 5 月，实车 6 月起
+软件差不多后，向车辆发油门、刹车、方向指令 | 车辆接口抽象 + 安全监控 + 影子模式 → 闭环（沿用设计文档 v0.1） | 取决于接口什么时候到位
+先做设计路线的文件，讨论论证后交给 AI 智能体 | 本文给出研究路线；第 13 章说明怎样修改已有的《技术路线与系统设计文档 v0.1》和任务卡 | 现在
+这个过程中可以考虑发论文 | 第 10 章：两篇递进论文，以及投稿阶梯 | P1 预计 2027 年 6 月投稿
+[/TABLE]
+## [Heading 2] 1.2 二区期刊对这类工作的要求
+下面这些标准综合了 T-ITS、RA-L、T-RO 中同类论文的实验写法，以及审稿中常见的拒稿理由：
+[TABLE]
+要求 | 常见的拒稿理由 | 本路线怎样满足
+方法上有明确的新意 | “只是把现有模块拼在一起” | 创新点落在具体机制上，并和最接近的工作逐项对比（第 3 章）
+评测真值独立于训练信号 | “用伪标签评价伪标签训练出来的模型，属于循环论证” | KITTI-360 和 CODa 用 LiDAR 真值；校园数据用人工标注 + 实测障碍物位置（第 9.3 节）
+公开数据 + 自建数据 | “只在自己的数据上测，无法比较” | KITTI-360（主）+ CODa（校园）+ 自建校园数据
+不确定性要有证据 | “只画了热力图” | 可靠性曲线、ECE；证明不确定性和误差、碰撞相关
+基线够强、对比公平 | “只和 DWA 或旧方法比” | 每类最强方法各选一个，调参投入相同（第 9 章）
+实车实验充分 | “次数少、场景单一、没有置信区间” | 7 类场景，每种方法每个场景 ≥ 10 次，报告 95% 置信区间，单列失败分析
+时延与安全论证 | “没有说明能否实时、停不停得住” | 报告时延的 P50/P95、停车距离裕度，以及独立的急停通道
+[/TABLE]
+## [Heading 2] 1.3 约束条件
+[TABLE]
+约束 | 对路线的影响
+只有一个前视相机，没有 LiDAR | 几何信息只能来自单目度量深度和多帧融合；尺度用车速和相机高度闭合
+笔记本 RTX 5060（8 GB 显存） | 教师模型离线逐个运行；学生网络必须轻量；大批量伪标签生成建议租云 GPU
+深度学习入门，一个人完成 | 每个模块都选有开源代码的方法起步；AI 智能体负责写代码；设关卡及时降级
+车辆接口时间不定 | P1 完全不依赖接口；P2 的闭环部分放在最后
+学院积分办法（院字〔2025〕6 号） | 中科院 I–III 区即可满足学位要求；曾进入预警名单的期刊不计分，所以排除 Sensors 等期刊；分区统一按 2025 版中科院分区大类（第 2 章）
+[/TABLE]
+## [Heading 1] 2 目标期刊（已核实）
+数据来源：LetPub 期刊详情页，核实日期 2026-10-31。分区统一按中科院期刊分区表（2025 年 3 月发布的升级版，下称“2025 版”）的大类分区。影响因子（IF）取自 LetPub 的 IF 趋势图（2026 年 6 月版）。审稿周期是 LetPub 网友反馈，样本量不明，只能作参考。
+## [Heading 2] 2.0 学院毕业要求（院字〔2025〕6 号）
+依据是《云南大学信息学院专业型硕士研究生科研成果积分管理办法（试行）》，从 2025 级专业型硕士开始实施。申请学位需要达到 2 分：
+[TABLE]
+成果 | 计分 | 说明
+信息领域或交叉领域的中科院 I、II、III 区期刊论文 1 篇 | 2 分 | CCF 推荐目录、中国自动化学会推荐目录、CAAI 推荐目录等所列期刊和会议，也计 2 分
+公开发明专利 1 项，或授权实用新型专利 1 项 | 1 分 | 多项只计 1 项
+电子信息领域中文核心及以上期刊论文 1 篇 | 1 分 | —
+电子信息领域认可的国际学术会议论文 1 篇 | 1 分 | 多篇只计 1 项
+[/TABLE]
+对本路线的影响：
+积分要求：按办法原文，在信息领域或信息学科交叉领域的中科院 I、II、III 区期刊发表论文 1 篇，计 2 分，达到科研成果积分要求。期刊是否属于信息领域，以学位点审核为准。二区是比积分要求更高的目标。
+曾进入预警名单的期刊不计分。办法规定，“包括曾进入该列表的期刊”也不予积分。Sensors、Electronics、Applied Sciences、IEEE Access 都在 2020 年《国际期刊预警名单（试行）》中，全部不能作为投稿目标。本章推荐的其他期刊，不在 2020–2025 年任何一版预警名单中。
+署名要求：本人第一作者，或导师第一作者、本人第二作者；第一署名单位为云南大学信息学院。
+建议加一条保险：方法定型后申请发明专利，并请求提前公开，可计 1 分。软件著作权不计分。
+## [Heading 2] 2.1 二区首选
+[TABLE]
+期刊 | 2025 版 | IF | 审稿周期 / 难度 | 适合投哪篇
+IEEE Trans. Intelligent Transportation Systems（T-ITS） | 计算机科学 2 区 Top | 9.1 | 约 3 个月，很难 | P2 冲刺
+IEEE Robotics and Automation Letters（RA-L） | 计算机科学 2 区 | 5.3 | 官网称 5 个月内终审 | P2（短文：方法 + 实机）
+Journal of Field Robotics（JFR） | 计算机科学 2 区 | 5.1 | 平均约 2 个月，较易 | P2（重视真实部署）
+Robotics and Autonomous Systems（RAS） | 计算机科学 2 区 | 6.0 | 4–8 周，容易 | P2 备选
+IEEE Trans. Instrumentation and Measurement（TIM） | 工程技术 2 区 | 7.0 | 约 6.8 个月，约 25% | P1（测量 + 不确定性）
+Measurement | 工程技术 2 区 | 6.1 | 约 3.8 个月，约 33% | P1 首投（周期短）
+Neurocomputing | 计算机科学 2 区 | 6.7 | 约 5.7 个月 | P1 备选（偏方法）
+IEEE Trans. Vehicular Technology（TVT） | 计算机科学 2 区 | 7.5 | 约 7 个月，容易 | 备选（周期长）
+[/TABLE]
+## [Heading 2] 2.2 三区保底
+[TABLE]
+期刊 | 2025 版 | IF | 审稿周期 | 说明
+IEEE Sensors Journal | 综合性期刊 3 区 | 4.5 | 约 6.3 个月，容易 | 传感与测量对口，三区保底首选
+IET Intelligent Transport Systems | 工程技术 3 区 | 2.7 | 约 3 个月，容易 | 智能交通对口
+Autonomous Robots | 计算机科学 3 区 | 6.0 | 6–12 周 | 机器人感知与规划
+Measurement Science and Technology | 工程技术 3 区 | 3.7 | 约 4 个月 | 偏测量
+[/TABLE]
+## [Heading 2] 2.3 容易弄错的期刊
+IEEE T-IV：2025 版为 1 区 Top，但 LetPub 显示它截至 2026-10 处于 SCIE On Hold（暂停收录）。在 Clarivate Master Journal List 上确认恢复之前，不建议投。
+EAAI、ESWA、KBS、TCSVT、Pattern Recognition：按 2025 版其实都是 1 区，不是 2 区。EAAI 网友反馈“容易”，但周期约 9 个月，可以作为 P1 的冲刺选项。
+Sensors、Electronics、Applied Sciences、IEEE Access：都在 2020 年预警名单中。按学院规定，曾进入预警名单的期刊不计分，一律不投。（其中 IEEE Access、Electronics 按 2025 版本来也只是 4 区。）
+JIRS、Robotica、J. Real-Time Image Processing、Machine Vision and Applications：按 2025 版都是 4 区，不能当三区保底。
+JICV、Automotive Innovation、IEEE OJ-ITS：只被 ESCI 收录，不是 SCIE。学校要求 SCIE 的话不能投。
+## [Heading 2] 2.4 投稿阶梯
+[TABLE]
+论文 | 第 1 次 | 被拒后第 2 次 | 再被拒后
+P1 感知篇 | Measurement（周期短、主题契合） | IEEE TIM 或 Neurocomputing | IEEE Sensors Journal → Measurement Science and Technology
+P2 系统篇 | IEEE T-ITS 或 RA-L | JFR 或 RAS | Autonomous Robots → IET ITS
+[/TABLE]
+每次被拒后，按审稿意见修改，2 周内转投下一本。转投时重写引言和贡献点，贴合新期刊的侧重：T-ITS 重系统和实车，RA-L 重方法加实验，测量类期刊重误差分析和不确定性。
+## [Heading 1] 3 顶刊文献调研与查新
+调研范围是 2023–2026 年的一区期刊（T-PAMI、T-RO、T-ITS、RA-L 等）和顶会（CVPR、ICCV、ECCV、NeurIPS、ICRA、IROS、CoRL、RSS），共核查约 60 篇论文。文中引用的 arXiv 编号都已在 2026-10-31 用 arXiv API 逐条核对。会议和期刊信息取自 arXiv 注释或出版社页面，正式引用前请再核对一次。
+## [Heading 2] 3.1 五条相关研究线
+A. 自监督可通行性：用车辆或人的轨迹、基础模型自动生成训练标签
+[TABLE]
+工作 | 出处 | 做法 | 可借鉴之处
+Find Your Own Way [1] | ICRA 2017 | 把车辆未来轨迹投影到图像，作弱监督路径分割 | 轨迹作正样本，这一思路的源头
+TADAP [2] | arXiv 2023 | 用 GNSS 轨迹取样本区域，再按自监督特征的相似度扩展 | 轨迹 + 特征相似度
+GHOST [3] | arXiv 2026 | 对行车记录仪视频做单目 SfM 恢复轨迹，投到地面生成路径掩码；迁移到电动滑板车 | 没有车辆信号时的退路
+Kim 等 [4] | RA-L 2024 | 第一视角视频 + 基础模型自动标注，训练城市语义可通行性 | 场景和本课题最接近
+WVN [6]、V-STRONG [5] | RSS 2023、ICRA 2024 | 预训练特征 + 足迹或掩码自监督 | 在线自适应、正负样本构造
+EVORA [7] | T-RO 2024 | 证据深度学习区分偶然不确定性和认知不确定性，接入风险感知规划 | 不确定性怎样接规划器
+CREStE [8] | RSS 2025 | 把视觉基础模型蒸馏到 BEV 表征，用反事实逆强化学习学代价，公里级实车验证 | 系统设计最接近，但需要少量人工示教
+FLINT [9] | arXiv 2026-09 | 21.6M 参数轻量骨干，只用 RGB，CPU 上 14.7 FPS，闭环 99% 自主 | 说明轻量学生网络够用
+[/TABLE]
+B. 单目前视图像 → BEV 地图
+[TABLE]
+工作 | 出处 | 做法 | 可借鉴之处
+PON [10] | CVPR 2020 | 金字塔占用网络；定义了 nuScenes 前视 BEV 评测协议 | 评测协议
+Translating Images into Maps [11] | ICRA 2022 | 把图像列到 BEV 射线的映射当作序列翻译 | 单相机的强基线
+SkyEye [12] | CVPR 2023 | 用前视语义 + 自监督深度生成 BEV 伪标签，发布 KITTI-360-BEV | 主要对比方法和评测协议
+LetsMap [13] | ECCV 2024 | 无监督预训练后，用 1% 的 BEV 标签微调 | 少标注设定
+RendBEV [14] | WACV 2025 | 用 2D 分割加可微体渲染监督 BEV，可以零样本 | 主要对比方法
+LSS [15]、BEVDepth [16] | ECCV 2020、AAAI 2023 | 用深度分布把图像特征提升到 BEV；用深度监督提高精度 | 学生网络的视角变换
+[/TABLE]
+C. 视觉 3D 占用与基础模型伪标签
+[TABLE]
+工作 | 出处 | 做法 | 可借鉴之处
+BTS [17]、KDBTS [18] | CVPR 2023、2024 | 单图预测密度场；把多视教师蒸馏给单视学生 | KITTI-360 占用协议；教师 → 学生
+ViPOcc [19] | AAAI 2025 | 引入基础模型的度量深度和实例先验 | 度量深度对齐
+ShelfOcc [20] | arXiv 2025-11 | 几何基础模型 + 多帧静态累积 + 动态物体处理 + 语义传播，生成体素伪标签 | 和本方案的伪标签管线最接近
+OccAny [21] | CVPR 2026 | 未标定的单目或多目输入，输出度量占用 | 零样本对比方法
+[/TABLE]
+D. 度量深度基础模型
+单目度量深度是这条路线的几何来源。Metric3D v2 [26]、UniDepthV2 [27] 是 TPAMI 论文；Depth Anything V2/3 [28][29]、FoundationGeo [32] 是 2024–2026 年的新模型。FoundationGeo 的零样本对比表显示，不同模型在不同驾驶数据集上的度量误差相差很大，而且对焦距很敏感。我们的相机内参是固定的，所以优先用能输入内参的 Metric3D v2，再用车速和相机高度校正尺度。
+反面证据（必须正视）：
+MonoMPC [38] 实测发现，基础模型深度直接建碰撞图太噪，没法零样本使用。
+3D Mirage [33] 发现，深度基础模型会从平面但视觉上有歧义的图案“幻觉”出 3D 结构。
+[34] 需要用 SLAM 稀疏点校正尺度，并做边缘遮罩来抑制“幻觉障碍”。
+这三点说明“直接用基础模型深度投影成地图”行不通，也正是本路线要解决的问题。树荫在平坦路面上形成明暗图案，很可能触发同样的幻觉。这一点需要在自己的数据上验证。
+E. 风险感知规划与视觉导航
+[TABLE]
+工作 | 出处 | 做法 | 可借鉴之处
+RA-MPPI [36] | ICRA 2023 | MPPI 中用 CVaR 代替期望代价 | 风险代价的形式
+Shield-MPPI [37] | RA-L 2023 | MPPI 加控制障碍函数安全层 | 安全兜底
+MonoMPC [38] | arXiv 2025（RA-L） | 单目：学习最小离障距离的分布，再做风险 MPC | 规划端最直接的对标
+DRA-MPPI [39] | IROS 2025 | 蒙特卡洛估计和行人的碰撞概率 | 行人横穿场景
+NoMaD [40]、ViNT [41]、CityWalker [42]、LogoNav [43] | ICRA 2024、CoRL 2023、CVPR 2025、RA-L 2025 | 端到端视觉导航 | 端到端对比方法
+[/TABLE]
+## [Heading 2] 3.2 查新结论
+[TABLE]
+最接近的工作 | 它做了什么 | 和本方案的区别
+ShelfOcc [20] | 几何基础模型 + 多帧累积 + 语义 → 体素伪标签 → 训练学生网络 | 环视输入；没有轨迹信号；没有逐栅格可靠度；没有规划和闭环
+RendBEV [14] / SkyEye [12] | 单目前视 → BEV，不需要 BEV 标签 | 输出语义类别，不是可通行代价；没有不确定性、轨迹信号和闭环
+CREStE [8] | 基础模型蒸馏到 BEV + 代价学习 + 公里级实车 | 需要人工示教学代价；本方案不需要人工示教，也不依赖密集人工训练标注，只用少量人工标注做校准和评测；不确定性是显式的
+MonoMPC [38] | 单目 + 学习碰撞模型 + 风险 MPC，并校准不确定性 | 学的是碰撞模型，不输出可解释的度量地图；需要安全和不安全轨迹来训练
+GHOST [3] / Kim [4] / TADAP [2] | 轨迹或自动标注监督可通行性 | 都在图像平面，不是度量 BEV；没有规划
+[/TABLE]
+已有人做过、不能当创新的：
+轨迹投影作正样本；
+SAM 或 DINO 生成伪标签；
+深度 + 语义升维到 BEV；
+多帧融合生成伪标签；
+多视教师蒸馏给单视学生；
+证据学习或不确定性代价图；
+CVaR-MPPI。
+仍有空白、可以作为创新的组合点：
+几何、语义、轨迹三种信号一致性给出的逐栅格可靠度，以及这个可靠度的校准验证（ECE、可靠性曲线）和它给规划带来的实际收益；
+低速车特有的尺度闭合方法：用车速积分和相机高度共同约束单目度量尺度，和 GHOST 的纯 SfM 不同；
+树荫和强光造成的“假障碍”：目前还没有可通行性层面的研究和基准；
+校园人车混行场景下的单目 BEV 可通行性基准，加上实车闭环验证。
+判断：整体框架并不新。以第 1、3 点为主，第 2、4 点作支撑，足够投 T-ITS、RA-L 这一档的期刊。实验必须和以下四类方法正面对比：ShelfOcc 式的多帧累积、RendBEV/SkyEye、OccAny 零样本，以及“基础模型深度直接投影”。
+持续查新：这个方向更新很快，FLINT [9] 就是 2026 年 9 月才出现的。建议每月第一周在 arXiv 上用以下关键词检索一次，发现撞车及时调整：monocular BEV traversability、self-supervised traversability foundation model、uncertainty-aware MPPI monocular。
+## [Heading 1] 4 总体技术路线
+## [Heading 2] 4.1 核心思路
+核心思路是“离线用大模型，在线用小模型”。度量深度、SAM 3 这些大模型精度高，但速度慢，放不上车。另外，车辆当时实际扫过的区域（扣除当时出现的行人和车辆），在那一刻一定是能通行的。这个信号不需要人工标注，但它只说明“那一刻、那一块”能走，不能外推到旁边的车道或之后的时刻。
+具体做法是：先离线把这些信号融合成俯视图伪标签，再用它教一个小网络。小网络在车上实时输出“哪里能走”，同时给出“自己有多不确定”。规划器根据这两样东西决定怎么避障、开多快。
+## [Heading 2] 4.2 系统总图
++------------------- 离线教师（训练阶段，不上车） -------------------+
+| 录像 + 车速/转角                                                   |
+|   |- 度量深度（Metric3D v2 / DA3）-- 尺度闭合（相机高度 + 车速）   |
+|   |- SAM 3 文字提示语义（路面 / 人行道 / 草地 / 行人 / 车辆 ...）  |
+|   `- 车辆实际扫过的区域（扣除行人车辆）                            |
+|          v 多帧静态累积 + 动态物体单帧处理                         |
+| BEV 伪标签（可通行 / 障碍 / 未知） + 逐栅格可靠度   【C1】         |
++--------------------------------------------------------------------+
+|  蒸馏（可靠度加权损失）
+v
++--------------------- 在线学生（上车实时运行） ---------------------+
+| 前视图像 -> 轻量骨干 -> 深度分布视角变换 -> BEV 头                 |
+| 输出：可通行性代价（均值）+ 不确定性（集成方差）   【C2】          |
+| 另有：2D 检测跟踪分支 -> 动态目标位置、速度、TTC                   |
+| 训练：树荫合成 + 一致性损失；温度缩放校准                          |
++--------------------------------------------------------------------+
+|
+v
++------------------------ 风险感知规划与控制 ------------------------+
+| MPPI：CVaR 代价 + 不确定性惩罚 + 动态目标碰撞概率                  |
+| 限速律：按「可信自由距离」限速；时延补偿   【C3】                  |
+| 安全层：TTC 急停（独立通道）+ 限幅 + 看门狗                        |
++--------------------------------------------------------------------+
+|
+v
++----------------------- 车辆接口 + 人机界面 ------------------------+
+| 转角 / 油门 / 刹车 -> 原型车；HMI 显示图像、BEV 代价图、轨迹       |
++--------------------------------------------------------------------+
+验证：KITTI-360 / CODa（LiDAR 真值）+ 校园数据（人工真值）+ 实车闭环   【C4】
+## [Heading 2] 4.3 四个贡献与两篇论文
+[TABLE]
+编号 | 贡献 | 解决什么问题 | 放在哪篇
+C1 | 多源一致的 BEV 伪标签（不依赖密集人工标注）：尺度闭合 + 逐栅格可靠度 | 基础模型深度单独用噪声大、尺度不准；人工标注 BEV 成本太高 | P1
+C2 | 实时单目 BEV 学生网络：校准过的不确定性 + 树荫鲁棒 | 车上必须实时；系统要知道什么时候不能相信自己；树荫会造成假障碍 | P1
+C3 | 不确定性驱动的风险感知 MPPI：CVaR 代价 + 限速律 + 时延补偿 | 感知不确定时，怎样安全地开 | P2
+C4 | 校园低速单目 BEV 基准 + 实车闭环 | 公开数据集和真实场景有差距；需要证明系统真的能用 | P1（基准）、P2（闭环）
+[/TABLE]
+## [Heading 2] 4.4 已有工作怎样接入
+[TABLE]
+已有成果 | 在新路线中的位置
+campus_demo 原型初版代码：检测、跟踪、地面测距、俯视图、危险判断、标定工具（只在合成数据上验证过，未接真实相机） | 第一个月给导师做演示。之后成为“动态目标分支”和 TTC 急停通道，标定工具直接沿用
+《技术路线与系统设计文档 v0.1》 | 工程框架全部沿用，包括消息、模块、回放、安全层、HMI 和任务卡。感知和规划模块按第 13 章修改
+课题 A：轨迹 + SAM 伪标签，在图像平面上分割可行驶区域 | 成为 C1 的一个信号源。如果关卡 1 没通过，P1 退回课题 A 的图像平面版本，改投三区
+课题 B：弱势道路使用者检测 + 单目测距 | 测距对比实验并入 C4 的“按距离分段的误差”分析
+[/TABLE]
+## [Heading 1] 5 系统设计与工程框架
+## [Heading 2] 5.1 沿用设计文档 v0.1 的部分
+以下内容全部不变：
+模块化流水线，模块之间只通过消息通信；
+统一时钟、录制与回放；
+五种运行模式（replay、live、mock、shadow、closed_loop）；
+车辆接口抽象（MockVehicle、ReplayVehicle、RealVehicle）；
+安全监控和分级实车测试流程。
+导师的软件更新完之前，开发不受影响。
+## [Heading 2] 5.2 BEV 栅格约定
+[TABLE]
+参数 | 校园数据 | 公开数据集评测
+范围 | 前方 0–30 m，左右各 10 m | 按所用协议设定（SkyEye 的 KITTI-360-BEV，或 SSCBench）
+分辨率 | 0.2 m（150 × 100 个栅格） | 按协议设定
+类别 | 可通行 / 障碍 / 未知；可选：人行道、草地 | 把协议的类别映射到这三类
+坐标系 | 原点在车头正中前沿的地面投影点，x 向前，y 向左，和 v0.1 一致 | 评测时换算到协议的坐标系
+[/TABLE]
+## [Heading 2] 5.3 模块清单
+[TABLE]
+模块 | 运行位置 | 输入 | 输出
+教师管线 | 离线（本机或云 GPU） | 录像、车速和转角、标定参数 | BEV 伪标签 + 可靠度
+BEV 学生网络 | 车上实时运行 | 图像 | 每个栅格的可通行代价均值和标准差
+动态目标分支 | 车上实时运行 | 图像 | 目标列表：位置、速度、TTC
+环境模型 | 车上 | 上面两个模块的输出 + 车辆状态 | WorldModel，包含代价图和不确定性
+MPPI 规划与控制 | 车上 | WorldModel | 转角、目标车速
+安全监控 | 车上 | 所有消息 | 最终发给车辆的指令
+人机界面（HMI） | 车上 | 所有消息 | 显示画面、录屏
+[/TABLE]
+## [Heading 2] 5.4 人机界面（导师要求的“形象展示”）
+界面分四个区域：
+左侧，相机画面：叠加检测框、类别、距离和 TTC，以及投影回图像的可通行区域。
+中间，BEV 代价图：颜色表示可通行性，斜线或透明度表示不确定性；画出动态目标和速度箭头。
+右侧或叠加层：MPPI 的采样轨迹用灰色，最优轨迹用绿色，并显示当前的限速值。
+顶部状态栏：运行状态（正常 / 减速 / 停车 / 急停）、车速、端到端时延、帧率。
+这套界面同时也是论文插图和补充视频的素材来源。
+## [Heading 1] 6 C1：离线教师——少标注的 BEV 伪标签
+## [Heading 2] 6.1 步骤
+抽关键帧：按 5–10 Hz 抽帧，同步记录车速和转角。读不到车辆信号时，用单目视觉里程计代替，思路参考 GHOST [3]。单目视觉里程计本身没有尺度，要用已知的相机安装高度加地平面拟合，恢复以米为单位的尺度，再用卷尺量过的一段已知距离校验。
+度量深度：主用 Metric3D v2 [26]，它可以输入相机内参；DA3-Metric [29] 作对比。
+尺度闭合（创新点 C1-b）：
+取轨迹足迹内（确定是路面）的深度点，用 RANSAC 拟合地平面，得到估计的相机高度。它和实测的相机高度之比就是尺度修正系数。
+再算相邻关键帧之间点云配准得到的位移，和车速积分得到的位移比较。两者不一致的帧降低权重。
+和 GHOST 的纯 SfM 相比，低速车多了两个可以直接测量的量（相机高度、车速），尺度更稳定。
+语义：SAM 3 [31] 用文字提示 road、sidewalk、grass、curb、person、bicycle、car、pole、tree trunk 等，再映射成“可通行 / 不可通行 / 静态障碍 / 动态障碍”四类。
+轨迹足迹：用车速和转角积分出未来 15–20 m 的轨迹，只把车辆当时实际扫过的区域（按车宽，扣除当时检测到的行人和车辆所占位置）记为“确定可通行”。它不外推到相邻车道，也不代表之后的时刻。
+多帧融合：参考 ShelfOcc [20]，静态部分按位姿累积到当前关键帧；行人、车辆等动态物体只用当前帧，不累积。
+栅格化：每个 BEV 栅格汇总三类证据：几何证据（地面高度、离地高度）、语义投票、轨迹覆盖。
+逐栅格可靠度（创新点 C1-a）：可靠度 r ∈ [0, 1] 由四项综合得到：三类证据是否一致、观测次数、距离、时间稳定性。先用加权规则计算，再用少量人工标注帧做逻辑回归或保序回归校准，让 r 接近“这个栅格标对的概率”。
+输出：每个关键帧一张标签图（可通行 / 障碍 / 未知）和一张可靠度图。
+## [Heading 2] 6.2 验证方法（关卡 1 的依据）
+在 KITTI-360 上，用 LiDAR 真值评价伪标签的 BEV IoU。
+画可靠度校准曲线，计算 ECE：r 越高的栅格，正确率应该越高。
+消融：分别去掉轨迹、去掉语义、去掉尺度闭合，看各自的影响。
+在树荫子集上，统计“平坦阴影路面被标成障碍”的比例。
+## [Heading 1] 7 C2：在线学生——实时单目 BEV 与校准的不确定性
+## [Heading 2] 7.1 网络结构
+[TABLE]
+部分 | 第一版 | 升级选项
+骨干网络 | ResNet-34 或 EfficientNet-B0（ImageNet 预训练） | DINOv3 ConvNeXt-Tiny [30]
+视角变换 | LSS [15] 式深度分布提升，用教师的度量深度监督深度分布（参考 BEVDepth [16]） | 参考 [11] 的单目射线变换
+BEV 头 | 2D 卷积 U-Net | —
+输出 | 每个栅格的可通行、障碍概率 | 增加人行道、草地等语义
+不确定性 | 4–5 个轻量头组成集成，方差作为认知不确定性；最后做温度缩放校准 | 异方差输出，或证据学习（参考 EVORA [7]）
+[/TABLE]
+## [Heading 2] 7.2 训练
+损失函数：L = Σ r · (Focal + Dice)（BEV 部分，用可靠度 r 加权）+ λ₁ · 深度分布损失 + λ₂ · 阴影一致性损失。
+数据顺序：先在 KITTI-360 伪标签上训练，再在校园伪标签上微调。用 KITTI-360 的 LiDAR 真值和校园人工真值评测。
+显存控制：输入 640 × 192 左右，使用 AMP 混合精度，batch 4–8。需要在 RTX 5060 上实测。
+## [Heading 2] 7.3 树荫鲁棒（创新点 C2-b）
+教师端：树荫让深度模型“幻觉”出凸起时，多帧几何一致性会把它暴露出来：同一块地面从不同视角看，高度应该一致。轨迹足迹也能直接否定它，因为车刚开过去。这类栅格会被标为低可靠度，或者被纠正为可通行。
+学生端：参考 md4all [35] 的条件增强思路，做树叶阴影合成增强，并加一致性损失：同一张图加阴影前后的预测要一致。
+评测：在强阴影子集上统计“假障碍率”，并按阴影覆盖率分段报告 IoU。
+查新没有找到专门针对树荫的可通行性研究或基准，所以这是本课题有特色的一点，也贴合校园场景。
+## [Heading 2] 7.4 动态目标分支
+[TABLE]
+项目 | 方案
+检测 | D-FINE [46] 或 RF-DETR [47]，均为 Apache-2.0 许可。YOLO11/26 [48] 是 AGPL-3.0，学术使用可以，但分发时要开源
+跟踪 | ByteTrack
+测距 | 接地点 + 地面单应矩阵（campus_demo 已经实现），和学生网络的深度融合
+输出 | 位置、速度、TTC，提供给规划器；TTC 同时作为独立的急停通道
+[/TABLE]
+实时性目标：加上检测分支，在 RTX 5060 上 FP16 推理 ≥ 20 Hz；达不到时再上 TensorRT。
+## [Heading 1] 8 C3：风险感知规划与控制
+## [Heading 2] 8.1 任务范围
+在固定路线上沿路行驶：绕开静态障碍物，遇到横穿的行人或骑车人时让行。不做全局导航；路口转向由人工下达指令。
+## [Heading 2] 8.2 MPPI 设计
+实现：pytorch_mppi（MIT 许可），运动学自行车模型；采样 1000–2000 条轨迹，时域 3 s，频率 10–20 Hz。参考路径取学生网络预测的可通行区域的中心线。
+代价函数，按 EVORA [7] 的思路分层：
+J₁：K 个集成头给出 K 张代价图，对每条轨迹取最差 20% 的平均代价（CVaR，参考 RA-MPPI [36]）；
+J₂：认知不确定性惩罚，不确定性高的栅格按“未知”处理；
+J₃：动态目标的碰撞概率，按匀速预测加蒙特卡洛估计（参考 DRA-MPPI [39]）；
+J₄：路径跟踪；
+J₅：平滑性。
+限速律（创新点 C3 的核心）：沿规划轨迹找到第一个满足“p + kσ 超过阈值”的栅格，它的距离就是“可信自由距离” d。车速必须满足 v·τ + v²/(2a_b) ≤ d − d_safe，其中 τ 为端到端时延，a_b 为制动减速度。这样感知不确定性就直接变成了一条可以验证的减速规则。
+时延补偿：τ 用“LED + 时间戳”的方法实测。规划前，用车速和转角把自车状态前推 τ，并用里程计把代价图对齐到当前时刻（参考 PLM-Net [45]）。
+安全兜底：TTC 急停走独立通道；沿用 v0.1 的指令限幅和看门狗。可选：参考 Shield-MPPI [37] 加控制障碍函数。
+## [Heading 2] 8.3 退路
+如果 MPPI 调不好，就沿用 v0.1 的“中心线 + Regulated Pure Pursuit [44] + TTC 停车”作为工程方案，同时把它作为论文里的基线。
+## [Heading 1] 9 C4：数据、评测与实车实验
+## [Heading 2] 9.1 数据集
+[TABLE]
+数据集 | 用途 | 真值 | 说明
+KITTI-360 [23] | 主要的公开定量评测 | LiDAR；KITTI-360-BEV [12]；SSCBench [22] | 单前视相机 + 位姿 + LiDAR。SkyEye、RendBEV、BTS、KDBTS、ViPOcc 都在这上面评测，方便横向对比。单卡 8 GB 也能训练
+CODa [24] | 校园场景验证 | LiDAR + 3D 地形语义 | 美国 UT 校园，同一路线在不同时段重复采集，适合做时段和光照对比
+GND [25] | 可选 | 10 所校园的可通行性地图 | 用于补充泛化实验
+自建校园数据 | 训练和实车验证 | 人工真值（见 9.3 节） | 本课题独有的数据，也是论文的卖点
+[/TABLE]
+## [Heading 2] 9.2 自建校园数据
+采集：录像总时长 ≥ 10 小时，覆盖上午、中午、下午（长树荫）、傍晚和阴天，同步记录车速和转角。
+划分：按路段和日期划分训练集、验证集和测试集，不能随机抽帧。验证集只用于调参和拟合温度缩放；测试集划定后冻结，只在最终评估时使用一次。
+特殊子集：强树荫、逆光、行人密集、狭窄路段，各自单独成子集，单独报告结果。
+合规：公开前对人脸和车牌做模糊处理，并取得学校同意。
+## [Heading 2] 9.3 独立真值（避免循环论证）
+审稿人一定会问：“伪标签训练出来的模型，拿什么来评价？”因此真值必须和训练信号无关：
+公开数据集：KITTI-360 和 CODa 用 LiDAR 真值。
+校园 BEV 真值：在图像上标注可行驶区域的多边形、障碍物框和接地点，被遮挡或看不到的地面标为“忽略”，再用标定好的地面单应矩阵投影到 BEV。这种投影只在 0–20 m 的平坦路段使用，误差不能直接沿用近处标定点的留一法误差：地面标定的点要延伸到 15 m 和 20 m，再用受控实测（卷尺量过位置的标记点和锥桶），按 0–10 m、10–15 m、15–20 m 分别报告投影误差【目标值：10 m 内 ≤ 10 cm，10–20 m 内 ≤ 距离的 2%】。哪个距离段达不到，那一段就不计入 BEV 主指标，只单独报告。20 m 以外和坡道路段不计入 BEV 指标。
+距离精度单独验证：图像上画掩码只能验证“哪里能走”，验证不了米制距离。所以另做受控障碍实验：在已知位置摆放锥桶、纸箱、假人，用卷尺量车头到目标的距离，3–20 m 每个距离段测若干次，评价定位误差。
+可选：借用或租用一台激光雷达，采集一小段数据作为交叉验证，能明显增强说服力。
+标注规模与划分：
+[TABLE]
+数据 | 规模 | 用途
+验证集 | 约 100 帧，独立路段 | 只用于调参、选阈值、拟合温度缩放
+测试集 | 300–400 帧，另外的路段和日期 | 冻结后只在最终评估时使用一次
+伪标签审计集 | 约 100 帧，来自训练路段 | 只用来评价伪标签本身的质量和可靠度校准
+[/TABLE]
+阴影的分类统计：每帧标光照条件。区域分成三类：阴影中的平坦路面、真实障碍、阴影中的真实障碍。“树荫假障碍率”在第一类上统计；同时报告第三类的障碍召回率，防止模型为了降低假障碍，把阴影里的真障碍也漏掉。
+ECE 的定义：校准的事件是“该格可通行”。只统计在相机视野内、未被遮挡、且真值不是“忽略”的格子；分 15 个箱，并按距离段分别报告。
+工具和字段的具体规格，见《技术路线与系统设计文档》第 14 章。
+## [Heading 2] 9.4 感知评测
+指标：
+可通行区域和障碍物的 BEV IoU；
+障碍物检出的 AUROC、PR-AUC；
+按距离分段（0–10 m、10–20 m、20–30 m）的误差；
+不确定性校准：ECE 和可靠性曲线；
+强树荫子集上的假障碍率；
+帧率和时延。
+基线（每类选最强、能复现的一个）：
+[TABLE]
+类别 | 方法
+基础模型深度直接投影 | Metric3D v2 / DA3 点云 → BEV（MonoMPC 中的同类基线）
+图像分割 + 单应矩阵 | TwinLiteNet+ [49] 或 SAM 3 零样本，经单应矩阵投到 BEV
+自监督单目 BEV | SkyEye [12]、RendBEV [14]
+自监督占用 | BTS [17] 或 KDBTS [18]，投到 BEV
+零样本几何占用 | OccAny [21]
+本文消融 | 去掉可靠度加权 / 去掉轨迹 / 去掉尺度闭合 / 去掉阴影模块 / 单头不做集成
+[/TABLE]
+开源代码能否复现，在第一个月逐一确认；复现不了的方法，引用原论文在 KITTI-360 上的数值。
+## [Heading 2] 9.5 实车实验设计
+[TABLE]
+场景 | 设置
+S1 静态障碍 | 锥桶或纸箱放在路中，横向偏置分别为 0、0.5、1 m
+S2 行人横穿 | 用假人和拉绳装置模拟，不用真人
+S3 狭窄通道 | 通道宽度为车宽 +0.6 m 和车宽 +0.4 m
+S4 树荫明暗交替 | 选校园里树荫最重的路段
+S5 弯道 + 路边停放车辆 | —
+S6 少见障碍 | 低台阶、倒在地上的自行车
+S7 校园环线 | 总里程 ≥ 5 km
+[/TABLE]
+次数：每种方法在每个场景 ≥ 10 次，主方法 20 次。
+车速：5 km/h 和 10 km/h，与第一版运行范围（≤ 10 km/h）一致。15 km/h 列为后续扩展试验，需要另行调整运行范围，并重新审批。
+条件：晴天、阴天、傍晚都要覆盖。
+指标：
+成功率、碰撞率、每公里接管次数；
+最小离障距离、最小 TTC、横向误差 RMS；
+平均车速、完成时间、加加速度（jerk）；
+规划耗时和端到端时延的 P50/P95；
+不确定性和实际失败之间的相关性。
+## [Heading 2] 9.6 规划基线与消融
+基线：
+MPPI 只用代价均值，不用不确定性；
+固定膨胀半径；
+基础模型深度点云 → 代价图，配同一个 MPPI；
+端到端方法 NoMaD [40] 或 LogoNav [43]；
+工程方案：中心线 + Regulated Pure Pursuit + TTC 停车；
+人工驾驶，作为参考。
+消融：分别去掉不确定性项、把 CVaR 换成期望、去掉限速律、去掉时延补偿。
+开环评测（不依赖实车）：在录制数据上，比较规划轨迹和人类驾驶轨迹的偏差（ADE），以及和真值障碍物之间的最小距离。车辆接口迟迟不来时，这部分结果可以先支撑论文。
+## [Heading 2] 9.7 统计与安全
+所有实车指标都报告 95% 置信区间，并单独写一节失败案例分析。
+公开实验视频和数据。
+每次测试都有安全员和急停，按 v0.1 第 13 章的分级流程推进。
+## [Heading 1] 10 论文规划
+## [Heading 2] 10.1 P1 感知篇
+暂定题目：Label-Efficient Monocular BEV Traversability Estimation with Calibrated Uncertainty for Low-Speed Campus Vehicles（面向校园低速车的少标注单目 BEV 可通行性估计与不确定性校准）
+贡献（写在引言末尾）：
+一种多源一致的 BEV 伪标签生成方法：融合度量深度、开放词汇语义和自车轨迹，并用相机高度和车速闭合单目尺度，给每个栅格估计校准过的可靠度；
+一个实时单目 BEV 学生网络：用可靠度加权蒸馏训练，输出校准过的不确定性，并专门处理树荫造成的假障碍；
+在 KITTI-360、CODa 和自建校园数据上，用独立真值做系统评测，并发布校园低速场景的基准。
+图表计划：
+[TABLE]
+编号 | 内容
+表 1 | KITTI-360 上与各类基线的 BEV IoU 对比
+表 2 | CODa 和校园测试集上的对比
+表 3 | 消融实验
+表 4 | 强树荫子集的假障碍率
+表 5 | 速度和时延
+图 1 | 方法总览（Teaser）
+图 2 | 方法框架
+图 3 | 尺度闭合示意
+图 4 | 可靠性曲线
+图 5 | 树荫案例
+图 6 | 定性结果
+[/TABLE]
+投稿与写作侧重：
+首投 Measurement，被拒后转 IEEE TIM 或 Neurocomputing，再转 IEEE Sensors Journal，最后是 Measurement Science and Technology。
+投测量类期刊（Measurement、TIM）时，把问题写成“带量化不确定性的可通行空间测量”，突出按距离分段的误差分析和 ECE 校准。这本来就是测量学的语言。
+投 Neurocomputing 时，突出学习方法本身的新意。
+## [Heading 2] 10.2 P2 系统篇
+暂定题目：Uncertainty-Aware Monocular Navigation for Low-Speed Campus Vehicles: From Label-Efficient BEV Perception to Risk-Aware MPPI
+贡献：
+把校准过的 BEV 不确定性接入 CVaR-MPPI，提出可以验证的限速律，并做时延补偿；
+一套只用单个低成本相机的完整低速自主系统；
+充分的实车闭环实验：7 类场景，和基础模型深度建图法、端到端方法、工程方案等基线对比。
+投稿：首投 T-ITS 或 RA-L，被拒后转 JFR 或 RAS，再转 Autonomous Robots，最后是 IET ITS。
+RA-L 是短文：只讲规划和闭环，感知部分引用 P1。
+T-ITS 是长文：系统和实车部分写完整。
+避免重复发表：P2 只简要介绍感知部分，并引用 P1；P2 的实验和表格必须是新的，不能和 P1 重复。
+## [Heading 2] 10.3 论文结构模板
+引言：
+先讲问题；
+再讲现有方法为什么不行，用 MonoMPC [38]、3D Mirage [33] 的反面证据，加上自己数据里的树荫案例；
+最后列出贡献。
+相关工作：三个小节，分别是自监督可通行性、单目 BEV / 占用、风险感知规划。
+方法。
+实验设置：数据集、独立真值、基线、指标、实现细节。
+结果：主表、消融、校准、树荫、速度。
+实车实验：P2 的重点。
+讨论与局限：平地假设、只在一所校园验证、低速、白天。
+结论。
+写作顺序：图表 → 方法 → 实验 → 引言和相关工作 → 摘要和题目。
+## [Heading 2] 10.4 另一种选择：合成一篇
+如果关卡 2 的结果很强，车辆接口又在 2027 年 3 月前到位，可以把 P1 和 P2 合成一篇长文冲 T-ITS。好处是故事更完整；代价是投稿时间推迟到 2027 年 9–10 月，而且一旦被拒，两部分一起落空。
+本文建议默认按两篇做，到关卡 2 时再和导师决定要不要合并。
+## [Heading 1] 11 时间线
+[TABLE]
+时间 | 工作 | 产出 | 是否依赖车辆接口
+2026.11 | 装环境；campus_demo 接真实相机并完成标定；给导师第一次演示；精读第 15 章的 10 篇论文；逐个确认基线是否开源；下载 KITTI-360 | 演示视频、读书笔记、复现计划 | 否
+2026.11 – 2027.02（并行） | 基础路径规划：用现有的检测、测距和简单俯视图，在录像回放和模拟车里做沿路线行驶、遇障停车、绕开静态障碍物（设计文档 T22a） | 回放中的规划结果、模拟车演示 | 否
+2026.12 – 2027.01 | 在 KITTI-360 上做教师管线 v1：尺度闭合、可靠度；复现 1–2 个基线；开始采集校园数据 | 伪标签及与 LiDAR 的对比结果 | 否。校园采集最好能读到车速，读不到就用视觉里程计
+2027.01 底 | 关卡 1 |  | 
+2027.02 – 04 | 学生网络、集成不确定性、阴影模块；标注校园人工真值，共约 500–600 帧（验证集约 100 帧、测试集 300–400 帧、伪标签审计集约 100 帧）；跑完 KITTI-360、CODa 和校园的全部实验 | P1 主结果表 | 否
+2027.04 底 | 关卡 2 |  | 
+2027.05 – 06 | 写 P1 并投稿（Measurement） | P1 投稿 | 否
+2027.03 – 06（并行） | MPPI：替换基础规划；模拟 → 回放 → 开环评测；拿到接口后做影子模式，再到封闭场地闭环 | 开环规划结果、影子模式报告 | 接口最晚 4 月要到
+2027.06 底 | 关卡 3 |  | 
+2027.07 – 09 | 大规模实车实验（7 类场景）和消融 | P2 实验数据 | 是
+2027.09 – 10 | 写 P2 并投稿（T-ITS 或 RA-L） | P2 投稿 | —
+2027.11 起 | 返修、写学位论文 | — | —
+[/TABLE]
+规划提前的原因：界面原型出来后，基础路径规划就可以用现有的检测和测距结果开始做，不必等 BEV 网络和不确定性校准。这样整条链路能早几个月走通，导师也能早看到“先展示、再规划”的完整效果。研究版的 BEV 和 MPPI 只是替换规划的上游输入和代价函数，不改变模块接口。
+这张时间线的前提是：每周投入 30 小时以上，由 AI 智能体负责写大部分代码。二区期刊审稿一般要 3–7 个月，所以 P1 比较现实的录用时间是 2027 年底到 2028 年初。毕业时间要求更紧的话，P1 直接投审稿较快的三区期刊，比如 IET ITS（约 3 个月）。Sensors 虽然更快，但曾进入预警名单，按学院规定不计分，不能投。
+## [Heading 1] 12 关卡与降级方案
+每个关卡的标准都是【目标值】，需要和导师商定。
+[TABLE]
+关卡 | 时间 | 通过标准 | 没通过怎么办
+关卡 1：伪标签 | 2027.01 底 | 在 KITTI-360 上，伪标签的可通行 BEV IoU 比“基础模型深度直接投影”高 ≥ 5 个点；可靠度 > 0.8 的栅格正确率 ≥ 95%；可靠性曲线单调 | 降级 A：放弃 BEV，退回课题 A 的图像平面方案（轨迹 + SAM 伪标签 + 树荫鲁棒 + 实车车道保持），投三区（IET ITS、IEEE Sensors Journal）
+关卡 2：学生网络 | 2027.04 底 | 在 KITTI-360 和校园测试集上超过复现出来的最强基线；集成后 ECE 比单头降低 ≥ 30%；强树荫子集的假障碍率明显下降 | 降级 B：精度不够、但不确定性校准有效时，把 P1 重心改成“不确定性校准与树荫分析”，投 IEEE Sensors Journal 或 Measurement。两样都不行时，转降级 A
+关卡 3：闭环 | 2027.06 底 | 车辆接口已到位；封闭场地静态绕障 20 次，成功率 ≥ 90%，无碰撞 | 降级 C：按接口到位的程度分三档。一点接口都没有：P2 做离线回放和仿真上的开环规划评测；只读接口到位（能读车速和转角）：再加影子模式；控制接口到位：再做封闭场地实车停车。投 RAS 或 Autonomous Robots。闭环效果差时，用工程退路方案作基线，论文重点写分析
+[/TABLE]
+每月对照时间线检查一次进度。落后超过一个月时，按以下顺序砍掉可选项：
+GND 实验；
+OccAny 基线；
+LiDAR 交叉验证；
+DINOv3 骨干；
+TensorRT INT8。
+## [Heading 1] 13 与设计文档的对应关系
+《技术路线与系统设计文档》里的 T01–T22（含 T22a/T22b）是基础工程版，用来先做出能演示、能上车验证的系统。本文的研究方法在三个关卡上逐个替换基础版模块，替换必须通过对应的验收指标。被替换的基础版模块不删除，保留为论文基线和工程退路。设计文档第 14 章给出了完整的对应表、新增的消息字段、任务卡 T23–T30 和人工标注办法。下面是摘要。
+[TABLE]
+内容 | 基础工程版 | 论文研究版 | 何时替换
+障碍物检测 | YOLO11 + ByteTrack（原型初版代码已写好，未在真实相机上运行） | D-FINE 或 RF-DETR + ByteTrack | M2 结束前
+可行驶区域 | TwinLiteNet+ 图像分割 + 单应投影 | 实时单目 BEV 网络，输出可通行概率和不确定性 | 关卡 2
+环境模型 | 四类整数栅格 | 概率栅格 + 不确定性 + 有效观测掩码 | 与 BEV 网络同时
+规划 | 中心线跟随、Frenet 候选路径采样 | 风险感知 MPPI | 关卡 3
+地图范围 | 统一为前方 0–30 m、左右各 10 m、分辨率 0.2 m | 同左 | 现在
+[/TABLE]
+新增任务卡：
+[TABLE]
+编号 | 任务
+T23 | 离线数据对齐与融合
+T24 | BEV 伪标签与可靠度
+T25 | 实时 BEV 网络训练与推理
+T26 | 不确定性估计与校准
+T27 | 评测工具与人工真值
+T28 | 风险感知 MPPI
+T29 | MPPI 消融与开环评测
+T30 | 公开数据集接入
+[/TABLE]
+消息接口：WorldModel 增加 trav_prob、trav_std、trav_members、observed_mask、free_distance、source 六个字段。原来的四类 grid 保留，改为由这些字段导出。Detection 增加 corridor_overlap 字段：测距失效、但检测框与行驶走廊重叠的目标，按保守方式处理，不能从决策依据中消失。
+导师确认研究方向后，把设计文档整理为 v0.2，再交给 AI 智能体按任务卡开发。
+## [Heading 1] 14 算力、工具与许可证
+## [Heading 2] 14.1 算力
+[TABLE]
+环节 | 在 RTX 5060（8 GB）上是否可行 | 建议
+教师推理 | 可行。Metric3D v2、DA3-Metric-Large、SAM 3（约 8.5 亿参数）用 FP16 逐个加载，每个单独都能放进 8 GB | 几万帧批量处理会很慢，建议租云 GPU 集中跑一次
+学生训练 | 预计可行：轻量骨干 + 150 × 100 栅格 + AMP，batch 4–8 | 第一个月先实测；多随机种子和消融实验可以放到云上跑
+车上推理 | 目标 ≥ 20 Hz（FP16） | 达不到时用 TensorRT
+MPPI | 1000–2000 条采样，在 GPU 上和感知共用 | 显存紧张时改用 CPU，减少采样数
+[/TABLE]
+## [Heading 2] 14.2 许可证
+以下信息来自各项目页面，使用前请到官方仓库再确认一次。
+[TABLE]
+组件 | 许可证 | 注意
+Metric3D v2 | BSD-2 | 可以商用
+Depth Anything V2 / 3 | 小模型和 DA3-Metric-Large 为 Apache-2.0；更大的权重为 CC BY-NC | 非商用权重写论文一般没问题；项目有商业化可能时，选 Apache 版本
+SAM 3 / 3.1 | SAM License | 需要在 Hugging Face 申请权限
+DINOv3 | DINOv3 License | 允许商用
+D-FINE、RF-DETR | Apache-2.0 | 推荐作为检测器
+YOLO11 / YOLO26 | AGPL-3.0 | 学术使用可以；分发或以网络服务形式提供时，必须开源
+pytorch_mppi | MIT | —
+NoMaD / ViNT | MIT | 端到端基线
+[/TABLE]
+## [Heading 1] 15 前四周精读清单
+每篇读完写一页笔记：解决什么问题、核心方法、数据和指标、能借鉴什么、和本课题的区别。这些笔记会直接用在 P1 的相关工作章节里。
+[TABLE]
+顺序 | 论文 | 重点看
+1 | SkyEye [12] | KITTI-360-BEV 协议、伪标签的生成方式
+2 | RendBEV [14] | 零样本 BEV 的做法和对比表
+3 | ShelfOcc [20] | 多帧累积和动态物体处理（和 C1 最接近）
+4 | LSS [15] + BEVDepth [16] | 深度分布视角变换（学生网络的基础）
+5 | Metric3D v2 [26] | 怎样输入内参、度量精度
+6 | Find Your Own Way [1] + GHOST [3] | 轨迹投影和 SfM 尺度
+7 | EVORA [7] | 两类不确定性怎样接入规划
+8 | RA-MPPI [36] | CVaR-MPPI 的实现
+9 | MonoMPC [38] | 规划端最直接的对标；实验部分的写法
+10 | CREStE [8] | 系统设计和公里级实车实验的写法
+[/TABLE]
+## [Heading 1] 16 风险与应对
+[TABLE]
+风险 | 应对
+被抢发（领域更新快） | 每月查新；创新点落在可靠度校准、树荫、低速尺度闭合和实车上，别人不容易同时做到
+单目尺度不稳 | 双约束尺度闭合 + 可靠度降权；在运行设计域里限定平坦路面
+伪标签质量不够 | 关卡 1 把关，没通过就执行降级 A
+车辆接口延迟 | P1 完全不依赖接口。P2 按降级 C 分档：没有接口，做离线回放和仿真；只读接口到位，加影子模式；控制接口到位，再做实车
+算力不够 | 教师用云 GPU；学生网络轻量化；TensorRT
+工作量太大 | 关卡机制；第 12 章列出的可选项可以砍；AI 智能体按任务卡写代码，自己负责实验和理解
+实车安全 | 用假人代替真人；急停 + 安全员；分级测试；取得审批
+分区变化 | 统一按 2025 版中科院分区大类；投稿前在 LetPub 上再查一次最新分区；不投曾进入预警名单的期刊
+审稿周期太长、影响毕业 | P1 先投周期短的 Measurement；必要时直接投 IET ITS 等审稿较快的三区期刊；同时申请发明专利并请求提前公开，作为保险
+[/TABLE]
+## [Heading 1] 参考文献
+以下 arXiv 编号已于 2026-10-31 通过 arXiv API 核对，期刊和会议信息取自 arXiv 注释或出版社页面。正式引用前，请到出版社页面再确认卷期页码。
+[1] Barnes D, Maddern W, Posner I. Find Your Own Way: Weakly-Supervised Segmentation of Path Proposals for Urban Autonomy. ICRA 2017. arXiv:1610.01238.
+[2] Alamikkotervo E, et al. TADAP: Trajectory-Aided Drivable Area Auto-labeling with Pre-trained Self-supervised Features in Winter Driving Conditions. arXiv:2312.12954, 2023.
+[3] Frelek T, et al. GHOST: Ground-projected Hypotheses from Observed Structure-from-Motion Trajectories. arXiv:2603.20583, 2026.
+[4] Kim Y, et al. Learning Semantic Traversability with Egocentric Video and Automated Annotation Strategy. IEEE RA-L, 2024, 9(11). DOI:10.1109/LRA.2024.3474548.
+[5] Jung S, et al. V-STRONG: Visual Self-Supervised Traversability Learning for Off-road Navigation. ICRA 2024. arXiv:2312.16016.
+[6] Frey J, et al. Fast Traversability Estimation for Wild Visual Navigation. RSS 2023. arXiv:2305.08510.
+[7] Cai X, et al. EVORA: Deep Evidential Traversability Learning for Risk-Aware Off-Road Autonomy. IEEE T-RO, 2024. arXiv:2311.06234.
+[8] Zhang A, et al. CREStE: Scalable Mapless Navigation with Internet Scale Priors and Counterfactual Guidance. RSS 2025. arXiv:2503.03921.
+[9] Bonilla W, et al. FLINT: Fast Lightweight Inference for Traversability. arXiv:2609.26857, 2026.
+[10] Roddick T, Cipolla R. Predicting Semantic Map Representations from Images using Pyramid Occupancy Networks. CVPR 2020. arXiv:2003.13402.
+[11] Saha A, et al. Translating Images into Maps. ICRA 2022. arXiv:2110.00966.
+[12] Gosala N, et al. SkyEye: Self-Supervised Bird's-Eye-View Semantic Mapping Using Monocular Frontal View Images. CVPR 2023. arXiv:2302.04233.
+[13] Gosala N, et al. LetsMap: Unsupervised Representation Learning for Semantic BEV Mapping. ECCV 2024. arXiv:2405.18852.
+[14] Monteagudo H P, et al. RendBEV: Semantic Novel View Synthesis for Self-Supervised Bird's Eye View Segmentation. WACV 2025. DOI:10.1109/WACV61041.2025.00062.
+[15] Philion J, Fidler S. Lift, Splat, Shoot: Encoding Images from Arbitrary Camera Rigs by Implicitly Unprojecting to 3D. ECCV 2020. arXiv:2008.05711.
+[16] Li Y, et al. BEVDepth: Acquisition of Reliable Depth for Multi-view 3D Object Detection. AAAI 2023. arXiv:2206.10092.
+[17] Wimbauer F, et al. Behind the Scenes: Density Fields for Single View Reconstruction. CVPR 2023. arXiv:2301.07668.
+[18] Han K, et al. Boosting Self-Supervision for Single-View Scene Completion via Knowledge Distillation. CVPR 2024. arXiv:2404.07933.
+[19] Feng Y, et al. ViPOcc: Leveraging Visual Priors from Vision Foundation Models for Single-View 3D Occupancy Prediction. AAAI 2025. arXiv:2412.11210.
+[20] Boeder S, et al. ShelfOcc: Native 3D Supervision beyond LiDAR for Vision-Based Occupancy Estimation. arXiv:2511.15396, 2025.
+[21] Cao A-Q, Vu T-H. OccAny: Generalized Unconstrained Urban 3D Occupancy. CVPR 2026. arXiv:2603.23502.
+[22] Li Y, et al. SSCBench: A Large-Scale 3D Semantic Scene Completion Benchmark for Autonomous Driving. IROS 2024. arXiv:2306.09001.
+[23] Liao Y, Xie J, Geiger A. KITTI-360: A Novel Dataset and Benchmarks for Urban Scene Understanding in 2D and 3D. IEEE TPAMI, 2023. arXiv:2109.13410.
+[24] Zhang A, et al. Towards Robust Robot 3D Perception in Urban Environments: The UT Campus Object Dataset. IEEE T-RO, 2024. arXiv:2309.13549.
+[25] Liang J, et al. GND: Global Navigation Dataset with Multi-Modal Perception and Multi-Category Traversability in Outdoor Campus Environments. ICRA 2025. arXiv:2409.14262.
+[26] Hu M, et al. Metric3D v2: A Versatile Monocular Geometric Foundation Model for Zero-shot Metric Depth and Surface Normal Estimation. IEEE TPAMI, 2024, 46(12): 10579–10596. DOI:10.1109/TPAMI.2024.3444912.
+[27] Piccinelli L, et al. UniDepthV2: Universal Monocular Metric Depth Estimation Made Simpler. IEEE TPAMI, 2025. DOI:10.1109/TPAMI.2025.3628473.
+[28] Yang L, et al. Depth Anything V2. NeurIPS 2024. arXiv:2406.09414.
+[29] Lin H, et al. Depth Anything 3: Recovering the Visual Space from Any Views. arXiv:2511.10647, 2025.
+[30] Siméoni O, et al. DINOv3. arXiv:2508.10104, 2025.
+[31] Meta AI. SAM 3: Segment Anything with Concepts. arXiv:2511.16719, 2025.
+[32] Liu M, et al. FoundationGeo: Learning Spatial Pixel-Wise Fields for Monocular Metric Geometry. ECCV 2026. arXiv:2607.11588.
+[33] Nguyen H, Xu X, Huang X. The 3D Mirage: Probing and Taming 3D Hallucinations. ECCV 2026. arXiv:2512.15423.
+[34] Marsal R, et al. An Open-Source LiDAR and Monocular Off-Road Autonomous Navigation Stack. arXiv:2604.03096, 2026.
+[35] Gasperini S, et al. Robust Monocular Depth Estimation under Challenging Conditions. ICCV 2023. arXiv:2308.09711.
+[36] Yin J, Zhang Z, Tsiotras P. Risk-Aware Model Predictive Path Integral Control Using Conditional Value-at-Risk. ICRA 2023. arXiv:2209.12842.
+[37] Yin J, et al. Shield Model Predictive Path Integral: A Computationally Efficient Robust MPC Method Using Control Barrier Functions. IEEE RA-L, 2023. DOI:10.1109/LRA.2023.3315211.
+[38] Sharma B, et al. MonoMPC: Monocular Vision Based Navigation with Learned Collision Model and Risk-Aware Model Predictive Control. arXiv:2508.07387, 2025（据报道已被 RA-L 录用）.
+[39] Trevisan E, et al. Dynamic Risk-Aware MPPI for Mobile Robots in Crowds via Efficient Monte Carlo Approximations. IROS 2025. arXiv:2506.21205.
+[40] Sridhar A, et al. NoMaD: Goal Masked Diffusion Policies for Navigation and Exploration. ICRA 2024. arXiv:2310.07896.
+[41] Shah D, et al. ViNT: A Foundation Model for Visual Navigation. CoRL 2023. arXiv:2306.14846.
+[42] Liu X, et al. CityWalker: Learning Embodied Urban Navigation from Web-Scale Videos. CVPR 2025. arXiv:2411.17820.
+[43] Hirose N, et al. Learning to Drive Anywhere with Model-Based Reannotation. IEEE RA-L, 2025. arXiv:2505.05592.
+[44] Macenski S, et al. Regulated Pure Pursuit for Robot Path Tracking. Autonomous Robots, 2023. arXiv:2305.20026.
+[45] Khalil A, Kwon J. PLM-Net: Perception Latency Mitigation Network for Vision-Based Lateral Control of Autonomous Vehicles. Sensors, 2026, 26(6): 1798. DOI:10.3390/s26061798.
+[46] Peng Y, et al. D-FINE: Redefine Regression Task in DETRs as Fine-grained Distribution Refinement. ICLR 2025. arXiv:2410.13842.
+[47] Robinson I, et al. RF-DETR: Neural Architecture Search for Real-Time Detection Transformers. ICLR 2026. arXiv:2511.09554.
+[48] Jocher G, et al. Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models. arXiv:2606.03748, 2026.
+[49] Che Q H, et al. TwinLiteNet+: An Enhanced Multi-Task Segmentation Model for Autonomous Driving. Computers and Electrical Engineering, 2025, 128: 110694. arXiv:2403.16958.
+
+[images in document: 0]

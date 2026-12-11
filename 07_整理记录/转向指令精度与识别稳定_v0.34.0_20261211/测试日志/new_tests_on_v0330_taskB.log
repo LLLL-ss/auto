@@ -1,0 +1,12 @@
+        options = load_config()["obstacles"]["classification"]
+>       assert options["hold_frames"] >= 2 and options["hold_gap_s"] == .5
+E       KeyError: 'hold_frames'
+
+tests\test_class_hold.py:104: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_class_hold.py::test_a_single_decisive_sibling_frame_keeps_the_track_class
+FAILED tests/test_class_hold.py::test_the_change_is_shown_on_the_nth_frame_in_a_row
+FAILED tests/test_class_hold.py::test_a_gap_shorter_than_hold_gap_keeps_the_class_although_the_votes_are_cleared
+FAILED tests/test_class_hold.py::test_tracks_are_held_independently - Asserti...
+FAILED tests/test_class_hold.py::test_the_shipped_configuration_holds_and_validates
+5 failed, 5 passed in 0.88s

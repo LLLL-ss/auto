@@ -1,0 +1,157 @@
+{
+ "version": "6.3.1",
+ "flags": {
+  "empty": false,
+  "unsure": false
+ },
+ "shapes": [
+  {
+   "label": "debris",
+   "points": [
+    [
+     0.0,
+     320.0
+    ],
+    [
+     294.0,
+     416.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     0.0,
+     342.0
+    ],
+    [
+     15.0,
+     358.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     45.0,
+     327.0
+    ],
+    [
+     64.0,
+     340.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     73.0,
+     338.0
+    ],
+    [
+     96.0,
+     351.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     104.0,
+     364.0
+    ],
+    [
+     128.0,
+     379.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     145.0,
+     376.0
+    ],
+    [
+     170.0,
+     390.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     188.0,
+     356.0
+    ],
+    [
+     214.0,
+     374.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "rock",
+   "points": [
+    [
+     247.0,
+     378.0
+    ],
+    [
+     277.0,
+     390.0
+    ]
+   ],
+   "group_id": null,
+   "description": "gpt-6.1-terra",
+   "shape_type": "rectangle",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../images/云E29415_2_f0017776.jpg",
+ "imageData": null,
+ "imageHeight": 720,
+ "imageWidth": 1280
+}

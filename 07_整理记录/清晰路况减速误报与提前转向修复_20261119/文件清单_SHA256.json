@@ -1,0 +1,2226 @@
+{
+ "修复前源码与配置.zip": {
+  "bytes": 3333446,
+  "sha256": "b870c8d9285c3270f02a16290e45e6cfd247e5662077f54c7aa1aab60f18af6c"
+ },
+ "修复后源码与配置.zip": {
+  "bytes": 3371493,
+  "sha256": "ca476bfe4ee82bfbc2e34acae12163b017d0dfc8d2145544b0fbfa8ddb7e8ed2"
+ },
+ "修复补丁.diff": {
+  "bytes": 146494,
+  "sha256": "b9d25d78b058df3ce140fff60ba28379295b62ca30ab6fce7744b1d886fd864b"
+ },
+ "改动逐文件_SHA256.json": {
+  "bytes": 3778,
+  "sha256": "7905bb9c1b412d4a9fa286bfeae5df92b17eae7205a1f6cfef15ff0fdaf4bd88"
+ },
+ "日记追加前原文.md": {
+  "bytes": 2444,
+  "sha256": "21f0ab81788083caab1f3d73d198c7fd8775f36273322104d042b9180bc4163c"
+ },
+ "测试日志/after_merge.log": {
+  "bytes": 258,
+  "sha256": "37de2ef53c592f5bc303b2dd318c242756d7961a443d30a0991653898b236036"
+ },
+ "测试日志/chain.log": {
+  "bytes": 359,
+  "sha256": "c6e791ec47ed67bf0406699e544e9fc07f66f15e170e349fc5832e6c534280c5"
+ },
+ "测试日志/config_diff.txt": {
+  "bytes": 3871,
+  "sha256": "360dc1a21ed24311d0941349df825b13450ffc4fd9633e1e9dc2babf424d100a"
+ },
+ "测试日志/e2e_after.txt": {
+  "bytes": 4193,
+  "sha256": "e960be87d383a02e99b8fc9a92f9b4ee235b906c224d8b3cbac01d9f42a0940c"
+ },
+ "测试日志/e2e_before.txt": {
+  "bytes": 4236,
+  "sha256": "09ced77ac1444e8b7ebeed7e3f18e60935da2b342199ade79b3e3f14ec68d3d1"
+ },
+ "测试日志/e2e_jump_after.txt": {
+  "bytes": 2514,
+  "sha256": "3b575816862fd0bed66c34923e1972781531bfd5b2279d924040167a145dde41"
+ },
+ "测试日志/e2e_jump_after2.txt": {
+  "bytes": 2512,
+  "sha256": "699b9eb3867d047793853957930e20c38e365cce470675f428ff93decb4945eb"
+ },
+ "测试日志/e2e_jump_before.txt": {
+  "bytes": 2614,
+  "sha256": "a774bb7a8b98d373476f2614c77ba21c2edd1ff083a7328b099105260cf29dab"
+ },
+ "测试日志/export_same_jump_after.txt": {
+  "bytes": 1310,
+  "sha256": "0b54332e93c772a5f6abadbdd4a0d50d954b649fa8ad6c9f412c15fea1f68c93"
+ },
+ "测试日志/full_test_check.txt": {
+  "bytes": 1733,
+  "sha256": "2a50f14c1e18b4c4632e6a92e4bb3c10bc564cffbe25546f4ae173f579141712"
+ },
+ "测试日志/full_test_progress.log": {
+  "bytes": 148,
+  "sha256": "aff34e02d2c4554a9123b7b150b7ec3d27fa59b376639dc1b57542d4ad8fa36f"
+ },
+ "测试日志/jump_export.log": {
+  "bytes": 56,
+  "sha256": "0d255a77d67b13bbc00beb6ae0c0d3ef83eacb1384990aa9af255684e62f9457"
+ },
+ "测试日志/port_apply.txt": {
+  "bytes": 5520,
+  "sha256": "8e15315d67b8e693083e24c081a8a2ec7b5a7f78357424bbeac88c1273926901"
+ },
+ "测试日志/port_check.txt": {
+  "bytes": 2648,
+  "sha256": "6530d88c0a6fd92a20300efe03e9e831b59c617dc2ef6e0407a9bef8db6d8553"
+ },
+ "测试日志/port_check14.txt": {
+  "bytes": 5410,
+  "sha256": "f96587f99fe82bdfffaae694f50661cd4d0a01337c8aa8810831b17dd9559e22"
+ },
+ "测试日志/pytest_12_after.txt": {
+  "bytes": 185,
+  "sha256": "fb2be2a86d0b8b88baba20cbb4db47255a528398e804c2704f946ae3f6ca4497"
+ },
+ "测试日志/pytest_12_before.txt": {
+  "bytes": 2287,
+  "sha256": "2e350af3d849235df17512fc13a8c0d8f6e32f665a003551b939506d53e5c4dd"
+ },
+ "测试日志/pytest_cand_full.txt": {
+  "bytes": 2942,
+  "sha256": "4e0e439838f305ed813d5d732ef61786763c43603df55b4f30b2ea28a69ce6c0"
+ },
+ "测试日志/pytest_cand_full12.txt": {
+  "bytes": 3828,
+  "sha256": "d69a3f3203cc6570d0a85013f6345855e8f21f87d22bbf60abe77c87784254c4"
+ },
+ "测试日志/pytest_cand_full14.txt": {
+  "bytes": 3828,
+  "sha256": "22e9316fe5964a5aed930ffac45fbe2b092a7a6046d2e4b92e26c326dda96b81"
+ },
+ "测试日志/pytest_project_after.txt": {
+  "bytes": 3811,
+  "sha256": "b72d1e2ffc23e6f0eb3fa857886131cbe94f7ea6a72e3ede347cf17af36746c6"
+ },
+ "源码打包_after.json": {
+  "bytes": 1117,
+  "sha256": "21baf72b21c6fc88861c694e6601b74a879dec5a62d2077ee1127496b4ca9e64"
+ },
+ "源码打包_before.json": {
+  "bytes": 391,
+  "sha256": "510fa6386b6f40588d4dab48fedd7016c99762b9d326bbe003074ffa987b329e"
+ },
+ "脚本/advice_episodes.py": {
+  "bytes": 4564,
+  "sha256": "8cc4f58436c9bcadd5b75dfbc0f6a5268087d939833c6d7a87f13fee6d1e12f9"
+ },
+ "脚本/advice_flicker.py": {
+  "bytes": 2445,
+  "sha256": "806b34e077e61119116256c12f96e028c68697ad8417ae1d15b1934da35387a6"
+ },
+ "脚本/after_cache.ps1": {
+  "bytes": 3642,
+  "sha256": "e95df3abc392cbbbe5064dae5392bc4210b10339e0570512d1ea0cf290a8578d"
+ },
+ "脚本/after_merge.ps1": {
+  "bytes": 1911,
+  "sha256": "aae7690086b4943d9986e9bf2f70c8efb2707a3d3f13804c3ed16872609fa8a0"
+ },
+ "脚本/analyze.py": {
+  "bytes": 5808,
+  "sha256": "3643795263aef59f907ed0a6a382e11acf7a2678b7add4e905ae38c8ffc28d1d"
+ },
+ "脚本/anchor_eval.py": {
+  "bytes": 3727,
+  "sha256": "a2e99f581f417452e8bedcaf187932669d3f165d3a9691e737748a906bae9fd9"
+ },
+ "脚本/anchor_run.ps1": {
+  "bytes": 1336,
+  "sha256": "e5d4fb6696fbe0aaac3d90d8baacdef8849290d0b61dc45a167de43d60bcf938"
+ },
+ "脚本/anchor_same.py": {
+  "bytes": 1806,
+  "sha256": "dda1282d8aed83d4287244ca1d88911fd11e68fecede2e3f2822b590bed2cf3a"
+ },
+ "脚本/backend_bench.py": {
+  "bytes": 12143,
+  "sha256": "6c4e327561a628130614b4f0f5e53b85f30793ed501f90148d3364caf0efd027"
+ },
+ "脚本/banner_by_turn.py": {
+  "bytes": 2160,
+  "sha256": "47232627ac91490dd76aaa592b39e3aafaedbd55d201e6dee15e0c3616f0d8c5"
+ },
+ "脚本/bias.py": {
+  "bytes": 7916,
+  "sha256": "1e1c56f400778cbe9cbea807cecb8ded61535e59fe58a454221c5d37e17040c0"
+ },
+ "脚本/cache_all.py": {
+  "bytes": 8741,
+  "sha256": "8b3c2c749ce1a665ca0d583ffce065d00b37f97bb10ff22d807ecc0dc82177b1"
+ },
+ "脚本/caminfo.py": {
+  "bytes": 1236,
+  "sha256": "3761d1f9abad302bc6a64895812a9a8a58e5c84d56a543cb06be0e77334e9412"
+ },
+ "脚本/collect_record.py": {
+  "bytes": 6626,
+  "sha256": "2eaa9c3e85e0fd1e2a4978e55b6dbd1838c4789ed41eece81dfb0ca224c37df9"
+ },
+ "脚本/corr_vs_arc.py": {
+  "bytes": 3400,
+  "sha256": "95468acc192882b5264199d9fd85e693c9ee3d6ad18b36c8b54cde5b8157c887"
+ },
+ "脚本/corridor_acc.py": {
+  "bytes": 6616,
+  "sha256": "04fda3fbca0d9e1bb4cb31f42e0299459343b983040f66fed199af813ca3ce45"
+ },
+ "脚本/corridor_len.py": {
+  "bytes": 2768,
+  "sha256": "203e81bb22a21e6c3915917b8772966cbe43cbf7831b710b61ca168e3deb1486"
+ },
+ "脚本/diag.py": {
+  "bytes": 5187,
+  "sha256": "979641c121c2e8b2fd314a9aa5b6435b7298d9d32ca2b040dded7b96480b2b4b"
+ },
+ "脚本/doc_tables.py": {
+  "bytes": 7205,
+  "sha256": "242969506a0b0776477075ccd23412729141c16125e82b29741937dd80e5f592"
+ },
+ "脚本/e2e_export.py": {
+  "bytes": 4504,
+  "sha256": "bbfe014f8f92156f7e841f1e54ed193a99da87662b1fa903e4e14c7f8a262953"
+ },
+ "脚本/edit.py": {
+  "bytes": 2361,
+  "sha256": "05627116dbe6c2c463713f85126adb39947c0f4dbe782895ce6cde917bf6cb2a"
+ },
+ "脚本/edits/01_render_centerline.json": {
+  "bytes": 2813,
+  "sha256": "208395c127d93237fb2c3a9beb81c423389ec19dbbff3c7c3ea5bdf19ad22665"
+ },
+ "脚本/edits/02_test_centerline_fix.json": {
+  "bytes": 738,
+  "sha256": "1a663cf591e4ef7864234a620b557da3daf68bb0eb67984cbb788899b04fce55"
+ },
+ "脚本/edits/03_road_evidence.json": {
+  "bytes": 10799,
+  "sha256": "33a531c7f1275513d1b6bd1c9a94e8468b620fbbfcf47b2ee64fbcf9daeaae55"
+ },
+ "脚本/edits/04_steering_confidence.json": {
+  "bytes": 3565,
+  "sha256": "2d7c08d4d7242c3c0e140b9d5b0089908efde8b8cb57c09a98fdab6929bbc818"
+ },
+ "脚本/edits/05_corridor_line_and_start.json": {
+  "bytes": 6150,
+  "sha256": "7e75544b24a7c8d04680370ce001750e1cbd4328d0c99a46ce9264b0097f9144"
+ },
+ "脚本/edits/06_width_sensitivity_share.json": {
+  "bytes": 3127,
+  "sha256": "08b78d3bbd79748402b22a21a6f78875fd634c6e3563bac71d5f7ce07b39ef86"
+ },
+ "脚本/edits/07_start_confirm_road_only.json": {
+  "bytes": 1690,
+  "sha256": "d001c85fd7b723051c43298f43e02fa977190aa671609519246538ff4511259a"
+ },
+ "脚本/edits/08_refiner_lookahead.json": {
+  "bytes": 3421,
+  "sha256": "263a3efd7852ddd9a83399ac7d3d979b6bfa314798cdc173201c6a3f11df143d"
+ },
+ "脚本/edits/09_frontend_motion.json": {
+  "bytes": 13675,
+  "sha256": "4223a3f36aa55d76188b9cccd53a34cd0de41a747832d36643954368d1895fbb"
+ },
+ "脚本/edits/10_signal_distance_memory.json": {
+  "bytes": 3956,
+  "sha256": "821d74f34d8e8d92711104e3099016665e7f6c604a2284dadcfe51ba7f68baa3"
+ },
+ "脚本/edits/11_hazard_block_confirm.json": {
+  "bytes": 1851,
+  "sha256": "94d1fd1222b356bb6e02bef44fc449a6bbc177aa13327ac0075152b72d11789d"
+ },
+ "脚本/edits/12_stale_return_hidden.json": {
+  "bytes": 2918,
+  "sha256": "669a871e9afbf7dd90737c1827d81aedd9cf24c2f189aa23434d9e895cbfd0e6"
+ },
+ "脚本/edits/13_describe_indent.json": {
+  "bytes": 375,
+  "sha256": "28595ad5f16b729882cdb304c41def5d1e3be39926fb42b484a0ff13b2ecad0f"
+ },
+ "脚本/edits/14_withdraw_refiner_lookahead.json": {
+  "bytes": 3421,
+  "sha256": "9b0532f30635e4d9742f50de2e9e4660798d0bf7db6027f87bc460bfcda7277c"
+ },
+ "脚本/edits/make_09.py": {
+  "bytes": 14115,
+  "sha256": "7ef8a54d3b9e0a99509494906160a34d75f836005cdd8e127062835cd8b5e448"
+ },
+ "脚本/edits/make_10.py": {
+  "bytes": 4238,
+  "sha256": "32850ce67e30132aedfb2bc6b12203c38961841175dc79025fdf4b2d089446c2"
+ },
+ "脚本/edits/make_11.py": {
+  "bytes": 2198,
+  "sha256": "4553f75254c6b4b5f385d9a69b2512f9e2be13a050df3b6e1940d255f2b763e3"
+ },
+ "脚本/edits/make_14.py": {
+  "bytes": 950,
+  "sha256": "543735b5695825b3357818856f9733455ceb771ca338f079c6d1ab3d0d58969d"
+ },
+ "脚本/edits/tests/12_tests.json": {
+  "bytes": 3968,
+  "sha256": "b623ad8b83bae1b2354e63a44f18191aaa908bf34b7a56357d05dc184b04ff23"
+ },
+ "脚本/export_brief.py": {
+  "bytes": 1761,
+  "sha256": "db0ff9056ce1f103c7fcc4691b9ab8c0d2b581b8dbedb21253df90592b180356"
+ },
+ "脚本/export_same.py": {
+  "bytes": 2274,
+  "sha256": "c4d176b56e60224e015be1087ee43223fc0a4dfb9fa276743693dc1e96ece79c"
+ },
+ "脚本/fill_doc.py": {
+  "bytes": 1810,
+  "sha256": "ea345728ee00cc8717e098c6ce6c2133ad98c966b71d6dba8bfa234cd6a7d93e"
+ },
+ "脚本/final_bench.ps1": {
+  "bytes": 1630,
+  "sha256": "724da40d66c8e7cdfa1ddfe654443095143f4f629f9884f32711065924625454"
+ },
+ "脚本/final_digest_check.py": {
+  "bytes": 1937,
+  "sha256": "55387a6c3d3400a7a202e18fc69086102485d1ea10b2f55c20f61c3fbc646425"
+ },
+ "脚本/final_eval.ps1": {
+  "bytes": 3166,
+  "sha256": "9375f52bdd87f793fb96d18a9ab828cf95b2ad15e69e85764e4162795a60bc06"
+ },
+ "脚本/fix_edit03.py": {
+  "bytes": 556,
+  "sha256": "5b1add448f987c506a59655f4f5781c90ab0305c27ff36f574db574e1ad60634"
+ },
+ "脚本/fps_ablation.ps1": {
+  "bytes": 2643,
+  "sha256": "123565f37943e14581957543e8ff0acc94ec502cd5ef825ee1fd3bd759e83021"
+ },
+ "脚本/fps_measure.ps1": {
+  "bytes": 2574,
+  "sha256": "d0b540bcb7cfb73e8a1f957ead7fa9dc2e360d45782beba00bb3b1c30debfc23"
+ },
+ "脚本/fps_report.py": {
+  "bytes": 4865,
+  "sha256": "677fd5bbd5dcc1a71f20c1aeaa99b36a7ac88bb16a60f741ae0bfc1ddd216144"
+ },
+ "脚本/frame_view.py": {
+  "bytes": 3272,
+  "sha256": "88e90a84c03d24335276ba92d4853831f1f0dc92a4780b5b8c24754b520ed8e2"
+ },
+ "脚本/fsm_diff.py": {
+  "bytes": 2139,
+  "sha256": "e929d7ab3d1d27c31e49564b153bb17fd730e8ce76f2344ab3a114ab381535cd"
+ },
+ "脚本/fsm_replay.py": {
+  "bytes": 8893,
+  "sha256": "daf8b05c483c73748d91797fcb31c84f1e33ff1f01d5fa8e53a6979163da41cb"
+ },
+ "脚本/full_run_after.ps1": {
+  "bytes": 1817,
+  "sha256": "82f6e3af2ce1037b4d08f7d3d77a96cb8910cc63ce6e068ed5cb00940c043194"
+ },
+ "脚本/full_run_check.py": {
+  "bytes": 5212,
+  "sha256": "9ac71b66dd93e0f9c1ce679437573ae9f524df45bbae1b0418093c2f4426b372"
+ },
+ "脚本/gui_bench.py": {
+  "bytes": 8630,
+  "sha256": "0d3b9c0eda2e525bf0d8e956a9ae4e0b23c0c6b3787ac9b2601bfa1a57b39f44"
+ },
+ "脚本/gui_shot.py": {
+  "bytes": 2076,
+  "sha256": "8476102e0840ed88dd90ad7325eaaba4f1f7b5f50a7da90a029bd74ff66dc1d2"
+ },
+ "脚本/hazard_debug.py": {
+  "bytes": 5311,
+  "sha256": "e327eb9d0b0bb77bb60f74f69d2720d1549fdcb5ef47784604b2737374d8409c"
+ },
+ "脚本/hazard_detail.py": {
+  "bytes": 2929,
+  "sha256": "6bfe6f865bb452117511910d1cfd0367209b0313df99249c3fc3667637037423"
+ },
+ "脚本/hazard_tracks.py": {
+  "bytes": 3048,
+  "sha256": "46f96529394649ed7da0f0754428f3d843883119cee2132ae14fd779c4a2d0e4"
+ },
+ "脚本/heading_check.py": {
+  "bytes": 4760,
+  "sha256": "ba7418dcde694b05f265838648094a3e19ebabc321d11a83dceaf2da91c386d9"
+ },
+ "脚本/jump_export.ps1": {
+  "bytes": 1241,
+  "sha256": "3bb579af4268fd8648659e792d1d9feaf2b277c3e88ff57c6a79a8a1e46a6e3c"
+ },
+ "脚本/look.py": {
+  "bytes": 2242,
+  "sha256": "303e26b96a0afd3d42a29560d47ffe58ebc660c57f922b4eee7c43e85171c655"
+ },
+ "脚本/make_backup.py": {
+  "bytes": 3009,
+  "sha256": "5419abfa0a96d612e3c9fa3469ee5aab6e65fa308f36ab32d128800d6b00ccc5"
+ },
+ "脚本/mutation_check.py": {
+  "bytes": 3068,
+  "sha256": "f54fd27eda67996a4cd9be1e32089056e35a0f0a4963c2cd5bda60306181cb93"
+ },
+ "脚本/notify_compute_done.ps1": {
+  "bytes": 736,
+  "sha256": "1d4236c5cb06acff77af7ffc5a351afa69fa46a8baf2ee3dfd07d8785ca79ef4"
+ },
+ "脚本/notify_done.ps1": {
+  "bytes": 1103,
+  "sha256": "2dcfa19dec543c99ca5e05c300c00706842cf5a9fc183aec43258d0fbd80be11"
+ },
+ "脚本/opposite.py": {
+  "bytes": 3462,
+  "sha256": "aa47fd9ddbd9765e62631e74d9432a22ab4cc3444da70d27c357c3a30a1843a7"
+ },
+ "脚本/parts.py": {
+  "bytes": 1996,
+  "sha256": "03e83e4195c53714f655fb8a9f9ff85d7bfb20512a243c767cc1db5a4a716e81"
+ },
+ "脚本/patch_bench.py": {
+  "bytes": 3714,
+  "sha256": "7cc6c754360a041acd0aa9a282734d2c0f56cb01a1c723c7b87827a99a640d07"
+ },
+ "脚本/patch_render.py": {
+  "bytes": 790,
+  "sha256": "db0f9b7e2799c35be0ac4e315199864ddddd9dedd6d2b4e406bfea2bdde80688"
+ },
+ "脚本/patch_sheet.py": {
+  "bytes": 1358,
+  "sha256": "91d99e8d5a3ecc575725772d4989d55b1295c5e165338b0e7aca8a0d0168f68c"
+ },
+ "脚本/poll.ps1": {
+  "bytes": 1001,
+  "sha256": "f3a849afde5fc573bb948a1b2b1394da8c0e0ef492c710d6e090cc349cc6e0b3"
+ },
+ "脚本/port.py": {
+  "bytes": 4485,
+  "sha256": "0032f12d94adf9ec3856dad96567e3b4e2ed6dafdca43880870a93bf82b84f5e"
+ },
+ "脚本/prof.py": {
+  "bytes": 4423,
+  "sha256": "53efcf98d66befea5e44c7a9b19c182812eb624413992079934e950c2ddb5dc6"
+ },
+ "脚本/prof_show.py": {
+  "bytes": 2432,
+  "sha256": "a753fce1a60718351226a0677f774c8ea5324a0ff43f26209f0e1b9cf13fda5d"
+ },
+ "脚本/pytest_full.ps1": {
+  "bytes": 685,
+  "sha256": "d0a537fd085603001d1d2ae1fcf56b1c350ee88087c098d1b817e62d2d3bbfee"
+ },
+ "脚本/real_seek.ps1": {
+  "bytes": 1142,
+  "sha256": "c562d2178402d15378b6b8e38ce18801e73111cb15187c005bd50ab7462ba448"
+ },
+ "脚本/real_seek_scan.py": {
+  "bytes": 4645,
+  "sha256": "a11703392a007b713d052b57872ec01fde51587adcb5ae849915d4ef8ae19934"
+ },
+ "脚本/rebuild_cand.py": {
+  "bytes": 2217,
+  "sha256": "a30dd6500030173a825c28734fc695942a8c17c15fe60b2ca0c38fa93270270d"
+ },
+ "脚本/refine_usage.py": {
+  "bytes": 2736,
+  "sha256": "765e307f31b57c39e5ddd904b7b4145a91f17023f49a59e607d9d4a196c9aa12"
+ },
+ "脚本/removed.py": {
+  "bytes": 3595,
+  "sha256": "0e872161767347bf32f0062bc0f52340e13ed3fadcc3f3d18eb8f0091b54c716"
+ },
+ "脚本/render.py": {
+  "bytes": 5122,
+  "sha256": "ec571af6894de5fa31bca4c4914038a51a94e668d6dea33640c606ec8da11876"
+ },
+ "脚本/render_bench.py": {
+  "bytes": 4184,
+  "sha256": "da680383c96cbe322f5c23f46da5ee51619a8d165474f7255cac650f9ce22773"
+ },
+ "脚本/review_sheet.py": {
+  "bytes": 1926,
+  "sha256": "5bc497efe534d4430abeee4550216ded388782f4648dae49bad9512a52672c84"
+ },
+ "脚本/rowinfo.py": {
+  "bytes": 2080,
+  "sha256": "af4ad830d264bc445f8343358c913fe92493f738a4043e2b311cc02726268a3b"
+ },
+ "脚本/run_tests_on.py": {
+  "bytes": 1569,
+  "sha256": "ea94d53a3fb55945876ab2103b041e4019f5ac874708f092a104515088c1f23e"
+ },
+ "脚本/seek_eval.py": {
+  "bytes": 6781,
+  "sha256": "ca047c6567827397f812c43988785bece6344d490779c769fce53caa44fb843f"
+ },
+ "脚本/seek_export.ps1": {
+  "bytes": 1561,
+  "sha256": "cd24e06af263b0c49464086d3f04bc48af1557e5892237e96eadd220173721c8"
+ },
+ "脚本/seek_run.ps1": {
+  "bytes": 751,
+  "sha256": "3ab4aaa030289c7435babe5d409746b07d5c3b856b0806753ecd0a3455d6dffd"
+ },
+ "脚本/seek_scan.py": {
+  "bytes": 4057,
+  "sha256": "a320c38eb3d51f2080ab459031e271d5fb975b3a2352a4528800a2a91245a6eb"
+ },
+ "脚本/sheet.py": {
+  "bytes": 5501,
+  "sha256": "63a3c3dfa9705b55dd98f68ab64f1e7f8be9c083823fa073d6023742aac7f97c"
+ },
+ "脚本/show.py": {
+  "bytes": 1884,
+  "sha256": "cc674852b213ad8a6a0b492e3f44cc0602ce96b4110e8a2465429de80944ea2b"
+ },
+ "脚本/show_edits.py": {
+  "bytes": 1005,
+  "sha256": "474485c30318c47251bbfb076c3aa569819805360b69a5a1a82e0193b73fc959"
+ },
+ "脚本/signal_near.py": {
+  "bytes": 3900,
+  "sha256": "13fb4055e82f1779e88a7007422fc6d2704d096dd61fe61ca57d57dfa60dd5d6"
+ },
+ "脚本/signal_stats.py": {
+  "bytes": 3333,
+  "sha256": "75b1a5ccae5a4d9fadcf2d79d1f4f3c246b3d3b6ec6aad072128eb3aa4618762"
+ },
+ "脚本/slim.py": {
+  "bytes": 3459,
+  "sha256": "4d50924fb22fd6024403c2c8bbc680cbf5ffe94e18f2ee96e2a9efced4713507"
+ },
+ "脚本/smoke_run.ps1": {
+  "bytes": 1339,
+  "sha256": "fd89be88af0e08a6a1fb3fb78a11ceff5808fbca392f51ddbd6b7c3f053a03c7"
+ },
+ "脚本/steer_calib.py": {
+  "bytes": 3701,
+  "sha256": "6169add0e969eb66715128315ca59bf08ff173f663a2a2e45386ed206610a007"
+ },
+ "脚本/steer_cmp.py": {
+  "bytes": 2787,
+  "sha256": "f4eddf7566e3f17ef8a88e4f22df2adba79690fdff80b1b5eb7af83ac05cdb86"
+ },
+ "脚本/steer_eval.py": {
+  "bytes": 3439,
+  "sha256": "ba1faaa12eebd61706a0df651f3b5ff6969ee8f492f9ded5f9aa4db87b855e06"
+ },
+ "脚本/steer_groups.py": {
+  "bytes": 3258,
+  "sha256": "dfbeabc2da027ae15b4b94f655c84dd824ab84445d1331fc7d69811b7630fe47"
+ },
+ "脚本/steer_lead.py": {
+  "bytes": 6344,
+  "sha256": "5b426d6422ff02fbae39a9bf9b13a5edb20766c06229b64ccb5555b2288369df"
+ },
+ "脚本/steer_low.py": {
+  "bytes": 3368,
+  "sha256": "c3803f2924912065233a92ca47b79457f283d43a456368a051a36c66df3d9ad8"
+ },
+ "脚本/steer_replay.py": {
+  "bytes": 8300,
+  "sha256": "6e163025a7cf28bee13bc35faa2c38a558541d6131138db8dc97b5e016735ffc"
+ },
+ "脚本/steer_stats.py": {
+  "bytes": 11443,
+  "sha256": "dd2b22cabbc18042c64a1459c11feb2c8a8c9657908b747998ef601697bcb449"
+ },
+ "脚本/steer_window.py": {
+  "bytes": 4154,
+  "sha256": "bbd3acae8261131d09012d6c05860c809a00520d093139d07104d98f04533edf"
+ },
+ "脚本/summary_table.py": {
+  "bytes": 4992,
+  "sha256": "86bcaa001f0a13dfe515b5c177ac60001dccb761e3e424b6506b8213bc405b96"
+ },
+ "脚本/timing.py": {
+  "bytes": 2046,
+  "sha256": "ae4a1400a2167d08c3965942a084eb3214b9d0ec03451d30bd577537e39e2a97"
+ },
+ "脚本/trace.py": {
+  "bytes": 4601,
+  "sha256": "c6b92db46c1ce5c385ea4ae40c0d515485615e8ef9654c344b73667edf22dffd"
+ },
+ "脚本/try12_run.ps1": {
+  "bytes": 1697,
+  "sha256": "16d36e8ad20445350c389962745e03fdf9f3c6d587cc4bb11911e748d4796536"
+ },
+ "脚本/values_from_md.py": {
+  "bytes": 1108,
+  "sha256": "9872905d912de64ed41066c908f74635c914e143d7e6397bb92c56e4cce3b879"
+ },
+ "脚本/weak.py": {
+  "bytes": 3769,
+  "sha256": "ca4e52813b6ed593ff0ca591ead589e8cdae82231072a8d7cc611de6fae14a65"
+ },
+ "脚本/withdrawn/test_refiner_lookahead.py": {
+  "bytes": 5483,
+  "sha256": "f0b2078f5c230dcb33c8044095aeadd4338b7baa39adfb773d9c5f38336acc56"
+ },
+ "脚本/修改后全片实跑核对.bat": {
+  "bytes": 716,
+  "sha256": "71423d154ae48f75bed0015a245a01a6db49905f5546e14e2de41bf7b4bad52d"
+ },
+ "评估输出/anchor/a0.log": {
+  "bytes": 138,
+  "sha256": "b9ba1d2126fe3b0fa7eeacd70f3b32233ad305e901fd2c1c5de57907cc584f09"
+ },
+ "评估输出/anchor/a0_acc.txt": {
+  "bytes": 4571,
+  "sha256": "2539e8bcf6f4911d3ef0b2c4431ed82b0d5b44fa6b39e97d60e4e8e51b8e95e3"
+ },
+ "评估输出/anchor/blend5.log": {
+  "bytes": 142,
+  "sha256": "371c1baefba72e7c427cae9b38a4bda9b1924801b2e48f40db62aa3bfa77511b"
+ },
+ "评估输出/anchor/blend5_acc.txt": {
+  "bytes": 4571,
+  "sha256": "64bdf3644b921d32aceec5c20c56ae9f603e027e67e16de0d2aa66c7051e6948"
+ },
+ "评估输出/anchor/eval.txt": {
+  "bytes": 1005,
+  "sha256": "c155d78e60517985b689a4d15f83daa7c3c8bab721205cf66c5e2fd9758fb744"
+ },
+ "评估输出/anchor/eval_try.txt": {
+  "bytes": 255,
+  "sha256": "0ff068bf7dc8905401055a8ac861a3cd9fe398a417c9405ffb96c944fa0ba7a3"
+ },
+ "评估输出/anchor/full16.log": {
+  "bytes": 142,
+  "sha256": "2b203dae869f11d884b43e5d4e203e7305d5b450aa38017c0be96f23d902f5f3"
+ },
+ "评估输出/anchor/full16_acc.txt": {
+  "bytes": 4571,
+  "sha256": "e3318a6520adbfec7f81b4f57c703dfa22084fb3cb39ae388aea2b7a3bf8b082"
+ },
+ "评估输出/anchor/med15.log": {
+  "bytes": 141,
+  "sha256": "6d73b00922316811c265ee74e2fd647dd5f497c8e88f6b47c3b441e737065a17"
+ },
+ "评估输出/anchor/med15_acc.txt": {
+  "bytes": 4571,
+  "sha256": "d571c2c6b84e5a8514cf9242abf832b548c82eca5451871611759ed58a6c2826"
+ },
+ "评估输出/anchor/progress.log": {
+  "bytes": 182,
+  "sha256": "2a6bb780a7941250e79e221d343d1f512f3750fadb97aab443d90ffc54cf40d7"
+ },
+ "评估输出/anchor/same.txt": {
+  "bytes": 487,
+  "sha256": "674887240ac6494a13e82b369ad7a153699cab87c353ff16d7598799f44f8581"
+ },
+ "评估输出/anchor/tau0.log": {
+  "bytes": 139,
+  "sha256": "054f7417582174eea138a7db76a3d0fb11494705d9c1d9132e307a4ca128796f"
+ },
+ "评估输出/anchor/tau0_acc.txt": {
+  "bytes": 4571,
+  "sha256": "0475a516f92af2e96fd35d478c25c2a4dd25bab7cdc2e868d0c1a485438b84fa"
+ },
+ "评估输出/anchor/tau15.log": {
+  "bytes": 141,
+  "sha256": "81921fab67eaf47895b3ea67f59b441bd318fae457f9c1489b0a90d79c9f725a"
+ },
+ "评估输出/anchor/tau15_acc.txt": {
+  "bytes": 4571,
+  "sha256": "cda106394a85746923adb1d7705e962fdf81a90b79962062605469f97d40425f"
+ },
+ "评估输出/anchor/zero40.log": {
+  "bytes": 142,
+  "sha256": "398bfad3803490e6186a12bf870de6fce9806e6e03004cdc6e48d3d347a43869"
+ },
+ "评估输出/anchor/zero40_acc.txt": {
+  "bytes": 4571,
+  "sha256": "16bf8fd813045788e2c278293df4b28d5cfce4de4aae0789fe3e06a859f29546"
+ },
+ "评估输出/docs_draft/clear_road_advice_v0280.md": {
+  "bytes": 40349,
+  "sha256": "f2073e7d5243628aca5878dd4f21fb120f3b9c3603986c61788a3b5c006a4e84"
+ },
+ "评估输出/docs_draft/clear_road_advice_v0280.template.md": {
+  "bytes": 12219,
+  "sha256": "8e4bec8e231af802bd7f90fa89766ac8904548ea760fab2992ac53e9ef47a531"
+ },
+ "评估输出/docs_draft/diary_entry.json": {
+  "bytes": 2494,
+  "sha256": "18692f4272e037e1c8ef17b157c9fe2396b117af145454a220071b6e075e2734"
+ },
+ "评估输出/docs_draft/readme_ui.json": {
+  "bytes": 901,
+  "sha256": "a899d35ff611c88e32abcca448b75d5ede3f175a1d1ec746f87fa6cd548f9d93"
+ },
+ "评估输出/docs_draft/readme_version.json": {
+  "bytes": 2709,
+  "sha256": "af9a272ec46a6d7c8b196430c8c12f02e78c93dc56c442d22e1a4b6238561869"
+ },
+ "评估输出/docs_draft/template_fix1.json": {
+  "bytes": 1588,
+  "sha256": "04c703ed62a284083c529618eb626f09f03308c5fda3e1c99ed9bbe15443cc76"
+ },
+ "评估输出/docs_draft/template_fix2.json": {
+  "bytes": 1961,
+  "sha256": "9b6dcc1ccf305d1d8d4c94b67803b7937acb6219b8acb8fffd94bcfb7f0568f0"
+ },
+ "评估输出/docs_draft/values/ADVICE_NOTES.md": {
+  "bytes": 3820,
+  "sha256": "37c23313ac9fc65f3210c277c052f7ba9459620d64f79f79b224213b7ed7e35c"
+ },
+ "评估输出/docs_draft/values/E2E.md": {
+  "bytes": 2867,
+  "sha256": "721c3387d53f4a82184cb533031d5cbd43529531ebf7df97fa919e50c13100f0"
+ },
+ "评估输出/docs_draft/values/EARLY_LEFT.md": {
+  "bytes": 135,
+  "sha256": "4f74516ef23069fa2c9bc53948526d816365a187414de7f25e9e0ea851d90c50"
+ },
+ "评估输出/docs_draft/values/FPS.md": {
+  "bytes": 2669,
+  "sha256": "fde93126ec486b39b1daa6f3ea40018c4e45847449a30925c988769a201d1e8b"
+ },
+ "评估输出/docs_draft/values/FRAME_2907.md": {
+  "bytes": 3578,
+  "sha256": "4ce042ca46b6a37e93d9e8c32d04c72e992514109ff1a3f62469834e01695ddb"
+ },
+ "评估输出/docs_draft/values/LIMITS.md": {
+  "bytes": 2125,
+  "sha256": "ea9ee86080f08e9c80bab18ac63a90f677ff5078b42e1673f78493d69e1bc661"
+ },
+ "评估输出/docs_draft/values/REPRODUCE.md": {
+  "bytes": 3806,
+  "sha256": "a1e195cbcf4ec320d0c25fd0aaa44d5712f032780c353b61c5d5ad5ade181148"
+ },
+ "评估输出/docs_draft/values/STEER_NOTES.md": {
+  "bytes": 1238,
+  "sha256": "67120d8309b378d58a7621f59e70051f65584e38bb693f039e5d12ee579392ea"
+ },
+ "评估输出/docs_draft/values/TESTS.md": {
+  "bytes": 1947,
+  "sha256": "c0e80de698df8637a165d7e4661cd58340c36d2a862db75a1c95003ad08237be"
+ },
+ "评估输出/docs_draft/values.json": {
+  "bytes": 22469,
+  "sha256": "6e6f55bac1876f55e22ea2c8ee268f4b36ff3925efa9fd930f37100fdb886428"
+ },
+ "评估输出/e2e_after/frame_2907.png": {
+  "bytes": 1180771,
+  "sha256": "1df52e855bb31c90cc68e9c0d4dcec594802732b81507376060869977ac11397"
+ },
+ "评估输出/e2e_after/frame_2930.png": {
+  "bytes": 1234788,
+  "sha256": "385782240b348e41d99b414d0fd4895ff86b197c68a127997c1fd3600342b95d"
+ },
+ "评估输出/e2e_after/frame_2964.png": {
+  "bytes": 756560,
+  "sha256": "84b8df8289e7f27f17b9b8849bf5f2b3869750e459f5b4add400873c50a61b6f"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/frames.csv": {
+  "bytes": 1560871,
+  "sha256": "66de04b33061135c323293d8b95c5c700636e00265fb927053381414090a4656"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/meta.json": {
+  "bytes": 44342,
+  "sha256": "edd5bd77828056ccd41603c8ac3304525273114522105458b6c9e79cb91d87c0"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/obstacles.csv": {
+  "bytes": 15738,
+  "sha256": "253074a3bb2cd8a209508a1f9cd60e93c59195251da2159054f947b8a67fc926"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/prediction.csv": {
+  "bytes": 1457533,
+  "sha256": "2df2c1a9c6223ac11673e0b445da159bd27d393ee6e77143275fbe77cbfb6b01"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/steering.csv": {
+  "bytes": 828815,
+  "sha256": "52ba01fbb70b746038c6680da86ccc9e096f3132f043002ea89c046d503084ec"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/steering_reference.csv": {
+  "bytes": 14470,
+  "sha256": "1490e0e52c16a27168dfb3b23f02d544a3aceef2c01a6b0615f11ea32b72aac7"
+ },
+ "评估输出/e2e_after/云E29415_1_20261119_235144_2899-2999/summary.json": {
+  "bytes": 1404,
+  "sha256": "32ce46913a14f99817c7c225fd2fabf84a188f06866c464a620f6e0c57db588c"
+ },
+ "评估输出/e2e_before/frame_2907.png": {
+  "bytes": 1181217,
+  "sha256": "92f3a0ab53fbc232c6459211cea6e2cdb80fecc33b62b14477acff86b811efe4"
+ },
+ "评估输出/e2e_before/frame_2930.png": {
+  "bytes": 1243075,
+  "sha256": "b72bb59c0ffcb4ff3eaace6173e99835cf333577352312ef510477f57e22f274"
+ },
+ "评估输出/e2e_before/frame_2964.png": {
+  "bytes": 762878,
+  "sha256": "dd36015071341ad78441642d0e1bce10edc35b30851275a9b1d3df979185cc3d"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/frames.csv": {
+  "bytes": 1565445,
+  "sha256": "557109b43351b2de5ed49188109c162490c5e2db77b5cc49a6c91b91a61a57f6"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/meta.json": {
+  "bytes": 43791,
+  "sha256": "0bf68c3fe003fb74d48a08a4101d92e60cca00e2421ad93d4c7379257448eff3"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/obstacles.csv": {
+  "bytes": 15738,
+  "sha256": "253074a3bb2cd8a209508a1f9cd60e93c59195251da2159054f947b8a67fc926"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/prediction.csv": {
+  "bytes": 1457533,
+  "sha256": "2df2c1a9c6223ac11673e0b445da159bd27d393ee6e77143275fbe77cbfb6b01"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/steering.csv": {
+  "bytes": 829702,
+  "sha256": "9a2d6ed50af41c8b758391be5c96b1c71189ce26f5d1bdf7125c90bc34381d42"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/steering_reference.csv": {
+  "bytes": 14470,
+  "sha256": "1490e0e52c16a27168dfb3b23f02d544a3aceef2c01a6b0615f11ea32b72aac7"
+ },
+ "评估输出/e2e_before/云E29415_1_20261119_215723_2899-2999/summary.json": {
+  "bytes": 1408,
+  "sha256": "e81c238f8372bee815963797a3e58d420ea54147c0d557a5cc52b28017ac294d"
+ },
+ "评估输出/e2e_jump_after/frame_2907.png": {
+  "bytes": 1156878,
+  "sha256": "9ade1993a668787fe360ff465c1c21074d1f65f550811728d3f9d23cf99c2d47"
+ },
+ "评估输出/e2e_jump_after/frame_2915.png": {
+  "bytes": 1188567,
+  "sha256": "af0969c20cbf3554d1b265af1d5e528b36743a2cecef561f89a3c9a235aca1d8"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/frames.csv": {
+  "bytes": 825123,
+  "sha256": "a4dde680974d6842f4e2f31feec70c7acc6a0a899a1bf5b5f28a6342ada9bfe7"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "588af3afb776e814a81ec41385f066d721ab838e93422456141858563b9fe9fa"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/prediction.csv": {
+  "bytes": 773010,
+  "sha256": "1fee55d28e81cbb7e6685e553a2a810f2aa55ac3175dd9beddd38ffd7e67bad2"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/steering.csv": {
+  "bytes": 472354,
+  "sha256": "df8cc6445ab2e8bd35ee91db245dfda750b0e75fee86806f2ef3b617c2affaea"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/steering_reference.csv": {
+  "bytes": 7291,
+  "sha256": "0709cceb666ca63e39b5cb20933faf711ce9e8fac7f9ff5b3b2c05b357f13b4b"
+ },
+ "评估输出/e2e_jump_after/云E29415_1_20261120_000026_2869-2918/summary.json": {
+  "bytes": 1431,
+  "sha256": "8c266af92c4488c0f163fdae38815b32790ac66f3e2f2b16b4278a06d0aa77d1"
+ },
+ "评估输出/e2e_jump_after2/frame_2907.png": {
+  "bytes": 1156742,
+  "sha256": "a3c175c17842dc13baa2aa4f8b1cc24886c2a7d4b0be6e7e3fcf9434674fb4b7"
+ },
+ "评估输出/e2e_jump_after2/frame_2915.png": {
+  "bytes": 1188633,
+  "sha256": "bff95fc86ff4a55f53d0eea5ca91125f2536e28d8107b06d90faeaa71a32a93a"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/frames.csv": {
+  "bytes": 824852,
+  "sha256": "9a8033f1c21f103ab5ef8acff61670f1fc5216da1d2f4b2e4eab3d3e59226243"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "17e22e68e2baedc94a47e79acaaebf150278edd82082ccc2f8523cf9ada705a2"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/prediction.csv": {
+  "bytes": 773010,
+  "sha256": "1fee55d28e81cbb7e6685e553a2a810f2aa55ac3175dd9beddd38ffd7e67bad2"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/steering.csv": {
+  "bytes": 472354,
+  "sha256": "df8cc6445ab2e8bd35ee91db245dfda750b0e75fee86806f2ef3b617c2affaea"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/steering_reference.csv": {
+  "bytes": 7291,
+  "sha256": "0709cceb666ca63e39b5cb20933faf711ce9e8fac7f9ff5b3b2c05b357f13b4b"
+ },
+ "评估输出/e2e_jump_after2/云E29415_1_20261120_080743_2869-2918/summary.json": {
+  "bytes": 1416,
+  "sha256": "6f990345e5d5385d0ba31e5c62397f3fccdb307624310c95c886ba3477e8dabd"
+ },
+ "评估输出/e2e_jump_before/frame_2907.png": {
+  "bytes": 1157586,
+  "sha256": "e6c22d1345c4779a423c8071b8abbecf7ee08ed3c01e0b37f68290e5436a8ca7"
+ },
+ "评估输出/e2e_jump_before/frame_2915.png": {
+  "bytes": 1189258,
+  "sha256": "f96cc35ff31d03f4baf3134879c1775c1110dd4d553bb67ea6939d9de6e220a3"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/frames.csv": {
+  "bytes": 827249,
+  "sha256": "6f265320e84e97f15cb1b166649157d8cc1e12a2eab2bfabdf0db4af5be765e0"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/meta.json": {
+  "bytes": 44287,
+  "sha256": "8988c45c71b10711d62b74aa166790a0f0240710e03677e4aa25abe567c3c003"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/prediction.csv": {
+  "bytes": 773010,
+  "sha256": "1fee55d28e81cbb7e6685e553a2a810f2aa55ac3175dd9beddd38ffd7e67bad2"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/steering.csv": {
+  "bytes": 472326,
+  "sha256": "641df1ca295991ba27d0f76e7f3a5aaaa65a2c05c6465222d930ff4cd932ddd0"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/steering_reference.csv": {
+  "bytes": 7291,
+  "sha256": "0709cceb666ca63e39b5cb20933faf711ce9e8fac7f9ff5b3b2c05b357f13b4b"
+ },
+ "评估输出/e2e_jump_before/云E29415_1_20261119_235932_2869-2918/summary.json": {
+  "bytes": 1435,
+  "sha256": "67b555f2e2644f4e8582d85a393b939d111cb5184cbe62ca43d5fd59c9165c62"
+ },
+ "评估输出/final/advice_base.txt": {
+  "bytes": 24252,
+  "sha256": "e0ca9046832c02128bb51a11d237748a72a5a781c10cdd73d70a35598a107a62"
+ },
+ "评估输出/final/advice_cand.txt": {
+  "bytes": 20005,
+  "sha256": "e4e8f1799efb705fc9fb3b70d10160c34bd5d9c0dbdd37e4bdf3ae6602eb9024"
+ },
+ "评估输出/final/banner_by_turn.txt": {
+  "bytes": 1495,
+  "sha256": "d7ec8a6b949309021e4b561ed0f7abead4cc44f78780dc8a662150165dffd9db"
+ },
+ "评估输出/final/corridor_acc_base.txt": {
+  "bytes": 4580,
+  "sha256": "d8f4074780e603a6251274aac7434d79005cf09f84313d2f95e9b88b3cf0296f"
+ },
+ "评估输出/final/corridor_acc_cand.txt": {
+  "bytes": 4580,
+  "sha256": "d8f4074780e603a6251274aac7434d79005cf09f84313d2f95e9b88b3cf0296f"
+ },
+ "评估输出/final/doc_tables.txt": {
+  "bytes": 141,
+  "sha256": "f90426a0c5041cefaa741fc3b582e24fa82201098b90f77505e89e50909d1e36"
+ },
+ "评估输出/final/flicker_base.txt": {
+  "bytes": 1397,
+  "sha256": "ea490c2158fe4772b9ffd2860bc5c3ac40e70628df038c6cc762755c7f86b362"
+ },
+ "评估输出/final/flicker_cand.txt": {
+  "bytes": 8882,
+  "sha256": "039ea0d4fd336441eb1cc2bf431880d530f291722b9ec8b604a86afdec2b928e"
+ },
+ "评估输出/final/frame_2907.txt": {
+  "bytes": 3145,
+  "sha256": "15f690e7632f897a72f1b12ab7d7524dc0610dcba396a8f916dff4d7817d3a0a"
+ },
+ "评估输出/final/fsm_base.txt": {
+  "bytes": 12466,
+  "sha256": "95d6e23396a9c10b490c42a81466b737ce69a017932f5e4d44448f25b70d78fd"
+ },
+ "评估输出/final/fsm_cand.txt": {
+  "bytes": 5114,
+  "sha256": "a674585fc1608dbf2457a3afe2dc671689a95506759272dfd68b638dc95605fd"
+ },
+ "评估输出/final/fsm_diff.txt": {
+  "bytes": 94083,
+  "sha256": "1862783ba8896adb5c36362722cebb1197469a6e10b09f26709ad1b7a2d9de34"
+ },
+ "评估输出/final/hazard_tracks.txt": {
+  "bytes": 105161,
+  "sha256": "0aa1e674e944f6da2d5010f47b2ec3f2ff60c2d7373e00823f3e8985d39ae8cf"
+ },
+ "评估输出/final/opposite.txt": {
+  "bytes": 2290,
+  "sha256": "f3c6a19d57f9787dba0c40896659128de10f40846017c81bb719876183d57e2f"
+ },
+ "评估输出/final/progress.log": {
+  "bytes": 822,
+  "sha256": "bf8f30738ab5fa3f14a804bb523816c31ac313fe65c2b742e547ea9f914a746f"
+ },
+ "评估输出/final/seek_base.txt": {
+  "bytes": 1926,
+  "sha256": "e3ae4472bae47b6282432fc48501d177540b1c2c59a24787d8d4824d0958c55f"
+ },
+ "评估输出/final/seek_cand.txt": {
+  "bytes": 1362,
+  "sha256": "35ca959a029a074043c69a70b03c8efbdcaa08fd5c6ead0b858db848bad11103"
+ },
+ "评估输出/final/seek_scan_base.txt": {
+  "bytes": 3549,
+  "sha256": "d8eb8903dfed8e2aca4b3d23d714eff8a678df74424153dee4d0daafd0a7325c"
+ },
+ "评估输出/final/seek_scan_cand.txt": {
+  "bytes": 3549,
+  "sha256": "f12b94696785b2b27244d37e01271ccd8c500ad9bfef30b31d8353d20486372b"
+ },
+ "评估输出/final/signal_near.txt": {
+  "bytes": 906,
+  "sha256": "21d7f236e7ffb8890297f7add278b282fcdf5f3a2ad1fc09749ac42b7d2b259d"
+ },
+ "评估输出/final/signal_stats.txt": {
+  "bytes": 3953,
+  "sha256": "5fa46093898f786508e2f53f3cdd2867d173060d3b9e3c7da4889b9debb462cd"
+ },
+ "评估输出/final/slim.txt": {
+  "bytes": 19,
+  "sha256": "f98d8267a546f49bf03e3144f7d70e49ff8412f342fbb83fa2ffbdbebeb4ac9c"
+ },
+ "评估输出/final/steer_base_run.txt": {
+  "bytes": 255,
+  "sha256": "6445f0757121a8a7b46fa4a0bdd8d910e96d585374b6b7f0659fbfa8de5b8d0e"
+ },
+ "评估输出/final/steer_cand_run.txt": {
+  "bytes": 251,
+  "sha256": "281cd7fb6894bbdd445262c7a3df80d4af6c4d7bd7f88571ec1d995b85d89169"
+ },
+ "评估输出/final/steer_cmp.txt": {
+  "bytes": 2123,
+  "sha256": "776278bebb556be396b3e91f95ffbbd6d2398b73f3198ec31154aa8398589090"
+ },
+ "评估输出/final/steer_eval.txt": {
+  "bytes": 348,
+  "sha256": "204b2a14f054771004d38d93386db1d99972473e62524b1d0c46c4c3822e1b7c"
+ },
+ "评估输出/final/tables.json": {
+  "bytes": 6504,
+  "sha256": "1b407cb6d4171de5d6d82a24a966556058edc0e3dfce818ebb09858ce3c69649"
+ },
+ "评估输出/final/tables.md": {
+  "bytes": 6554,
+  "sha256": "ef956a31ab8871d7ae50f11677a31ab8fbd7b0c9ef2e950476cf2c2fe80674a6"
+ },
+ "评估输出/fps/a_base_r1.json": {
+  "bytes": 240303,
+  "sha256": "88e9fc0f41f4cabfae23a13795f4dc737861e01822283388cbf1b2b8dab7796f"
+ },
+ "评估输出/fps/a_base_r1.log": {
+  "bytes": 653,
+  "sha256": "b4c1d7699ad0c2f4d5e36d05516c374febf967b205584b822bb6f95866729590"
+ },
+ "评估输出/fps/a_base_r2.json": {
+  "bytes": 240303,
+  "sha256": "b81147613d64dd0e09c53ff45be8f188f3d7620a79ddd179b747bbf6e71b7bde"
+ },
+ "评估输出/fps/a_base_r2.log": {
+  "bytes": 653,
+  "sha256": "7903027f8715952f4c141cebb380a1121f8bf300c80da7ecae0b8fd65e0181ec"
+ },
+ "评估输出/fps/a_cand_r1.json": {
+  "bytes": 240356,
+  "sha256": "af5a23bf3b525c389147bd82b97f90ad644f19226c781eb811e52a3dac9db4be"
+ },
+ "评估输出/fps/a_cand_r1.log": {
+  "bytes": 671,
+  "sha256": "f95ca362ef7bba2f57cb0ddd66b385fee32381b16cc04cff5f48f017c25f09e2"
+ },
+ "评估输出/fps/a_cand_r2.json": {
+  "bytes": 240353,
+  "sha256": "0433fb7c027aae533508925e605ce1e654806cbee8a0a29784bf1dcdb12fa57c"
+ },
+ "评估输出/fps/a_cand_r2.log": {
+  "bytes": 671,
+  "sha256": "73d943b6b53add383e05ec1f99386f8f71d1f1dfcd728192d7b206cfbff5eda7"
+ },
+ "评估输出/fps/a_nolook_r1.json": {
+  "bytes": 240349,
+  "sha256": "e23a550d1329dff9c218724076284a0c1caaee6c1c9fabad2270d4ec034c4d86"
+ },
+ "评估输出/fps/a_nolook_r1.log": {
+  "bytes": 707,
+  "sha256": "0f2235a8dc2c2836c1de49308be326fbdb1163c314c53391ca9d840dd250d113"
+ },
+ "评估输出/fps/a_nolook_r2.json": {
+  "bytes": 240351,
+  "sha256": "83bd30d64c339da08ab7e75b580569cd253321286b1d23f7c76181055a1ad156"
+ },
+ "评估输出/fps/a_nolook_r2.log": {
+  "bytes": 707,
+  "sha256": "ce93243afb738f262856ba9cff8ab325b2d10998a5289aa3ee208edf9eec4e33"
+ },
+ "评估输出/fps/a_nomotion_r1.json": {
+  "bytes": 240351,
+  "sha256": "49bb74a10a370a2368293b00a346cc7cbdfa9fdc60d096ed1bf3b92c524e69e4"
+ },
+ "评估输出/fps/a_nomotion_r1.log": {
+  "bytes": 703,
+  "sha256": "05d17471212c4171c3d6430df410184ba558a559b27589bd4dd617f79289ec52"
+ },
+ "评估输出/fps/a_nomotion_r2.json": {
+  "bytes": 240353,
+  "sha256": "2ef139728d2d5f3ca5194a58ebc5e2fec5105a81f991f62a3a313665f8c8dc4f"
+ },
+ "评估输出/fps/a_nomotion_r2.log": {
+  "bytes": 702,
+  "sha256": "687c0d159ea6a1da3b3353c20367b7142be4aa5cdb42664089b73139ba16db5e"
+ },
+ "评估输出/fps/a_off_r1.json": {
+  "bytes": 240349,
+  "sha256": "1c2546a6996611589e2dec9d2ade7662b1546f310fbee00ba81b7cb58c3b5c1c"
+ },
+ "评估输出/fps/a_off_r1.log": {
+  "bytes": 738,
+  "sha256": "bc83b2563d0b5198a5cde3b0997b7e13d6fe25dde3a922b590bec12120686df4"
+ },
+ "评估输出/fps/a_off_r2.json": {
+  "bytes": 240347,
+  "sha256": "16b46974af81cac5cdd7043ab28fa15caee4fe4ddc1e9ecccd8fa89546a1ef9c"
+ },
+ "评估输出/fps/a_off_r2.log": {
+  "bytes": 738,
+  "sha256": "d719fead3f5beb92e4613cdae2c6a0d21b863c0b54b0cb0871fbaf3358954261"
+ },
+ "评估输出/fps/b_base_r1.json": {
+  "bytes": 240249,
+  "sha256": "826836e0700cc2920f5a00829b55c236440eb44a6ec5bb3fb09f3e012dd1c758"
+ },
+ "评估输出/fps/b_base_r1.log": {
+  "bytes": 677,
+  "sha256": "a289f469bebe1e018e56910b3475bbd2e40362fbb9676694bb6e772a591bbd8b"
+ },
+ "评估输出/fps/b_base_r2.json": {
+  "bytes": 240248,
+  "sha256": "a77956e4549ce3c88d3d70bab1d47d66bf79610d3e0eed0eda1ab27cb5d235c1"
+ },
+ "评估输出/fps/b_base_r2.log": {
+  "bytes": 677,
+  "sha256": "d368f7cf5722367ba9e67666ec1806c299cca046fb4aa464406f5b004cbf7a66"
+ },
+ "评估输出/fps/b_cand_r1.json": {
+  "bytes": 240295,
+  "sha256": "91c15a4341ac56fb13dd0b20061b84670d9e7341203d8694f5c9090931afbc02"
+ },
+ "评估输出/fps/b_cand_r1.log": {
+  "bytes": 694,
+  "sha256": "d7ebe1efb43c64257a0fff37850d75a5b164c13772a121e51228dd7f0d66bf59"
+ },
+ "评估输出/fps/b_cand_r2.json": {
+  "bytes": 240294,
+  "sha256": "82dc47b96b4d5e4dc0fa1fb9006e46e103a0d66b521f051a1e0ae01531823a77"
+ },
+ "评估输出/fps/b_cand_r2.log": {
+  "bytes": 694,
+  "sha256": "83876410849e47376ad828f74b9258ac2d15a1b55b7b2470a14230e5eda31f09"
+ },
+ "评估输出/fps/b_off_r1.json": {
+  "bytes": 240292,
+  "sha256": "b4e582934700f254e00e2f95b100f77702026ab5a2718e882d67bac9c3b48cd5"
+ },
+ "评估输出/fps/b_off_r1.log": {
+  "bytes": 762,
+  "sha256": "fb578db32ac33a3f72e277ce14bb796b8318d56b04c5e8ab0eff600a899c9e3a"
+ },
+ "评估输出/fps/b_off_r2.json": {
+  "bytes": 240296,
+  "sha256": "bc00cbdc52e092f19906efb87b6c50b7d2db387b2ad8fe004196b7a10262c39b"
+ },
+ "评估输出/fps/b_off_r2.log": {
+  "bytes": 762,
+  "sha256": "365570e0527372b4f5599af3f09317a9391d2ec915fec5952396a0936e797cab"
+ },
+ "评估输出/fps/c_base_r1.json": {
+  "bytes": 240418,
+  "sha256": "e4b318395e8bbf6e67809822674cf5fde7aa10abb1ddaf568e5f4fe0effeaf10"
+ },
+ "评估输出/fps/c_base_r1.log": {
+  "bytes": 759,
+  "sha256": "b80dfe4bb57cccdd52bc4c7b0d6c4a7f3dd34abe75aaccbe7466127c02d9e802"
+ },
+ "评估输出/fps/c_base_r2.json": {
+  "bytes": 240424,
+  "sha256": "3bdc64ed516815c5d701cc386808edda08543d1840e242a02af7bbffe093061e"
+ },
+ "评估输出/fps/c_base_r2.log": {
+  "bytes": 759,
+  "sha256": "6f7b17c77c4c0f325c1a3db71bf7b40fc29ff4f58dbeb00662acb6094a6cc557"
+ },
+ "评估输出/fps/c_cand_r1.json": {
+  "bytes": 240465,
+  "sha256": "e0824cbdd3791e2bd978cb5fbaec78a9bc7530d733319c7e8fca2042c9a59de4"
+ },
+ "评估输出/fps/c_cand_r1.log": {
+  "bytes": 776,
+  "sha256": "e7e77e39a8efb492113dbef54a6506f5d2612c882acc51b3ed6442043b5b92fc"
+ },
+ "评估输出/fps/c_cand_r2.json": {
+  "bytes": 240468,
+  "sha256": "d03a95bec3bc2a5c3b9e8878b6912c573ad30d477b235906541621607ffadabb"
+ },
+ "评估输出/fps/c_cand_r2.log": {
+  "bytes": 776,
+  "sha256": "3dfda409c21bd9e4f75de9df8c67652ff5bae7bc7b8a08e8eac93d2802fb011a"
+ },
+ "评估输出/fps/c_off_r1.json": {
+  "bytes": 240463,
+  "sha256": "d7bdca82a718e89eb4295ae7e70c2d3f10e3a67e59eb72e197e1f2bf41a29efd"
+ },
+ "评估输出/fps/c_off_r1.log": {
+  "bytes": 844,
+  "sha256": "a2847b7ddcbf56304721510a319330485c7c538c4483ed298271efe661f846eb"
+ },
+ "评估输出/fps/c_off_r2.json": {
+  "bytes": 240463,
+  "sha256": "820290d44dca408fd3b97c7c1f6a068be7ee82d24a13f27d74998d04829905fb"
+ },
+ "评估输出/fps/c_off_r2.log": {
+  "bytes": 844,
+  "sha256": "b7c88e12311146b4b13092676ab5181f59e1066d12c5e9a407081ba75cdb6f21"
+ },
+ "评估输出/fps/d_base_r1.json": {
+  "bytes": 240291,
+  "sha256": "38860dbd202378e26b5cf931eeabdb97cbe33f2d3d803422396d8805ed429c60"
+ },
+ "评估输出/fps/d_base_r1.log": {
+  "bytes": 639,
+  "sha256": "c9dcc671eb01b2877093dd8ef713d35aa22ac8f27a728eed42da2fb90fc0bd4f"
+ },
+ "评估输出/fps/d_base_r2.json": {
+  "bytes": 240294,
+  "sha256": "1c288a075264b90849b9cd85f31071abb814c3ffbaff7357f59773ee60e49dc9"
+ },
+ "评估输出/fps/d_base_r2.log": {
+  "bytes": 639,
+  "sha256": "fbff299bc34b6567a42f44ec3b3a0588c5c5fc29781ad0d59eeefe5fb621720b"
+ },
+ "评估输出/fps/d_cand_r1.json": {
+  "bytes": 240346,
+  "sha256": "eea43bcd37c130ea604b31c6c90cee70a0238078854758f35eb0e0f21e1c5398"
+ },
+ "评估输出/fps/d_cand_r1.log": {
+  "bytes": 679,
+  "sha256": "84bc46c9ed1766cfac07a7de2e5ed9f349dfbcaa73a74c12c65c1f8205575601"
+ },
+ "评估输出/fps/d_cand_r2.json": {
+  "bytes": 240346,
+  "sha256": "8eb550f35b0cb47d49beccebe2e1b5e9cb14e690263b73c45b573a9ddad38f58"
+ },
+ "评估输出/fps/d_cand_r2.log": {
+  "bytes": 639,
+  "sha256": "5f94c8ce640730008527947589a880b6088c350178afea6a348a1c930ed000d6"
+ },
+ "评估输出/fps/d_off_r1.json": {
+  "bytes": 240334,
+  "sha256": "9f92969a2806400372ee7e34ab446e3b2f4b5d55e5c08b37ea607ebe9ae5ea45"
+ },
+ "评估输出/fps/d_off_r1.log": {
+  "bytes": 724,
+  "sha256": "63fbcc05285ea158df9269499359fddf5c60c8fdd27904eed250afebc2fe8b0b"
+ },
+ "评估输出/fps/d_off_r2.json": {
+  "bytes": 240338,
+  "sha256": "81cac8d9c804a86858e761385d17422c5e19e799570ef238e0afd3b7fd3d6b21"
+ },
+ "评估输出/fps/d_off_r2.log": {
+  "bytes": 724,
+  "sha256": "089e535bc3411e58406e61dede20eb9d3032bd3ef53b22705390ef5944327a91"
+ },
+ "评估输出/fps/progress.log": {
+  "bytes": 2045,
+  "sha256": "af40fe6b890ad366c4aa0369701286182d9e574928304ea9170a7c63ee25ec59"
+ },
+ "评估输出/fps/report.txt": {
+  "bytes": 5666,
+  "sha256": "e7cb2909d07c5ae218b92e5d657cea17824e2e28e3f1731138fdf1d930ed8cd6"
+ },
+ "评估输出/fps2/a_cand_r1.json": {
+  "bytes": 240360,
+  "sha256": "73c59eab94532758bdf7acbadc3e5913a29774bd326c4322ce8bd35103566b16"
+ },
+ "评估输出/fps2/a_cand_r1.log": {
+  "bytes": 672,
+  "sha256": "9917e4fd3adb04719d39a7c8d328ac4b88b407ff221279aa71706b9f49c55cd3"
+ },
+ "评估输出/fps2/a_cand_r2.json": {
+  "bytes": 240358,
+  "sha256": "7ad4d13c8fca2610a09f455ae68e74c205e9b35c283abe6c837bea542f8c3380"
+ },
+ "评估输出/fps2/a_cand_r2.log": {
+  "bytes": 672,
+  "sha256": "ba9749f59711aea023212bb4da296c7d98d2d4a768dc351323062e93eef74890"
+ },
+ "评估输出/fps2/a_nolook_r1.json": {
+  "bytes": 240352,
+  "sha256": "d73434e00d14457aa5aa621daa587873cd7d5b96e10f189e3f4be5991050a4d6"
+ },
+ "评估输出/fps2/a_nolook_r1.log": {
+  "bytes": 707,
+  "sha256": "4ad251b748b0172caf070b1c43d27fac8d974cb961bd67ddfd6451c4693b191f"
+ },
+ "评估输出/fps2/a_nolook_r2.json": {
+  "bytes": 240349,
+  "sha256": "1d413f6be103877a6904a53aacda22f843cb20441aa1b2b1f39e942a19237d7d"
+ },
+ "评估输出/fps2/a_nolook_r2.log": {
+  "bytes": 707,
+  "sha256": "160ed94465bb6cbada32b5094a9b9e80fb722c09f9b4435dc54b0333e76a250f"
+ },
+ "评估输出/fps2/a_nomotion_r1.json": {
+  "bytes": 240349,
+  "sha256": "cf421d1bfd8dd328355d31bc2eb8fe74099719ab828aa5096d04bc46062ae13e"
+ },
+ "评估输出/fps2/a_nomotion_r1.log": {
+  "bytes": 703,
+  "sha256": "8d75933ebf4f87ad613bcbaa93c639ccc5298963a038499a3b18f50d914c4d62"
+ },
+ "评估输出/fps2/a_nomotion_r2.json": {
+  "bytes": 240351,
+  "sha256": "90632177bb54e17c478809a6666f0aec745728e6db39dbe28229f361b2c54b99"
+ },
+ "评估输出/fps2/a_nomotion_r2.log": {
+  "bytes": 703,
+  "sha256": "346c243ab5d53f4088e1fbc66f71c54e6f3a28d8ba3df9d49d8d6911cc3ce2a1"
+ },
+ "评估输出/fps2/a_off_r1.json": {
+  "bytes": 240343,
+  "sha256": "6c1f2bd9ade92c8c01809eb0559de754280588d6e41a96146bbdc14b6c66fde4"
+ },
+ "评估输出/fps2/a_off_r1.log": {
+  "bytes": 739,
+  "sha256": "158d3a8fa7aa6f8141cf920aae572a05987daa271ae51b08e04071d6283a0faa"
+ },
+ "评估输出/fps2/a_off_r2.json": {
+  "bytes": 240350,
+  "sha256": "dec1a6b78f6a51a7c6ba956c55896851e56314304ae655528c6d0ce8e232a039"
+ },
+ "评估输出/fps2/a_off_r2.log": {
+  "bytes": 738,
+  "sha256": "27cb0df56f6393c2e410b2ffbd4749075cdf0b5997f0383350f33308ccfc638c"
+ },
+ "评估输出/fps2/b_cand_r1.json": {
+  "bytes": 240298,
+  "sha256": "a894f529d58b830862b6b85fa7a47a64a3820e3318f455bcb7ec2b9d29b58b54"
+ },
+ "评估输出/fps2/b_cand_r1.log": {
+  "bytes": 694,
+  "sha256": "3367bacaed33b477501a9474565f7fcb84ad1f0fa996cc38d283f60dce5ceafd"
+ },
+ "评估输出/fps2/b_cand_r2.json": {
+  "bytes": 240295,
+  "sha256": "8932cb2375810dd1dceb645278513d165ff9ee6ed1b43f939a3f1e6f78001c08"
+ },
+ "评估输出/fps2/b_cand_r2.log": {
+  "bytes": 694,
+  "sha256": "6045307f7b39a0c479ed8ba1524d53b1bf3bf3983e80dde72971d1f99e3686a1"
+ },
+ "评估输出/fps2/b_nolook_r1.json": {
+  "bytes": 240297,
+  "sha256": "b35c4b34da26012da8b413a023799cf106d5a1519babf6ff15ebed02bc343d52"
+ },
+ "评估输出/fps2/b_nolook_r1.log": {
+  "bytes": 730,
+  "sha256": "b28283a81b5097bf4a8c23f8b1f0a3ceca52cd711de87175ddd58baad26e3f63"
+ },
+ "评估输出/fps2/b_nolook_r2.json": {
+  "bytes": 240301,
+  "sha256": "efa9f8289c61783e2ba8b671e78caf97cfa6c4ffc07115b8fc80a422e9b27bc2"
+ },
+ "评估输出/fps2/b_nolook_r2.log": {
+  "bytes": 730,
+  "sha256": "e70cda48eaa232ee1a09c317dc6e07f72b5bbbdf0fb452b3b510833549429cde"
+ },
+ "评估输出/fps2/b_nomotion_r1.json": {
+  "bytes": 240289,
+  "sha256": "37385f45b33d0cbf757e9ea44b5e411d2cce4b28f16a16e589d5699bea79e766"
+ },
+ "评估输出/fps2/b_nomotion_r1.log": {
+  "bytes": 725,
+  "sha256": "6fb62c2bd0a7db6323de161e20c2218dcd553da8d6a1fbfd3d6ca81bd770d49d"
+ },
+ "评估输出/fps2/b_nomotion_r2.json": {
+  "bytes": 240292,
+  "sha256": "0b663f7717e7dbcf790f2c6f4e57217d12518d436b6c323cea1a95b3b4f34869"
+ },
+ "评估输出/fps2/b_nomotion_r2.log": {
+  "bytes": 725,
+  "sha256": "49b512403ece4398b9669491c6744ef62d10daa28f1eb3e3d123b4bd773449db"
+ },
+ "评估输出/fps2/b_off_r1.json": {
+  "bytes": 240295,
+  "sha256": "68cb015cd54f96fa53c413b2f41b7bac24b10b62af8fe0f054dd13be4a1db498"
+ },
+ "评估输出/fps2/b_off_r1.log": {
+  "bytes": 762,
+  "sha256": "bde3eb0a8b191ad9573ff77081012305372ef21299db0807eb408d59ac41a8b1"
+ },
+ "评估输出/fps2/b_off_r2.json": {
+  "bytes": 240291,
+  "sha256": "5c1b19b84b57e371d74d31582bb3ff366702900eac07d6298f2a2a8319a9b429"
+ },
+ "评估输出/fps2/b_off_r2.log": {
+  "bytes": 762,
+  "sha256": "6bb9d2582591f3bc1e504842b756a1f3bc69a7cd0f5eb87df62d5dfa26ac6f16"
+ },
+ "评估输出/fps2/d_cand_r1.json": {
+  "bytes": 240341,
+  "sha256": "7e9c350ab06e4bb41382b69e4b4afd5900fbc49e3c88dfa46d1ca8e9129d8676"
+ },
+ "评估输出/fps2/d_cand_r1.log": {
+  "bytes": 639,
+  "sha256": "2d591733ab7a7368eb9cb5a55c4682bc220baa70f321724d29c1ba650e699853"
+ },
+ "评估输出/fps2/d_cand_r2.json": {
+  "bytes": 240344,
+  "sha256": "d9a1e8c359ea61711f290c2eb814747acbb2c07540d5ade52b0cfa7622395881"
+ },
+ "评估输出/fps2/d_cand_r2.log": {
+  "bytes": 639,
+  "sha256": "696bd342ec78a3509dc957903d2c6e30ef851768bd81d94c4bfe08ff129ce696"
+ },
+ "评估输出/fps2/d_nolook_r1.json": {
+  "bytes": 240347,
+  "sha256": "cfcdb622f91c1859cce6fb115ed672bd33b3f4067fffb0c5b63a5de7abac6744"
+ },
+ "评估输出/fps2/d_nolook_r1.log": {
+  "bytes": 692,
+  "sha256": "587580251c29a4ae265ab69c42102b0e6c3d952e9efaecf90caee2c697bae37f"
+ },
+ "评估输出/fps2/d_nolook_r2.json": {
+  "bytes": 240339,
+  "sha256": "00b0f753d382d295a3d28c41b4c05a26fdc45d3a2119acff734b6543859e175b"
+ },
+ "评估输出/fps2/d_nolook_r2.log": {
+  "bytes": 692,
+  "sha256": "1371737486974da3f9bd42171e9f80d67c4196847c70f7e9031bd40967dc2a4b"
+ },
+ "评估输出/fps2/d_nomotion_r1.json": {
+  "bytes": 240342,
+  "sha256": "3c2ac63dc54d4add0eb4b5dcd48989f53c91338dd7167bc09719781acf2c4714"
+ },
+ "评估输出/fps2/d_nomotion_r1.log": {
+  "bytes": 670,
+  "sha256": "33d7685243a06b8bc6ab3d44fac491056227255293efd68743b5f58a991b56cf"
+ },
+ "评估输出/fps2/d_nomotion_r2.json": {
+  "bytes": 240344,
+  "sha256": "b53311f8338f49e959283dd2e4ee369d7dca517df5a4a72303b6810f4c62047f"
+ },
+ "评估输出/fps2/d_nomotion_r2.log": {
+  "bytes": 671,
+  "sha256": "e2542d12084891bee7b3dd6657a6340bcdf3af7524dd2cdbc0ef099c20f22829"
+ },
+ "评估输出/fps2/d_off_r1.json": {
+  "bytes": 240333,
+  "sha256": "41d13ad16e32b56a37bd02b95edb81eb672e72a93ce0aba949000324fb6fd129"
+ },
+ "评估输出/fps2/d_off_r1.log": {
+  "bytes": 724,
+  "sha256": "990686da18597c24479d5e806b182904bba27de8698ed55a422276bb12b013db"
+ },
+ "评估输出/fps2/d_off_r2.json": {
+  "bytes": 240335,
+  "sha256": "aa2df0a653f481b857c0a324721081d9d9368a5f93af59b3eef25b93622baf71"
+ },
+ "评估输出/fps2/d_off_r2.log": {
+  "bytes": 724,
+  "sha256": "c931698ced9745e0038b438e0bff9826153f9710c91a00d021ababd1de8aa100"
+ },
+ "评估输出/fps2/progress.log": {
+  "bytes": 2695,
+  "sha256": "8e05b53d3660c287b706425b6da25c19153692af170391f2588599394909b2aa"
+ },
+ "评估输出/fps2/report.txt": {
+  "bytes": 5016,
+  "sha256": "415daf4026a82ddb55b70ed1b70e7b4c1e882d913dccfeecbcac5847405a616b"
+ },
+ "评估输出/fps3/a_final_r1.json": {
+  "bytes": 240330,
+  "sha256": "d910332d74557ec552d7307ff94ee430c21a748660bf6c55a2eff4d7e1de82f5"
+ },
+ "评估输出/fps3/a_final_r1.log": {
+  "bytes": 653,
+  "sha256": "1ec1ac70c35ab8b84de63967983c130adf9795985ac82171276b72ff921468d0"
+ },
+ "评估输出/fps3/b_final_r1.json": {
+  "bytes": 240273,
+  "sha256": "9d5958fee56a8e62475828b71cc20c4a6edca90d9baf45926b7dc28d7e576e66"
+ },
+ "评估输出/fps3/b_final_r1.log": {
+  "bytes": 677,
+  "sha256": "27ec1d8f815a5431352afd2873319834d69302f963235407d87b5aca8f3a5c49"
+ },
+ "评估输出/fps3/d_final_r1.json": {
+  "bytes": 240321,
+  "sha256": "62b42d63d09b4da9a1f13266e9e2ffe9327db43214ec69f0e93b8c21a9f65f29"
+ },
+ "评估输出/fps3/d_final_r1.log": {
+  "bytes": 639,
+  "sha256": "e2ccf78ccb2cb62a28ab4d27d52ab62304559010e4cf9d047079501ddffe52fc"
+ },
+ "评估输出/fps3/digest_check.txt": {
+  "bytes": 1320,
+  "sha256": "06c3b4741b83915b3e6c7132f95ff01fdece384f5142784b1457fa0a42ad26bb"
+ },
+ "评估输出/fps3/progress.log": {
+  "bytes": 256,
+  "sha256": "9e7a0ede69764c19568b3ff025703c3887ea37fc4238a277085179a1cdcda25f"
+ },
+ "评估输出/seek/find.txt": {
+  "bytes": 2909,
+  "sha256": "33089e968b8eda6000c742783c63fa6414e1d450b4b11427d7fbb2a82adf9887"
+ },
+ "评估输出/seek/run.txt": {
+  "bytes": 109,
+  "sha256": "6fb7bdb571a672108b2902f541b2850cb1543c5feb3c0d7369352cddd6bd80ad"
+ },
+ "评估输出/seek/run1040.txt": {
+  "bytes": 109,
+  "sha256": "3fa84268b7a65f3391baf8b80379b97da332cb396c60ac4895ee4ff85286beef"
+ },
+ "评估输出/seek/sbend_1046.txt": {
+  "bytes": 9100,
+  "sha256": "8caa169f8e0c461a5a7281b8056c8a40d1d92c5e1bb4ea812a8291e51bef1075"
+ },
+ "评估输出/seek/scan_base_2907.txt": {
+  "bytes": 3552,
+  "sha256": "dcb09832ae21bd1fc483c6e6730867c14439632736b6c1f5a00550e6d8b8e83b"
+ },
+ "评估输出/seek/scan_cand_2907.txt": {
+  "bytes": 3552,
+  "sha256": "ad62ea089b61126a597a66a2b9d52c5535ebce0a69aa7f0cc3f354b4f3fc1d43"
+ },
+ "评估输出/seek/seek_base.txt": {
+  "bytes": 1663,
+  "sha256": "cdc3c2250e12f1a109edaa388593916d953878e0d314210717cb1267028a9704"
+ },
+ "评估输出/seek/seek_cand.txt": {
+  "bytes": 901,
+  "sha256": "c319216ed60c39a40be5f7ffc8aba02c9c2b9410c4fecbc9da78039a7ad29295"
+ },
+ "评估输出/seek/seek_progress.log": {
+  "bytes": 66,
+  "sha256": "757977ea89469b95fae5dc5900f9f7b24e93aeab03e26f724662256a6ea6c8d9"
+ },
+ "评估输出/seek/view_1040.txt": {
+  "bytes": 3148,
+  "sha256": "c3e44f8296bcbd93b6cfeff98c51147baaba4de8bf621160e1607c654e082809"
+ },
+ "评估输出/seek/view_1040_cont.txt": {
+  "bytes": 1108,
+  "sha256": "6d03712e44b825ca64ea5e32b4718d62b2f51e1f1bbf32c2d607ab3d9ce4effe"
+ },
+ "评估输出/seek/view_2899.txt": {
+  "bytes": 3403,
+  "sha256": "5644047ac194f5ace2decf91c4de265c2aa570d8e1a73ce8446ea1ac42df9272"
+ },
+ "评估输出/seek_e2e_after/progress.log": {
+  "bytes": 174,
+  "sha256": "554fae94a0883d97a6d19c414b2a0a9f96b87b7cf322715b6de40dae9480613a"
+ },
+ "评估输出/seek_e2e_after/start_2893/frame_2907.png": {
+  "bytes": 1157247,
+  "sha256": "2f2726129f1af009cd735c89362e42d7cf1ad32a3ccf5979958dc5e31107ec57"
+ },
+ "评估输出/seek_e2e_after/start_2893/frame_2915.png": {
+  "bytes": 1191315,
+  "sha256": "12fe8ccb128e0b64f79ab7e0f7ea0b6ba4672781fb756a915ebd0bc91d312bbc"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/frames.csv": {
+  "bytes": 421394,
+  "sha256": "d049dd5fbf909b3e52ded6ccd42e1f9a78c2de43dd1828f4d30232d030b26cfe"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "0312c712a012fd86046e648a04bd8398cb837bba71efd6b746d6e125c68795ad"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/prediction.csv": {
+  "bytes": 393526,
+  "sha256": "71b1a926b1609519ae7f8edfeb8b9e4c3fd95691fce1b99efbf30be87b7ac923"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/steering.csv": {
+  "bytes": 245657,
+  "sha256": "f0f77cd4a05dca7e1bc7605595890d1946c8b3391fcd90be68fbdaf81ff298f0"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/steering_reference.csv": {
+  "bytes": 3931,
+  "sha256": "e5da833c1195461f13d4bd33cab4d4da18e17242cada9a09e4e008444ae4776e"
+ },
+ "评估输出/seek_e2e_after/start_2893/云E29415_1_20261119_235226_2893-2918/summary.json": {
+  "bytes": 1369,
+  "sha256": "5c946ee5126d2b4e64762182690dfd2e369edfcb1ffa337bd9cdfbe0a89f5143"
+ },
+ "评估输出/seek_e2e_after/start_2893.txt": {
+  "bytes": 2367,
+  "sha256": "1412abe3f3a0cda51aac3ffa7c9cefbb290b419d7c57c180eee9e643dc4face8"
+ },
+ "评估输出/seek_e2e_after/start_2894/frame_2907.png": {
+  "bytes": 1128526,
+  "sha256": "3f64c906e9685b214e18b2e01e57cb9181c5df7d9454df4f138d3bef6a473f58"
+ },
+ "评估输出/seek_e2e_after/start_2894/frame_2915.png": {
+  "bytes": 1189947,
+  "sha256": "a688654a4c666e796106ee4b56303869e3eea574a4e545107b4d42c1e8ae4166"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/frames.csv": {
+  "bytes": 407487,
+  "sha256": "ec99df1bf03c1f381152d64e768a2617ce324643eb7c1b8eb52e0ecaf6b88062"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "515cf1d1de2b28a9d2e53d39031e3caa96c4ca9e1684757739c12728dfbefb89"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/prediction.csv": {
+  "bytes": 380622,
+  "sha256": "4f5d27d4072fdafa9ca6d7bca8f0a7a22ba3d3ef9a491e094942f2f623290d89"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/steering.csv": {
+  "bytes": 238486,
+  "sha256": "427b3d7642f7da454d247aadeb3c5cb0f70ad0605e12f6bf23d86dc4ac00366d"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/steering_reference.csv": {
+  "bytes": 3781,
+  "sha256": "472ec2007d76dd1d47b01fe5924ee3cb084c81c1f0c9931526c07068c742149c"
+ },
+ "评估输出/seek_e2e_after/start_2894/云E29415_1_20261119_235254_2894-2918/summary.json": {
+  "bytes": 1371,
+  "sha256": "c29ad955ad5bbaf480cca291e823f7198d7039ff08c9a7880803b752df9aef18"
+ },
+ "评估输出/seek_e2e_after/start_2894.txt": {
+  "bytes": 2367,
+  "sha256": "69ce0edc3a310200a05c09d75301cb52f9169b14e54c3247f679bddcfa4be7ed"
+ },
+ "评估输出/seek_e2e_after/start_2900/frame_2907.png": {
+  "bytes": 1184455,
+  "sha256": "3c5943d562ae580ca96b3f950d7229eba783b673d81f3bf9429c926c73837d53"
+ },
+ "评估输出/seek_e2e_after/start_2900/frame_2915.png": {
+  "bytes": 1163659,
+  "sha256": "e73a1068e18f81f4b55d18b11c3430a9ad2c5c3e094fd67099093be0d153b417"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/frames.csv": {
+  "bytes": 316103,
+  "sha256": "8ed6ef78cea14e9222fe8149376009c52c52a7ec2f9626dc5c1d7bd608af1ed2"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "fa490a75119341235195678eda855cd9310c9f5388177d9fd66c403eee432c3f"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/prediction.csv": {
+  "bytes": 295285,
+  "sha256": "dfc2db3bb23524d6ff70da30e0ea5eecbf5cabb02edc6e90907e2914f3902933"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/steering.csv": {
+  "bytes": 184193,
+  "sha256": "fed3d0bb038bbf670e49308d28e1c9b112d283a95e9c044469c78d23c85aebab"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/steering_reference.csv": {
+  "bytes": 2948,
+  "sha256": "b7c802c07cbb409e907ddc0fc2c2066cddc4a9edd82ce89b9fdc6024e86bc76c"
+ },
+ "评估输出/seek_e2e_after/start_2900/云E29415_1_20261119_235322_2900-2918/summary.json": {
+  "bytes": 1375,
+  "sha256": "3d4d583bce51d0c99d0e2fcc46a2d945b5362bb69717e544daba6337fd88edbb"
+ },
+ "评估输出/seek_e2e_after/start_2900.txt": {
+  "bytes": 2366,
+  "sha256": "9d9b58409edbf60f5e172ce88974e5450e0ad476d6e1e17ac9e428cb5408192a"
+ },
+ "评估输出/seek_e2e_after/start_2901/frame_2907.png": {
+  "bytes": 1180884,
+  "sha256": "db5ae76aff517a294cf1f47d400f445e6f340e6bb2ba3daf36fc6445c2faec79"
+ },
+ "评估输出/seek_e2e_after/start_2901/frame_2915.png": {
+  "bytes": 1148220,
+  "sha256": "d40c4763cdeb5313a7a97441fcb541a62eece20f97009bdebed6e2d2fba24f56"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/frames.csv": {
+  "bytes": 300003,
+  "sha256": "bdf2f87a3bd7d42a78023d718e3206a203b49fdeaa3d704e2090f4fe0c083b0a"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/meta.json": {
+  "bytes": 44342,
+  "sha256": "cc941fbf8aa88ee6b4b3ec67db602d751a3eb7396fad06af0adf199e81549124"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/prediction.csv": {
+  "bytes": 280198,
+  "sha256": "2a7132cb620525f0bc9c248824cd0b488f1e94f6efe3a343937860e531d5d63c"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/steering.csv": {
+  "bytes": 175669,
+  "sha256": "c96f757908e3f41c129e3ad1ad7b8fd46ebd6ff34723c52768e297499340ca38"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/steering_reference.csv": {
+  "bytes": 2813,
+  "sha256": "ab38e04424b3f6a20ae4489e40938084ba71f52818cef4039d903f0c864ef3fb"
+ },
+ "评估输出/seek_e2e_after/start_2901/云E29415_1_20261119_235351_2901-2918/summary.json": {
+  "bytes": 1369,
+  "sha256": "f973f9fa713f8341e4fe229bb5c2bd8f1c51bff61d5e709530f7ffbc00b331e4"
+ },
+ "评估输出/seek_e2e_after/start_2901.txt": {
+  "bytes": 2366,
+  "sha256": "5c0b001d08410f7af0c63c7776fae5fe3306d165fe23d85b41520a3d9eaa715d"
+ },
+ "评估输出/seek_e2e_after/start_2902/frame_2907.png": {
+  "bytes": 1179095,
+  "sha256": "0165c2223c825b6df735261eeac30c5e07a204cf9333f980b28e68b6e0a23254"
+ },
+ "评估输出/seek_e2e_after/start_2902/frame_2915.png": {
+  "bytes": 1123477,
+  "sha256": "ec53e3aa9abca97c82d4efe8bc8b41ef991051c22efbcb7a5fdc304fdf692dbe"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/frames.csv": {
+  "bytes": 279002,
+  "sha256": "230aa35bf4423c913eb2040dc32f98bbe4753efa9bc39cce85909502b74ba6d8"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/meta.json": {
+  "bytes": 44343,
+  "sha256": "d7676992eb0aa50e112ade3047d31e48f5b6fb095cb85573eef4f40c2b03e86e"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/prediction.csv": {
+  "bytes": 260209,
+  "sha256": "8e5f8b1393ee03cb7161821831104e3c2224def3435d328dadb6e72248625c8f"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/steering.csv": {
+  "bytes": 162223,
+  "sha256": "2d25d79dede2c348624f7584d1bd902f85c64fd11619f8007da9dbb3e0eaf9a5"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/steering_reference.csv": {
+  "bytes": 2675,
+  "sha256": "92f6a6fbea4cbb02778398e4efd1a2b8a59d0240a790be23fb37106cdf0d0256"
+ },
+ "评估输出/seek_e2e_after/start_2902/云E29415_1_20261119_235420_2902-2918/summary.json": {
+  "bytes": 1371,
+  "sha256": "9ebb673656d2b3c9ac03d420b827f0ef732d3153db074d4d3e77520881d0f220"
+ },
+ "评估输出/seek_e2e_after/start_2902.txt": {
+  "bytes": 2366,
+  "sha256": "eb20a52db8a90a5f8eb1d7e3a21912e9bc6ed8771162faaeb2336d2078f71aec"
+ },
+ "评估输出/seek_e2e_before/progress.log": {
+  "bytes": 174,
+  "sha256": "9751fb14438571d4592dcff5ae6eb472b903c2f7567ee2c98fce8357a9f6bab6"
+ },
+ "评估输出/seek_e2e_before/start_2893/frame_2907.png": {
+  "bytes": 1157979,
+  "sha256": "c52e9b3e0790415c1c89914f224c4d469a0667ff8ff043723e0f0493ca4c82fd"
+ },
+ "评估输出/seek_e2e_before/start_2893/frame_2915.png": {
+  "bytes": 1191830,
+  "sha256": "03d521892ebf63bde4da0915fff982b1ab4dd20ebfa82c7e290823c46ae73258"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/frames.csv": {
+  "bytes": 422211,
+  "sha256": "08638b21ef7b0c091329812a130ab82c107108f3e4a5bfbdcbcc3d928256f251"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/meta.json": {
+  "bytes": 43792,
+  "sha256": "4d74f1fe0b1cd5f1f6805b7e608715a624768c5c209bdead395f9e9f93b018ba"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/prediction.csv": {
+  "bytes": 393526,
+  "sha256": "71b1a926b1609519ae7f8edfeb8b9e4c3fd95691fce1b99efbf30be87b7ac923"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/steering.csv": {
+  "bytes": 245655,
+  "sha256": "7c5ff64c1a1aad9f9cd20de7c50e776693bdd23eab55fb66a71769f0a6b5afb5"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/steering_reference.csv": {
+  "bytes": 3931,
+  "sha256": "e5da833c1195461f13d4bd33cab4d4da18e17242cada9a09e4e008444ae4776e"
+ },
+ "评估输出/seek_e2e_before/start_2893/云E29415_1_20261119_232828_2893-2918/summary.json": {
+  "bytes": 1389,
+  "sha256": "50186fd8453e0ef4b4a82a5217dce09b53e8c59b5bb2ccb724e1da7c65a6ebe3"
+ },
+ "评估输出/seek_e2e_before/start_2893.txt": {
+  "bytes": 2741,
+  "sha256": "8744805437c8eddf912d748b846cab81c1fa14aa0477e6a03550c04fc8d2c34a"
+ },
+ "评估输出/seek_e2e_before/start_2894/frame_2907.png": {
+  "bytes": 1128807,
+  "sha256": "8d0a35551fc004c80739add3bbe76d3508f6a40f504f70a6080131d789fd2ae5"
+ },
+ "评估输出/seek_e2e_before/start_2894/frame_2915.png": {
+  "bytes": 1190152,
+  "sha256": "1a78c6f7effa5b09869d31b1795336e99788312185ba3937002638acee7966f3"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/frames.csv": {
+  "bytes": 408298,
+  "sha256": "5644fcfb475c4938dd25817ccb26d21cb1aa0884c1a1314dd8a48a1efc621472"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/meta.json": {
+  "bytes": 43792,
+  "sha256": "3b43f239c914cf43dec03c6fbfc2e782add660f9d82c9434d0e5b6216e339bac"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/prediction.csv": {
+  "bytes": 380622,
+  "sha256": "4f5d27d4072fdafa9ca6d7bca8f0a7a22ba3d3ef9a491e094942f2f623290d89"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/steering.csv": {
+  "bytes": 238486,
+  "sha256": "74843be5585bfbc4fa11d60731b09395dc13923ed0f307e6bd4dfbe930c0af5f"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/steering_reference.csv": {
+  "bytes": 3781,
+  "sha256": "472ec2007d76dd1d47b01fe5924ee3cb084c81c1f0c9931526c07068c742149c"
+ },
+ "评估输出/seek_e2e_before/start_2894/云E29415_1_20261119_232856_2894-2918/summary.json": {
+  "bytes": 1372,
+  "sha256": "476a7d49fde5f8608ffb53baab73726093d1771b04f3f4f955615a71b3540469"
+ },
+ "评估输出/seek_e2e_before/start_2894.txt": {
+  "bytes": 2728,
+  "sha256": "995d8bae2a43baa6c1dde1e0d9500b560053117330b89baab9a457cb4127e402"
+ },
+ "评估输出/seek_e2e_before/start_2900/frame_2907.png": {
+  "bytes": 1184404,
+  "sha256": "fdc1b8d37d39264a5dd98dfc733417e4aed765f1f96226686c73489bb0c12ba2"
+ },
+ "评估输出/seek_e2e_before/start_2900/frame_2915.png": {
+  "bytes": 1163775,
+  "sha256": "c5eabdedb41ee93bb577029a019bf62a0035fd61d906465e31d2a0fc3e35def1"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/frames.csv": {
+  "bytes": 316731,
+  "sha256": "f45b276b2b9e05082826d61ea5d57861ad05614d6edc0e5b0c0699ec2aa292dc"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/meta.json": {
+  "bytes": 43792,
+  "sha256": "9c03a0fcc2091b913c9dacc212832226cc52fdd2d700005d152d8f4db08864d9"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/prediction.csv": {
+  "bytes": 295285,
+  "sha256": "dfc2db3bb23524d6ff70da30e0ea5eecbf5cabb02edc6e90907e2914f3902933"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/steering.csv": {
+  "bytes": 184198,
+  "sha256": "26919a8a4db8c2e62fa8c4d99e36e5602a0ce6af72b05ff42d4e8d59517e3863"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/steering_reference.csv": {
+  "bytes": 2948,
+  "sha256": "b7c802c07cbb409e907ddc0fc2c2066cddc4a9edd82ce89b9fdc6024e86bc76c"
+ },
+ "评估输出/seek_e2e_before/start_2900/云E29415_1_20261119_232925_2900-2918/summary.json": {
+  "bytes": 1370,
+  "sha256": "881a5c80db585e0bb0206ab4244b6e78bf0e2c84f6bdbf4e1d37d005c6e01020"
+ },
+ "评估输出/seek_e2e_before/start_2900.txt": {
+  "bytes": 2727,
+  "sha256": "7971de19e3ae802f68eda48f47d515e7d78564feb719957675e0de46ac4c0662"
+ },
+ "评估输出/seek_e2e_before/start_2901/frame_2907.png": {
+  "bytes": 1181113,
+  "sha256": "54bd4e5cd54dffd551bd45aaaa8587c1b5baa0b755b07650e669cc63bf15d9a9"
+ },
+ "评估输出/seek_e2e_before/start_2901/frame_2915.png": {
+  "bytes": 1148351,
+  "sha256": "17e7eb7b3a3d65b136a3fb5f8c2edbd3f5ad179bb2d411bb33c1c72a26742211"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/frames.csv": {
+  "bytes": 300586,
+  "sha256": "d63273217734fbea9a1aa0a30e9f04dedbf7d75500c84ab2eec92de49a864db6"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/meta.json": {
+  "bytes": 43791,
+  "sha256": "8431f2537d398b4d6fb25147f7ccecd361823c9c9fd044766d1c547362b79694"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/prediction.csv": {
+  "bytes": 280198,
+  "sha256": "2a7132cb620525f0bc9c248824cd0b488f1e94f6efe3a343937860e531d5d63c"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/steering.csv": {
+  "bytes": 175676,
+  "sha256": "f71cb517f961675869d7ce95ed6a82e076ec7dc113b70d3aef67d6a68a6fc476"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/steering_reference.csv": {
+  "bytes": 2813,
+  "sha256": "ab38e04424b3f6a20ae4489e40938084ba71f52818cef4039d903f0c864ef3fb"
+ },
+ "评估输出/seek_e2e_before/start_2901/云E29415_1_20261119_232956_2901-2918/summary.json": {
+  "bytes": 1372,
+  "sha256": "72168e6e6226170958a7e8163697c741a7ac7e9dadc20e2fab45eac4d7f60bc5"
+ },
+ "评估输出/seek_e2e_before/start_2901.txt": {
+  "bytes": 2726,
+  "sha256": "39fb179ef301f8e10e63d912643654d2d6e6b09299013da0065bb6286d4553d6"
+ },
+ "评估输出/seek_e2e_before/start_2902/frame_2907.png": {
+  "bytes": 1172955,
+  "sha256": "19300cc1cec7b1e5c7297ce02e4cdb540f3ff270ba8c37b6056fc9d121846c86"
+ },
+ "评估输出/seek_e2e_before/start_2902/frame_2915.png": {
+  "bytes": 1123833,
+  "sha256": "1f374fd31684328a7cf197a1f9576e827e07bdd538b008b2f60e261fc4cce233"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/frames.csv": {
+  "bytes": 279552,
+  "sha256": "1ee68a84d9db63bb0ccf4f9f3ddc7428f4a04b09b79875131ee93417f6e8c057"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/meta.json": {
+  "bytes": 43792,
+  "sha256": "98921d48a84e3ce2bc1895701beedfdac0de8e353d77cfc6620358d917b568a1"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/obstacles.csv": {
+  "bytes": 595,
+  "sha256": "293fdb61897859e1e3fd2573793fcac22cf1cbcc69292265ff63d057d56b1dac"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/prediction.csv": {
+  "bytes": 260209,
+  "sha256": "8e5f8b1393ee03cb7161821831104e3c2224def3435d328dadb6e72248625c8f"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/steering.csv": {
+  "bytes": 162226,
+  "sha256": "8df6c3d5ad31170ed75a4c2be936327998ad27d12e723e070ba4b5257171010b"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/steering_reference.csv": {
+  "bytes": 2675,
+  "sha256": "92f6a6fbea4cbb02778398e4efd1a2b8a59d0240a790be23fb37106cdf0d0256"
+ },
+ "评估输出/seek_e2e_before/start_2902/云E29415_1_20261119_233024_2902-2918/summary.json": {
+  "bytes": 1367,
+  "sha256": "f87208a9f53df0b1d0f50a20810ecb695484d5d87c3d2bbafe877146f60d67fb"
+ },
+ "评估输出/seek_e2e_before/start_2902.txt": {
+  "bytes": 2729,
+  "sha256": "8b9bcfba59fd3760aae8dc5024def7906f2fd5cae5c405b06459c50b65cbb39c"
+ },
+ "评估输出/seek_real/candidate.log": {
+  "bytes": 210,
+  "sha256": "3034d5211738f3ea2fb0d01a2fa1f815c23f403fa18aecd8e70934fec7cba9a1"
+ },
+ "评估输出/seek_real/candidate.txt": {
+  "bytes": 10528,
+  "sha256": "560d585962941c30697215ae050da9f7ba78a0ca50e7a556ff4af4d7999b3e4e"
+ },
+ "评估输出/seek_real/progress.log": {
+  "bytes": 86,
+  "sha256": "192a607b05e9874fefdd50db7b9032954a3a3ca8726ef5ce4fa8dac209dac3ad"
+ },
+ "评估输出/seek_real/project_after.log": {
+  "bytes": 210,
+  "sha256": "2636fc910ce18e478eb266dec6db2d12c91a42cc9384afa987c58bafbf2fd5c8"
+ },
+ "评估输出/seek_real/project_after.txt": {
+  "bytes": 10533,
+  "sha256": "1e16abbcb1d9d15b85a7e22d889f8f367fb7abf1dd78a652ee4d3c00b4d22998"
+ },
+ "评估输出/seek_real/project_before.log": {
+  "bytes": 211,
+  "sha256": "7499aec9016c7571e93123700ec456e7885a1c0f96159db960ab7282cd1c2540"
+ },
+ "评估输出/seek_real/project_before.txt": {
+  "bytes": 12198,
+  "sha256": "5657173b8e050afe62dfa491cbb1192c041bea68d9c3b0ab8542f6666e37cc86"
+ },
+ "评估输出/sheets/29415_1_corridor_fail.jpg": {
+  "bytes": 119422,
+  "sha256": "cac7f23a791d9d6e85f7fff95339c66340c9380d3229fd3e1069251a081250ab"
+ },
+ "评估输出/sheets/29415_1_g1.jpg": {
+  "bytes": 120317,
+  "sha256": "ecb91aedd9cc0f3a097eb818ff4dfa260a98ea427196ee859adffe3f3d628768"
+ },
+ "评估输出/sheets/29415_1_g3.jpg": {
+  "bytes": 131969,
+  "sha256": "a242b0476cdba0b72d666c2ae3ec56280f02e9af888bebe973161ac48d7ae72e"
+ },
+ "评估输出/sheets/29415_1_g5.jpg": {
+  "bytes": 125197,
+  "sha256": "97d7d7342f3db8cc73a0a3f6e798e5af880cd3b22514de5f923ffe69859daa11"
+ },
+ "评估输出/sheets/29415_1_remaining.jpg": {
+  "bytes": 121155,
+  "sha256": "722047728b3bb1fc4c9e62fa9208620a21a491279a62d12c46e5af30bd7ec943"
+ },
+ "评估输出/sheets/29729_1_corridor_fail.jpg": {
+  "bytes": 164850,
+  "sha256": "c5c93f6b01d6f66c47b59b75c7fada649e19bc367945892d06b6a740a7279e9d"
+ },
+ "评估输出/sheets/29729_1_start.jpg": {
+  "bytes": 169923,
+  "sha256": "8a52a025aca977c6c241665cb9ecfa4a905856a94bb2f8673a9e058a2fc4040e"
+ },
+ "评估输出/sheets/29729_2_start.jpg": {
+  "bytes": 200134,
+  "sha256": "b0aa5c6c435601c2a3bc52bd583ba93ef345b5d74f6454ad403bcbfbec674862"
+ },
+ "评估输出/sheets/adv_haz1.jpg": {
+  "bytes": 140153,
+  "sha256": "c72db8c406a3991104eb743e0bdc95f288df424356e88b9ca76ab2df638ccf1a"
+ },
+ "评估输出/sheets/adv_haz2.jpg": {
+  "bytes": 81213,
+  "sha256": "2e3d57369e24cc94de615aa08fc9932dc337e4cd69609866855e8d9c78e07a29"
+ },
+ "评估输出/sheets/adv_haz3.jpg": {
+  "bytes": 139107,
+  "sha256": "0c33e40013320c3c8ba8fa3b8c4779cffbeb2263249cab98a760d00381a18ab3"
+ },
+ "评估输出/sheets/adv_lost_urban.jpg": {
+  "bytes": 185962,
+  "sha256": "df1c7a013886dae86bcdcb3e579265e41ebf219a763f62fe0f4baf0a17005f57"
+ },
+ "评估输出/sheets/adv_rural2.jpg": {
+  "bytes": 192988,
+  "sha256": "2c9e218d0223a6225fc8d75c83d7069c8fe0adfe0e9a2c8bd1eb8233dea8581d"
+ },
+ "评估输出/sheets/adv_urban.jpg": {
+  "bytes": 225867,
+  "sha256": "030c0c9fbf3a8dd3b20c3d779dab05d9c11d23a3991dc52136e261a6d1d152da"
+ },
+ "评估输出/sheets/hz/29729_2_4716.jpg": {
+  "bytes": 218188,
+  "sha256": "713be3d4791d75847c08ab30b374e736f771dbcc2c88f7e178a1ae956f305b2d"
+ },
+ "评估输出/sheets/hz/29729_2_4717.jpg": {
+  "bytes": 216369,
+  "sha256": "061ecf6699c6db93f8357d44bb0d73ac89c3f7c9d9ee3b5b5997028aa0401fa1"
+ },
+ "评估输出/sheets/hz/29729_2_4718.jpg": {
+  "bytes": 231297,
+  "sha256": "a622bf7a9d61ab1e27255be84f87ef2b48db2a920b3796fae445e0df83dd96ac"
+ },
+ "评估输出/sheets/hz/29729_2_4719.jpg": {
+  "bytes": 229048,
+  "sha256": "1786c4ca77406325f7db40721177288a740722900f1fdd20baafe25cfdc97b33"
+ },
+ "评估输出/sheets/hz/29729_2_4720.jpg": {
+  "bytes": 227209,
+  "sha256": "d2d405981ad584df7ac66a5968fc418943eb6222133fcbd6affd87fcfdc3eec5"
+ },
+ "评估输出/sheets/hz/29729_2_4721.jpg": {
+  "bytes": 218027,
+  "sha256": "c6a8fca773ffcc6016dba45c5df53bc9fcb30adbf6a9043413df8baad10e4b24"
+ },
+ "评估输出/sheets/hz/29729_2_4722.jpg": {
+  "bytes": 221317,
+  "sha256": "92f5b6265128da25c401dc13855f204ba5667e2c1d16bd604ae015d9c37b41ab"
+ },
+ "评估输出/sheets/hz11/29729_2_4716.jpg": {
+  "bytes": 218188,
+  "sha256": "713be3d4791d75847c08ab30b374e736f771dbcc2c88f7e178a1ae956f305b2d"
+ },
+ "评估输出/sheets/hz11/29729_2_4717.jpg": {
+  "bytes": 216369,
+  "sha256": "061ecf6699c6db93f8357d44bb0d73ac89c3f7c9d9ee3b5b5997028aa0401fa1"
+ },
+ "评估输出/sheets/hz11/29729_2_4718.jpg": {
+  "bytes": 231297,
+  "sha256": "a622bf7a9d61ab1e27255be84f87ef2b48db2a920b3796fae445e0df83dd96ac"
+ },
+ "评估输出/sheets/hz11/29729_2_4719.jpg": {
+  "bytes": 229048,
+  "sha256": "1786c4ca77406325f7db40721177288a740722900f1fdd20baafe25cfdc97b33"
+ },
+ "评估输出/sheets/hz11/29729_2_4720.jpg": {
+  "bytes": 227225,
+  "sha256": "0718b82c2bff7df874bcf586bb933d523d9f49b6a2239a82f4e0f5ac4309feb5"
+ },
+ "评估输出/sheets/hz11/29729_2_4721.jpg": {
+  "bytes": 218150,
+  "sha256": "992b873ac6df1e54123f80ff12e3c46200c5adaf8d565d5e820d3a7f7e3d3216"
+ },
+ "评估输出/sheets/hz11/29729_2_4722.jpg": {
+  "bytes": 221384,
+  "sha256": "941e535fb4962aa7bc8dd7e678cde0f48edd92cce79a2bd05aaa5e5ac68b12ac"
+ },
+ "评估输出/sheets/hz11/29729_2_4723.jpg": {
+  "bytes": 220046,
+  "sha256": "bb9532134da74a02a8c5918cee48fb68db6a4417d43b48fe7810139fb8a85595"
+ },
+ "评估输出/sheets/hz11/29729_2_4724.jpg": {
+  "bytes": 223754,
+  "sha256": "252e9bf941ca965a1cacf939481ce36b82f217aadf897d5d9cc1bb3c9f656faf"
+ },
+ "评估输出/sheets/hz11/29729_2_4725.jpg": {
+  "bytes": 228223,
+  "sha256": "8dcc589c110b1be0a69c36f89ee8a8eafa3cbed99011eeac0394f5191f3aaec1"
+ },
+ "评估输出/sheets/hz11/29729_2_4726.jpg": {
+  "bytes": 227838,
+  "sha256": "379516372d268242ba6d729c6e6999d61f0978024f7b95b3293862742afec5a2"
+ },
+ "评估输出/sheets/hz11/29729_2_4727.jpg": {
+  "bytes": 229941,
+  "sha256": "48cb662192d5d3427a69ca5a139f011ce14615d6e6a0f7a2097ba23003dabaf9"
+ },
+ "评估输出/sheets/hz11/29729_2_4728.jpg": {
+  "bytes": 226069,
+  "sha256": "2fd4f949afa726e0ea77cd7d73ac557a3b529b9184b0e140463d5cb22f30cd71"
+ },
+ "评估输出/sheets/hz11/29729_2_4729.jpg": {
+  "bytes": 228363,
+  "sha256": "30170122c3a915775ab4f108c5f9f404713227ca4bd92a6c79d9270ab528177f"
+ },
+ "评估输出/sheets/low_bend_a.jpg": {
+  "bytes": 130371,
+  "sha256": "75a08098b0887452057a9b3083ed06ee6cc1c61961dc336466789553481260b8"
+ },
+ "评估输出/sheets/low_bend_b.jpg": {
+  "bytes": 149770,
+  "sha256": "7572bdde6ef2e3dba4f659d81ab8ea16e26c5bc2c23691299765ba0958e5c79d"
+ },
+ "评估输出/sheets/review_a.jpg": {
+  "bytes": 261086,
+  "sha256": "c99aac20fc96a47f1fcec9d95f3a9f84810833d00b4a17f7ad120481ed932de4"
+ },
+ "评估输出/sheets/review_b.jpg": {
+  "bytes": 302866,
+  "sha256": "7599207420f9898328aa66967674b196716329a6d5afc8cb9ce1bd590a6d2d35"
+ },
+ "评估输出/sheets/review_c.jpg": {
+  "bytes": 278947,
+  "sha256": "1e1c90f114ed9545b963820a72a71c5379df0e2de388a16abb02b9ff8a7fbd14"
+ },
+ "评估输出/sheets/review_d.jpg": {
+  "bytes": 298401,
+  "sha256": "ce2acea207547a2648e43ea109a3b60b49bfaf063e37af30ee2419b99bc20b54"
+ },
+ "评估输出/sheets/review_d2.jpg": {
+  "bytes": 201106,
+  "sha256": "8e09a052f1047824baeff8fe1e25c19390f4e83383c0b1299f3e0edd2e6dece0"
+ },
+ "评估输出/sheets/review_e.jpg": {
+  "bytes": 367736,
+  "sha256": "ee547599596139e52e7f028f841e2d16c946a21788333309a8e6ecbb98d29e56"
+ },
+ "评估输出/sheets/review_f.jpg": {
+  "bytes": 426084,
+  "sha256": "74abc181bbe04b37f1801c221c3c4f5e7436e173dd4bc911e0f17ecc1d397029"
+ },
+ "评估输出/sheets/review_g.jpg": {
+  "bytes": 539775,
+  "sha256": "c19073ac8bfed5347a964d550fea63fe0c061f3c32480d7a6826cbd3b363832b"
+ },
+ "评估输出/sheets/review_h.jpg": {
+  "bytes": 312686,
+  "sha256": "fd0edafb1b69ca74d2c0fac02134b57b21813a0a4d55afa5d3aaaa556cf5481e"
+ },
+ "评估输出/sheets/review_i.jpg": {
+  "bytes": 370581,
+  "sha256": "8e2a0fcd624b59dacc9bb4ee5dfa936106b9ab10ebc01b1343a99a123e8af113"
+ },
+ "评估输出/sheets/review_j.jpg": {
+  "bytes": 379292,
+  "sha256": "51be4f00b865cdb057dd7ba5ff9526679b9628a676325825cb1b743d4b1cc725"
+ },
+ "评估输出/sheets/review_k.jpg": {
+  "bytes": 334376,
+  "sha256": "a7ff2246b1be7d753f49d7f7d9985103f81828106496d82dd76b9cc20ed5aec8"
+ },
+ "评估输出/sheets/yellow_29415_2.jpg": {
+  "bytes": 87674,
+  "sha256": "2987de3a6f9bf64c76bd91ed2f24575b96d339e8029b959370182ca76132fd9b"
+ },
+ "评估输出/shots/gui.png": {
+  "bytes": 46731,
+  "sha256": "9704a76924f77d07a348523efc82515454c39b28775f04a1690f47465d4b769d"
+ },
+ "评估输出/shots/gui_layers.png": {
+  "bytes": 42948,
+  "sha256": "5f6be57976e6b049981e85b16177342851214a419adcad33ac1f01ec9eb97533"
+ },
+ "评估输出/try12/apply.txt": {
+  "bytes": 58,
+  "sha256": "0808ab6b9c3ad627d821ba7f2961b0abb5ed956e114e6d39488a21fd4bae6e35"
+ },
+ "评估输出/try12/banner.txt": {
+  "bytes": 1495,
+  "sha256": "32f352f5c025ea8424146cc32195af8f316a9612f73f720e5a3613e58ca30d38"
+ },
+ "评估输出/try12/changed.txt": {
+  "bytes": 1703,
+  "sha256": "3bf2b663626e2e90f73f30305ec843f15dd07360ffc9ad358a10a393ad89a048"
+ },
+ "评估输出/try12/cmp.txt": {
+  "bytes": 2034,
+  "sha256": "24323fe66880b7bbee79ea152675fdc0807758e95cdcc17d2137cd137fa9c337"
+ },
+ "评估输出/try12/opposite.txt": {
+  "bytes": 2417,
+  "sha256": "dae965f8ed0cd1d21fef3186297c57d2ec13ec785c211ceab04fc7f53506f8e2"
+ },
+ "评估输出/try12/progress.log": {
+  "bytes": 255,
+  "sha256": "889e1b4e403d5e6f5d6ac068d299e7617deb36e0c7da78a9659916d0a7117947"
+ },
+ "评估输出/try12/proto.txt": {
+  "bytes": 17754,
+  "sha256": "0f3f0901648956846001e51b2ab5c8d1ad8b5f071153aa291ae6fc49955682fd"
+ },
+ "评估输出/try12/proto_cand.txt": {
+  "bytes": 1414,
+  "sha256": "bbf9315605639893630246a8e80e3607cc22b43fec3d8a24980ac1a0b1bbb915"
+ },
+ "评估输出/try12/proto_try12.txt": {
+  "bytes": 1354,
+  "sha256": "7249241b81313c0ed9e35c36e405267fcc9cc2beec8dbf11a1bd0356d199dab9"
+ },
+ "评估输出/try12/run_base.txt": {
+  "bytes": 242,
+  "sha256": "a09230bc9e98cbd2322428e509d3e3435648ccaaac75124e5458b6c579da6366"
+ },
+ "评估输出/try12/run_cand.txt": {
+  "bytes": 241,
+  "sha256": "9fce313477445cbb2ae856719e162334f7833e78c3ae6d6e71497e0d2a7ff66f"
+ },
+ "评估输出/try12/run_try12.txt": {
+  "bytes": 242,
+  "sha256": "bb34451ff8ea0dd479e876f86555ff514163f644388de481e73409795eeb9731"
+ },
+ "评估输出/try12/steer_eval.txt": {
+  "bytes": 464,
+  "sha256": "3394cf1eb67cc75efc3df3d41898b852b4ed7715976348a8fd7ccd576fc46471"
+ },
+ "说明.md": {
+  "bytes": 40349,
+  "sha256": "f2073e7d5243628aca5878dd4f21fb120f3b9c3603986c61788a3b5c006a4e84"
+ }
+}

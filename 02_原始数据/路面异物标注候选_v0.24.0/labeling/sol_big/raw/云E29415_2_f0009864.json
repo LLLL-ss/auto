@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0009864",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 780,
+    "x2": 801,
+    "y1": 300,
+    "y2": 316
+   }
+  ],
+  "note": "One sizeable rock on the pavement beside the right guardrail.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 197,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 140
+  }
+ },
+ "seconds": 22.3
+}

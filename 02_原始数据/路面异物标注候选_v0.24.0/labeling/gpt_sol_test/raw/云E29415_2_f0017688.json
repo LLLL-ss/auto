@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017688",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 483,
+    "x2": 612,
+    "y1": 309,
+    "y2": 340
+   }
+  ],
+  "note": "Small rock debris spills from the left slope toe onto the road shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 252,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 192
+  }
+ },
+ "seconds": 29.9
+}

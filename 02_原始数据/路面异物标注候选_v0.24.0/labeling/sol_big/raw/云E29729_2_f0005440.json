@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0005440",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 206,
+    "y1": 337,
+    "y2": 434
+   },
+   {
+    "label": "rock",
+    "x1": 174,
+    "x2": 299,
+    "y1": 349,
+    "y2": 437
+   }
+  ],
+  "note": "Two large boulders encroach onto the left edge of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 196,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 110
+  }
+ },
+ "seconds": 20.4
+}

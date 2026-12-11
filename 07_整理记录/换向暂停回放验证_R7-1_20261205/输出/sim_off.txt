@@ -1,0 +1,9 @@
+R7-1 vehicle target: off
+ruralav 0.32.6; controller: D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\vehicle\controller.py
+vehicle.timing: {'gear_interval_s': 0.6, 'start_delay_s': 0.6, 'command_interval_s': 0.1, 'watchdog_s': 1.0, 'steer_timeout_s': 1.0, 'park_on_link_restore': True, 'estop_repeat': 3, 'video_gap_s': 1.0, 'retry_s': 0.5, 'status_interval_s': 1.0, 'resume_delay_s': 2.0}
+vehicle.steering: {'units_per_front_wheel_deg': 1.0, 'max_units': 15, 'step_units': 2, 'interval_s': 0.2, 'hysteresis_units': 0.25, 'hysteresis_reversal_only': True, 'set_before_start': True, 'angle': 'filtered', 'center_band_units': [0.45, 0.25], 'accept': ['suggested'], 'invert': False}
+29415_1: 1655 commands, 359 steering, 4 starts, 0 emergency stops; protocol check 0 violations, 0 warnings (0 s)
+29415_2: 1598 commands, 275 steering, 5 starts, 2 emergency stops; protocol check 0 violations, 0 warnings (1 s)
+29729_1: 1809 commands, 416 steering, 17 starts, 1 emergency stops; protocol check 0 violations, 0 warnings (1 s)
+29729_2: 1538 commands, 263 steering, 7 starts, 0 emergency stops; protocol check 0 violations, 0 warnings (2 s)
+saved ..\输出\off.pkl

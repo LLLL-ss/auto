@@ -1,0 +1,94 @@
+{
+ "stem": "云E29415_2_f0017632",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 122,
+    "x2": 173,
+    "y1": 408,
+    "y2": 436
+   },
+   {
+    "label": "rock",
+    "x1": 110,
+    "x2": 154,
+    "y1": 450,
+    "y2": 481
+   },
+   {
+    "label": "rock",
+    "x1": 109,
+    "x2": 163,
+    "y1": 473,
+    "y2": 502
+   },
+   {
+    "label": "rock",
+    "x1": 287,
+    "x2": 345,
+    "y1": 527,
+    "y2": 570
+   },
+   {
+    "label": "rock",
+    "x1": 86,
+    "x2": 114,
+    "y1": 632,
+    "y2": 651
+   },
+   {
+    "label": "rock",
+    "x1": 473,
+    "x2": 500,
+    "y1": 462,
+    "y2": 479
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 210,
+    "y1": 405,
+    "y2": 531
+   },
+   {
+    "label": "object",
+    "x1": 341,
+    "x2": 534,
+    "y1": 423,
+    "y2": 481
+   },
+   {
+    "label": "object",
+    "x1": 172,
+    "x2": 232,
+    "y1": 351,
+    "y2": 373
+   },
+   {
+    "label": "object",
+    "x1": 0,
+    "x2": 110,
+    "y1": 378,
+    "y2": 398
+   }
+  ],
+  "note": "Several rocks, scattered rubble, and fallen branches occupy the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 480,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 35.0
+}

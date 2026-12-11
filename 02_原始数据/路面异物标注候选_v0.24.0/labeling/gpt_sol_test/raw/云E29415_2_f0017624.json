@@ -1,0 +1,99 @@
+{
+ "stem": "云E29415_2_f0017624",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 568,
+    "y1": 354,
+    "y2": 468
+   },
+   {
+    "label": "rock",
+    "x1": 373,
+    "x2": 410,
+    "y1": 372,
+    "y2": 394
+   },
+   {
+    "label": "rock",
+    "x1": 390,
+    "x2": 415,
+    "y1": 395,
+    "y2": 415
+   },
+   {
+    "label": "rock",
+    "x1": 375,
+    "x2": 401,
+    "y1": 413,
+    "y2": 430
+   },
+   {
+    "label": "rock",
+    "x1": 269,
+    "x2": 296,
+    "y1": 432,
+    "y2": 456
+   },
+   {
+    "label": "rock",
+    "x1": 519,
+    "x2": 555,
+    "y1": 426,
+    "y2": 458
+   },
+   {
+    "label": "rock",
+    "x1": 77,
+    "x2": 99,
+    "y1": 385,
+    "y2": 405
+   },
+   {
+    "label": "object",
+    "x1": 545,
+    "x2": 674,
+    "y1": 376,
+    "y2": 418
+   },
+   {
+    "label": "object",
+    "x1": 49,
+    "x2": 222,
+    "y1": 405,
+    "y2": 433
+   },
+   {
+    "label": "object",
+    "x1": 230,
+    "x2": 338,
+    "y1": 359,
+    "y2": 375
+   },
+   {
+    "label": "object",
+    "x1": 340,
+    "x2": 430,
+    "y1": 340,
+    "y2": 357
+   }
+  ],
+  "note": "Rockfall debris, several larger stones, and branches occupy the left lane and road center.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 509,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 205
+  }
+ },
+ "seconds": 25.3
+}

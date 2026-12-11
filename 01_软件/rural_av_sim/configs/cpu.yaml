@@ -1,0 +1,17 @@
+# CPU 降级配置：python main.py gui --config configs/cpu.yaml
+# 只写与 default.yaml 不同的项。仍用 SegFormer-b0，输入降到 640×360（本机 PyTorch 24 线程单独测得分割约 82 ms/帧，
+# 上述为旧版历史测速；v0.6.0检测改为YOLO26m / 640，优先保持多类别质量，CPU播放更慢。
+# TwinLiteNet 在 CPU 上反而更慢（其注意力模块在本机约 2 s/帧），不作为 CPU 方案。
+device: cpu
+torch_threads: 0
+segmentation:
+  segformer:
+    model_dir: models/segformer-b0-finetuned-cityscapes-1024-1024
+    input_size: [640, 360]
+    fp16: false
+obstacles:
+  enabled: true
+  weights: models/yolo/yolo26m.pt  # CPU也保留多类别模型；处理速度低于GPU
+  imgsz: 640
+gui:
+  seek_warmup_frames: 4

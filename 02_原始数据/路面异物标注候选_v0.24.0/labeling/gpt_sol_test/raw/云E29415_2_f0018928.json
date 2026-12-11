@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 117,
+    "x2": 141,
+    "y1": 353,
+    "y2": 370
+   }
+  ],
+  "note": "One small rock on the left pavement edge; wet road and muddy shoulders.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 133,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 73
+  }
+ },
+ "seconds": 24.5
+}

@@ -1,0 +1,47 @@
+云E29415_1 {"window": [2127, 2222], "other_window": [9000, 9095], "frames": 96, "new_pipeline_twice_fields_that_differ": {}, "after_reset_fields_that_differ": {}, "after_reset_vs_same_pipeline_before_fields_that_differ": {}}
+云E29729_2 {"window": [1711, 1806], "other_window": [6000, 6095], "frames": 96, "new_pipeline_twice_fields_that_differ": {}, "after_reset_fields_that_differ": {}, "after_reset_vs_same_pipeline_before_fields_that_differ": {}}
+云E29729_1 {"window": [960, 1055], "other_window": [14100, 14195], "frames": 96, "new_pipeline_twice_fields_that_differ": {}, "after_reset_fields_that_differ": {}, "after_reset_vs_same_pipeline_before_fields_that_differ": {}}
+  400 frames, 153 track ids, 61 s
+  800 frames, 248 track ids, 119 s
+  1200 frames, 444 track ids, 182 s
+  1600 frames, 487 track ids, 239 s
+  2000 frames, 610 track ids, 299 s
+  2400 frames, 705 track ids, 358 s
+{
+ "recording": "云E29729_1",
+ "frames": 2400,
+ "track_ids_seen": 705,
+ "containers_followed": 92,
+ "containers_that_kept_growing": {
+  "pipe.ranger.consistency.depth_global": [
+   389,
+   526,
+   600,
+   600,
+   600,
+   600
+  ],
+  "pipe.detector.hist": [
+   60,
+   75,
+   112,
+   115,
+   133,
+   138
+  ]
+ },
+ "largest_at_the_end": {
+  "pipe.ranger.consistency.depth_global": 600,
+  "pipe.detector.hist": 138,
+  "pipe.detector.names": 80,
+  "pipe.lights.yaw_history": 40,
+  "pipe.fsm.yaw": 32,
+  "pipe.selfcal": 23,
+  "pipe.lights.stop_options": 23,
+  "pipe.detector.weak.previous": 18,
+  "pipe.hazard_passing.side_options": 17,
+  "pipe.motion_tracker.angle_window": 16,
+  "pipe.fsm.weak": 16,
+  "pipe.predictor.response_options": 16
+ }
+}

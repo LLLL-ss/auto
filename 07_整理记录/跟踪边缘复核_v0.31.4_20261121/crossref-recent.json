@@ -1,0 +1,230 @@
+{
+  "0162-8828": {
+    "query": "https://api.crossref.org/journals/0162-8828/works?filter=from-created-date%3A2026-10-01%2Cuntil-created-date%3A2026-11-21&rows=1000&select=DOI%2Ctitle%2Ccreated%2Cpublished",
+    "all": 147,
+    "matched_title_track": [
+      {
+        "DOI": "10.1109/tpami.2026.3754004",
+        "title": [
+          "Efficient and Scalable Dense 3D Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              11,
+              16
+            ]
+          ],
+          "date-time": "2026-11-16T20:09:29Z",
+          "timestamp": 1794859769000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tpami.2026.3741928",
+        "title": [
+          "Learning Channel-Aware Metric Attention for Harmonised Online Visual Object Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              9
+            ]
+          ],
+          "date-time": "2026-10-09T15:10:44Z",
+          "timestamp": 1791558644000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tpami.2026.3745142",
+        "title": [
+          "Referring Multi-Object Tracking with Diverse Dynamic Expressions"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              19
+            ]
+          ],
+          "date-time": "2026-10-19T19:08:42Z",
+          "timestamp": 1792436922000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tpami.2026.3741044",
+        "title": [
+          "XS-VID: A Large-Scale Benchmark for Small Object Detection and Tracking in Videos"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              6
+            ]
+          ],
+          "date-time": "2026-10-06T19:06:09Z",
+          "timestamp": 1791313569000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "1057-7149": {
+    "query": "https://api.crossref.org/journals/1057-7149/works?filter=from-created-date%3A2026-10-01%2Cuntil-created-date%3A2026-11-21&rows=1000&select=DOI%2Ctitle%2Ccreated%2Cpublished",
+    "all": 101,
+    "matched_title_track": [
+      {
+        "DOI": "10.1109/tip.2026.3738352",
+        "title": [
+          "Satellite-Borne Vehicles Tracking: A Motion Position Graph Approach and Dataset"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              6
+            ]
+          ],
+          "date-time": "2026-10-06T19:16:45Z",
+          "timestamp": 1791314205000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tip.2026.3741767",
+        "title": [
+          "UnHOT: Toward Simple and Unified Hyperspectral Object Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              23
+            ]
+          ],
+          "date-time": "2026-10-23T19:10:27Z",
+          "timestamp": 1792782627000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tip.2026.3749869",
+        "title": [
+          "Dynamic Computational Load Adjustment Based on Scene Adaptation for Efficient Object Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              11,
+              9
+            ]
+          ],
+          "date-time": "2026-11-09T20:11:00Z",
+          "timestamp": 1794255060000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tip.2026.3747251",
+        "title": [
+          "SonarT165: A Large-Scale Benchmark and STFTrack Framework for Underwater Acoustic Object Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              10,
+              30
+            ]
+          ],
+          "date-time": "2026-10-30T19:11:26Z",
+          "timestamp": 1793387486000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      },
+      {
+        "DOI": "10.1109/tip.2026.3752835",
+        "title": [
+          "TAETrack++: Trajectory Age Extension and Motion Refinement for Robust Multi-Object Tracking"
+        ],
+        "created": {
+          "date-parts": [
+            [
+              2026,
+              11,
+              17
+            ]
+          ],
+          "date-time": "2026-11-17T20:14:29Z",
+          "timestamp": 1794946469000
+        },
+        "published": {
+          "date-parts": [
+            [
+              2026
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,153 @@
+--- v0.32.1/ruralav/vehicle/controller.py
++++ now/ruralav/vehicle/controller.py
+@@ -68,8 +68,9 @@
+         self.steer: int | None = None
+         self.note = "未开启自动输出"
+         self.watchdog_active = False
+         self.failures = 0
++        self.commanded = False          # 已成功发出过状态查询以外的指令
+ 
+         self._target = DriveTarget()
+         self._target_time: float | None = None
+         self._steer_desired: int | None = None
+@@ -78,8 +79,9 @@
+         self._parking = False
+         self._slow_tapped = False
+         self._status_request = False
+         self._manual: deque[Command] = deque()
++        self._manual_epoch = 0          # 人工指令队列每被清空一次加一；在途的人工指令据此得知队列已不是原来那一个
+         self._pending: _Step | None = None
+         self._retry_at: float | None = None
+         self._t_send = self._t_gear = self._t_throttle = self._t_steer = self._t_status = -math.inf
+ 
+@@ -89,9 +91,9 @@
+         先松油门、刹车，再按 空挡→前进挡→起步 的顺序进行。急刹之后不再发较弱的刹车指令，只重新挂挡。"""
+         if self.estop_latched:
+             raise RuntimeError("急停未解除，不能开启自动输出")
+         self.engaged, self._parking = True, False
+-        self._manual.clear()
++        self._drop_manual()
+         self._target, self._target_time, self._steer_desired = DriveTarget(), None, None
+         self.motion, self.gear = ("braked" if self.motion == "estop" else "unknown"), "?"
+         self.throttle = self.brake = self.steer = None
+         self.note = "等待画面结果"
+@@ -106,9 +108,9 @@
+     def emergency_stop(self, now: float) -> None:
+         """人工急停：立即发 AT+B1 并锁定，解除后才能重新开启自动输出。"""
+         self._estop_request = self.estop_latched = True
+         self.engaged = self._parking = False
+-        self._manual.clear()
++        self._drop_manual()
+         self.note = "人工急停"
+ 
+     def reset_emergency(self) -> None:
+         self.estop_latched = False
+@@ -140,8 +142,14 @@
+     @property
+     def busy(self) -> bool:
+         """是否还有未完成的停车 / 急停 / 人工指令。"""
+         return bool(self._parking or self._estop_request or self._manual or self._pending)
++
++    @property
++    def in_control(self) -> bool:
++        """本软件是否向车辆发过、或正要发状态查询以外的指令。只连接并查询过状态时为假。"""
++        acting = self._pending is not None and self._pending.command.kind != "status"
++        return bool(self.commanded or self.engaged or self._parking or self._estop_request or self._manual or acting)
+ 
+     def poll(self, now: float) -> Command | None:
+         if self._pending is not None:
+             return None
+@@ -161,8 +169,9 @@
+         elif kind == "steer":
+             self._t_steer = now
+         elif kind == "status":
+             self._t_status = now
++        self.commanded = self.commanded or kind != "status"
+         self._retry_at, self.failures = None, 0
+         step.apply(now)
+ 
+     def failed(self, now: float) -> None:
+@@ -173,14 +182,18 @@
+     def link_lost(self) -> None:
+         """链路中断：已发指令是否到达不再可知，停止自动输出并把状态改回未知。"""
+         self.engaged = self._parking = False
+         self._estop_request = self._status_request = False
+-        self._manual.clear()
++        self._drop_manual()
+         self._pending = None
+         self.gear, self.motion, self.throttle, self.brake, self.steer = "?", "unknown", None, None, None
+         self.note = "链路中断：自动输出已停止，车辆状态未知"
+ 
+     # ------------------------------------------------------------------ 规划
++    def _drop_manual(self) -> None:
++        self._manual.clear()
++        self._manual_epoch += 1
++
+     def _limit_throttle(self, value) -> int:
+         return int(min(max(int(value), self.floor), self.released))
+ 
+     def _quantize(self, units: float) -> int:
+@@ -214,9 +227,9 @@
+             command = self._manual[0]
+             if command.kind == "gear" and now - self._t_gear < self.gear_interval:
+                 self.note = "人工换挡：等待换挡间隔"
+                 return None
+-            return _Step(command, self._after_manual)
++            return _Step(command, self._after_manual(command))
+         step = self._park(now) if self._parking else self._drive(mode, now) if self.engaged else None
+         if step is None and (self._status_request or (self.status_interval > 0
+                                                        and now - self._t_status >= self.status_interval)):
+             return _Step(protocol.STATUS, self._after_status)
+@@ -360,23 +373,33 @@
+         self._estop_clear_since = None
+         if self.estop_latched:
+             self.note = "人工急停：已发送 AT+B1"
+ 
+-    def _after_manual(self, _now) -> None:
+-        command = self._manual.popleft()
+-        if command.kind == "gear":
+-            self.gear = {"AT+D249": "D", "AT+B249": "N", "AT+R249": "R"}[command.text]
+-        elif command.kind == "start":
+-            self._after_start(_now)
+-        elif command.kind == "throttle":
+-            self.throttle = command.value
+-        elif command.kind == "brake":
+-            if command is protocol.TAP_BRAKE:
+-                self.throttle = None
+-            else:
+-                self.brake = command.value
+-                self.motion = "braked" if command.value else self.motion
+-        elif command.kind == "steer":
+-            self.steer = command.value
+-        elif command.kind == "raw":
+-            self.gear, self.motion, self.throttle, self.brake, self.steer = "?", "unknown", None, None, None
+-        self.note = f"人工指令已发送：{command.text}"
++    def _after_manual(self, command: Command):
++        epoch = self._manual_epoch
++
++        def apply(now):
++            if epoch != self._manual_epoch:
++                # 指令在途时队列已被急停或开启自动输出清空：队列里没有它了，不能再去取，更不能取走之后新排
++                # 进来的指令。指令确实发出了，但不在此后的计划里，车辆状态按未知处理：急停随后发 AT+B1；
++                # 自动输出重新松油门、刹车，再走 空挡→前进挡→起步，不沿用人工挂的挡位和人工起步。
++                self.gear, self.motion, self.throttle, self.brake, self.steer = "?", "unknown", None, None, None
++                return
++            self._manual.popleft()
++            if command.kind == "gear":
++                self.gear = {"AT+D249": "D", "AT+B249": "N", "AT+R249": "R"}[command.text]
++            elif command.kind == "start":
++                self._after_start(now)
++            elif command.kind == "throttle":
++                self.throttle = command.value
++            elif command.kind == "brake":
++                if command is protocol.TAP_BRAKE:
++                    self.throttle = None
++                else:
++                    self.brake = command.value
++                    self.motion = "braked" if command.value else self.motion
++            elif command.kind == "steer":
++                self.steer = command.value
++            elif command.kind == "raw":
++                self.gear, self.motion, self.throttle, self.brake, self.steer = "?", "unknown", None, None, None
++            self.note = f"人工指令已发送：{command.text}"
++        return apply

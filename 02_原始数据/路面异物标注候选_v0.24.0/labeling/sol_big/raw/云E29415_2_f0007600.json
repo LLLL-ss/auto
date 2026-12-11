@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0007600",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet roadway with small stones and twigs; no qualifying obstacles.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 47,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 14
+  }
+ },
+ "seconds": 20.4
+}

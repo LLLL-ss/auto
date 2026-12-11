@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0019008",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 353,
+    "x2": 515,
+    "y1": 249,
+    "y2": 294
+   },
+   {
+    "label": "debris",
+    "x1": 900,
+    "x2": 1045,
+    "y1": 390,
+    "y2": 479
+   }
+  ],
+  "note": "Small stones scattered across the distant left lane and clustered along the right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 247,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 159
+  }
+ },
+ "seconds": 18.2
+}

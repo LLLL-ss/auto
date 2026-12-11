@@ -1,0 +1,92 @@
+{
+ "stem": "云E29415_2_f0005224",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 270,
+    "y1": 325,
+    "y2": 411
+   },
+   {
+    "label": "rock",
+    "x1": 74,
+    "x2": 103,
+    "y1": 374,
+    "y2": 399
+   },
+   {
+    "label": "rock",
+    "x1": 153,
+    "x2": 187,
+    "y1": 348,
+    "y2": 371
+   },
+   {
+    "label": "rock",
+    "x1": 202,
+    "x2": 245,
+    "y1": 361,
+    "y2": 385
+   },
+   {
+    "label": "rock",
+    "x1": 235,
+    "x2": 277,
+    "y1": 343,
+    "y2": 373
+   },
+   {
+    "label": "rock",
+    "x1": 264,
+    "x2": 295,
+    "y1": 326,
+    "y2": 354
+   },
+   {
+    "label": "rock",
+    "x1": 298,
+    "x2": 318,
+    "y1": 349,
+    "y2": 363
+   },
+   {
+    "label": "rock",
+    "x1": 294,
+    "x2": 327,
+    "y1": 365,
+    "y2": 389
+   },
+   {
+    "label": "rock",
+    "x1": 244,
+    "x2": 264,
+    "y1": 379,
+    "y2": 392
+   },
+   {
+    "label": "rock",
+    "x1": 391,
+    "x2": 423,
+    "y1": 364,
+    "y2": 391
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder, with several larger rocks extending into the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 480,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 17.2
+}

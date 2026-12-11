@@ -1,0 +1,40 @@
+[
+ {
+  "file": "ruralav/planning/corridor_steering.py",
+  "edits": [
+   {
+    "old": "        self.confidence_window = float(o.get(\"confidence_window_s\", 0.))\n",
+    "new": "        self.confidence_window = float(o.get(\"confidence_window_s\", 0.))\n        # Corridor line (see _line): the weights are those of the drawn corridor.\n        anchor = (cfg.get(\"road_guidance\", {}) or {}).get(\"vehicle_anchor\", {}) or {}\n        self.line_weight = (float(anchor.get(\"motion_weight\", 0.))\n                            if (o.get(\"corridor_line\", {}) or {}).get(\"enabled\", False) else 0.)\n        self.line_full = float(anchor.get(\"motion_full_until_m\", 12.))\n        self.line_zero = float(anchor.get(\"motion_zero_at_m\", 30.))\n        self.start_confirm = bool(o.get(\"start_confirm\", False))\n"
+   },
+   {
+    "old": "    def _median(self, value, t_s):\n",
+    "new": "    def _line(self, raw, distance, source, measured):\n        \"\"\"Angle of the target taken on the line the drawn corridor follows.\n\n        The drawn corridor leans the near part of the road path on the arc the\n        vehicle is measurably driving and keeps the road geometry far ahead\n        (road_guidance.vehicle_anchor.motion_*). The steering target used to lie\n        on the bare road reference, whose direction wanders by a few degrees on\n        a straight: the suggestion then showed a turn that the corridor on the\n        screen did not. Pure pursuit is nearly linear in the lateral position\n        of its target at a given distance, so the corridor's weights applied to\n        the measured angle and the road angle give the angle of the target on\n        the blended line. Motion-derived sources already are that arc.\n        \"\"\"\n        if (self.line_weight <= 0. or measured is None or not math.isfinite(distance)\n                or source not in (\"visible_road_guidance\", \"wiper_road_guidance\")):\n            return raw\n        share = self.line_weight*float(np.clip((self.line_zero-distance)/max(self.line_zero-self.line_full, 1e-6), 0., 1.))\n        return share*measured[0]+(1.-share)*raw\n\n    def _median(self, value, t_s):\n"
+   },
+   {
+    "old": "            raw, road_weight = self._fuse(raw, guidance.lookahead_m, source, measured)\n",
+    "new": "            raw = self._line(raw, x, source, measured)\n            raw, road_weight = self._fuse(raw, guidance.lookahead_m, source, measured)\n"
+   },
+   {
+    "old": "        Once centred, demand three consistent observations before leaving the\n        zero band. A sustained bend keeps its full gain; the existing bounded\n        trajectory handles both entry and return instead of snapping a display.\n        \"\"\"\n",
+    "new": "        Once centred, demand three consistent observations before leaving the\n        zero band. A sustained bend keeps its full gain; the existing bounded\n        trajectory handles both entry and return instead of snapping a display.\n        With ``start_confirm`` the same holds after a start, a jump in the video\n        or an interruption: until the observations agree the result is None and\n        no angle is shown, instead of taking the first frame at its word.\n        \"\"\"\n"
+   },
+   {
+    "old": "        if self.turn_target_active is None:\n            self.turn_target_active = size > self.straight_enter\n            self.turn_target_sign = sign if self.turn_target_active else None\n",
+    "new": "        if self.turn_target_active is None and self.start_confirm:\n            if size <= self.straight_enter:\n                self.turn_target_active = False\n            elif self.entering is not None and not guarded and raw*self.entering > 0.:\n                self.turn_target_active, self.turn_target_sign, self.turn_candidate = True, sign, None\n            else:\n                if guarded:\n                    self.turn_candidate = None\n                elif self.turn_candidate is None or self.turn_candidate[0] != sign:\n                    self.turn_candidate = (sign, timestamp, 1)\n                else:\n                    self.turn_candidate = (sign, self.turn_candidate[1], self.turn_candidate[2]+1)\n                if (self.turn_candidate is None or self.turn_candidate[2] < 3\n                        or timestamp-self.turn_candidate[1]+1e-9 < self.straight_confirm):\n                    return None\n                self.turn_target_active, self.turn_target_sign, self.turn_candidate = True, sign, None\n        if self.turn_target_active is None:\n            self.turn_target_active = size > self.straight_enter\n            self.turn_target_sign = sign if self.turn_target_active else None\n"
+   },
+   {
+    "old": "        filter_raw = self._condition_straight(low_target if low else raw, t_s, entry_guarded)\n",
+    "new": "        filter_raw = self._condition_straight(low_target if low else raw, t_s, entry_guarded)\n        if filter_raw is None:\n            candidate = self.turn_candidate\n            result = self._empty(\"起步、跳转或观测中断后，正在确认连续同向观测\")\n            self.turn_candidate = candidate\n            return result\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧\n",
+    "new": "    confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧\n    corridor_line:              # 转向目标取在所画走廊的同一条融合线上：近处按实测行驶圆弧、远处按道路几何，权重即 road_guidance.vehicle_anchor 的 motion_weight / motion_full_until_m / motion_zero_at_m\n      enabled: true             # false：目标只取道路参考线（原行为）\n    start_confirm: true         # 起步、跳转进度或观测中断后，也要连续三帧同向且超过±10度才显示转向，确认前不显示角度；false：首帧超过即显示（原行为）\n"
+   }
+  ]
+ }
+]

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0007800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 140,
+    "x2": 153,
+    "y1": 252,
+    "y2": 262
+   },
+   {
+    "label": "debris",
+    "x1": 256,
+    "x2": 351,
+    "y1": 269,
+    "y2": 288
+   }
+  ],
+  "note": "Large rocks clustered on the pavement near the bend, with one separate rock farther left.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 211,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 124
+  }
+ },
+ "seconds": 17.4
+}

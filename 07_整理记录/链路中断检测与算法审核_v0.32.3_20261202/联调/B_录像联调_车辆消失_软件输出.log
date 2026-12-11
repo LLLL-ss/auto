@@ -1,0 +1,36 @@
+21:10:57 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+21:10:58 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+21:10:58 WARNING dinov2: xFormers not available
+21:10:58 WARNING dinov2: xFormers not available
+21:10:58 INFO dinov2: using MLP layer as FFN
+21:10:58 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+21:10:59 INFO ruralav.pipeline: 相机：未标定：焦距 2259 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2207–2311）；消失点取自标定 FOE；地平线 v=202.3 px；俯仰 3.99°，偏航 0.01°
+yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送
+21:10:59.497  INFO  连接：yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送
+21:10:59.502  TX    AT+STA  读取状态
+WARNING NMS time limit 2.050s exceeded
+21:10:59.568  INFO  开启自动输出
+21:10:59.647  TX    AT+Y254  油门 254  STA G=N Y=254 X=254 T=M V=0.0
+21:10:59.647  RX    STA G=N Y=254 X=254 T=M V=0.0
+21:10:59.786  TX    AT+X200  刹车 200
+          视频  900.01 s  正常 → 巡航  等待画面结果
+21:11:08.482  TX    AT+B249  挂空挡  STA G=N Y=254 X=200 T=M V=0.0
+21:11:09.114  TX    AT+D249  挂前进挡
+21:11:11.286  TX    AT+C200  起步：松刹车，油门 200  STA G=D Y=254 X=200 T=M V=0.0
+21:11:11.427  TX    AT+TM  方向回正
+21:11:11.711  TX    AT+Y195  油门 195  STA G=D Y=200 X=0 T=M V=0.3
+21:11:12.026  TX    AT+Y190  油门 190
+21:11:12.167  TX    AT+TL1  向左打方向 1
+21:11:12.357  TX    AT+Y185  油门 185
+          视频  901.01 s  正常 → 巡航  巡航：正常
+          视频  902.01 s  正常 → 巡航  巡航：正常
+          视频  903.01 s  正常 → 巡航  巡航：正常
+          视频  904.01 s  正常 → 巡航  巡航：正常
+          视频  905.01 s  正常 → 巡航  巡航：正常
+21:11:18.679  ERR   AT+STA  定时查询状态  中继答复“未连接”：编号 255 的车辆没有在中继注册
+21:11:19.698  ERR   AT+TM  方向回正  中继答复“未连接”：编号 255 的车辆没有在中继注册
+链路中断：中继答复“未连接”：编号 255 的车辆没有在中继注册
+21:11:19.704  INFO  断开
+已发 28 条，失败 3 条；记录：D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\outputs\vehicle_logs\vehicle_20261202_211059_496917.csv
+[h264 @ 00000205cf159dc0] Overread VUI by 8 bits
+[h264 @ 0000020589f2eb80] Overread VUI by 8 bits

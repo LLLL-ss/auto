@@ -1,0 +1,11 @@
+# GPU 快速模式；保留改进后的道路提取与时序跟踪，使用较小的 B0 分割模型。
+segmentation:
+  refinement:
+    enabled: false
+  segformer:
+    model_dir: models/segformer-b0-finetuned-cityscapes-1024-1024
+obstacles:
+  imgsz: 640                   # 保留YOLO26m，提高准确度；跳过B2和深度以加快播放
+  distance:
+    metric_depth:
+      enabled: false

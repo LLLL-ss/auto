@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0015600",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 182,
+    "x2": 279,
+    "y1": 210,
+    "y2": 247
+   },
+   {
+    "label": "rock",
+    "x1": 291,
+    "x2": 310,
+    "y1": 226,
+    "y2": 243
+   }
+  ],
+  "note": "Large rock cluster extends onto the left carriageway, with a separate rock beside it.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 150,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 63
+  }
+ },
+ "seconds": 12.1
+}

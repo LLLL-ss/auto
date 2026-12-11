@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018424",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 302,
+    "x2": 426,
+    "y1": 283,
+    "y2": 325
+   },
+   {
+    "label": "rock",
+    "x1": 437,
+    "x2": 460,
+    "y1": 262,
+    "y2": 282
+   }
+  ],
+  "note": "Rockfall debris encroaches onto the left carriageway, with a distinct larger rock near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 296,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 205
+  }
+ },
+ "seconds": 26.8
+}

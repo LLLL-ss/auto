@@ -1,0 +1,102 @@
+{
+ "stem": "云E29415_2_f0007840",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 196,
+    "x2": 230,
+    "y1": 356,
+    "y2": 381
+   },
+   {
+    "label": "rock",
+    "x1": 835,
+    "x2": 864,
+    "y1": 382,
+    "y2": 406
+   }
+  ],
+  "note": "Two sizable rocks lie on the paved road; smaller scattered stones are excluded.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 291,
+  "output_tokens_details": {
+   "reasoning_tokens": 207
+  },
+  "total_tokens": 2214,
+  "attribution": {
+   "items": {
+    "msg_07910cd0e78c45ce016afb1a9e7dbc87d0b096d8ce780196f5": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_07910cd0e78c45ce016afb1aa3043887d096b616b16c17a6b9": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 84,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 84
+      }
+     ]
+    },
+    "rs_07910cd0e78c45ce016afb1aa2dab887d0a11e925d4bdce003": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 207
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 14.3
+}

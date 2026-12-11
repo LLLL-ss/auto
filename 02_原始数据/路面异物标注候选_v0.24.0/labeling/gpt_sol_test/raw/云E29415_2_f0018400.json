@@ -1,0 +1,108 @@
+{
+ "stem": "云E29415_2_f0018400",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 221,
+    "y1": 350,
+    "y2": 488
+   },
+   {
+    "label": "debris",
+    "x1": 318,
+    "x2": 492,
+    "y1": 251,
+    "y2": 308
+   },
+   {
+    "label": "rock",
+    "x1": 167,
+    "x2": 212,
+    "y1": 366,
+    "y2": 394
+   },
+   {
+    "label": "rock",
+    "x1": 113,
+    "x2": 139,
+    "y1": 400,
+    "y2": 424
+   },
+   {
+    "label": "rock",
+    "x1": 167,
+    "x2": 186,
+    "y1": 418,
+    "y2": 436
+   },
+   {
+    "label": "rock",
+    "x1": 47,
+    "x2": 85,
+    "y1": 419,
+    "y2": 440
+   },
+   {
+    "label": "rock",
+    "x1": 53,
+    "x2": 89,
+    "y1": 449,
+    "y2": 472
+   },
+   {
+    "label": "rock",
+    "x1": 120,
+    "x2": 156,
+    "y1": 449,
+    "y2": 470
+   },
+   {
+    "label": "rock",
+    "x1": 28,
+    "x2": 53,
+    "y1": 458,
+    "y2": 480
+   },
+   {
+    "label": "rock",
+    "x1": 239,
+    "x2": 269,
+    "y1": 430,
+    "y2": 445
+   },
+   {
+    "label": "rock",
+    "x1": 63,
+    "x2": 143,
+    "y1": 495,
+    "y2": 525
+   },
+   {
+    "label": "rock",
+    "x1": 40,
+    "x2": 61,
+    "y1": 503,
+    "y2": 523
+   }
+  ],
+  "note": "Fallen rocks and rubble line the left shoulder and spill into the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 609,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 282
+  }
+ },
+ "seconds": 23.8
+}

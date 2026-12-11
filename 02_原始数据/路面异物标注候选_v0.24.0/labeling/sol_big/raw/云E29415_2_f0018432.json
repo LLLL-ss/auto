@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018432",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 201,
+    "x2": 405,
+    "y1": 281,
+    "y2": 338
+   },
+   {
+    "label": "debris",
+    "x1": 369,
+    "x2": 503,
+    "y1": 252,
+    "y2": 283
+   }
+  ],
+  "note": "Two rock piles extend from the left roadside onto the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 266,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 181
+  }
+ },
+ "seconds": 24.2
+}

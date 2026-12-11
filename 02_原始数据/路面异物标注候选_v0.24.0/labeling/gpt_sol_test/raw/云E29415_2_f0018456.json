@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0018456",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 100,
+    "y1": 359,
+    "y2": 453
+   },
+   {
+    "label": "debris",
+    "x1": 211,
+    "x2": 424,
+    "y1": 277,
+    "y2": 337
+   },
+   {
+    "label": "rock",
+    "x1": 145,
+    "x2": 174,
+    "y1": 347,
+    "y2": 367
+   },
+   {
+    "label": "rock",
+    "x1": 275,
+    "x2": 305,
+    "y1": 295,
+    "y2": 322
+   },
+   {
+    "label": "rock",
+    "x1": 321,
+    "x2": 350,
+    "y1": 288,
+    "y2": 315
+   },
+   {
+    "label": "rock",
+    "x1": 57,
+    "x2": 81,
+    "y1": 398,
+    "y2": 413
+   },
+   {
+    "label": "rock",
+    "x1": 72,
+    "x2": 91,
+    "y1": 380,
+    "y2": 399
+   }
+  ],
+  "note": "Rockfall debris and several larger stones along the left shoulder and lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 552,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 347
+  }
+ },
+ "seconds": 28.6
+}

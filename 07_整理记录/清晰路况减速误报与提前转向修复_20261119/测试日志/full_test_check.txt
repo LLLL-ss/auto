@@ -1,0 +1,26 @@
+
+===== 29415_1: export 云E29415_1_20261120_081047_0-480: 480 frames, 6.29 frames per second; compared 480
+  advice state differs      :      0 frames (0.00%)
+  steering shown/not differs:      0 frames (0.00%)
+  direction differs         :      0 frames (0.00% of 479 with a suggestion in both)
+  angle difference          : median 0.000, 99th percentile 0.00, above 0.5 deg 0 frames, above 3 deg 0 frames
+  confidence difference     : median 0.000, above 0.05 0 frames
+
+===== 29415_2: export 云E29415_2_20261120_081218_0-480: 480 frames, 6.13 frames per second; compared 480
+  advice state differs      :      0 frames (0.00%)
+  steering shown/not differs:      0 frames (0.00%)
+  direction differs         :      0 frames (0.00% of 476 with a suggestion in both)
+  angle difference          : median 0.000, 99th percentile 0.00, above 0.5 deg 0 frames, above 3 deg 0 frames
+  confidence difference     : median 0.000, above 0.05 0 frames
+
+===== 29729_1: export 云E29729_1_20261120_081350_0-480: 480 frames, 5.17 frames per second; compared 480
+  advice state differs      :      0 frames (0.00%)
+  steering shown/not differs:      0 frames (0.00%)
+  direction differs         :      0 frames (0.00% of 479 with a suggestion in both)
+  angle difference          : median 0.000, 99th percentile 0.00, above 0.5 deg 0 frames, above 3 deg 0 frames
+  confidence difference     : median 0.000, above 0.05 0 frames
+
+===== 29729_2: export 云E29729_2_20261120_081537_0-480: 480 frames, 5.97 frames per second; compared 480
+  advice state differs      :      0 frames (0.00%)
+  steering shown/not differs:      0 frames (0.00%)
+  direction differs         :      0 frames (0.00% of 0 with a suggestion in both)

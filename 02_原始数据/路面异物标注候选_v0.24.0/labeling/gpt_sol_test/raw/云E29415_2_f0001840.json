@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0001840",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 177,
+    "x2": 284,
+    "y1": 277,
+    "y2": 325
+   }
+  ],
+  "note": "Small rubble patch spills onto the left road edge near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 268,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 209
+  }
+ },
+ "seconds": 22.6
+}

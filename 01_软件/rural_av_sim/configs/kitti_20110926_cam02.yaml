@@ -1,0 +1,8 @@
+# Opt-in experiment ONLY: rectified KITTI 2011-09-26 image_02, original horizontal resolution (1242 px).
+# P_rect_02[0,0] from KITTI's 2011_09_26_calib.zip. Not full camera/vehicle calibration.
+# No resize in the horizontal direction, no OSD, no ground height, no change to normal/fast defaults.
+camera:
+  focal_px: 721.5377
+obstacles:
+  distance:
+    reference_scale: 1.0

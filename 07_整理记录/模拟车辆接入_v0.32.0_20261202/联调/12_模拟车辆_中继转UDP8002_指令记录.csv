@@ -1,0 +1,6 @@
+﻿wall_time,source,command,meaning,state,problem
+2026-12-02T14:06:20.133,udp,AT+STA,读取状态,STA G=N Y=254 X=254 T=M V=0.0,
+2026-12-02T14:06:20.248,udp,AT+B249,挂空挡,STA G=N Y=254 X=254 T=M V=0.0,
+2026-12-02T14:06:20.868,udp,AT+D249,挂前进挡,STA G=D Y=254 X=254 T=M V=0.0,
+2026-12-02T14:06:20.977,udp,AT+TR4,向右打方向 4,STA G=D Y=254 X=254 T=R4 V=0.0,
+2026-12-02T14:06:21.100,udp,AT+STA,读取状态,STA G=D Y=254 X=254 T=R4 V=0.0,

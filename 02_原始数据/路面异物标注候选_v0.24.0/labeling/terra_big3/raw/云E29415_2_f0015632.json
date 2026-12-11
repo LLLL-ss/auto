@@ -1,0 +1,102 @@
+{
+ "stem": "云E29415_2_f0015632",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 278,
+    "x2": 347,
+    "y1": 226,
+    "y2": 281
+   },
+   {
+    "label": "debris",
+    "x1": 347,
+    "x2": 438,
+    "y1": 248,
+    "y2": 286
+   }
+  ],
+  "note": "Large boulder and clustered rocks obstruct the left edge of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 374,
+  "output_tokens_details": {
+   "reasoning_tokens": 289
+  },
+  "total_tokens": 2297,
+  "attribution": {
+   "items": {
+    "msg_0adcd62aee489645016afb1add4ff487d0828d723c0be4ba88": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0adcd62aee489645016afb1aea323487d0ae71401697500ef7": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 85,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 85
+      }
+     ]
+    },
+    "rs_0adcd62aee489645016afb1ae9c3d087d0af89020bfc8383de": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 289
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 18.5
+}

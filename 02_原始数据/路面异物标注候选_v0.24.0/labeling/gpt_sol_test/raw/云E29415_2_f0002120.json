@@ -1,0 +1,57 @@
+{
+ "stem": "云E29415_2_f0002120",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 213,
+    "x2": 316,
+    "y1": 645,
+    "y2": 707
+   },
+   {
+    "label": "rock",
+    "x1": 23,
+    "x2": 70,
+    "y1": 682,
+    "y2": 713
+   },
+   {
+    "label": "rock",
+    "x1": 534,
+    "x2": 548,
+    "y1": 445,
+    "y2": 460
+   },
+   {
+    "label": "rock",
+    "x1": 304,
+    "x2": 322,
+    "y1": 573,
+    "y2": 586
+   },
+   {
+    "label": "debris",
+    "x1": 606,
+    "x2": 961,
+    "y1": 355,
+    "y2": 526
+   }
+  ],
+  "note": "Scattered rocks on pavement and a gravel patch along the right road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 341,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 184
+  }
+ },
+ "seconds": 17.3
+}

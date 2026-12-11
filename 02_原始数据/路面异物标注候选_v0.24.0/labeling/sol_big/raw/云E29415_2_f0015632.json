@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0015632",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 168,
+    "x2": 401,
+    "y1": 247,
+    "y2": 286
+   },
+   {
+    "label": "rock",
+    "x1": 269,
+    "x2": 348,
+    "y1": 218,
+    "y2": 282
+   },
+   {
+    "label": "rock",
+    "x1": 408,
+    "x2": 437,
+    "y1": 250,
+    "y2": 274
+   }
+  ],
+  "note": "Large boulder, scattered landslide debris, and a separate rock obstruct the left paved lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 204,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 91
+  }
+ },
+ "seconds": 20.0
+}

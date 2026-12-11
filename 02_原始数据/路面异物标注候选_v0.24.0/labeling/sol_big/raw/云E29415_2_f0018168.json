@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018168",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 135,
+    "x2": 173,
+    "y1": 374,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 368,
+    "x2": 391,
+    "y1": 309,
+    "y2": 325
+   },
+   {
+    "label": "debris",
+    "x1": 337,
+    "x2": 365,
+    "y1": 312,
+    "y2": 336
+   }
+  ],
+  "note": "Large foreground rock and two distant rock obstacles on the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 181,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 74
+  }
+ },
+ "seconds": 12.3
+}

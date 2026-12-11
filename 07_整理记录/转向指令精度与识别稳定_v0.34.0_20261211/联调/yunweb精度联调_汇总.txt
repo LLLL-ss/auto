@@ -1,0 +1,13 @@
+07:05:39  yunweb.exe started (pid 22092); TCP 8080 accepting: True
+07:05:39  simulated vehicle registered on the relay: True
+07:05:41  vehicle check: exit code 0
+07:07:42  vehicle run: exit code 0
+07:07:42  simulated vehicle: 159 commands received (AT+STA 105); protocol violations 0, warnings 0; final STA G=N Y=254 X=200 T=M V=2.4
+07:07:42  software logged 158 commands sent (36 steering); vehicle received 159 (36 steering); steering identical in order: True; all commands identical in order: False
+07:07:42  FRAME rows with a steering goal: 637
+07:07:42      连续期望（限幅后）− 取整目标: mean |.| 0.198, 90% 0.43, max 0.74 units (637 frames)
+07:07:42      连续期望（限幅后）− 已发出: mean |.| 0.252, 90% 0.55, max 3.17 units (635 frames)
+07:07:42      steer_sent_units equal to the last steering command logged before the row: 635 / 635
+07:07:42      largest goal: 20.2194 units (303.29 deg steering wheel) → goal 15, sent 15
+07:07:42  模拟软件/qrcode.html had been rewritten by yunweb: restored
+07:07:42  yunweb.exe ran for 123 s and is stopped: True

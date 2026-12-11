@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017584",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 607,
+    "x2": 639,
+    "y1": 303,
+    "y2": 316
+   },
+   {
+    "label": "debris",
+    "x1": 639,
+    "x2": 976,
+    "y1": 232,
+    "y2": 263
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 258,
+    "y1": 288,
+    "y2": 338
+   }
+  ],
+  "note": "Scattered rubble along the slope-side shoulder and distant pavement; one isolated rock near road center.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 310,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 196
+  }
+ },
+ "seconds": 28.1
+}

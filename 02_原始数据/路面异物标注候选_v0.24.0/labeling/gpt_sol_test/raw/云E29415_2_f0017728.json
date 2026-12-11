@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0017728",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "unsure",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 177,
+    "y1": 365,
+    "y2": 447
+   },
+   {
+    "label": "rock",
+    "x1": 111,
+    "x2": 150,
+    "y1": 377,
+    "y2": 400
+   },
+   {
+    "label": "rock",
+    "x1": 78,
+    "x2": 112,
+    "y1": 380,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 40,
+    "x2": 80,
+    "y1": 382,
+    "y2": 411
+   },
+   {
+    "label": "rock",
+    "x1": 1,
+    "x2": 29,
+    "y1": 397,
+    "y2": 424
+   },
+   {
+    "label": "rock",
+    "x1": 1128,
+    "x2": 1164,
+    "y1": 654,
+    "y2": 678
+   }
+  ],
+  "note": "Left shoulder rubble and individual rocks; right foreground dark mark is ambiguous.",
+  "status": "unsure"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 524,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 341
+  }
+ },
+ "seconds": 23.9
+}

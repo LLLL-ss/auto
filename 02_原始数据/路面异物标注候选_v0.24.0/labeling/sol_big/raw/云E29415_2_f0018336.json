@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018336",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 413,
+    "x2": 523,
+    "y1": 248,
+    "y2": 277
+   },
+   {
+    "label": "rock",
+    "x1": 523,
+    "x2": 539,
+    "y1": 259,
+    "y2": 272
+   }
+  ],
+  "note": "Rock debris extends onto the left lane, with one distinct larger rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 221,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 137
+  }
+ },
+ "seconds": 22.0
+}

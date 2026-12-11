@@ -1,0 +1,68 @@
+{
+  "profile": "云E29729",
+  "method": "optical_flow_yaw_vs_osd_gps_heading",
+  "note": "自标定（光流 + OSD GPS 航向，未经实测验证）",
+  "verified": false,
+  "image_size": [
+    1280,
+    720
+  ],
+  "accepted_focal": true,
+  "accepted_foe": true,
+  "sources": [
+    {
+      "video": "云E29729_1.mp4",
+      "f_px": 2336.68,
+      "f_ci95": [
+        2228.0,
+        2447.3
+      ],
+      "foe_u": 611.3,
+      "foe_v": 341.0,
+      "cam_height_m": 1.502,
+      "lag_s": 0.5,
+      "accepted_focal": true,
+      "accepted_foe": true
+    },
+    {
+      "video": "云E29729_2.mp4",
+      "f_px": 2312.17,
+      "f_ci95": [
+        2275.3,
+        2348.8
+      ],
+      "foe_u": 612.8,
+      "foe_v": 340.2,
+      "cam_height_m": 1.469,
+      "lag_s": 0.5,
+      "accepted_focal": true,
+      "accepted_foe": true
+    }
+  ],
+  "cam_height_m": 1.471,
+  "cam_height_ci95": [
+    1.431,
+    1.511
+  ],
+  "cam_height_note": "只用于把预瞄距离换成米做 GPS 检验，不作为米制输出",
+  "cam_height_consistency_p": 0.7068,
+  "f_px": 2314.65,
+  "f_ci95": [
+    2279.8,
+    2349.5
+  ],
+  "hfov_deg": 30.91,
+  "f_consistency_p": 0.6778,
+  "foe_u": 612.5,
+  "foe_v": 340.4,
+  "foe_u_ci95": [
+    611.2,
+    613.7
+  ],
+  "foe_v_ci95": [
+    338.2,
+    342.5
+  ],
+  "foe_u_consistency_p": 0.3337,
+  "foe_v_consistency_p": 0.7644
+}

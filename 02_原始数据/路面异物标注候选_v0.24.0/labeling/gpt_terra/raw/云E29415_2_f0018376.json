@@ -1,0 +1,150 @@
+{
+ "stem": "云E29415_2_f0018376",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 493,
+    "y1": 285,
+    "y2": 423
+   },
+   {
+    "label": "rock",
+    "x1": 254,
+    "x2": 287,
+    "y1": 376,
+    "y2": 403
+   },
+   {
+    "label": "rock",
+    "x1": 295,
+    "x2": 320,
+    "y1": 358,
+    "y2": 379
+   },
+   {
+    "label": "rock",
+    "x1": 332,
+    "x2": 359,
+    "y1": 342,
+    "y2": 364
+   },
+   {
+    "label": "rock",
+    "x1": 365,
+    "x2": 391,
+    "y1": 327,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 400,
+    "x2": 423,
+    "y1": 313,
+    "y2": 332
+   },
+   {
+    "label": "rock",
+    "x1": 426,
+    "x2": 452,
+    "y1": 307,
+    "y2": 326
+   },
+   {
+    "label": "object",
+    "x1": 912,
+    "x2": 947,
+    "y1": 383,
+    "y2": 398
+   }
+  ],
+  "note": "Landslide rubble covers the left road edge, with several larger rocks and a white object on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1270,
+  "output_tokens_details": {
+   "reasoning_tokens": 1033
+  },
+  "total_tokens": 3108,
+  "attribution": {
+   "items": {
+    "msg_048fdb2cee11377b016afae36e763887d2a106cb0e2e45031d": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_048fdb2cee11377b016afae39f24b487d2b11d536447d16970": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 237,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 237
+      }
+     ]
+    },
+    "rs_048fdb2cee11377b016afae388f24c87d2b0593ee57c5bb47f": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_048fdb2cee11377b016afae39e92b887d284bb804cb7b1b974": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 517
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 62.8
+}

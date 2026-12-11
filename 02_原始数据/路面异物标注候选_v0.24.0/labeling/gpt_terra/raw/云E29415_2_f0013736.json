@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0013736",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 735,
+    "y1": 285,
+    "y2": 460
+   },
+   {
+    "label": "rock",
+    "x1": 278,
+    "x2": 364,
+    "y1": 365,
+    "y2": 450
+   },
+   {
+    "label": "rock",
+    "x1": 339,
+    "x2": 411,
+    "y1": 393,
+    "y2": 453
+   },
+   {
+    "label": "rock",
+    "x1": 241,
+    "x2": 302,
+    "y1": 416,
+    "y2": 454
+   }
+  ],
+  "note": "Rockfall debris spreads from the left slope onto the road, with three large rocks near the foreground edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 655,
+  "output_tokens_details": {
+   "reasoning_tokens": 516
+  },
+  "total_tokens": 2493,
+  "attribution": {
+   "items": {
+    "msg_02f9bbff3c525ed5016afae344c8b087d28ac168d1b7e39f13": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_02f9bbff3c525ed5016afae35cdf4887d2bffe1a4ee08b7069": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 139,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 139
+      }
+     ]
+    },
+    "rs_02f9bbff3c525ed5016afae35c4d6087d2a27dedc969d7e56f": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 31.5
+}

@@ -1,0 +1,23 @@
+13:50:41.322  已在中继 127.0.0.1:8080 注册为 AutoID:255，等待指令
+13:50:49.590  relay AT+STA     读取状态           | STA G=N Y=254 X=254 T=M V=0.0
+13:50:50.757  relay AT+Y254    油门 254         | STA G=N Y=254 X=254 T=M V=0.0
+13:50:50.882  relay AT+X200    刹车 200         | STA G=N Y=254 X=200 T=M V=0.0
+13:50:51.748  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0
+13:50:52.382  relay AT+D249    挂前进挡           | STA G=D Y=254 X=200 T=M V=0.0
+13:50:53.005  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0
+13:50:53.131  relay AT+TM      方向回正           | STA G=D Y=200 X=0 T=M V=0.1
+13:50:53.322  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=M V=0.3
+13:50:53.648  relay AT+Y190    油门 190         | STA G=D Y=190 X=0 T=M V=0.6
+13:50:53.973  relay AT+Y185    油门 185         | STA G=D Y=185 X=0 T=M V=0.9
+13:50:55.764  relay AT+TL2     向左打方向 2        | STA G=D Y=185 X=0 T=L2 V=2.6
+13:50:55.995  relay AT+TL3     向左打方向 3        | STA G=D Y=185 X=0 T=L3 V=2.7
+13:50:58.248  relay AT+TL1     向左打方向 1        | STA G=D Y=185 X=0 T=L1 V=3.6
+13:50:58.481  relay AT+TR1     向右打方向 1        | STA G=D Y=185 X=0 T=R1 V=3.6
+13:50:58.706  relay AT+TR3     向右打方向 3        | STA G=D Y=185 X=0 T=R3 V=3.7
+13:51:00.755  relay AT+TR1     向右打方向 1        | STA G=D Y=185 X=0 T=R1 V=3.9
+13:51:00.884  relay AT+Y215    油门 215         | STA G=D Y=215 X=0 T=R1 V=3.9
+13:51:01.020  relay AT+TM      方向回正           | STA G=D Y=215 X=0 T=M V=3.8
+13:51:02.744  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=M V=3.0
+13:51:02.880  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=M V=2.9
+13:51:04.254  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0
+共收到 21 条指令；协议核对：0 项违规，0 项提醒。最终状态：STA G=N Y=254 X=200 T=M V=0.0

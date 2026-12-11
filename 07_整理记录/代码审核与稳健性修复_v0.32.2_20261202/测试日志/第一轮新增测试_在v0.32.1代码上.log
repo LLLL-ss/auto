@@ -1,0 +1,656 @@
+E:\Python\lib\site-packages\_pytest\threadexception.py:73: PytestUnhandledThreadExceptionWarning: Exception in thread vehicle-link
+
+Traceback (most recent call last):
+  File "E:\Python\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "E:\Python\lib\threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 200, in _run
+    self.controller.sent(now)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\controller.py", line 166, in sent
+    step.apply(now)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\controller.py", line 365, in _after_manual
+    command = self._manual.popleft()
+IndexError: pop from an empty deque
+
+  warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+E:\Python\lib\site-packages\_pytest\threadexception.py:73: PytestUnhandledThreadExceptionWarning: Exception in thread vehicle-link
+
+Traceback (most recent call last):
+  File "E:\Python\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "E:\Python\lib\threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 200, in _run
+    self.controller.sent(now)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_link.py", line 534, in broken
+    raise ZeroDivisionError("测试")
+ZeroDivisionError: 测试
+
+  warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+E:\Python\lib\site-packages\_pytest\threadexception.py:73: PytestUnhandledThreadExceptionWarning: Exception in thread vehicle-link
+
+Traceback (most recent call last):
+  File "E:\Python\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "E:\Python\lib\threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 186, in _run
+    command = self.controller.poll(now)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_link.py", line 559, in broken
+    raise ZeroDivisionError("测试")
+ZeroDivisionError: 测试
+
+  warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+E:\Python\lib\site-packages\_pytest\threadexception.py:73: PytestUnhandledThreadExceptionWarning: Exception in thread vehicle-link
+
+Traceback (most recent call last):
+  File "E:\Python\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "E:\Python\lib\threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 217, in _run
+    self._event("TX" if result.ok else "ERR", command, result.ok, result.reply or result.error)
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 254, in _event
+    self._log_writer.writerow([
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_link.py", line 577, in writerow
+    raise OSError(28, "No space left on device")
+OSError: [Errno 28] No space left on device
+
+  warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+...................FFFF.............................FFFFFFFF.........FF. [ 75%]
+.......F...F.FFF.......F                                                 [100%]
+================================== FAILURES ===================================
+__ test_an_emergency_stop_while_a_manual_command_is_on_its_way_is_still_sent __
+
+    def test_an_emergency_stop_while_a_manual_command_is_on_its_way_is_still_sent():
+        """The queue is emptied while its first command is in flight; completing that send must not raise."""
+        controller = Bench().controller
+        controller.send_manual(protocol.START)
+        assert controller.poll(0.) is protocol.START
+        controller.emergency_stop(.01)                 # the datagram / HTTP request has not returned yet
+>       controller.sent(.02)
+
+tests\test_vehicle_controller.py:293: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ruralav\vehicle\controller.py:166: in sent
+    step.apply(now)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <ruralav.vehicle.controller.VehicleController object at 0x0000021AFAD45FC0>
+_now = 0.02
+
+    def _after_manual(self, _now) -> None:
+>       command = self._manual.popleft()
+E       IndexError: pop from an empty deque
+
+ruralav\vehicle\controller.py:365: IndexError
+_ test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive _
+
+    def test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive():
+        """The operator had selected reverse by hand; auto output must not carry on in that gear."""
+        bench = Bench()
+        controller = bench.controller
+        controller.send_manual(protocol.GEAR_REVERSE)
+        bench.run(.2)
+        assert controller.gear == "R"
+        controller.send_manual(protocol.START)
+        command = controller.poll(bench.t)
+        assert command is protocol.START
+        controller.engage(bench.t)                     # enabled while AT+C200 has not returned
+        bench.vehicle.handle(command.text, bench.t)
+>       controller.sent(bench.t)
+
+tests\test_vehicle_controller.py:315: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ruralav\vehicle\controller.py:166: in sent
+    step.apply(now)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <ruralav.vehicle.controller.VehicleController object at 0x0000021AFAD72FE0>
+_now = 0.2
+
+    def _after_manual(self, _now) -> None:
+>       command = self._manual.popleft()
+E       IndexError: pop from an empty deque
+
+ruralav\vehicle\controller.py:365: IndexError
+_ test_a_command_typed_after_the_stop_is_not_taken_for_the_one_that_was_in_flight _
+
+    def test_a_command_typed_after_the_stop_is_not_taken_for_the_one_that_was_in_flight():
+        controller = Bench().controller
+        controller.send_manual(protocol.STEER_CENTER)
+        assert controller.poll(0.) is protocol.STEER_CENTER
+        controller.emergency_stop(.01)
+        controller.send_manual(protocol.STEER_CENTER)                  # the same command again, after the stop
+        controller.sent(.02)
+>       assert list(controller._manual) == [protocol.STEER_CENTER]
+E       AssertionError: assert [] == [Command(text...回正', value=0)]
+E         Right contains one more item: Command(text='AT+TM', kind='steer', label='方向回正', value=0)
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:331: AssertionError
+______ test_only_a_status_query_does_not_count_as_commanding_the_vehicle ______
+
+    def test_only_a_status_query_does_not_count_as_commanding_the_vehicle():
+        controller = Bench().controller
+>       assert not controller.in_control
+E       AttributeError: 'VehicleController' object has no attribute 'in_control'
+
+tests\test_vehicle_controller.py:341: AttributeError
+_ test_emergency_stop_while_a_manual_command_is_on_its_way_reaches_the_vehicle _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_emergency_stop_while_a_ma0')
+
+    def test_emergency_stop_while_a_manual_command_is_on_its_way_reaches_the_vehicle(tmp_path):
+        transport = SlowStart()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        try:
+            link.send_manual("C200")
+            assert transport.in_flight.wait(3)
+            link.emergency_stop()                        # Esc while AT+C200 has not returned
+>           assert wait_for(lambda: transport.texts()[-1] == "AT+B1")
+E           assert False
+E            +  where False = wait_for(<function test_emergency_stop_while_a_manual_command_is_on_its_way_reaches_the_vehicle.<locals>.<lambda> at 0x0000021AFAFC41F0>)
+
+tests\test_vehicle_link.py:444: AssertionError
+_______ test_showing_the_paused_frame_again_does_not_start_the_vehicle ________
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_showing_the_paused_frame_0')
+
+    def test_showing_the_paused_frame_again_does_not_start_the_vehicle(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 2.4)
+            assert link.snapshot()["motion"] == "rolling"
+            on_screen = frame(47, 47 / 20.)              # the last frame before playback pauses
+            time.sleep(.8)
+            assert link.snapshot()["motion"] == "braked"
+            mark = len(transport.sent)
+            for _ in range(4):
+                link.update(on_screen)                   # layer checkbox, reference-distance scale: a redraw
+                time.sleep(.15)
+            state = link.snapshot()
+>           assert transport.texts()[mark:] == [] and state["motion"] == "braked" and "超时" in state["note"]
+E           AssertionError: assert (['AT+C200', 'AT+Y195'] == []
+E             Left contains 2 more items, first extra item: 'AT+C200'
+E             Use -v to get more diff)
+
+tests\test_vehicle_link.py:471: AssertionError
+_____ test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked ______
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_frames_shown_while_playba0')
+
+    def test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        for i in range(12):                              # stepping frame by frame, faster than the watchdog
+>           link.update(frame(i, i / 20.), live=False)
+E           TypeError: VehicleLink.update() got an unexpected keyword argument 'live'
+
+tests\test_vehicle_link.py:485: TypeError
+_______ test_enabling_auto_output_on_a_paused_frame_waits_for_playback ________
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_enabling_auto_output_on_a0')
+
+    def test_enabling_auto_output_on_a_paused_frame_waits_for_playback(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        on_screen = frame(100, 5.)
+        link.update(on_screen)                           # shown before auto output is enabled
+        link.set_auto(True)
+        try:
+            for _ in range(4):
+                link.update(on_screen)                   # the same frame again is not a new result
+                time.sleep(.15)
+>           assert link.snapshot()["note"] == "等待画面结果"
+E           AssertionError: assert '起步准备：等待换挡间隔' == '等待画面结果'
+E             - 等待画面结果
+E             + 起步准备：等待换挡间隔
+
+tests\test_vehicle_link.py:514: AssertionError
+____ test_an_unexpected_error_in_the_sender_stops_the_vehicle_and_is_shown ____
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_an_unexpected_error_in_th0')
+
+    def test_an_unexpected_error_in_the_sender_stops_the_vehicle_and_is_shown(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 2.2)
+            assert link.snapshot()["motion"] == "rolling"
+    
+            def broken(now):
+                raise ZeroDivisionError("测试")
+    
+            link.controller.sent = broken
+            feed(link, .4, angle=45., t0=t)              # a steering command is sent; recording it fails
+            assert wait_for(lambda: not link._thread.is_alive())
+            state = link.snapshot()
+>           assert transport.texts()[-1] == "AT+B1"      # nothing else can be sent any more: stop the vehicle
+E           AssertionError: assert 'AT+TL2' == 'AT+B1'
+E             - AT+B1
+E             + AT+TL2
+
+tests\test_vehicle_link.py:540: AssertionError
+_ test_an_error_before_any_driving_command_sends_nothing_and_connecting_again_works _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_an_error_before_any_drivi0')
+
+    def test_an_error_before_any_driving_command_sends_nothing_and_connecting_again_works(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        try:
+            assert wait_for(lambda: link.snapshot()["connection"] == "online")
+            first_log = link.log_path
+    
+            def broken(now):
+                raise ZeroDivisionError("测试")
+    
+            link.controller.poll = broken
+            assert wait_for(lambda: not link._thread.is_alive())
+>           assert link.snapshot()["connection"] == "lost" and transport.texts() == ["AT+STA"]
+E           AssertionError: assert ('online' == 'lost'
+E             - lost
+E             + online)
+
+tests\test_vehicle_link.py:563: AssertionError
+___ test_a_command_record_that_cannot_be_written_does_not_stop_the_commands ___
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_command_record_that_can0')
+
+    def test_a_command_record_that_cannot_be_written_does_not_stop_the_commands(tmp_path):
+        class Full:
+            def writerow(self, row):
+                raise OSError(28, "No space left on device")
+    
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 1.)
+            link._log_writer = Full()
+            feed(link, 1.6, t0=t)
+            state = link.snapshot()
+>           assert link._thread.is_alive() and state["usable"] and state["motion"] == "rolling"
+E           assert (False)
+E            +  where False = <bound method Thread.is_alive of <Thread(vehicle-link, stopped daemon 6956)>>()
+E            +    where <bound method Thread.is_alive of <Thread(vehicle-link, stopped daemon 6956)>> = <Thread(vehicle-link, stopped daemon 6956)>.is_alive
+E            +      where <Thread(vehicle-link, stopped daemon 6956)> = <ruralav.vehicle.link.VehicleLink object at 0x0000021AFAD44490>._thread
+
+tests\test_vehicle_link.py:589: AssertionError
+
+During handling of the above exception, another exception occurred:
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_command_record_that_can0')
+
+    def test_a_command_record_that_cannot_be_written_does_not_stop_the_commands(tmp_path):
+        class Full:
+            def writerow(self, row):
+                raise OSError(28, "No space left on device")
+    
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 1.)
+            link._log_writer = Full()
+            feed(link, 1.6, t0=t)
+            state = link.snapshot()
+            assert link._thread.is_alive() and state["usable"] and state["motion"] == "rolling"
+            assert sum("指令记录写入失败" in detail for *_, detail in state["events"]) == 1
+            link.emergency_stop()
+            assert wait_for(lambda: transport.texts()[-1] == "AT+B1")
+        finally:
+>           link.close()
+
+tests\test_vehicle_link.py:594: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ruralav\vehicle\link.py:163: in close
+    self._event("INFO", detail="断开前停车并挂空挡")
+ruralav\vehicle\link.py:254: in _event
+    self._log_writer.writerow([
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <test_vehicle_link.test_a_command_record_that_cannot_be_written_does_not_stop_the_commands.<locals>.Full object at 0x0000021AFAD46890>
+row = ['2026-12-02T19:25:02.037', '3.266', 'INFO', '', '', 1, ...]
+
+    def writerow(self, row):
+>       raise OSError(28, "No space left on device")
+E       OSError: [Errno 28] No space left on device
+
+tests\test_vehicle_link.py:577: OSError
+___ test_a_record_folder_that_cannot_be_created_does_not_prevent_connecting ___
+
+self = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_record_folder_that_cann0/logs/vehicle')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           self._accessor.mkdir(self, mode)
+E           FileNotFoundError: [WinError 3] 系统找不到指定的路径。: 'C:\\Users\\l\\AppData\\Local\\Temp\\pytest-of-l\\pytest-409\\test_a_record_folder_that_cann0\\logs\\vehicle'
+
+E:\Python\lib\pathlib.py:1175: FileNotFoundError
+
+During handling of the above exception, another exception occurred:
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_record_folder_that_cann0')
+
+    def test_a_record_folder_that_cannot_be_created_does_not_prevent_connecting(tmp_path):
+        in_the_way = tmp_path / "logs"
+        in_the_way.write_text("not a folder", encoding="utf-8")
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=in_the_way / "vehicle")
+>       link.connect()
+
+tests\test_vehicle_link.py:602: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ruralav\vehicle\link.py:70: in connect
+    self._open_log()
+ruralav\vehicle\link.py:239: in _open_log
+    self._log_dir.mkdir(parents=True, exist_ok=True)
+E:\Python\lib\pathlib.py:1179: in mkdir
+    self.parent.mkdir(parents=True, exist_ok=True)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_record_folder_that_cann0/logs')
+mode = 511, parents = True, exist_ok = True
+
+    def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+        """
+        Create a new directory at this given path.
+        """
+        try:
+>           self._accessor.mkdir(self, mode)
+E           FileExistsError: [WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\Users\\l\\AppData\\Local\\Temp\\pytest-of-l\\pytest-409\\test_a_record_folder_that_cann0\\logs'
+
+E:\Python\lib\pathlib.py:1175: FileExistsError
+_____ test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle _____
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000021AFAF9A050>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_frames_shown_while_playba1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021AFAD66A40>
+
+    def test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle(app, tmp_path, monkeypatch):
+        win, emit = opened_main_window(app, tmp_path, monkeypatch)
+        emit(0, playing=False)
+        win.vehicle.connect_button.click()
+        assert until(app, win.vehicle, lambda: win.vehicle.link.snapshot()["usable"])
+        win.vehicle.auto_button.click()
+        link, transport = win.vehicle.link, win.vehicle.link.transport
+        for index in range(1, 30):                       # Shift+→ held down: new frames, playback still paused
+            emit(index, playing=False)
+            if index % 5 == 0:
+                emit(index, playing=False)               # a layer checkbox redraws the frame on screen
+            app.processEvents()
+            time.sleep(.05)
+        emit(30, playing=None)                           # a frame that does not say: treated as paused
+        time.sleep(.1)
+        win.vehicle.refresh()
+>       assert [c.text for c in transport.sent] == ["AT+STA", "AT+Y254", "AT+X200"]
+E       AssertionError: assert ['AT+STA', 'A...AT+C200', ...] == ['AT+STA', 'A...4', 'AT+X200']
+E         Left contains 5 more items, first extra item: 'AT+B249'
+E         Use -v to get more diff
+
+tests\test_vehicle_gui.py:285: AssertionError
+_ test_the_playback_worker_tells_whether_a_frame_comes_from_running_playback __
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000021AFAF9A050>
+
+    def test_the_playback_worker_tells_whether_a_frame_comes_from_running_playback(app):
+        from types import SimpleNamespace
+    
+        import numpy as np
+    
+        from ruralav.gui.worker import PlaybackWorker
+    
+        picture = np.zeros((36, 64, 3), np.uint8)
+    
+        class Source:
+            fps, frame_count, next_idx = 20., 100, 0
+    
+            def read(self):
+                self.next_idx += 1
+                return self.next_idx - 1, picture
+    
+            def seek(self, index):
+                self.next_idx = index
+    
+            def time_of(self, index):
+                return index / self.fps
+    
+        worker = PlaybackWorker({"gui": {"seek_warmup_frames": 0}}, "test.mp4")
+        worker.src = Source()
+        worker.rend = SimpleNamespace(draw=lambda *_: picture, draw_bev=lambda *_: picture)
+        worker.pipe = SimpleNamespace(process=lambda index, t, *_: result(index, t), reset=lambda: None)
+        seen = []
+        worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+        worker._advance()                                # the first frame after opening
+        worker._handle(("step", 1))
+        worker._handle(("layers", {"road": False}))      # redraw while paused
+        worker._handle(("play",))
+        worker._advance()
+        worker._handle(("layers", {"road": True}))       # redraw while playing
+        worker._handle(("pause",))
+        worker._handle(("seek", 50))                     # a seek that stays paused
+        worker._handle(("play",))
+        worker._handle(("jump", 1.))                     # a jump keeps playing
+>       assert seen == [(0, False), (1, False), (1, False), (2, True), (2, True), (50, False), (70, True)]
+E       assert [] == [(0, False), ..., False), ...]
+E         Right contains 7 more items, first extra item: (0, False)
+E         Use -v to get more diff
+
+tests\test_vehicle_gui.py:343: AssertionError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_gui.py", line 332, in <lambda>
+    worker.frame_ready.connect(lambda packet: seen.append((packet["result"].frame_idx, packet["playing"])))
+KeyError: 'playing'
+__ test_a_front_end_that_is_gone_is_reported_wherever_the_parent_talks_to_it __
+
+    def test_a_front_end_that_is_gone_is_reported_wherever_the_parent_talks_to_it():
+        """Observed on Windows once the process has exited: send() and poll() raise BrokenPipeError."""
+        def gone(*_):
+            raise BrokenPipeError(232, "The pipe is being closed")
+    
+        image = np.ones((2, 4, 3), np.uint8)
+        front = handle()
+        front.conn.send = gone
+        with pytest.raises(FrontEndError):
+>           front.submit(image, .5)                       # died while idle, noticed with the next frame
+
+tests\test_frontend_motion.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+ruralav\frontend_process.py:261: in submit
+    self.conn.send(("frame", float(t)))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+_ = (('frame', 0.5),)
+
+    def gone(*_):
+>       raise BrokenPipeError(232, "The pipe is being closed")
+E       BrokenPipeError: [Errno 232] The pipe is being closed
+
+tests\test_frontend_motion.py:172: BrokenPipeError
+_ test_a_pipeline_that_fails_to_build_stops_the_front_end_process_it_started __
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021AFAD5E0B0>
+
+    def test_a_pipeline_that_fails_to_build_stops_the_front_end_process_it_started(monkeypatch):
+        closed = []
+    
+        def start(self):
+            self._remote = types.SimpleNamespace(close=lambda: closed.append(True))
+    
+        def missing_weights(*_):
+            raise FileNotFoundError("segmentation weights")
+    
+        monkeypatch.setattr(Pipeline, "_start_remote", start)
+        monkeypatch.setattr(pipeline_module, "resolve_device", lambda cfg: "cuda")
+        monkeypatch.setattr(pipeline_module, "build_segmenter", missing_weights)
+        with pytest.raises(FileNotFoundError):
+            Pipeline(load_config(), "video.mp4", 1280, 720, front_process=True)
+>       assert closed == [True]
+E       assert [] == [True]
+E         Right contains one more item: True
+E         Use -v to get more diff
+
+tests\test_resource_cleanup.py:31: AssertionError
+___ test_an_export_that_cannot_create_its_video_closes_everything_it_opened ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021AFBF406D0>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_an_export_that_cannot_cre0')
+
+    def test_an_export_that_cannot_create_its_video_closes_everything_it_opened(monkeypatch, tmp_path):
+        cfg, closed = stub_session(monkeypatch, tmp_path)
+    
+        def no_video(*_):
+            raise IOError("无法创建视频文件")
+    
+        monkeypatch.setattr(export, "VideoOut", no_video)
+        with pytest.raises(IOError, match="无法创建视频文件"):
+            export.export_session(cfg, "clip.mp4", tmp_path, 0., .5, True)
+>       assert closed == ["pipeline", "source"]
+E       AssertionError: assert [] == ['pipeline', 'source']
+E         Right contains 2 more items, first extra item: 'pipeline'
+E         Use -v to get more diff
+
+tests\test_resource_cleanup.py:86: AssertionError
+__ test_an_export_into_an_existing_folder_closes_the_pipeline_and_the_video ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021AFAF97E50>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_an_export_into_an_existin0')
+
+    def test_an_export_into_an_existing_folder_closes_the_pipeline_and_the_video(monkeypatch, tmp_path):
+        cfg, closed = stub_session(monkeypatch, tmp_path)
+        for later in (0, 1):                              # the name carries the second in which the export starts
+            stamp = time.strftime("%Y%m%d_%H%M%S", time.localtime(time.time() + later))
+            (tmp_path / f"clip_{stamp}_0-8").mkdir()
+        with pytest.raises(FileExistsError):
+            export.export_session(cfg, "clip.mp4", tmp_path, 0., .5, False)
+>       assert closed == ["pipeline", "source"]
+E       AssertionError: assert [] == ['pipeline', 'source']
+E         Right contains 2 more items, first extra item: 'pipeline'
+E         Use -v to get more diff
+
+tests\test_resource_cleanup.py:101: AssertionError
+_________ test_a_failure_while_closing_one_file_still_closes_the_rest _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000021AFAF51900>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-409/test_a_failure_while_closing_o0')
+
+    def test_a_failure_while_closing_one_file_still_closes_the_rest(monkeypatch, tmp_path):
+        cfg, closed = stub_session(monkeypatch, tmp_path)
+    
+        class Video:
+            def __init__(self, *_):
+                pass
+    
+            def close(self):
+                closed.append("video")
+                raise OSError("cannot move the finished video")
+    
+        monkeypatch.setattr(export, "VideoOut", Video)
+        with pytest.raises(OSError, match="cannot move"):
+            export.export_session(cfg, "clip.mp4", tmp_path, 0., .5, True)
+>       assert closed == ["video", "pipeline", "source"]
+E       AssertionError: assert ['video'] == ['video', 'pi...ne', 'source']
+E         Right contains 2 more items, first extra item: 'pipeline'
+E         Use -v to get more diff
+
+tests\test_resource_cleanup.py:118: AssertionError
+____________ test_plot_history_pruning_keeps_the_frame_being_shown ____________
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000021AFAF9A050>
+
+    def test_plot_history_pruning_keeps_the_frame_being_shown(app):
+        """A recording longer than the history, watched again from the start: the oldest frame numbers are the current ones."""
+        plot = AnglePlot()
+        for index in range(40001):
+            plot.add(result(index))
+        for index in range(10000):
+            plot.add(result(index))
+>           assert plot.cur in plot.data
+E           assert 9999 in {10000: (625.0, 10000.0, 0.9, True), 10001: (625.0625, 10001.0, 0.9, True), 10002: (625.125, 10002.0, 0.9, True), 10003: (625.1875, 10003.0, 0.9, True), ...}
+E            +  where 9999 = <ruralav.gui.widgets.AnglePlot object at 0x0000021AFD05B9A0>.cur
+E            +  and   {10000: (625.0, 10000.0, 0.9, True), 10001: (625.0625, 10001.0, 0.9, True), 10002: (625.125, 10002.0, 0.9, True), 10003: (625.1875, 10003.0, 0.9, True), ...} = <ruralav.gui.widgets.AnglePlot object at 0x0000021AFD05B9A0>.data
+
+tests\test_playback_pacing.py:138: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_an_emergency_stop_while_a_manual_command_is_on_its_way_is_still_sent
+FAILED tests/test_vehicle_controller.py::test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive
+FAILED tests/test_vehicle_controller.py::test_a_command_typed_after_the_stop_is_not_taken_for_the_one_that_was_in_flight
+FAILED tests/test_vehicle_controller.py::test_only_a_status_query_does_not_count_as_commanding_the_vehicle
+FAILED tests/test_vehicle_link.py::test_emergency_stop_while_a_manual_command_is_on_its_way_reaches_the_vehicle
+FAILED tests/test_vehicle_link.py::test_showing_the_paused_frame_again_does_not_start_the_vehicle
+FAILED tests/test_vehicle_link.py::test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked
+FAILED tests/test_vehicle_link.py::test_enabling_auto_output_on_a_paused_frame_waits_for_playback
+FAILED tests/test_vehicle_link.py::test_an_unexpected_error_in_the_sender_stops_the_vehicle_and_is_shown
+FAILED tests/test_vehicle_link.py::test_an_error_before_any_driving_command_sends_nothing_and_connecting_again_works
+FAILED tests/test_vehicle_link.py::test_a_command_record_that_cannot_be_written_does_not_stop_the_commands
+FAILED tests/test_vehicle_link.py::test_a_record_folder_that_cannot_be_created_does_not_prevent_connecting
+FAILED tests/test_vehicle_gui.py::test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle
+FAILED tests/test_vehicle_gui.py::test_the_playback_worker_tells_whether_a_frame_comes_from_running_playback
+FAILED tests/test_frontend_motion.py::test_a_front_end_that_is_gone_is_reported_wherever_the_parent_talks_to_it
+FAILED tests/test_resource_cleanup.py::test_a_pipeline_that_fails_to_build_stops_the_front_end_process_it_started
+FAILED tests/test_resource_cleanup.py::test_an_export_that_cannot_create_its_video_closes_everything_it_opened
+FAILED tests/test_resource_cleanup.py::test_an_export_into_an_existing_folder_closes_the_pipeline_and_the_video
+FAILED tests/test_resource_cleanup.py::test_a_failure_while_closing_one_file_still_closes_the_rest
+FAILED tests/test_playback_pacing.py::test_plot_history_pruning_keeps_the_frame_being_shown
+20 failed, 76 passed in 65.53s (0:01:05)
+Exception ignored in atexit callback: <bound method VehicleLink.close of <ruralav.vehicle.link.VehicleLink object at 0x0000021AFAD44490>>
+Traceback (most recent call last):
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 163, in close
+    self._event("INFO", detail="断开前停车并挂空挡")
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\ruralav\vehicle\link.py", line 254, in _event
+    self._log_writer.writerow([
+  File "D:\codex_paper\output\code-audit-20261202\old_tree\01_软件\rural_av_sim\tests\test_vehicle_link.py", line 577, in writerow
+    raise OSError(28, "No space left on device")
+OSError: [Errno 28] No space left on device
+exit=1

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0008896",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1090,
+    "x2": 1148,
+    "y1": 313,
+    "y2": 354
+   }
+  ],
+  "note": "Large rock on the paved road beside the right guardrail.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 114,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 55
+  }
+ },
+ "seconds": 37.9
+}

@@ -1,0 +1,156 @@
+{
+ "stem": "云E29415_2_f0010080",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 458,
+    "y1": 278,
+    "y2": 371
+   },
+   {
+    "label": "debris",
+    "x1": 421,
+    "x2": 617,
+    "y1": 280,
+    "y2": 327
+   },
+   {
+    "label": "rock",
+    "x1": 301,
+    "x2": 327,
+    "y1": 329,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 351,
+    "x2": 383,
+    "y1": 302,
+    "y2": 324
+   },
+   {
+    "label": "rock",
+    "x1": 400,
+    "x2": 427,
+    "y1": 289,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 459,
+    "x2": 488,
+    "y1": 282,
+    "y2": 301
+   },
+   {
+    "label": "rock",
+    "x1": 531,
+    "x2": 554,
+    "y1": 279,
+    "y2": 295
+   },
+   {
+    "label": "debris",
+    "x1": 618,
+    "x2": 702,
+    "y1": 566,
+    "y2": 599
+   }
+  ],
+  "note": "Landslide rubble and several larger rocks spill onto the wet roadway; a small gravel patch lies farther ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1533,
+  "output_tokens_details": {
+   "reasoning_tokens": 1295
+  },
+  "total_tokens": 3371,
+  "attribution": {
+   "items": {
+    "msg_0854501e09c85844016afae331f82c87d09bca70b547f2d121": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0854501e09c85844016afae36b91a087d0bf324e1e67c52319": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 238,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 238
+      }
+     ]
+    },
+    "rs_0854501e09c85844016afae34b312887d08f750b1b033856eb": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_0854501e09c85844016afae360461087d085243d59c61f0067": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    },
+    "rs_0854501e09c85844016afae36b1aac87d0a03ba1a573ba227e": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 261
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 66.5
+}

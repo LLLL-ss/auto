@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0018560",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 102,
+    "y1": 281,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 29,
+    "x2": 66,
+    "y1": 283,
+    "y2": 317
+   },
+   {
+    "label": "rock",
+    "x1": 114,
+    "x2": 139,
+    "y1": 304,
+    "y2": 319
+   },
+   {
+    "label": "object",
+    "x1": 164,
+    "x2": 313,
+    "y1": 464,
+    "y2": 490
+   },
+   {
+    "label": "rock",
+    "x1": 282,
+    "x2": 298,
+    "y1": 488,
+    "y2": 504
+   }
+  ],
+  "note": "Rubble and rocks on the left; a branch and small rock nearer the foreground.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 387,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 228
+  }
+ },
+ "seconds": 30.0
+}

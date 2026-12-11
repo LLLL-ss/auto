@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0012328",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 467,
+    "x2": 564,
+    "y1": 187,
+    "y2": 228
+   }
+  ],
+  "note": "Large boulder protrudes from the left roadside onto the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 211,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 152
+  }
+ },
+ "seconds": 38.7
+}

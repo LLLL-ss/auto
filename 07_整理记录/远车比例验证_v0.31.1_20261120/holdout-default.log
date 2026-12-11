@@ -1,0 +1,21 @@
+可用于估计消失线的帧过少（1），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished holdout default 0001
+可用于估计消失线的帧过少（0），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished holdout default 0005
+可用于估计消失线的帧过少（2），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished holdout default 0011
+可用于估计消失线的帧过少（0），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished holdout default 0015
+{'0001': {'frames': 48, 'scored': 32, 'frames_with_objects': 32, 'valid_turn': 0, 'valid_corridor': 0, 'ref_instances': 44, 'matched': 33, 'with_range': 33, 'tracks': 2, 'in_footprint': 1, 'median_outside_m': 1.696}, '0005': {'frames': 48, 'scored': 32, 'frames_with_objects': 32, 'valid_turn': 0, 'valid_corridor': 0, 'ref_instances': 15, 'matched': 15, 'with_range': 15, 'tracks': 1, 'in_footprint': 12, 'median_outside_m': 0.0}, '0011': {'frames': 48, 'scored': 32, 'frames_with_objects': 32, 'valid_turn': 0, 'valid_corridor': 0, 'ref_instances': 73, 'matched': 60, 'with_range': 60, 'tracks': 3, 'in_footprint': 19, 'median_outside_m': 0.989}, '0015': {'frames': 48, 'scored': 32, 'frames_with_objects': 32, 'valid_turn': 0, 'valid_corridor': 0, 'ref_instances': 60, 'matched': 58, 'with_range': 58, 'tracks': 3, 'in_footprint': 36, 'median_outside_m': 0.0}}

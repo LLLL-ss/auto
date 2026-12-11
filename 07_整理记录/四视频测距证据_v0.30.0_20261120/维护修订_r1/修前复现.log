@@ -1,0 +1,14 @@
+FFFFF                                                                    [100%]
+================================== FAILURES ===================================
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_range_display_revision.py:32: AssertionError: assert ['约 10.0 m · ...历史推算', '距离未知'] == ['约 10.0 m', ....0 m', '距离未知']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_range_display_revision.py:51: AssertionError: assert 'unavailable' == 'estimated'
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_range_display_revision.py:51: AssertionError: assert 'unavailable' == 'estimated'
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_range_display_revision.py:76: AssertionError: assert ('truck' == 'truck'
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_range_display_revision.py:76: AssertionError: assert ('truck' == 'truck'
+=========================== short test summary info ===========================
+FAILED tests/test_range_display_revision.py::test_distance_line_is_compact_but_details_survive
+FAILED tests/test_range_display_revision.py::test_ground_only_status_and_raw_reading_match_export_after_occlusion[True]
+FAILED tests/test_range_display_revision.py::test_ground_only_status_and_raw_reading_match_export_after_occlusion[False]
+FAILED tests/test_range_display_revision.py::test_class_change_cannot_reuse_old_height_even_on_alternate_update_paths[flow]
+FAILED tests/test_range_display_revision.py::test_class_change_cannot_reuse_old_height_even_on_alternate_update_paths[target_reset]
+5 failed in 2.06s

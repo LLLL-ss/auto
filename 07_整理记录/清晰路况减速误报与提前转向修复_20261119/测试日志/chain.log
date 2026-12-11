@@ -1,0 +1,10 @@
+﻿21:44:13 waiting for the four cache jobs
+21:44:13 cache jobs finished: 2, running: 2
+21:46:45 cache jobs finished: 3, running: 1
+21:57:05 CACHES_DONE
+21:57:13 E2E_BEFORE_START gpu 1457 MiB, 1 %
+21:57:57 E2E_BEFORE_DONE exit 0
+22:03:31 FINAL_DONE tables exit 0
+22:03:31 FPS_START gpu 1175 MiB, 0 %
+22:41:36 FPS_END gpu 1355 MiB, 1 %
+22:41:36 DONE

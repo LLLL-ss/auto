@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018872",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 366,
+    "x2": 404,
+    "y1": 330,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 114,
+    "y1": 338,
+    "y2": 375
+   },
+   {
+    "label": "rock",
+    "x1": 122,
+    "x2": 160,
+    "y1": 343,
+    "y2": 372
+   }
+  ],
+  "note": "Three large rocks on the pavement; surrounding small stones and water excluded.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 376,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 269
+  }
+ },
+ "seconds": 25.1
+}

@@ -1,0 +1,80 @@
+{
+ "stem": "云E29415_2_f0018480",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 334,
+    "y1": 279,
+    "y2": 417
+   },
+   {
+    "label": "rock",
+    "x1": 137,
+    "x2": 158,
+    "y1": 282,
+    "y2": 305
+   },
+   {
+    "label": "rock",
+    "x1": 194,
+    "x2": 223,
+    "y1": 318,
+    "y2": 343
+   },
+   {
+    "label": "rock",
+    "x1": 226,
+    "x2": 249,
+    "y1": 315,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 153,
+    "x2": 178,
+    "y1": 359,
+    "y2": 380
+   },
+   {
+    "label": "rock",
+    "x1": 253,
+    "x2": 273,
+    "y1": 353,
+    "y2": 370
+   },
+   {
+    "label": "rock",
+    "x1": 48,
+    "x2": 79,
+    "y1": 375,
+    "y2": 396
+   },
+   {
+    "label": "rock",
+    "x1": 103,
+    "x2": 129,
+    "y1": 375,
+    "y2": 392
+   }
+  ],
+  "note": "Rockfall debris spills onto the left lane and shoulder, with several larger individual rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 567,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 336
+  }
+ },
+ "seconds": 25.3
+}

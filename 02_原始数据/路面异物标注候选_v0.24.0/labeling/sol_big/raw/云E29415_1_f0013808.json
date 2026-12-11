@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_1_f0013808",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 574,
+    "x2": 625,
+    "y1": 299,
+    "y2": 325
+   }
+  ],
+  "note": "One large rock near the center of the wet carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 103,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 46
+  }
+ },
+ "seconds": 11.0
+}

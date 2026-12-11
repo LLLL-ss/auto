@@ -1,0 +1,142 @@
+{
+ "stem": "云E29729_2_f0003464",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 193,
+    "y1": 535,
+    "y2": 650
+   },
+   {
+    "label": "rock",
+    "x1": 6,
+    "x2": 44,
+    "y1": 547,
+    "y2": 572
+   },
+   {
+    "label": "rock",
+    "x1": 49,
+    "x2": 78,
+    "y1": 556,
+    "y2": 578
+   },
+   {
+    "label": "rock",
+    "x1": 107,
+    "x2": 127,
+    "y1": 578,
+    "y2": 593
+   },
+   {
+    "label": "rock",
+    "x1": 72,
+    "x2": 92,
+    "y1": 614,
+    "y2": 633
+   },
+   {
+    "label": "debris",
+    "x1": 511,
+    "x2": 582,
+    "y1": 535,
+    "y2": 584
+   }
+  ],
+  "note": "Rubble and several large rocks lie along the left shoulder; a small gravel patch is in the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1335,
+  "output_tokens_details": {
+   "reasoning_tokens": 1147
+  },
+  "total_tokens": 3173,
+  "attribution": {
+   "items": {
+    "msg_04f680085e00b5e7016afae38a815487d18e2e382cdc20b349": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_04f680085e00b5e7016afae39fd5ec87d18ee446f623e313f0": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 188,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 188
+      }
+     ]
+    },
+    "rs_04f680085e00b5e7016afae3944c2087d1bdb533252114500d": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_04f680085e00b5e7016afae39d9f1c87d18ac812926f7a0eaf": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    },
+    "rs_04f680085e00b5e7016afae39fac4487d1a1f57190e182a5d1": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 113
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 27.6
+}

@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0017520",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 211,
+    "y1": 375,
+    "y2": 439
+   },
+   {
+    "label": "object",
+    "x1": 56,
+    "x2": 85,
+    "y1": 492,
+    "y2": 503
+   }
+  ],
+  "note": "Small rubble patch along the left shoulder and a twig on the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 285,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 23.6
+}

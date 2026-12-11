@@ -1,0 +1,130 @@
+{
+  "f_px": 2282.5,
+  "f_ci95": [
+    2232.9,
+    2311.9
+  ],
+  "hfov_deg": 31.33,
+  "f_nominal_px": 537.02,
+  "angle_scale_nominal": 3.7382,
+  "foe_u": 640.3,
+  "foe_v": 200.9,
+  "foe_u_ci95": [
+    638.7,
+    642.1
+  ],
+  "foe_v_ci95": [
+    199.5,
+    202.2
+  ],
+  "n_foe_frames": 4314,
+  "pitch_deg": 3.988,
+  "yaw_deg": 0.008,
+  "lag_s": 1.0,
+  "window_mode": "end_straight",
+  "n_windows": 252,
+  "n_blocks": 19,
+  "cam_height_m": 1.511,
+  "cam_height_ci95": [
+    1.463,
+    1.625
+  ],
+  "n_height_frames": 4142,
+  "slope_final": 0.9998,
+  "converged": true,
+  "iterations": [
+    {
+      "iter": 0,
+      "f_px": 537.02,
+      "foe": [
+        631.5,
+        201.6
+      ],
+      "slope": 3.7382,
+      "n_windows": 252,
+      "n_foe_frames": 1874
+    },
+    {
+      "iter": 1,
+      "f_px": 2007.52,
+      "foe": [
+        641.0,
+        201.1
+      ],
+      "slope": 1.1355,
+      "n_windows": 252,
+      "n_foe_frames": 4071
+    },
+    {
+      "iter": 2,
+      "f_px": 2279.58,
+      "foe": [
+        640.3,
+        201.0
+      ],
+      "slope": 1.0013,
+      "n_windows": 252,
+      "n_foe_frames": 4312
+    }
+  ],
+  "pearson_r": 0.8864,
+  "resid_rms_deg": 14.84,
+  "valid_frame_ratio": 0.9756,
+  "max_gap_frames": 3,
+  "median_inliers": 169.0,
+  "sensitivity": {
+    "window_6s": 1712.9,
+    "window_10s": 2274.6,
+    "window_14s": 2293.0,
+    "all_windows": 2295.6,
+    "min_turn_20deg": 2280.5,
+    "first_half": 2243.0,
+    "second_half": 2312.8,
+    "foe_fixed": 2528.7
+  },
+  "options": {
+    "windows_s": [
+      6,
+      10,
+      14
+    ],
+    "min_turn_deg": 10.0,
+    "end_rate_dps": 2.0,
+    "min_windows": 30,
+    "min_speed_mps": 4.0,
+    "max_gap_s": 3.0,
+    "lag_search_s": 3.0,
+    "foe_rate_dps": 1.5,
+    "foe_omega_dps": 1.0,
+    "sigma_e_px": 80.0,
+    "max_iter": 8,
+    "accept_ci_rel": 0.1,
+    "accept_min_blocks": 6,
+    "accept_foe_frames": 300,
+    "accept_foe_ci_px": 0.04,
+    "ground_below_foe": 0.1,
+    "ground_max_row": 0.86,
+    "ground_half_width": 0.3
+  },
+  "accepted_focal": true,
+  "accepted_foe": true,
+  "video": "云E29415_1.mp4",
+  "profile": "云E29415",
+  "image_size": [
+    1280,
+    720
+  ],
+  "note": "自标定（光流 + OSD GPS 航向，未经实测验证）",
+  "verified": false,
+  "init_vp": [
+    631.5,
+    201.6
+  ],
+  "init_vp_source": "地平线配置值、消失点列自动估计",
+  "n_flow": 3205208,
+  "roi_rows": [
+    64.0,
+    618.0
+  ],
+  "masked_ratio": 0.1625
+}

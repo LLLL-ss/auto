@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018416",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 309,
+    "x2": 530,
+    "y1": 274,
+    "y2": 333
+   },
+   {
+    "label": "rock",
+    "x1": 408,
+    "x2": 444,
+    "y1": 274,
+    "y2": 297
+   }
+  ],
+  "note": "Rock and concentrated rubble spill onto the left road edge near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 307,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 223
+  }
+ },
+ "seconds": 36.6
+}

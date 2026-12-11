@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0005376",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 396,
+    "x2": 445,
+    "y1": 347,
+    "y2": 380
+   }
+  ],
+  "note": "A large boulder protrudes onto the left edge of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 150,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 90
+  }
+ },
+ "seconds": 17.5
+}

@@ -1,0 +1,19 @@
+xFormers not available
+xFormers not available
+version 0.28.0 | 云E29415_1.mp4 | 181.25-187.5 s
+layers: 路面=on, 边界=on, 中线识别=on, 行驶走廊=on, 障碍物=on, 运动跟踪=off, 信息面板=on, 转向示意=off
+folder 云E29415_1_20261119_235144_2899-2999 | frames 100 | 3.48 fps (with video writing)
+files: annotated.mp4, frames.csv, meta.json, obstacles.csv, prediction.csv, steering.csv, steering_reference.csv, summary.json
+frame 2907: status=low | confidence=0.55 | advisory=CRUISE | advisory_reason= | vehicle_turn_direction=straight | vehicle_turn_angle_deg=0.0 | vehicle_turn_valid=1 | vehicle_turn_confidence=0.55 | corridor_available=1 | t_total_ms=102.05
+    steering.csv: {"note": "依据本帧路面约束道路走廊预瞄点计算方向盘建议；近车不可见段不外推；家用车参考参数，未经本车标定；雨刷遮挡或恢复期平稳跟踪；直行零位抑制，原始建议角另存", "turn_angle_source": "steering_wheel_corridor", "steering_corridor_curvature_1pm": "0.00189667", "steering_corridor_lookahead_m": "19.999878", "steering_corridor_target_x_m": "19.99628", "steering_corridor_target_y_m": "0.37933", "steering_corridor_source": "visible_road_guidance", "wiper_note": "未检测到雨刷遮挡", "road_guidance_source": "visible_road_guidance", "road_guidance_distance_m": "23.259133"}
+frame 2930: status=low | confidence=0.55 | advisory=CRUISE | advisory_reason= | vehicle_turn_direction=straight | vehicle_turn_angle_deg=0.0 | vehicle_turn_valid=1 | vehicle_turn_confidence=0.55 | corridor_available=1 | t_total_ms=99.61
+    steering.csv: {"note": "依据本帧路面约束道路走廊预瞄点计算方向盘建议；近车不可见段不外推；家用车参考参数，未经本车标定；雨刷遮挡或恢复期平稳跟踪；直行零位抑制，原始建议角另存；单侧路缘证据分 0.30（非概率），限制项：同距目标与单侧推算线的横向差；候选轮廓拟合残差 2.5 px（1280宽等效）；目标附近路缘横向偏差范围 0.3%–4.2% 路宽（约 0.02–0.26 m，依据分割过渡带），路缘长 3.2 倍路宽，前方 19.97 m：单侧同距横差 1.70 m，无合格主路径可比；路宽±25%角度敏感量 2.0°（建议角中道路几何占 44%），跨帧同距横差 0.05 m", "turn_angle_source": "steering_wheel_corridor", "steering_corridor_curvature_1pm": "0.00441029", "steering_corridor_lookahead_m": "19.994398", "steering_corridor_target_x_m": "19.974954", "steering_corridor_target_y_m": "0.881564", "steering_corridor_source": "visible_road_guidance", "wiper_note": "未检测到雨刷遮挡"
+frame 2964: status=low | confidence=0.55 | advisory=CRUISE | advisory_reason= | vehicle_turn_direction=left | vehicle_turn_angle_deg=2.405783 | vehicle_turn_valid=1 | vehicle_turn_confidence=0.55 | corridor_available=0 | t_total_ms=169.48
+    steering.csv: {"note": "依据本帧路面约束道路走廊预瞄点计算方向盘建议；近车不可见段不外推；家用车参考参数，未经本车标定；直行零位抑制，原始建议角另存；出弯回正；单侧路缘证据分 0.30（非概率），限制项：同距目标与单侧推算线的横向差；候选轮廓拟合残差 2.1 px（1280宽等效）；目标处缺少可核对的路缘内外侧，路缘长 0.9 倍路宽，前方 15.00 m：单侧同距横差 5.20 m，无合格主路径可比；路宽±25%角度敏感量 1.3°（建议角中道路几何占 17%），跨帧同距横差 无重叠", "turn_angle_source": "steering_wheel_corridor", "steering_corridor_curvature_1pm": "0.01689023", "steering_corridor_lookahead_m": "15.128951", "steering_corridor_target_x_m": "15.004959", "steering_corridor_target_y_m": "1.932961", "steering_corridor_source": "visible_road_guidance", "wiper_note": "未检测到雨刷遮挡", "road_guidance_source": "visible_road_guida
+advice over the 100 frames: {'CRUISE': 100}
+frames whose advice reason is the low road geometry confidence: 0
+saved frame_2907.png 1280 x 720
+saved frame_2930.png 1280 x 720
+saved frame_2964.png 1280 x 720
+[h264 @ 000001fefe909dc0] Overread VUI by 8 bits
+[h264 @ 000001fefe9dea00] Overread VUI by 8 bits

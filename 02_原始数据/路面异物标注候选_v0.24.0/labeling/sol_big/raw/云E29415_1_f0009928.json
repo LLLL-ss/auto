@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0009928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 88,
+    "x2": 319,
+    "y1": 269,
+    "y2": 320
+   }
+  ],
+  "note": "Rock debris from the left slope extends onto the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 198,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 139
+  }
+ },
+ "seconds": 18.1
+}

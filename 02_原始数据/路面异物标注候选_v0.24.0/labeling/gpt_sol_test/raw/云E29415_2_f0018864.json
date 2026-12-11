@@ -1,0 +1,80 @@
+{
+ "stem": "云E29415_2_f0018864",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1137,
+    "x2": 1199,
+    "y1": 642,
+    "y2": 683
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 115,
+    "y1": 405,
+    "y2": 490
+   },
+   {
+    "label": "rock",
+    "x1": 47,
+    "x2": 94,
+    "y1": 378,
+    "y2": 412
+   },
+   {
+    "label": "rock",
+    "x1": 465,
+    "x2": 495,
+    "y1": 317,
+    "y2": 338
+   },
+   {
+    "label": "rock",
+    "x1": 230,
+    "x2": 274,
+    "y1": 316,
+    "y2": 347
+   },
+   {
+    "label": "rock",
+    "x1": 284,
+    "x2": 308,
+    "y1": 324,
+    "y2": 345
+   },
+   {
+    "label": "rock",
+    "x1": 332,
+    "x2": 354,
+    "y1": 441,
+    "y2": 458
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 413,
+    "y1": 306,
+    "y2": 399
+   }
+  ],
+  "note": "Several fallen rocks and a rubble patch along the left road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 452,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 223
+  }
+ },
+ "seconds": 18.7
+}

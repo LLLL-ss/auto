@@ -1,0 +1,22 @@
+{
+  "version": "0.30.0+r1",
+  "video": "29415_1",
+  "mode": "normal",
+  "start": 668,
+  "end": 728,
+  "frames": 61,
+  "objects": 38,
+  "has_diagnostic": 37,
+  "paired": 38,
+  "only_old": 0,
+  "only_new": 0,
+  "paired_radial_changes_csv_precision": 0,
+  "last_frame": [
+    {
+      "frame": "728",
+      "cls": "truck",
+      "distance_m": "19.05",
+      "distance_caveat": "跟踪限幅"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+ "stem": "云E29415_2_f0019184",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 23,
+    "y1": 450,
+    "y2": 472
+   },
+   {
+    "label": "rock",
+    "x1": 62,
+    "x2": 144,
+    "y1": 417,
+    "y2": 463
+   },
+   {
+    "label": "rock",
+    "x1": 172,
+    "x2": 190,
+    "y1": 435,
+    "y2": 450
+   },
+   {
+    "label": "rock",
+    "x1": 100,
+    "x2": 120,
+    "y1": 587,
+    "y2": 605
+   }
+  ],
+  "note": "Several rocks on the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 287,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 159
+  }
+ },
+ "seconds": 14.6
+}

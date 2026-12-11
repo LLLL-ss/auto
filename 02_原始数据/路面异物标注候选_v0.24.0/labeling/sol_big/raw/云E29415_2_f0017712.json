@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017712",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 77,
+    "x2": 278,
+    "y1": 332,
+    "y2": 372
+   }
+  ],
+  "note": "A pile of rocks extends from the left roadside onto the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 232,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 171
+  }
+ },
+ "seconds": 17.4
+}

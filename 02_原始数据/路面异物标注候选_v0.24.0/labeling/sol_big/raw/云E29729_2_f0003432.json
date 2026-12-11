@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0003432",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 211,
+    "y1": 390,
+    "y2": 454
+   },
+   {
+    "label": "object",
+    "x1": 160,
+    "x2": 303,
+    "y1": 360,
+    "y2": 400
+   }
+  ],
+  "note": "Rocky debris and a fallen trunk extend onto the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 262,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 175
+  }
+ },
+ "seconds": 19.4
+}

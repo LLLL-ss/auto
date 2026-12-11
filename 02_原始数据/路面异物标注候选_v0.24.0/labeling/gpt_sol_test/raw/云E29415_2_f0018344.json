@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018344",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 305,
+    "x2": 532,
+    "y1": 269,
+    "y2": 310
+   },
+   {
+    "label": "rock",
+    "x1": 347,
+    "x2": 371,
+    "y1": 281,
+    "y2": 301
+   },
+   {
+    "label": "rock",
+    "x1": 466,
+    "x2": 488,
+    "y1": 284,
+    "y2": 300
+   }
+  ],
+  "note": "Rockfall debris and two larger stones on the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 321,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 212
+  }
+ },
+ "seconds": 24.8
+}

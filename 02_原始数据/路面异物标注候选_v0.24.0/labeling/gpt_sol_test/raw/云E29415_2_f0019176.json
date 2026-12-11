@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0019176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 168,
+    "x2": 226,
+    "y1": 351,
+    "y2": 388
+   },
+   {
+    "label": "rock",
+    "x1": 121,
+    "x2": 142,
+    "y1": 376,
+    "y2": 393
+   },
+   {
+    "label": "rock",
+    "x1": 245,
+    "x2": 260,
+    "y1": 441,
+    "y2": 454
+   }
+  ],
+  "note": "Three qualifying rocks in the left lane, with smaller scattered stones nearby.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 207,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 100
+  }
+ },
+ "seconds": 22.9
+}

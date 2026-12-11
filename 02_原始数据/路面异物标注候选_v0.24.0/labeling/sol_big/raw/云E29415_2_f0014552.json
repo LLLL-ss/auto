@@ -1,0 +1,21 @@
+{
+ "stem": "云E29415_2_f0014552",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet road with small scattered stones; larger rubble remains along the slope edge.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 53,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 18
+  }
+ },
+ "seconds": 20.0
+}

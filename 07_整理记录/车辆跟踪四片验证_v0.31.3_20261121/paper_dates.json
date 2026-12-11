@@ -1,0 +1,313 @@
+[
+  {
+    "doi": "10.1109/tip.2026.3752835",
+    "pmid": "43043741",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            11,
+            17
+          ]
+        ],
+        "date-time": "2026-11-17T20:14:29Z",
+        "timestamp": 1794946469000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11803244/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tpami.2026.3719678",
+    "pmid": "42546008",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026,
+            11
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026,
+            11
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            8,
+            3
+          ]
+        ],
+        "date-time": "2026-08-03T19:04:15Z",
+        "timestamp": 1785783855000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026,
+            11
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11640820/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tpami.2026.3741044",
+    "pmid": "42848581",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            10,
+            6
+          ]
+        ],
+        "date-time": "2026-10-06T19:06:09Z",
+        "timestamp": 1791313569000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11721431/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tpami.2026.3728393",
+    "pmid": "42664108",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            8,
+            28
+          ]
+        ],
+        "date-time": "2026-08-28T19:04:01Z",
+        "timestamp": 1787943841000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11669987/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tip.2026.3700917",
+    "pmid": "42275319",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            6,
+            11
+          ]
+        ],
+        "date-time": "2026-06-11T20:03:41Z",
+        "timestamp": 1781208221000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11559212/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tip.2026.3662594",
+    "pmid": "41686661",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2026,
+            2,
+            13
+          ]
+        ],
+        "date-time": "2026-02-13T20:52:17Z",
+        "timestamp": 1771015937000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11396433/"
+      }
+    }
+  },
+  {
+    "doi": "10.1109/tip.2025.3526066",
+    "pmid": "40031160",
+    "dates": {
+      "published-online": null,
+      "published-print": {
+        "date-parts": [
+          [
+            2025
+          ]
+        ]
+      },
+      "published": {
+        "date-parts": [
+          [
+            2025
+          ]
+        ]
+      },
+      "created": {
+        "date-parts": [
+          [
+            2025,
+            1,
+            23
+          ]
+        ],
+        "date-time": "2025-01-23T13:51:38Z",
+        "timestamp": 1737640298000
+      },
+      "issued": {
+        "date-parts": [
+          [
+            2025
+          ]
+        ]
+      }
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/10851814/"
+      }
+    }
+  }
+]

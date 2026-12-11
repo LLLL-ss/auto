@@ -1,0 +1,14 @@
+23:03:40 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x194
+23:03:40 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x194
+23:03:40 INFO ruralav.geometry.horizon: 正在从视频估计道路消失点：KITTI_0022.mp4
+23:03:43 WARNING ruralav.geometry.horizon: 可用于估计消失线的帧过少（0），不使用自动估计
+23:03:43 WARNING ruralav.geometry.calibration: 标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+23:03:43 WARNING dinov2: xFormers not available
+23:03:43 WARNING dinov2: xFormers not available
+23:03:43 INFO dinov2: using MLP layer as FFN
+23:03:43 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+23:03:44 INFO ruralav.pipeline: 相机：标定文件 D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\calib\kitti_20110926_cam02_rect.yaml（示例/未经实测验证），参数不全按未标定处理；地平线 v=176.7 px；俯仰 -0.31°，偏航 0.91°
+
+D:\codex_paper\自动驾驶项目\07_整理记录\远处小车排查_v0.31.2_20261120\四段新视频\KITTI_0022.mp4: 5/5 帧 (100.0%)  0.8 帧/秒   
+完成：D:\codex_paper\自动驾驶项目\07_整理记录\远处小车排查_v0.31.2_20261120\命令行导出\KITTI_0022_20261120_230344_0-5（15 s）
+{"frames": 5, "vehicle_turn_valid_ratio": 0.0, "vehicle_turn_direction_ratio": {"unknown": 1.0}, "vehicle_turn_confidence_mean": 0.0, "throughput_fps": 0.71}

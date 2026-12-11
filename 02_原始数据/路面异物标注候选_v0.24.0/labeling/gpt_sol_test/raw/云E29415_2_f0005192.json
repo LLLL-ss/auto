@@ -1,0 +1,50 @@
+{
+ "stem": "云E29415_2_f0005192",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 274,
+    "x2": 515,
+    "y1": 265,
+    "y2": 302
+   },
+   {
+    "label": "rock",
+    "x1": 460,
+    "x2": 479,
+    "y1": 265,
+    "y2": 281
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 115,
+    "y1": 399,
+    "y2": 465
+   },
+   {
+    "label": "object",
+    "x1": 912,
+    "x2": 958,
+    "y1": 471,
+    "y2": 479
+   }
+  ],
+  "note": "Rockfall rubble along the left road edge; a small branch lies in the right lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 374,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 237
+  }
+ },
+ "seconds": 18.8
+}

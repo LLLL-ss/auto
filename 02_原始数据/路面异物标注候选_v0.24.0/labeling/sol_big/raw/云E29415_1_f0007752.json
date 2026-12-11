@@ -1,0 +1,21 @@
+{
+ "stem": "云E29415_1_f0007752",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet paved road; roadside objects remain off the carriageway. No qualifying obstacles.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 56,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 20
+  }
+ },
+ "seconds": 8.4
+}

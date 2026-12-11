@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0016912",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 632,
+    "x2": 819,
+    "y1": 258,
+    "y2": 281
+   }
+  ],
+  "note": "Small stones and rubble spill onto the left lane near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 145,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 86
+  }
+ },
+ "seconds": 22.7
+}

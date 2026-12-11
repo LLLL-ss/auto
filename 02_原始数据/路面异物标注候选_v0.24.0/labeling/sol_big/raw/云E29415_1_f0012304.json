@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0012304",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 554,
+    "x2": 597,
+    "y1": 217,
+    "y2": 249
+   }
+  ],
+  "note": "Large rock protrudes into the carriageway from the left roadside.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 201,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 143
+  }
+ },
+ "seconds": 18.5
+}

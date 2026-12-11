@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0019136",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 240,
+    "x2": 262,
+    "y1": 283,
+    "y2": 301
+   },
+   {
+    "label": "rock",
+    "x1": 1052,
+    "x2": 1076,
+    "y1": 450,
+    "y2": 473
+   }
+  ],
+  "note": "Two rocks on the pavement and right shoulder; other scattered stones are below size threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 300,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 212
+  }
+ },
+ "seconds": 25.9
+}

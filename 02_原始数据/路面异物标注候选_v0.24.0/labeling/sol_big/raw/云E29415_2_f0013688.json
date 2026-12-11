@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0013688",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 111,
+    "x2": 164,
+    "y1": 330,
+    "y2": 369
+   },
+   {
+    "label": "rock",
+    "x1": 172,
+    "x2": 245,
+    "y1": 325,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 428,
+    "x2": 488,
+    "y1": 307,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 548,
+    "x2": 595,
+    "y1": 300,
+    "y2": 328
+   },
+   {
+    "label": "rock",
+    "x1": 731,
+    "x2": 766,
+    "y1": 261,
+    "y2": 284
+   },
+   {
+    "label": "rock",
+    "x1": 865,
+    "x2": 908,
+    "y1": 269,
+    "y2": 295
+   }
+  ],
+  "note": "Several large rocks encroach onto the carriageway along the slope and near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 367,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 185
+  }
+ },
+ "seconds": 29.6
+}

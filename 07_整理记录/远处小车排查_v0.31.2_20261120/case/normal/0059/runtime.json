@@ -1,0 +1,28 @@
+{
+  "version": "0.31.2",
+  "device": "cuda",
+  "imgsz": 832,
+  "K": [
+    [
+      721.5377,
+      0.0,
+      609.5593
+    ],
+    [
+      0.0,
+      721.5377,
+      172.854
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "height": 1.65,
+  "reference_scale": 1.0,
+  "video_sha256": "0df6b4b1520fbf0545fa419e45ff902a9a22abc02c8346e7d5e01dcdc61da9c6",
+  "weights_sha256": "401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7",
+  "fps": 10.0,
+  "start": 24
+}

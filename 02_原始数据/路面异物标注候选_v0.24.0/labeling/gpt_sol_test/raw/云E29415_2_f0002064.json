@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0002064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 119,
+    "x2": 402,
+    "y1": 285,
+    "y2": 328
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 160,
+    "y1": 333,
+    "y2": 425
+   }
+  ],
+  "note": "Two patches of small fallen stones along the left shoulder and adjacent pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 417,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 332
+  }
+ },
+ "seconds": 19.9
+}

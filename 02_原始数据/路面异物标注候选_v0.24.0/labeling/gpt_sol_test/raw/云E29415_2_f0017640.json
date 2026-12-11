@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017640",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 173,
+    "x2": 240,
+    "y1": 698,
+    "y2": 719
+   }
+  ],
+  "note": "Small branch at the bottom edge; scattered stones are below the size threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 207,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 147
+  }
+ },
+ "seconds": 26.2
+}

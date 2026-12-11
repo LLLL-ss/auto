@@ -1,0 +1,86 @@
+{
+  "29415_1": {
+    "profile": "云E29415",
+    "different": {
+      "_config_path": [
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\default.yaml",
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\fast.yaml"
+      ],
+      "obstacles.distance.metric_depth.enabled": [
+        true,
+        false
+      ],
+      "obstacles.imgsz": [
+        832,
+        640
+      ],
+      "segmentation.refinement.enabled": [
+        true,
+        false
+      ]
+    }
+  },
+  "29415_2": {
+    "profile": "云E29415",
+    "different": {
+      "_config_path": [
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\default.yaml",
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\fast.yaml"
+      ],
+      "obstacles.distance.metric_depth.enabled": [
+        true,
+        false
+      ],
+      "obstacles.imgsz": [
+        832,
+        640
+      ],
+      "segmentation.refinement.enabled": [
+        true,
+        false
+      ]
+    }
+  },
+  "29729_1": {
+    "profile": "云E29729",
+    "different": {
+      "_config_path": [
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\default.yaml",
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\fast.yaml"
+      ],
+      "obstacles.distance.metric_depth.enabled": [
+        true,
+        false
+      ],
+      "obstacles.imgsz": [
+        832,
+        640
+      ],
+      "segmentation.refinement.enabled": [
+        true,
+        false
+      ]
+    }
+  },
+  "29729_2": {
+    "profile": "云E29729",
+    "different": {
+      "_config_path": [
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\default.yaml",
+        "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\configs\\fast.yaml"
+      ],
+      "obstacles.distance.metric_depth.enabled": [
+        true,
+        false
+      ],
+      "obstacles.imgsz": [
+        832,
+        640
+      ],
+      "segmentation.refinement.enabled": [
+        true,
+        false
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0015560",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 150,
+    "x2": 184,
+    "y1": 179,
+    "y2": 202
+   },
+   {
+    "label": "rock",
+    "x1": 192,
+    "x2": 202,
+    "y1": 192,
+    "y2": 200
+   }
+  ],
+  "note": "Two rocks on the carriageway near the distant left bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 272,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 191
+  }
+ },
+ "seconds": 20.9
+}

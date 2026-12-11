@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017576",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 706,
+    "x2": 732,
+    "y1": 318,
+    "y2": 328
+   },
+   {
+    "label": "debris",
+    "x1": 881,
+    "x2": 951,
+    "y1": 265,
+    "y2": 284
+   }
+  ],
+  "note": "A single rock in the road and a distant rock cluster encroaching onto the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 297,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 209
+  }
+ },
+ "seconds": 21.7
+}

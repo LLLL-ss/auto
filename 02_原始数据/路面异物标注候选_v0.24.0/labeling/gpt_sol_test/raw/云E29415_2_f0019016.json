@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0019016",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 265,
+    "x2": 444,
+    "y1": 252,
+    "y2": 306
+   }
+  ],
+  "note": "Patch of small stones scattered across the left lane near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 229,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 170
+  }
+ },
+ "seconds": 21.8
+}

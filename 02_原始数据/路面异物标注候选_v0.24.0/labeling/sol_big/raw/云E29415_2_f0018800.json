@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 480,
+    "x2": 507,
+    "y1": 252,
+    "y2": 272
+   },
+   {
+    "label": "rock",
+    "x1": 614,
+    "x2": 626,
+    "y1": 236,
+    "y2": 246
+   }
+  ],
+  "note": "Two large rocks on the paved road; smaller scattered stones do not qualify.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 221,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 137
+  }
+ },
+ "seconds": 21.3
+}

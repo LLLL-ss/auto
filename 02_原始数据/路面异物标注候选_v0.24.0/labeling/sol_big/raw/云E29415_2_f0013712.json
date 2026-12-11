@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0013712",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 18,
+    "x2": 94,
+    "y1": 383,
+    "y2": 445
+   },
+   {
+    "label": "rock",
+    "x1": 77,
+    "x2": 133,
+    "y1": 351,
+    "y2": 426
+   },
+   {
+    "label": "rock",
+    "x1": 439,
+    "x2": 502,
+    "y1": 274,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 657,
+    "x2": 694,
+    "y1": 283,
+    "y2": 316
+   },
+   {
+    "label": "rock",
+    "x1": 681,
+    "x2": 722,
+    "y1": 296,
+    "y2": 327
+   },
+   {
+    "label": "rock",
+    "x1": 625,
+    "x2": 678,
+    "y1": 308,
+    "y2": 330
+   }
+  ],
+  "note": "Large fallen rocks occupy the left road edge and extend into the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 363,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 183
+  }
+ },
+ "seconds": 26.9
+}

@@ -1,0 +1,45 @@
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 33%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+..................x..................................................... [ 44%]
+........................................................................ [ 47%]
+........................................................................ [ 51%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+..............                                                           [100%]
+============================ slowest 15 durations =============================
+13.48s call     tests/test_vehicle_link.py::test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking
+8.44s call     tests/test_vehicle_link.py::test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle
+7.11s call     tests/test_vehicle_gui.py::test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle
+6.96s call     tests/test_vehicle_gui.py::test_the_window_says_when_the_vehicle_stops_answering_and_shows_the_link_again_once_it_answers
+6.69s call     tests/test_vehicle_gui.py::test_the_window_says_why_the_vehicle_waits_when_the_picture_gives_no_steering_suggestion
+6.59s call     tests/test_vehicle_gui.py::test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked
+6.40s call     tests/test_vehicle_gui.py::test_main_window_forwards_frames_and_parks_the_vehicle_on_close
+6.32s call     tests/test_vehicle_link.py::test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts
+6.26s call     tests/test_vehicle_link.py::test_an_emergency_stop_is_not_repeated_on_a_healthy_link_nor_after_the_latch_was_released
+6.08s call     tests/test_vehicle_link.py::test_emergency_stop_latches_until_reset
+5.96s call     tests/test_vehicle_link.py::test_an_answer_handed_back_with_the_next_command_counts_as_an_answer
+5.80s call     tests/test_vehicle_link.py::test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers
+5.38s call     tests/test_vehicle_link.py::test_an_emergency_stop_sent_while_the_vehicle_was_not_answering_is_repeated_when_it_answers_again
+5.37s call     tests/test_vehicle_link.py::test_showing_the_paused_frame_again_does_not_start_the_vehicle
+5.25s call     tests/test_vehicle_link.py::test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked
+1957 passed, 1 xfailed in 274.22s (0:04:34)

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0009912",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 333,
+    "x2": 364,
+    "y1": 273,
+    "y2": 284
+   }
+  ],
+  "note": "One large slab on the left side of the carriageway; scattered smaller stones excluded.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 296,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 234
+  }
+ },
+ "seconds": 39.1
+}

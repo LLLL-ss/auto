@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017552",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 664,
+    "x2": 796,
+    "y1": 244,
+    "y2": 267
+   }
+  ],
+  "note": "Small rubble patch along the left shoulder; isolated road specks are below size threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 236,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 173
+  }
+ },
+ "seconds": 29.0
+}

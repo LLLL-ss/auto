@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0018392",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 264,
+    "y1": 351,
+    "y2": 440
+   },
+   {
+    "label": "rock",
+    "x1": 272,
+    "x2": 311,
+    "y1": 338,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 253,
+    "x2": 307,
+    "y1": 405,
+    "y2": 430
+   },
+   {
+    "label": "rock",
+    "x1": 31,
+    "x2": 69,
+    "y1": 471,
+    "y2": 501
+   },
+   {
+    "label": "rock",
+    "x1": 619,
+    "x2": 664,
+    "y1": 636,
+    "y2": 664
+   }
+  ],
+  "note": "Rockfall debris and several larger rocks obstruct the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 394,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 240
+  }
+ },
+ "seconds": 25.4
+}

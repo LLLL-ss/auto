@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0016976",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 136,
+    "y1": 517,
+    "y2": 654
+   }
+  ],
+  "note": "Small gravel patch along the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 269,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 211
+  }
+ },
+ "seconds": 27.4
+}

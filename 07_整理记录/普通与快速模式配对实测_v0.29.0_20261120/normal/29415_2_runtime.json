@@ -1,0 +1,41 @@
+{
+  "profile": "云E29415",
+  "device": "cuda",
+  "segmenter": "SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)",
+  "refiner": "SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)",
+  "turn_specialist": null,
+  "detector": "models/yolo/yolo26m.pt",
+  "metric_depth": {
+    "available": true,
+    "model": "Metric3D v2 Small",
+    "input_size": [
+      392,
+      700
+    ],
+    "attention": "sdpa",
+    "sdpa_blocks": 12,
+    "depth_only": true,
+    "cuda_graph": {
+      "enabled": true,
+      "captured": false,
+      "error": ""
+    },
+    "weights": "D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\models\\metric3d\\metric_depth_vit_small_800k.pth",
+    "license": "BSD-2-Clause",
+    "device": "cuda",
+    "depth_definition": "optical_axis_z_m",
+    "last_error": ""
+  },
+  "version": "0.29.0",
+  "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "fps": 15.997043011200262,
+  "detector_size": 832,
+  "base_input": [
+    1024,
+    576
+  ],
+  "hazard_size": 1280,
+  "frontend": true,
+  "frontend_at_end": true,
+  "last_depth_error": ""
+}

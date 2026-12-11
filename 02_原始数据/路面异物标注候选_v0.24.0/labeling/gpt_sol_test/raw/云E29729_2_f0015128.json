@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0015128",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 238,
+    "y1": 410,
+    "y2": 470
+   }
+  ],
+  "note": "Small rubble patch along the left shoulder beside the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 226,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 169
+  }
+ },
+ "seconds": 27.1
+}

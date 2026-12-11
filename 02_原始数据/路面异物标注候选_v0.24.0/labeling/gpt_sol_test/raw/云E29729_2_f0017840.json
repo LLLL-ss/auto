@@ -1,0 +1,45 @@
+{
+ "stem": "云E29729_2_f0017840",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 264,
+    "x2": 410,
+    "y1": 378,
+    "y2": 407
+   },
+   {
+    "label": "rock",
+    "x1": 273,
+    "x2": 293,
+    "y1": 383,
+    "y2": 398
+   },
+   {
+    "label": "rock",
+    "x1": 323,
+    "x2": 339,
+    "y1": 379,
+    "y2": 396
+   }
+  ],
+  "note": "Rockfall rubble and two larger stones on the left shoulder at the slope toe.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 262,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 152
+  }
+ },
+ "seconds": 17.7
+}

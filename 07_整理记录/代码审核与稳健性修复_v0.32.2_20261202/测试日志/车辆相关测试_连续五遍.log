@@ -1,0 +1,6 @@
+run 1 exit=0 : 112 passed in 101.03s (0:01:41)
+run 2 exit=0 : 112 passed in 100.58s (0:01:40)
+run 3 exit=0 : 112 passed in 100.89s (0:01:40)
+run 4 exit=0 : 112 passed in 100.91s (0:01:40)
+run 5 exit=0 : 112 passed in 101.12s (0:01:41)
+done

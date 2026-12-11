@@ -1,0 +1,21 @@
+{
+ "stem": "云E29729_2_f0018000",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Road surface is clear; no qualifying rocks, debris patches, or foreign objects visible.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 214,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 177
+  }
+ },
+ "seconds": 25.6
+}

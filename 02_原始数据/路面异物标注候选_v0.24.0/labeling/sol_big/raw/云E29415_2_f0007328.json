@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0007328",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1094,
+    "x2": 1179,
+    "y1": 497,
+    "y2": 569
+   },
+   {
+    "label": "rock",
+    "x1": 62,
+    "x2": 102,
+    "y1": 530,
+    "y2": 556
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 18,
+    "y1": 439,
+    "y2": 475
+   },
+   {
+    "label": "rock",
+    "x1": 779,
+    "x2": 898,
+    "y1": 207,
+    "y2": 279
+   }
+  ],
+  "note": "Large rocks on the road, including a boulder near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 336,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 203
+  }
+ },
+ "seconds": 19.4
+}

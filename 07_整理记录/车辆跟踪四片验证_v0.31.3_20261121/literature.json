@@ -1,0 +1,372 @@
+{
+  "through": "2026-11-21",
+  "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=%28JOURNAL%3A%22IEEE+Trans+Pattern+Anal+Mach+Intell%22+OR+JOURNAL%3A%22IEEE+Trans+Image+Process%22%29+AND+%28TITLE%3A%22multi-object+tracking%22+OR+TITLE%3A%22multiple+object+tracking%22+OR+TITLE%3A%22multiobject+tracking%22+OR+TITLE%3A%22tracking-by-detection%22+OR+TITLE%3A%22small+object+detection+and+tracking%22%29+AND+FIRST_PDATE%3A%5B2025-01-01+TO+2026-11-21%5D&format=json&resultType=core&pageSize=100",
+  "hits": 15,
+  "papers": [
+    {
+      "title": "TAETrack++: Trajectory Age Extension and Motion Refinement for Robust Multi-Object Tracking.",
+      "authorString": "Zhao G, Yang C, Fang L, Yu Q, Zhang D, Wei H, Zheng Z.",
+      "doi": "10.1109/tip.2026.3752835",
+      "id": "43043741",
+      "firstPublicationDate": "2026-11-17",
+      "abstractText": "Multi-object tracking (MOT) is a vital task in computer vision, involving the continuous tracking and stable identification (ID) of multiple objects across video sequences. Existing methods often focus heavily on identity matching during association, neglecting the quality of trajectories, which affects object tracking performance. This article proposes a trajectory-age optimization approach for MOT that effectively improves its performance. First, we proposed TAE and TG to adaptively extend trajectory lifespans through IoU constraints and position awareness, allowing long-lost objects to be re-associated with their original trajectories instead of being initialized as new tracks, while suppressing erroneous matches. Second, by incorporating the track loss duration, our method enhances the observation-centric re-update mechanism and an adaptive Kalman filter with a dynamic noise scale, thereby reducing ID switches. Finally, our method combines Gaussian process-based interpolation with wavelet-thresholding denoising, leveraging the optimization of global smoothing and local denoising to improve trajectory smoothness and authenticity. Extensive experiments on the MOT17, MOT20, and DanceTrack standard datasets demonstrate that our method is competitive with the current state-of-the-art trackers and offers more robust ID maintenance across various challenging tracking scenarios.",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4305215,
+        "dateOfPublication": "2026 Nov",
+        "monthOfPublication": 11,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-11-01"
+      }
+    },
+    {
+      "title": "RegTrack: Simplicity Beneath Complexity in Robust Multi-Modal 3D Multi-Object Tracking.",
+      "authorString": "Gu L, Yan X, Wang S, Wei M.",
+      "doi": "10.1109/tpami.2026.3719678",
+      "id": "42546008",
+      "firstPublicationDate": "2026-11-01",
+      "abstractText": "Existing 3D multi-object tracking (MOT) methods often trade efficiency and generalizability for robustness, as they typically rely on complex association metrics derived from multi-modal architectures or class-specific motion priors. Challenging the common belief that greater complexity necessarily leads to stronger robustness, we propose a robust, efficient, and generalizable method for multi-modal 3D MOT, dubbed RegTrack. Inspired by Yang-Mills gauge theory, RegTrack formulates multi-modal 3D MOT as motion-compensated representation learning. Under this analogy, point-cloud object representations are viewed as matter fields, while inter-frame object motions are regarded as local variations. Geometric cues are modeled as gauge fields to adaptively compensate for such variations, and a pretrained image representation space serves as a globally invariant physical law to guide the compensation process. In this way, the resulting motion-compensated point-cloud representations, viewed as observables, are encouraged to remain consistent for the same object across frames while preserving discriminability among different objects. Their pairwise similarities thus provide a simple yet robust association metric. Specifically, RegTrack is built upon a unified tri-cue encoder (UTEnc), which consists of a local-global point cloud encoder (LG-PEnc), a mixture-of-experts-based geometry encoder (MoE-GEnc), and a frozen image encoder derived from a pretrained vision-language model. LG-PEnc efficiently encodes the spatial-structural information of object point clouds to generate foundational representations. MoE-GEnc interacts with LG-PEnc to model inter-frame geometric relationships and adaptively compensate for motion-induced representation variations without relying on class-specific priors. The frozen image encoder is used only during training to provide a stable representation space for supervising the compensation process, and is discarded during inference. As a result, RegTrack achieves robust, efficient, and generalizable inference using only point-cloud inputs, with merely 2.67 M parameters. Extensive experiments on KITTI and nuScenes demonstrate that RegTrack outperforms its thirty-six competitors.",
+      "journalInfo": {
+        "issue": "11",
+        "volume": "48",
+        "journalIssueId": 4285625,
+        "dateOfPublication": "2026 Nov",
+        "monthOfPublication": 11,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-11-01"
+      }
+    },
+    {
+      "title": "XS-VID: A Large-Scale Benchmark for Small Object Detection and Tracking in Videos.",
+      "authorString": "Guo J, Xu Z, Wu L, Gao F, Liu W, Wang X.",
+      "doi": "10.1109/tpami.2026.3741044",
+      "id": "42848581",
+      "firstPublicationDate": "2026-10-06",
+      "abstractText": "Small object detection and tracking in videos remain critical yet underexplored challenges in computer vision, particularly for applications such as public safety, aerial surveillance, and autonomous driving. Existing benchmarks offer limited support due to limited numbers of small objects, constrained category diversity, and narrow scene coverage. To address these limitations, we introduce XS-VID, a large-scale video benchmark comprising 223K frames and 1.4M annotated bounding boxes across 374 video sequences spanning diverse scene types. XS-VID provides extensive coverage of small-object scales, particularly for extremely small (0 ∼ 122 pixels) and small (122 ∼ 20<sup>2</sup> pixels) objects, which collectively constitute over 55% of all annotations. For systematic evaluation, we establish three dedicated tracks: Detection, multiple object tracking (MOT), and single object tracking (SOT), and extensively test the existing state-of-the-art methods on each. The experimental results indicate that existing methods face significant challenges with XS-VID, mainly stemming from insufficient modeling of spatiotemporal features at small scales. To tackle these challenges, we propose a lightweight, high-precision detection framework dubbed YOLOFT. It enhances small-object feature representation and spatiotemporal integration while preserving high detection speed,thereby achieving improved accuracy and robustness onboth the XS-VID and VisDrone benchmarks.",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4275870,
+        "dateOfPublication": "2026 Oct",
+        "monthOfPublication": 10,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-10-01"
+      }
+    },
+    {
+      "title": "COVTrack++: Learning Open-Vocabulary Multi-Object Tracking from Continuous Videos via a Synergistic Paradigm.",
+      "authorString": "Qian Z, Feng W, Han R, Hou J.",
+      "doi": "10.1109/tpami.2026.3728393",
+      "id": "42664108",
+      "firstPublicationDate": "2026-08-28",
+      "abstractText": "Multi-object tracking (MOT) has traditionally focused on a few specific categories, thereby restricting its applicability to real-world scenarios involving diverse objects. Open-vocabulary multi-object tracking (OVMOT) addresses this limitation by enabling tracking of arbitrary categories, including novel objects unseen during training. However, current progress is constrained by two critical challenges: the lack of continuously annotated video data for model training, and the lack of a customized OVMOT framework to synergistically handle the sub-tasks, i.e., detection (including localization and classification) and association. We address the data bottleneck by constructing C-TAO, the first continuously annotated training set for OVMOT, which increases annotation density by 26× over the original TAO and captures smooth motion dynamics and intermediate object states. For the framework bottleneck, we propose COVTrack++, a synergistic framework that achieves a bidirectional reciprocal mechanism between detection and association. This is realized across three modules: (1) Multi-cue adaptive fusion module dynamically balances the appearance, motion, and semantic cues for association feature learning; (2) Multi-granularity hierarchical aggregation module further exploits hierarchical spatial relationships in dense detections, where visible child nodes (e.g., object parts) assist occluded parent objects (e.g., whole body) for association feature enhancement; and (3) Temporal confidence propagation module recovers flickering detections through high-confidence tracked objects, boosting low-confidence candidates across frames and creating a chain reaction that stabilizes trajectories. Extensive experiments on TAO demonstrate the state-of-the-art performance of COVTrack++, with novel TETA reaching 35.4% and 30.5% on validation and test sets, respectively, improving novel AssocA by 4.8% and novel LocA by 5.7% over previous methods, and show strong zero-shot generalization on BDD100K. These results validate the effectiveness of the C-TAO dataset and the robustness of COVTrack++.",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4237553,
+        "dateOfPublication": "2026 Aug",
+        "monthOfPublication": 8,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-08-01"
+      }
+    },
+    {
+      "title": "Language Supervised Multi-Camera Multi-Object Tracking.",
+      "authorString": "Mao K, Hong X, Fan X, Zuo W.",
+      "doi": "10.1109/tip.2026.3699088",
+      "id": "42258683",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Recent multi-camera multi-object tracking (MCMOT) algorithms are primarily trained using per-detection identity annotations, which are complicated to obtain. In contrast, labeling a language description per-object is a more natural and human-friendly way. In this paper, we explore MCMOT in a language-supervised manner (LS-MCMOT) and propose a novel approach LaVST, which performs language-to-vision weakly-supervised learning based on reliable pseudo-labels generated via tracklet-level cross-modality matching. In addition, we design an ID-aware projection self-correction mechanism to correct inaccurate image-to-ground projection in a self-supervised manner. The models trained with our approach exhibit promising performance in LS-MCMOT. Surprisingly, they perform favorably against state-of-the-art identity-supervised methods, especially in cross-dataset evaluation (with an average gain by 20.0% in IDF1), underscoring the potential of language annotations in MCMOT. Codes and language annotations will be available here.",
+      "journalInfo": {
+        "volume": "35",
+        "journalIssueId": 4092277,
+        "dateOfPublication": "2026 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "Learning Occlusion-Dynamic Invariant Representations for Multi-Object Tracking.",
+      "authorString": "Li M, Hu H, Jain DK, Niu B, Zhao X.",
+      "doi": "10.1109/tip.2026.3700917",
+      "id": "42275319",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Robust multi-object tracking (MOT) is hindered by the instability of appearance features under visual corruptions such as occlusion and motion blur. These perturbations introduce high-variance noise into feature trajectories, weakening temporal representations and causing identity switches. We address this challenge by learning more stable appearance representations under feature corruption. To this end, we propose the Causal Interaction Module (CIM), a causal architecture that follows a filter then reconstruct design for online tracking. A temporal filtering stage summarizes the historical feature trajectory into a stable anchor, and a contextual enhancement stage uses that anchor to refine frame-level features before association. Integrated into standard trackers, CIM improves association robustness while preserving the host tracking formulation. Experiments on multiple MOT benchmarks and corruption stress tests show consistent gains, especially on association-related metrics.",
+      "journalInfo": {
+        "volume": "35",
+        "journalIssueId": 4092277,
+        "dateOfPublication": "2026 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "SNNTracker: Online High-Speed Multi-Object Tracking With Spike Camera.",
+      "authorString": "Zheng Y, Li C, Zhang J, Yu Z, Huang T.",
+      "doi": "10.1109/tpami.2025.3610696",
+      "id": "40956689",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Multi-object tracking (MOT) is crucial for applications such as autonomous driving and robotics, yet traditional image-based methods struggle in high-speed scenarios due to motion blur and temporal gaps caused by low frame rates. Spike cameras, with their ability to continuously record spatiotemporal signals, overcome these limitations. However, existing spike-based methods often rely on intermediate image reconstruction or discrete clustering, limiting real-time performance and temporal continuity. To address this, we propose SNNTracker, the first fully spiking neural network (SNN)-based MOT algorithm tailored for spike cameras. SNNTracker integrates a dynamic neural field (DNF)-based attention mechanism for target detection and a winner-take-all (WTA)-based tracking module with online spike-timing-dependent plasticity (STDP) for adaptive learning of object trajectories. By directly processing spike streams without reconstruction, SNNTracker reduces latency, computational overhead, and dependency on image quality, making it ideal for ultra-high-speed environments. It maintains robust, continuous tracking even under occlusions, severe lighting variations, or temporary object disappearance, by leveraging SNN-estimated motion predictions and long-term online clustering. We construct three types of spike-camera MOT datasets covering dense and sparse annotations across diverse real-world scenarios, including camera ego-motion, deformable and ultra-fast motion (up to 2600 RPM), occlusion, indoor/outdoor lighting changes, and low-visibility tracking. Extensive experiments demonstrate that SNNTracker consistently outperforms state-of-the-art MOT methods-both ANN- and SNN-based-achieving MOTA scores above 96% and up to 100% in many sequences. Our results highlight the advantages of spike-driven SNNs for low-latency, high-speed, and label-free multi-object tracking, advancing neuromorphic vision for real-time perception.",
+      "journalInfo": {
+        "issue": "1",
+        "volume": "48",
+        "journalIssueId": 4061997,
+        "dateOfPublication": "2026 Jan",
+        "monthOfPublication": 1,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "MvT: Event-Based Multi-View Projection for Multiple Object Tracking.",
+      "authorString": "Zha M, Guan B, Liang M, Liu Z, Shang Y, Yu Q, Kneip L.",
+      "doi": "10.1109/tip.2026.3726353",
+      "id": "42658712",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Event cameras are increasingly used for Multiple Object Tracking (MOT), but their asynchronous event output often requires specialized methods. Existing processing methods primarily follow two paradigms, pseudo-frames and event-by-event. The former is the prevailing approach since its data format aligns with images, making image-based techniques applicable. However, it suffers from tracking failures when trajectories overlap or are spatially close on pseudo-frames. Facing this challenge, we propose a multi-view pipeline, Multi-view Tracking (MvT), which preserves the 2D data format to leverage image-based techniques directly while introducing additional spatio-temporal views to resolve tracking ambiguities in a single view. MvT comprises a Multi-view Projection (MvP) module and a Multi-view Fusion (MvF) stage. MvP encodes events into three complementary spatio-temporal views while mitigating the pattern discretization. Within MvF, multi-view results are unified into a 3D coordinate system, and tracklets are associated through an optimization model subject to specific criteria combination. Evaluations on four datasets, including our self-collected Small Objects Dataset (SOD), show that MvT seamlessly integrates image-based methods and outperforms existing non-learning and learning trackers in generalized scenarios, and effectively resolves the single-view tracking ambiguities. Being training-free, MvT is applicable when ground-truth annotation is infeasible, thereby highlighting its practical, data-efficient potential. Code is available at https://github.com/zhazhabiu/MvTracking.",
+      "journalInfo": {
+        "volume": "35",
+        "journalIssueId": 4092277,
+        "dateOfPublication": "2026 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "Spatial-Temporal Scene Graph Generation for Open-Vocabulary Multiple Object Tracking.",
+      "authorString": "Li G, Zhuang S, Jian Y, Yan Y, Wang H.",
+      "doi": "10.1109/tip.2026.3676899",
+      "id": "41911147",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Open-vocabulary multiple object tracking (MOT) aims to track arbitrary objects in the real world. Although significant progress has been achieved in object classification by leveraging the knowledge from large vision-language models, advances in data association for open-vocabulary MOT remain limited. Existing methods primarily rely on appearance cues to establish associations. However, these cues are often unreliable in the face of occlusions and ambiguous object appearances, resulting in suboptimal tracking performance in complex scenarios. In this paper, we propose a novel open-vocabulary MOT method, Spatial-temporal Scene Graph Tracker (SSGTrack), which introduces a fundamentally different approach to data association by building a Spatial-temporal Scene Graph (SSG) that captures rich semantic and spatial relationships between objects across adjacent frames. Specifically, SSGTrack constructs proposal-level relationships by extracting diverse contextual information from the multi-head self-attention layers of the Transformer decoder. These relationships, derived from the keyframe and reference frame, are compressed into the compact SSG, where nodes represent detected objects, and edge weights denote frame-level connectivity. Furthermore, to address the challenge of differentiating visually similar objects and background distractors, we propose a Context-aware Contrastive Learning (CCL) strategy. By identifying background features that significantly differ from positive samples and incorporating them as negative samples, CCL enhances the ability of the model to learn discriminative representations, thus improving tracking robustness. Extensive experiments conducted on several challenging MOT benchmarks demonstrate the effectiveness of our method, which achieves superior tracking performance.",
+      "journalInfo": {
+        "volume": "35",
+        "journalIssueId": 4092277,
+        "dateOfPublication": "2026 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "ASDTracker: Adaptively Sparse Detection With Attention-Guided Refinement for Efficient Multi-Object Tracking.",
+      "authorString": "Wang Y, Yan C, Zhao C, Zhang W, Zeng D.",
+      "doi": "10.1109/tip.2026.3662594",
+      "id": "41686661",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Tracking-by-Detection paradigms shine in generic multi-object tracking (MOT), while their compact construction hinders the real-time applications. In this work, we attribute the substantial computational burden to two expensive components, i.e. detection and re-identification. Building upon the principle of adaptively maintaining acceptable inference efficiency, we present Adaptively Sparse Detection with attention-guided refinement (ASDTracker) for efficient tracking. In specific, our ASDTracker rapidly assess the short-term and long-term occlusion, dynamically determining the usage of the expensive detector. For non-key frames, we efficiently refine small-size crops out of Kalman Filter predictions and introduce the noisy shadow labels to robustly train this refinement network. Additionally, we substitute the lightweight appearance representation for the heavy ReID network, which efficiently extracts sufficient appearance cues in the coarsely quantized color spaces. Extensive experiments on four benchmarks demonstrate that ASDTracker achieves competitive performance in generalization and robustness under favorable inference speed. Moreover, the efficient tracking deployment is further implemented to an unmanned surface vehicle with high accuracy and low latency in real-world scenarios.",
+      "journalInfo": {
+        "volume": "35",
+        "journalIssueId": 4092277,
+        "dateOfPublication": "2026 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "ADA-Track++: End-to-End Multi-Camera 3D Multi-Object Tracking With Alternating Detection and Association.",
+      "authorString": "Ding S, Schneider L, Cordts M, Gall J.",
+      "doi": "10.1109/tpami.2025.3613269",
+      "id": "40982527",
+      "firstPublicationDate": "2026-01-01",
+      "abstractText": "Many query-based approaches for 3D Multi-Object Tracking (MOT) adopt the tracking-by-attention paradigm, utilizing track queries for identity-consistent detection and object queries for identity-agnostic track spawning. Tracking-by-attention, however, entangles detection and tracking queries in one embedding for both the detection and tracking task, which is sub-optimal. Other approaches resemble the tracking-by-detection paradigm and detect objects using decoupled track and detection queries followed by a subsequent association. These methods, however, do not leverage synergies between the detection and association task. Combining the strengths of both paradigms, we introduce ADA-Track++, a novel end-to-end framework for 3D MOT from multi-view cameras. We introduce a learnable data association module based on edge-augmented cross-attention, leveraging appearance and geometric features. We also propose an auxiliary token in this attention-based association module, which helps mitigate disproportionately high attention to incorrect association targets caused by attention normalization. Furthermore, we integrate this association module into the decoder layer of a DETR-based 3D detector, enabling simultaneous DETR-like query-to-image cross-attention for detection and query-to-query cross-attention for data association. By stacking these decoder layers, queries are refined for the detection and association task alternately, effectively harnessing the task dependencies. We evaluate our method on the nuScenes dataset and demonstrate the advantage of our approach compared to the two previous paradigms.",
+      "journalInfo": {
+        "issue": "1",
+        "volume": "48",
+        "journalIssueId": 4061997,
+        "dateOfPublication": "2026 Jan",
+        "monthOfPublication": 1,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-01-01"
+      }
+    },
+    {
+      "title": "OmniTracker: Unifying Visual Object Tracking by Tracking-With-Detection.",
+      "authorString": "Wang J, Wu Z, Chen D, Luo C, Dai X, Yuan L, Jiang YG.",
+      "doi": "10.1109/tpami.2025.3529926",
+      "id": "40030997",
+      "firstPublicationDate": "2025-03-06",
+      "abstractText": "Visual Object Tracking (VOT) aims to estimate the positions of target objects in a video sequence, which is an important vision task with various real-world applications. Depending on whether the initial states of target objects are specified by provided annotations in the first frame or the categories, VOT could be classified as instance tracking (e.g., SOT and VOS) and category tracking (e.g., MOT, MOTS, and VIS) tasks. Different definitions have led to divergent solutions for these two types of tasks, resulting in redundant training expenses and parameter overhead. In this paper, combing the advantages of the best practices developed in both communities, we propose a novel tracking-with-detection paradigm, where tracking supplements appearance priors for detection and detection provides tracking with candidate bounding boxes for the association. Equipped with such a design, a unified tracking model, OmniTracker, is further presented to resolve all the tracking tasks with a fully shared network architecture, model weights, and inference pipeline, eliminating the need for task-specific architectures and reducing redundancy in model parameters. We conduct extensive experimentation on seven prominent tracking datasets of different tracking tasks, including LaSOT, TrackingNet, DAVIS16-17, MOT17, MOTS20, and YTVIS19, and demonstrate that OmniTracker achieves on-par or even better results than both task-specific and unified tracking models.",
+      "journalInfo": {
+        "issue": "4",
+        "volume": "47",
+        "journalIssueId": 3910846,
+        "dateOfPublication": "2025 Apr",
+        "monthOfPublication": 4,
+        "yearOfPublication": 2025,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2025-04-01"
+      }
+    },
+    {
+      "title": "TOPIC: A Parallel Association Paradigm for Multi-Object Tracking under Complex Motions and Diverse Scenes.",
+      "authorString": "Cao X, Zheng Y, Yao Y, Qin H, Cao X, Guo S.",
+      "doi": "10.1109/tip.2025.3526066",
+      "id": "40031160",
+      "firstPublicationDate": "2025-01-23",
+      "abstractText": "Video data and algorithms have been driving advances in multi-object tracking (MOT). While existing MOT datasets focus on occlusion and appearance similarity, complex motion patterns are widespread yet overlooked. To address this issue, we introduce a new dataset called BEE24 to highlight complex motions. Identity association algorithms have long been the focus of MOT research. Existing trackers can be categorized into two association paradigms: single-feature paradigm (based on either motion or appearance feature) and serial paradigm (one feature serves as secondary while the other is primary). However, these paradigms are incapable of fully utilizing different features. In this paper, we propose a parallel paradigm and present the Two rOund Parallel matchIng meChanism (TOPIC) to implement it. The TOPIC leverages both motion and appearance features and can adaptively select the preferable one as the assignment metric based on motion level. Moreover, we provide an Attention-based Appearance Reconstruction Module (AARM) to reconstruct appearance feature embeddings, thus enhancing the representation of appearance features. Comprehensive experiments show that our approach achieves state-of-the-art performance on four public datasets and BEE24. Moreover, BEE24 challenges existing trackers to track multiple similar-appearing small objects with complex motions over long periods, which is critical in real-world applications such as beekeeping and drone swarm surveillance. Notably, our proposed parallel paradigm surpasses the performance of existing association paradigms by a large margin, e.g., reducing false negatives by 6% to 81% compared to the single-feature association paradigm. The introduced dataset and association paradigm in this work offer a fresh perspective for advancing the MOT field. The source code and dataset are available at https://github.com/holmescao/TOPICTrack.",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 3908346,
+        "dateOfPublication": "2025 Jan",
+        "monthOfPublication": 1,
+        "yearOfPublication": 2025,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2025-01-01"
+      }
+    },
+    {
+      "title": "OffsetNet: Towards Efficient Multiple Object Tracking, Detection, and Segmentation.",
+      "authorString": "Zhang W, Li J, Xia M, Gao X, Tan X, Shi Y, Huang Z, Li G.",
+      "doi": "10.1109/tpami.2024.3485644",
+      "id": "39495695",
+      "firstPublicationDate": "2025-01-09",
+      "abstractText": "Offset-based representation has emerged as a promising approach for modeling semantic relations between pixels and object motion, demonstrating efficacy across various computer vision tasks. In this paper, we introduce a novel one-stage multi-tasking network tailored to extend the offset-based approach to MOTS. Our proposed framework, named OffsetNet, is designed to concurrently address amodal bounding box detection, instance segmentation, and tracking. It achieves this by formulating these three tasks within a unified pixel-offset-based representation, thereby achieving excellent efficiency and encouraging mutual collaborations. OffsetNet achieves several remarkable properties: first, the encoder is empowered by a novel Memory Enhanced Linear Self-Attention (MELSA) block to efficiently aggregate spatial-temporal features; second, all tasks are decoupled fairly using three lightweight decoders that operate in a one-shot manner; third, a novel cross-frame offsets prediction module is proposed to enhance the robustness of tracking against occlusions. With these merits, OffsetNet achieves 76.83% HOTA on KITTI MOTS benchmark, which is the best result without relying on 3D detection. Furthermore, OffsetNet achieves 74.83% HOTA at 50 FPS on the KITTI MOT benchmark, which is nearly 3.3 times faster than CenterTrack with better performance. We hope our approach will serve as a solid baseline and encourage future research in this field.",
+      "journalInfo": {
+        "issue": "2",
+        "volume": "47",
+        "journalIssueId": 3908633,
+        "dateOfPublication": "2025 Feb",
+        "monthOfPublication": 2,
+        "yearOfPublication": 2025,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2025-02-01"
+      }
+    },
+    {
+      "title": "Associate Everything Detected: Facilitating Tracking-by-Detection to the Unknown.",
+      "authorString": "Fang Z, Liang C, Zhou X, Zhu S, Li X.",
+      "doi": "10.1109/tip.2025.3592524",
+      "id": "40737151",
+      "firstPublicationDate": "2025-01-01",
+      "abstractText": "Multi-object tracking (MOT) emerges as a pivotal and highly promising branch in the field of computer vision. Classical closed-vocabulary MOT (CV-MOT) methods aim to track objects of predefined categories. Recently, some open-vocabulary MOT (OV-MOT) methods have successfully addressed the problem of tracking unknown categories. However, we found that the CV-MOT and OV-MOT methods each struggle to excel in the tasks of the other. In this paper, we present a unified framework, Associate Everything Detected (AED), that simultaneously tackles CV-MOT and OV-MOT by integrating with any off-the-shelf detector and supports unknown categories. Different from existing tracking-by-detection MOT methods, AED gets rid of prior knowledge (e.g., motion cues) and relies solely on highly robust feature learning to handle complex trajectories in OV-MOT tasks while keeping excellent performance in CV-MOT tasks. Specifically, we model the association task as a similarity decoding problem and propose a sim-decoder with an association-centric learning mechanism. The sim-decoder calculates similarities in three aspects: spatial, temporal, and cross-clip. Subsequently, association-centric learning leverages these threefold similarities to ensure that the extracted features are appropriate for continuous tracking and robust enough to generalize to unknown categories. Compared with existing powerful OV-MOT and CV-MOT methods, AED achieves superior performance on TAO, SportsMOT, and DanceTrack without any prior knowledge. Our code is available at https://github.com/balabooooo/AED.",
+      "journalInfo": {
+        "volume": "34",
+        "journalIssueId": 3908620,
+        "dateOfPublication": "2025 ",
+        "monthOfPublication": 0,
+        "yearOfPublication": 2025,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Image Process",
+          "title": "IEEE transactions on image processing : a publication of the IEEE Signal Processing Society",
+          "essn": "1941-0042",
+          "issn": "1057-7149",
+          "nlmid": "9886191",
+          "isoabbreviation": "IEEE Trans Image Process"
+        },
+        "printPublicationDate": "2025-01-01"
+      }
+    }
+  ]
+}

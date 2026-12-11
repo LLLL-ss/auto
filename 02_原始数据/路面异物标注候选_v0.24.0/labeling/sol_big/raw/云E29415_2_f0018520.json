@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018520",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 38,
+    "y1": 249,
+    "y2": 284
+   },
+   {
+    "label": "rock",
+    "x1": 58,
+    "x2": 76,
+    "y1": 263,
+    "y2": 273
+   },
+   {
+    "label": "rock",
+    "x1": 17,
+    "x2": 58,
+    "y1": 333,
+    "y2": 348
+   }
+  ],
+  "note": "A roadside rubble pile and two larger rocks extend onto the left carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 267,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 158
+  }
+ },
+ "seconds": 21.1
+}

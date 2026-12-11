@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0018320",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 770,
+    "x2": 794,
+    "y1": 474,
+    "y2": 489
+   }
+  ],
+  "note": "One rock on the right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 179,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 126
+  }
+ },
+ "seconds": 32.3
+}

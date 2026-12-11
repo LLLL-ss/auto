@@ -1,0 +1,19 @@
+post 0.34.0: 702 files; 33993246 bytes; SHA-256 002eed14be80dc26a28e05c8b46accf1756e679920ed865f0c73412faa7e166f; changed 13, added 172, removed 0
+   changed 01_软件/rural_av_sim/README.md
+   changed 01_软件/rural_av_sim/configs/default.yaml
+   changed 01_软件/rural_av_sim/ruralav/__init__.py
+   changed 01_软件/rural_av_sim/ruralav/config.py
+   changed 01_软件/rural_av_sim/ruralav/gui/vehicle_panel.py
+   changed 01_软件/rural_av_sim/ruralav/perception/classification.py
+   changed 01_软件/rural_av_sim/ruralav/perception/obstacles.py
+   changed 01_软件/rural_av_sim/ruralav/vehicle/controller.py
+   changed 01_软件/rural_av_sim/ruralav/vehicle/link.py
+   changed 01_软件/rural_av_sim/ruralav/vehicle/mapping.py
+   changed 01_软件/rural_av_sim/tests/test_obstacle_classification.py
+   changed 01_软件/使用说明.md
+   changed README_项目总览.md
+   added   01_软件/rural_av_sim/docs/vehicle_precision_v0340.md
+   added   01_软件/rural_av_sim/tests/test_calibrate_steering_units.py
+   added   01_软件/rural_av_sim/tests/test_class_hold.py
+   added   01_软件/rural_av_sim/tests/test_vehicle_precision_log.py
+   added   01_软件/rural_av_sim/tools/calibrate_steering_units.py

@@ -1,0 +1,158 @@
+{
+  "query": {
+    "query": "(JOURNAL:\"IEEE Trans Pattern Anal Mach Intell\" AND (TITLE_ABS:\"monocular depth\" OR TITLE_ABS:\"monocular 3D object detection\" OR TITLE_ABS:\"metric depth\" OR TITLE_ABS:\"depth estimation\") AND FIRST_PDATE:[2026-08-01 TO 2026-11-20])",
+    "resultType": "core",
+    "format": "json",
+    "pageSize": 100
+  },
+  "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=%28JOURNAL%3A%22IEEE+Trans+Pattern+Anal+Mach+Intell%22+AND+%28TITLE_ABS%3A%22monocular+depth%22+OR+TITLE_ABS%3A%22monocular+3D+object+detection%22+OR+TITLE_ABS%3A%22metric+depth%22+OR+TITLE_ABS%3A%22depth+estimation%22%29+AND+FIRST_PDATE%3A%5B2026-08-01+TO+2026-11-20%5D%29&resultType=core&format=json&pageSize=100",
+  "hitCount": 6,
+  "results": [
+    {
+      "id": "42371883",
+      "title": "MonSter++: Unified Stereo Matching, Multi-View Stereo, and Real-Time Stereo With Monodepth Priors.",
+      "doi": "10.1109/tpami.2026.3708185",
+      "firstPublicationDate": "2026-10-01",
+      "journalInfo": {
+        "issue": "10",
+        "volume": "48",
+        "journalIssueId": 4251414,
+        "dateOfPublication": "2026 Oct",
+        "monthOfPublication": 10,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-10-01"
+      },
+      "authorString": "Cheng J, Liao W, Cai Z, Liu L, Xu G, Wang X, Wang Y, Yuan Z, Deng Y, Zang J, Shi Y, Tang J, Yang X.",
+      "abstractText": "We introduce MonSter++, a geometric foundation model for multi-view depth estimation, unifying rectified stereo matching and unrectified multi-view stereo. Both tasks fundamentally recover metric depth from correspondence search and consequently face the same dilemma: struggling to handle ill-posed regions with limited matching cues. To address this, we propose MonSter++, a novel method that integrates monocular depth priors into multi-view depth estimation, effectively combining the complementary strengths of single-view and multi-view cues. MonSter++ fuses monocular depth and multi-view depth into a dual-branched architecture. Confidence-based guidance adaptively selects reliable multi-view cues to correct scale ambiguity in monocular depth. The refined monocular predictions, in turn, effectively guide multi-view estimation in ill-posed regions. This iterative mutual enhancement enables MonSter++ to evolve coarse object-level monocular priors into fine-grained, pixel-level geometry, fully unlocking the potential of multi-view depth estimation. MonSter++ achieves new state-of-the-art on both stereo matching and multi-view stereo. By effectively incorporating monocular priors through our cascaded search and multi-scale depth fusion strategy, our real-time variant RT-MonSter++ also outperforms previous real-time methods by a large margin. As shown in Fig. 1, MonSter++ achieves significant improvements over previous methods across eight benchmarks from three tasks-stereo matching, real-time stereo matching, and multi-view stereo, demonstrating the strong generality of our framework. Besides high accuracy, MonSter++ also demonstrates superior zero-shot generalization capability. We will release both the large and the real-time models to facilitate their use by the open-source community."
+    },
+    {
+      "id": "42848544",
+      "title": "A Depth Complementary Framework for Monocular 3D Object Detection in Autonomous Driving.",
+      "doi": "10.1109/tpami.2026.3741591",
+      "firstPublicationDate": "2026-10-08",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4275870,
+        "dateOfPublication": "2026 Oct",
+        "monthOfPublication": 10,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-10-01"
+      },
+      "authorString": "Yan L, Yan P, Xiang X, Tan Y, Wen Y.",
+      "abstractText": "Monocular 3D object detection offers a cost-effective solution for 3D localization from a single image in autonomous driving, yet its accuracy remains fundamentally limited by depth estimation due to the ill-posed nature of 2D-to-3D mapping. Existing methods attempt to reduce estimation variance by ensembling predictions from multiple depth branches that primarily rely on local cues. However, we observe that these estimates exhibit systematic one-sided biases, where depth prediction errors for the same object tend to be predominantly either positive or negative. To address this limitation, we propose MonoCD, a novel framework that enhances depth complementarity through two key innovations. First, we introduce a depth branch that incorporates ground elevation as a global cue to complement conventional local cues. Second, we develop a bias-compensating formulation for depth prediction that applies an opposite-signed design to local cues, actively counteracting their systematic biases. Owing to these two components, MonoCD achieves substantially improved depth complementarity by generating more anti-correlated estimates. Extensive experiments on the KITTI and Waymo benchmarks show that MonoCD achieves state-of-the-art performance. Moreover, the proposed depth branch is lightweight and plug-and-play, making it readily applicable to boost existing monocular 3D detection frameworks."
+    },
+    {
+      "id": "42623200",
+      "title": "Binarized High-Efficiency RAW Video Restoration and Beyond.",
+      "doi": "10.1109/tpami.2026.3725551",
+      "firstPublicationDate": "2026-08-20",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4237553,
+        "dateOfPublication": "2026 Aug",
+        "monthOfPublication": 8,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-08-01"
+      },
+      "authorString": "Zhu T, Fu Y, Li H, Zhang G, Yuan X, Zhang Y.",
+      "abstractText": "RAW video restoration is fundamental to high-quality low-level perception and serves as the basis for a wide range of downstream vision applications. While binary neural networks (BNNs) enable efficient lightweight deployment for image enhancement, their deficiencies in modeling temporal coherence and activation value distributions hinder their effectiveness when applied to video scenarios. In this paper, we propose BinRVR, a binarized RAW video restoration framework that reduces computation and parameters by approximately 96% while incurring only about 4% performance degradation. Specifically, we present a Binarized Information Interaction Module (BIIM) to jointly model spatial and temporal information in an efficient and unified manner. Moreover, we develop a Distribution-Aware Binarized Convolution (DAB-Conv) that leverages the statistics of full-precision activations to mitigate quantization errors. The proposed framework further supports multi-bit quantization, enabling flexible accuracy-efficiency trade-offs across different hardware constraints. Extensive experiments demonstrate that our BinRVR achieves competitive performance compared with state-of-the-art binarized methods on RAW video restoration tasks, including low-light enhancement, denoising, deblurring, and super-resolution. We further explore the potential of our method on downstream video applications, including object detection and monocular depth estimation."
+    },
+    {
+      "id": "42640768",
+      "title": "Pixel-Perfect Visual Geometry Estimation.",
+      "doi": "10.1109/tpami.2026.3727248",
+      "firstPublicationDate": "2026-08-25",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4237553,
+        "dateOfPublication": "2026 Aug",
+        "monthOfPublication": 8,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-08-01"
+      },
+      "authorString": "Xu G, Lin H, Luo H, Sun H, Wang B, Chen G, Peng S, Ye H, Yang X.",
+      "abstractText": "Recovering clean and accurate geometry from images is essential for robotics and augmented reality. However, existing geometry foundation models still suffer severely from flying pixels and the loss of fine details. In this paper, we present pixel-perfect visual geometry models that can predict high-quality, flying-pixel-free point clouds by leveraging generative modeling in the pixel space. We first introduce Pixel-Perfect Depth (PPD), a monocular depth foundation model built upon pixel-space diffusion transformers (DiT). To address the high computational complexity associated with pixel-space diffusion, we propose two key designs: 1) Semantics-Prompted DiT, which incorporates semantic representations from vision foundation models to prompt the diffusion process, preserving global semantics while enhancing fine-grained visual details; and 2) Cascade DiT architecture that progressively increases the number of image tokens, improving both efficiency and accuracy. To further extend PPD to video (PPVD), we introduce a new Semantics-Consistent DiT, which extracts temporally consistent semantics from a multi-view geometry foundation model. We then perform reference-guided token propagation within the DiT to maintain temporal coherence with minimal computational and memory overhead. Our models achieve the best performance among all generative monocular and video depth estimation models and produce significantly cleaner point clouds than all other models. Code is available at https://github.com/gangweix/pixel-perfect-depth."
+    },
+    {
+      "id": "43050379",
+      "title": "Bridging the Thermal Gap: Data-Model Collaborative Transfer for Infrared Perception.",
+      "doi": "10.1109/tpami.2026.3754462",
+      "firstPublicationDate": "2026-11-18",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4306953,
+        "dateOfPublication": "2026 Nov",
+        "monthOfPublication": 11,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-11-01"
+      },
+      "authorString": "Liu Z, Zhao Q, Fang Z, Zhang B, Liu J, Liu R.",
+      "abstractText": "Infrared visual perception fundamentally differs from visible-domain vision due to its distinct thermal imaging mechanism and varying imaging conditions. Existing methods typically decouple data construction from model transfer, overlooking their interdependence: model accuracy and robustness depend critically on the coverage and composition of training observations, while effective model transfer requires explicit modeling of infrared-specific imaging characteristics. To address this issue, we propose a data-model collaborative transfer framework for infrared visual perception. At the data level, a task-responsive generator learns weights over a feasible infrared imaging-variation space to construct informative training observations. At the model level, a formation-guided representation module derives complementary radiance-structure and response-detail descriptors from infrared observations. We further design a thermal-aware adapter that uses these descriptors to modulate intermediate representations and produce lightweight residual corrections for model transfer. A single-loop training strategy coordinates data generation, representation learning, and adapter optimization without expensive nested optimization. Extensive experiments on image enhancement, depth estimation, small-target detection, and semantic segmentation demonstrate consistent performance improvements across multiple foundation-model backbones with a small trainable parameter budget."
+    },
+    {
+      "id": "42149754",
+      "title": "RENI++: A Rotation-Equivariant, Scale-Invariant, Natural Illumination Prior.",
+      "doi": "10.1109/tpami.2026.3691593",
+      "firstPublicationDate": "2026-09-01",
+      "journalInfo": {
+        "issue": "9",
+        "volume": "48",
+        "journalIssueId": 4239236,
+        "dateOfPublication": "2026 Sep",
+        "monthOfPublication": 9,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-09-01"
+      },
+      "authorString": "Gardner JAD, Egger B, Smith WAP.",
+      "abstractText": "Inverse rendering is an ill-posed problem. Previous work has sought to resolve this by focussing on priors for object or scene shape or appearance. In this work, we instead focus on a prior for natural illuminations. Current methods rely on spherical harmonic lighting or other generic representations and, at best, a simplistic prior on the parameters. This results in limitations for the inverse setting in terms of the expressivity of the illumination conditions, especially when taking specular reflections into account. We propose a conditional neural field representation based on a variational auto-decoder and a transformer decoder. We extend Vector Neurons to build equivariance directly into our architecture, and leveraging insights from depth estimation through a scale-invariant loss function, we enable the accurate representation of High Dynamic Range (HDR) images. The result is a compact, rotation-equivariant HDR neural illumination model capable of capturing complex, high-frequency features in natural environment maps. Training our model on a curated dataset of 1.6 K HDR environment maps of natural scenes, we compare it against traditional representations, demonstrate its applicability for an inverse rendering task and show environment map completion from partial observations."
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "title": [
+    "Dynamic Computational Load Adjustment Based on Scene Adaptation for Efficient Object Tracking"
+  ],
+  "DOI": "10.1109/tip.2026.3749869",
+  "author": [
+    {
+      "ORCID": "https://orcid.org/0000-0002-0507-7256",
+      "authenticated-orcid": false,
+      "given": "Shilei",
+      "family": "Wang",
+      "sequence": "first",
+      "affiliation": [
+        {
+          "name": "Northwestern Polytechnical University",
+          "place": [
+            "Xi\u2019an, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    {
+      "ORCID": "https://orcid.org/0000-0003-1357-7477",
+      "authenticated-orcid": false,
+      "given": "Pujian",
+      "family": "Lai",
+      "sequence": "additional",
+      "affiliation": [
+        {
+          "name": "Northwestern Polytechnical University",
+          "place": [
+            "Xi\u2019an, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    {
+      "ORCID": "https://orcid.org/0000-0002-7751-0936",
+      "authenticated-orcid": false,
+      "given": "Jifeng",
+      "family": "Ning",
+      "sequence": "additional",
+      "affiliation": [
+        {
+          "name": "Northwest A&F University",
+          "place": [
+            "Yangling, Xianyang, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    {
+      "ORCID": "https://orcid.org/0000-0001-5030-0683",
+      "authenticated-orcid": false,
+      "given": "Gong",
+      "family": "Cheng",
+      "sequence": "additional",
+      "affiliation": [
+        {
+          "name": "Northwestern Polytechnical University",
+          "place": [
+            "Xi\u2019an, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    }
+  ],
+  "abstract": null,
+  "published": {
+    "date-parts": [
+      [
+        2026
+      ]
+    ]
+  },
+  "published-online": null,
+  "created": {
+    "date-parts": [
+      [
+        2026,
+        11,
+        9
+      ]
+    ],
+    "date-time": "2026-11-09T20:11:00Z",
+    "timestamp": 1794255060000
+  },
+  "URL": "https://doi.org/10.1109/tip.2026.3749869"
+}

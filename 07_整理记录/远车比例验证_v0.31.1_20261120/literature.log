@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远车比例验证_v0.31.1_20261120\literature_search.py", line 10, in <module>
+    for q,items in zip(queries,ex.map(fetch,queries)):
+  File "E:\Python\lib\concurrent\futures\_base.py", line 609, in result_iterator
+    yield fs.pop().result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 446, in result
+    return self.__get_result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 391, in __get_result
+    raise self._exception
+  File "E:\Python\lib\concurrent\futures\thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远车比例验证_v0.31.1_20261120\literature_search.py", line 7, in fetch
+    r=s.get('https://api.crossref.org/journals/0162-8828/works',params={'query.bibliographic':query,'filter':'from-pub-date:2026-08-01,until-pub-date:2026-11-20','rows':18,'select':'DOI,title,published,published-online,container-title,author,abstract,URL'},timeout=30);r.raise_for_status();return r.json()['message']['items']
+  File "E:\Python\lib\site-packages\requests\models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://api.crossref.org/journals/0162-8828/works?query.bibliographic=monocular+metric+depth+estimation&filter=from-pub-date%3A2026-08-01%2Cuntil-pub-date%3A2026-11-20&rows=18&select=DOI%2Ctitle%2Cpublished%2Cpublished-online%2Ccontainer-title%2Cauthor%2Cabstract%2CURL

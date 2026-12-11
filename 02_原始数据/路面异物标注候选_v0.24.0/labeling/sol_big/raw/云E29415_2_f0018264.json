@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018264",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 133,
+    "x2": 240,
+    "y1": 301,
+    "y2": 376
+   },
+   {
+    "label": "rock",
+    "x1": 407,
+    "x2": 427,
+    "y1": 339,
+    "y2": 356
+   }
+  ],
+  "note": "Large boulder on left carriageway and a smaller isolated rock farther right.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 176,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 92
+  }
+ },
+ "seconds": 15.3
+}

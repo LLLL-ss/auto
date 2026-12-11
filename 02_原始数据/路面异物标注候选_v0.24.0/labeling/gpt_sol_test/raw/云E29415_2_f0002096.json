@@ -1,0 +1,92 @@
+{
+ "stem": "云E29415_2_f0002096",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 180,
+    "y1": 360,
+    "y2": 502
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 21,
+    "y1": 366,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 161,
+    "x2": 180,
+    "y1": 376,
+    "y2": 392
+   },
+   {
+    "label": "rock",
+    "x1": 143,
+    "x2": 161,
+    "y1": 406,
+    "y2": 423
+   },
+   {
+    "label": "rock",
+    "x1": 256,
+    "x2": 277,
+    "y1": 332,
+    "y2": 356
+   },
+   {
+    "label": "rock",
+    "x1": 354,
+    "x2": 383,
+    "y1": 386,
+    "y2": 404
+   },
+   {
+    "label": "rock",
+    "x1": 410,
+    "x2": 430,
+    "y1": 364,
+    "y2": 381
+   },
+   {
+    "label": "rock",
+    "x1": 477,
+    "x2": 510,
+    "y1": 353,
+    "y2": 376
+   },
+   {
+    "label": "rock",
+    "x1": 573,
+    "x2": 603,
+    "y1": 446,
+    "y2": 465
+   },
+   {
+    "label": "rock",
+    "x1": 6,
+    "x2": 22,
+    "y1": 453,
+    "y2": 472
+   }
+  ],
+  "note": "Several separate rocks and a patch of small stones on the wet pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 590,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 314
+  }
+ },
+ "seconds": 23.6
+}

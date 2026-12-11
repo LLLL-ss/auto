@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0013720",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 571,
+    "x2": 647,
+    "y1": 287,
+    "y2": 345
+   },
+   {
+    "label": "rock",
+    "x1": 524,
+    "x2": 578,
+    "y1": 325,
+    "y2": 347
+   }
+  ],
+  "note": "Two large rocks obstruct the paved carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 227,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 146
+  }
+ },
+ "seconds": 41.0
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018408",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 25,
+    "y1": 447,
+    "y2": 487
+   },
+   {
+    "label": "debris",
+    "x1": 403,
+    "x2": 537,
+    "y1": 255,
+    "y2": 286
+   }
+  ],
+  "note": "A large rock at the left edge and a debris pile encroach onto the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 309,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 222
+  }
+ },
+ "seconds": 28.0
+}

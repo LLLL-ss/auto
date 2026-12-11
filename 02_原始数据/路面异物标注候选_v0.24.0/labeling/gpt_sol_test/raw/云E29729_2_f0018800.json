@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0018800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 750,
+    "x2": 779,
+    "y1": 466,
+    "y2": 478
+   },
+   {
+    "label": "object",
+    "x1": 903,
+    "x2": 931,
+    "y1": 562,
+    "y2": 575
+   }
+  ],
+  "note": "Two small pieces of litter on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 219,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 140
+  }
+ },
+ "seconds": 24.7
+}

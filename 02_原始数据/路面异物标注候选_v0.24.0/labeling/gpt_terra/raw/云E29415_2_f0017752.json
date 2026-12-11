@@ -1,0 +1,115 @@
+{
+ "stem": "云E29415_2_f0017752",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 323,
+    "y1": 337,
+    "y2": 377
+   },
+   {
+    "label": "rock",
+    "x1": 136,
+    "x2": 154,
+    "y1": 479,
+    "y2": 498
+   },
+   {
+    "label": "debris",
+    "x1": 692,
+    "x2": 1047,
+    "y1": 383,
+    "y2": 557
+   }
+  ],
+  "note": "Rubble patches lie across the far left lane and along the right pavement edge; one larger rock is in the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 745,
+  "output_tokens_details": {
+   "reasoning_tokens": 625
+  },
+  "total_tokens": 2583,
+  "attribution": {
+   "items": {
+    "msg_0c0a56c404f6b732016afae35f22ec87d084b05e92bdc78701": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0c0a56c404f6b732016afae37de6a887d09aa4743360fce043": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 120,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 120
+      }
+     ]
+    },
+    "rs_0c0a56c404f6b732016afae378211087d0987fd8996be2e5d8": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_0c0a56c404f6b732016afae37d6db087d0a7fb1b42a328765a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 109
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 37.8
+}

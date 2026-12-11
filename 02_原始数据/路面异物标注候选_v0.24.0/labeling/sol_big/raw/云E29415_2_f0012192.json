@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0012192",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 68,
+    "x2": 124,
+    "y1": 538,
+    "y2": 576
+   },
+   {
+    "label": "rock",
+    "x1": 1121,
+    "x2": 1175,
+    "y1": 637,
+    "y2": 675
+   }
+  ],
+  "note": "Two substantial rocks on the foreground carriageway; surrounding scattered stones are small.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 195,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 109
+  }
+ },
+ "seconds": 26.9
+}

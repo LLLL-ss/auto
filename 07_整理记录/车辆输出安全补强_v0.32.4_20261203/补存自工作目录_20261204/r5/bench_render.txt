@@ -1,0 +1,34 @@
+{"frames": 192, "process_ms_single_process_mean": 130.17, "draw_ms_mean": 11.61, "bev_ms_mean": 1.27, "to_qimage_ms_mean": 0.61, "drawing_total_ms_mean": 13.49, "draw_ms_p90": 20.85}
+profile of draw + draw_bev over 192 frames (profiler overhead included):
+         2656784 function calls (2133912 primitive calls) in 2.903 seconds
+   Ordered by: cumulative time
+   List reduced from 178 to 28 due to restriction <28>
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      192    0.021    0.000    2.615    0.014 ruralav\viz\render.py:53(draw)
+     1788    0.256    0.000    1.387    0.001 ruralav\viz\text.py:29(panel)
+      192    0.018    0.000    1.095    0.006 ruralav\viz\render.py:276(_obstacles)
+     3690    0.013    0.000    0.711    0.000 PIL\ImageDraw.py:538(text)
+     3690    0.015    0.000    0.678    0.000 PIL\ImageDraw.py:596(draw_text)
+     3690    0.005    0.000    0.626    0.000 PIL\ImageFont.py:541(getmask2)
+     3690    0.606    0.000    0.619    0.000 {method 'render' of 'Font' objects}
+      192    0.004    0.000    0.484    0.003 ruralav\viz\render.py:316(_hud)
+555002/32130    0.064    0.000    0.467    0.000 {built-in method builtins.min}
+    11212    0.015    0.000    0.460    0.000 ruralav\viz\render.py:301(cost)
+    22424    0.037    0.000    0.442    0.000 {built-in method builtins.sum}
+      385    0.372    0.001    0.372    0.001 {addWeighted}
+   261436    0.182    0.000    0.345    0.000 ruralav\viz\render.py:281(overlap)
+      192    0.007    0.000    0.288    0.002 ruralav\viz\render.py:376(draw_bev)
+     1788    0.014    0.000    0.264    0.000 PIL\Image.py:3374(fromarray)
+   177760    0.030    0.000    0.250    0.000 ruralav\viz\render.py:305(<genexpr>)
+      385    0.237    0.001    0.237    0.001 {method 'copy' of 'numpy.ndarray' objects}
+     1788    0.183    0.000    0.183    0.000 {method 'tobytes' of 'numpy.ndarray' objects}
+   106100    0.031    0.000    0.156    0.000 ruralav\viz\render.py:304(<genexpr>)
+  1085891    0.112    0.000    0.112    0.000 {built-in method builtins.max}
+     1985    0.002    0.000    0.102    0.000 ruralav\viz\text.py:25(text_width)
+     1985    0.003    0.000    0.100    0.000 PIL\ImageFont.py:384(getbbox)
+     1985    0.096    0.000    0.096    0.000 {method 'getsize' of 'Font' objects}
+     5408    0.068    0.000    0.068    0.000 {method 'astype' of 'numpy.ndarray' objects}
+     3664    0.011    0.000    0.068    0.000 {built-in method numpy.asarray}
+      192    0.002    0.000    0.067    0.000 ruralav\viz\render.py:174(_bypass)
+     1788    0.003    0.000    0.066    0.000 PIL\Image.py:3290(frombuffer)
+     1788    0.005    0.000    0.061    0.000 PIL\Image.py:3244(frombytes)

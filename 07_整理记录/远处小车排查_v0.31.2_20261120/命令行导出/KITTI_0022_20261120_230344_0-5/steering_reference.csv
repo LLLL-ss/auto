@@ -1,0 +1,6 @@
+﻿frame,t_s,preview_bearing_raw_deg,path_reference_deg,path_reference_valid,reference_status,reference_reason,reference_segment,front_wheel_raw_deg,front_wheel_reference_deg,front_wheel_reference_valid,command_status,command_reason,command_segment,front_wheel_rate_deg_s,front_wheel_acceleration_deg_s2,steering_wheel_reference_deg,requested_lookahead_m,actual_lookahead_m,target_x_m,target_y_m,camera_calibrated,road_status,road_confidence
+0,0.0,-12.57347755,,0,warming_up,等待三帧连续可靠路径,2,,,0,unavailable,未标定相机与车辆参数,0,,,,,,,,0,ok,0.908571
+1,0.1,-15.14550805,,0,warming_up,等待三帧连续可靠路径,2,,,0,unavailable,未标定相机与车辆参数,0,,,,,,,,0,ok,0.918474
+2,0.2,-17.83582477,-15.14550805,1,tracking,,2,,,0,unavailable,未标定相机与车辆参数,0,,,,,,,,0,ok,0.961965
+3,0.3,-20.68279183,-16.39482518,1,tracking,,2,,,0,unavailable,未标定相机与车辆参数,0,,,,,,,,0,ok,0.966099
+4,0.4,-23.69397467,-18.45200119,1,tracking,,2,,,0,unavailable,未标定相机与车辆参数,0,,,,,,,,0,ok,0.989643

@@ -1,0 +1,75 @@
+FF..FF.FFFFFFFF.FFF.F..FFF.FFF.......................F.F.F..FFF....F.... [ 51%]
+FF...FF.....FF.......................................................    [100%]
+================================== FAILURES ===================================
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:59: AssertionError: assert [(0.0, 'AT+ST....0, 'AT+STA')] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:65: AssertionError: assert ['AT+Y254', '...A', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:103: AssertionError: assert ['AT+Y215', 'AT+STA'] == ['AT+Y215']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:115: AssertionError: assert ['AT+B250', '...TA', 'AT+STA'] == ['AT+B250', 'AT+Y215']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:145: AssertionError: assert ['AT+STA', 'AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:156: AssertionError: assert (['AT+STA', 'AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:163: AssertionError: assert ['AT+Y254', '...00', 'AT+STA'] == ['AT+Y254', 'AT+X200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:174: AssertionError: assert (['AT+Y254', 'AT+STA'] == ['AT+Y254']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:185: AssertionError: assert ['AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:198: AssertionError: assert ((5.0, 'AT+B1') == (5.0, 'AT+B1')
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:216: AssertionError: assert ['AT+STA', 'A...'AT+STA', ...] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:225: AssertionError: assert ['AT+B1', 'AT+STA', 'AT+STA'] == ['AT+B1']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:255: AssertionError: assert ['AT+Y254', '...'AT+STA', ...] == ['AT+Y254', '...M', 'AT+B249']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:270: AssertionError: assert ([(0.0, 'AT+ST....0, 'AT+STA')] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:278: AssertionError: assert ['AT+B249', '...'AT+STA', ...] == ['AT+B249', '...00', 'AT+TR4']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:320: AssertionError: assert ['AT+R249', '...49', 'AT+STA'] == ['AT+R249', '...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:364: AssertionError: assert ['AT+Y254', '...A', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:373: AssertionError: assert (['AT+STA', 'AT+STA', 'AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:401: AssertionError: assert Command(text='AT+STA', kind='status', label='定时查询状态', value=None) is None
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:423: AssertionError: assert ['AT+B1', 'AT...TA', 'AT+STA'] == ['AT+B1']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:434: AssertionError: assert (['AT+STA', 'A...TA', 'AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_controller.py:445: AssertionError: assert 'AT+STA' not in ['AT+Y254', 'AT+X200', 'AT+B249', 'AT+STA', 'AT+D249', 'AT+STA', ...]
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:350: AssertionError: assert ['AT+STA', 'A...49', 'AT+STA'] == ['AT+STA', 'A...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:410: AssertionError: assert (['AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:479: AssertionError: assert ('online' == 'online'
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:572: AssertionError: assert (['AT+STA'] == []
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:590: AssertionError: assert ['AT+STA', 'A...00', 'AT+STA'] == ['AT+STA', 'A...4', 'AT+X200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:618: AssertionError: assert ['AT+STA', 'A...00', 'AT+STA'] == ['AT+STA', 'A...4', 'AT+X200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_link.py:723: assert 13 == 3
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_cli.py:49: AssertionError: assert ['AT+Y254', '...49', 'AT+STA'] == ['AT+Y254', '...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_cli.py:76: AssertionError: assert (['AT+Y254', '...49', 'AT+STA'] == ['AT+Y254', '...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_gui.py:116: AssertionError: assert ['AT+STA', 'A...A', 'AT+D249'] == ['AT+STA', 'A...9', 'AT+C200']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_gui.py:147: AssertionError: assert ['AT+X200', '...49', 'AT+STA'] == ['AT+Y254', '...M', 'AT+B249']
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_gui.py:396: AssertionError: assert 'AT+B249 AT+STA AT+STA AT+STA' == 'AT+Y254 AT+X...AT+TM AT+B249'
+D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\tests\test_vehicle_gui.py:417: AssertionError: assert ['AT+STA', 'A...00', 'AT+STA'] == ['AT+STA', 'A...4', 'AT+X200']
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_nothing_is_sent_before_auto_output_is_enabled
+FAILED tests/test_vehicle_controller.py::test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing
+FAILED tests/test_vehicle_controller.py::test_slowing_is_immediate_and_speeding_up_is_gradual
+FAILED tests/test_vehicle_controller.py::test_tap_brake_is_optional_and_followed_by_an_explicit_throttle
+FAILED tests/test_vehicle_controller.py::test_rounding_hysteresis_stops_chatter_between_neighbouring_values
+FAILED tests/test_vehicle_controller.py::test_unavailable_steering_keeps_the_last_command
+FAILED tests/test_vehicle_controller.py::test_hold_releases_throttle_before_braking_and_restart_needs_no_gear_change
+FAILED tests/test_vehicle_controller.py::test_coast_releases_throttle_without_braking_or_starting
+FAILED tests/test_vehicle_controller.py::test_watchdog_brakes_when_frames_stop_and_recovers_when_they_resume
+FAILED tests/test_vehicle_controller.py::test_advisory_stop_sends_b1_at_once_and_restarts_only_after_the_delay_through_neutral
+FAILED tests/test_vehicle_controller.py::test_a_flickering_stop_advisory_restarts_the_delay
+FAILED tests/test_vehicle_controller.py::test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging
+FAILED tests/test_vehicle_controller.py::test_disengage_parks_releases_centres_and_selects_neutral
+FAILED tests/test_vehicle_controller.py::test_disengage_without_ever_engaging_sends_nothing
+FAILED tests/test_vehicle_controller.py::test_manual_commands_wait_for_gear_spacing_and_are_refused_during_auto_output
+FAILED tests/test_vehicle_controller.py::test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive
+FAILED tests/test_vehicle_controller.py::test_failed_sends_do_not_change_state_and_are_retried
+FAILED tests/test_vehicle_controller.py::test_link_loss_stops_auto_output_and_forgets_the_assumed_state
+FAILED tests/test_vehicle_controller.py::test_an_emergency_stop_that_cannot_be_sent_outlives_the_lost_link_and_is_retried_until_it_goes_out
+FAILED tests/test_vehicle_controller.py::test_a_typed_emergency_stop_discards_the_manual_commands_still_waiting
+FAILED tests/test_vehicle_controller.py::test_a_stop_advisory_followed_by_a_pause_is_not_reported_as_lifted
+FAILED tests/test_vehicle_controller.py::test_status_polling_is_off_by_default_and_never_delays_driving_commands
+FAILED tests/test_vehicle_link.py::test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record
+FAILED tests/test_vehicle_link.py::test_emergency_stop_latches_until_reset - ...
+FAILED tests/test_vehicle_link.py::test_emergency_stop_pressed_during_a_link_outage_reaches_the_vehicle_when_the_link_returns
+FAILED tests/test_vehicle_link.py::test_showing_the_paused_frame_again_does_not_start_the_vehicle
+FAILED tests/test_vehicle_link.py::test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked
+FAILED tests/test_vehicle_link.py::test_enabling_auto_output_on_a_paused_frame_waits_for_playback
+FAILED tests/test_vehicle_link.py::test_repeated_send_failures_stop_auto_output_and_report_the_lost_link
+FAILED tests/test_vehicle_cli.py::test_demo_follows_the_protocol_and_reports_the_self_check
+FAILED tests/test_vehicle_cli.py::test_demo_that_cannot_finish_sends_an_emergency_stop
+FAILED tests/test_vehicle_gui.py::test_connect_enable_drive_stop_and_disconnect_in_dry_run
+FAILED tests/test_vehicle_gui.py::test_disconnect_parks_the_vehicle_without_blocking_the_event_loop
+FAILED tests/test_vehicle_gui.py::test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked
+FAILED tests/test_vehicle_gui.py::test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle
+35 failed, 106 passed in 90.41s (0:01:30)

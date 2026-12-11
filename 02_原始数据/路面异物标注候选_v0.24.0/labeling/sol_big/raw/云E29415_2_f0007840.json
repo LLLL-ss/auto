@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0007840",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 197,
+    "x2": 229,
+    "y1": 356,
+    "y2": 380
+   },
+   {
+    "label": "rock",
+    "x1": 264,
+    "x2": 281,
+    "y1": 331,
+    "y2": 351
+   },
+   {
+    "label": "rock",
+    "x1": 314,
+    "x2": 337,
+    "y1": 363,
+    "y2": 382
+   },
+   {
+    "label": "rock",
+    "x1": 835,
+    "x2": 864,
+    "y1": 383,
+    "y2": 406
+   }
+  ],
+  "note": "Four substantial rocks scattered across the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 263,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 136
+  }
+ },
+ "seconds": 18.9
+}

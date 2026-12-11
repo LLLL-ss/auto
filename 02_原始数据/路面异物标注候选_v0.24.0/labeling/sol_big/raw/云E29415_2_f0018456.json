@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018456",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 246,
+    "x2": 418,
+    "y1": 278,
+    "y2": 330
+   },
+   {
+    "label": "rock",
+    "x1": 321,
+    "x2": 351,
+    "y1": 285,
+    "y2": 317
+   },
+   {
+    "label": "rock",
+    "x1": 144,
+    "x2": 175,
+    "y1": 347,
+    "y2": 368
+   }
+  ],
+  "note": "Rockfall encroaches onto the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 340,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 232
+  }
+ },
+ "seconds": 24.4
+}

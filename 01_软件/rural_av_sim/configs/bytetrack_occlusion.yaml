@@ -1,0 +1,9 @@
+# Weak detections can match established tracks. New weak objects require
+# temporal confirmation before promotion by ruralav.perception.occlusion.
+tracker_type: bytetrack
+track_high_thresh: 0.45
+track_low_thresh: 0.1
+new_track_thresh: 0.45
+track_buffer: 30
+match_thresh: 0.7
+fuse_score: false

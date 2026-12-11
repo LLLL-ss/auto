@@ -1,0 +1,29 @@
+{
+  "rapidocr-onnxruntime": {
+    "version": "1.4.4",
+    "license_metadata": "Apache-2.0",
+    "homepage": "https://github.com/RapidAI/RapidOCR",
+    "project_urls": [
+      "Documentation, https://rapidai.github.io/RapidOCRDocs",
+      "Changelog, https://github.com/RapidAI/RapidOCR/releases"
+    ]
+  },
+  "ultralytics": {
+    "version": "8.4.199",
+    "license_metadata": "AGPL-3.0",
+    "homepage": null,
+    "project_urls": [
+      "Homepage, https://ultralytics.com",
+      "Source, https://github.com/ultralytics/ultralytics",
+      "Documentation, https://docs.ultralytics.com",
+      "Bug Reports, https://github.com/ultralytics/ultralytics/issues",
+      "Changelog, https://github.com/ultralytics/ultralytics/releases"
+    ]
+  },
+  "transformers": {
+    "version": "4.52.4",
+    "license_metadata": "Apache 2.0 License",
+    "homepage": "https://github.com/huggingface/transformers",
+    "project_urls": null
+  }
+}

@@ -1,0 +1,115 @@
+{
+ "stem": "云E29415_2_f0018392",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 378,
+    "y1": 332,
+    "y2": 452
+   },
+   {
+    "label": "debris",
+    "x1": 337,
+    "x2": 513,
+    "y1": 260,
+    "y2": 314
+   },
+   {
+    "label": "rock",
+    "x1": 31,
+    "x2": 68,
+    "y1": 471,
+    "y2": 500
+   },
+   {
+    "label": "rock",
+    "x1": 254,
+    "x2": 305,
+    "y1": 408,
+    "y2": 429
+   },
+   {
+    "label": "rock",
+    "x1": 273,
+    "x2": 311,
+    "y1": 340,
+    "y2": 364
+   },
+   {
+    "label": "rock",
+    "x1": 153,
+    "x2": 182,
+    "y1": 352,
+    "y2": 377
+   },
+   {
+    "label": "rock",
+    "x1": 243,
+    "x2": 264,
+    "y1": 364,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 220,
+    "x2": 246,
+    "y1": 388,
+    "y2": 406
+   },
+   {
+    "label": "rock",
+    "x1": 74,
+    "x2": 107,
+    "y1": 412,
+    "y2": 432
+   },
+   {
+    "label": "rock",
+    "x1": 133,
+    "x2": 154,
+    "y1": 379,
+    "y2": 396
+   },
+   {
+    "label": "rock",
+    "x1": 111,
+    "x2": 133,
+    "y1": 375,
+    "y2": 393
+   },
+   {
+    "label": "rock",
+    "x1": 620,
+    "x2": 663,
+    "y1": 637,
+    "y2": 662
+   },
+   {
+    "label": "rock",
+    "x1": 722,
+    "x2": 749,
+    "y1": 639,
+    "y2": 660
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder and lane; isolated rocks extend into the foreground.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 618,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 266
+  }
+ },
+ "seconds": 33.7
+}

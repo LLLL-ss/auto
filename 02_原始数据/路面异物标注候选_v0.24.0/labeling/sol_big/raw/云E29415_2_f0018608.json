@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0018608",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 86,
+    "y1": 337,
+    "y2": 494
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 74,
+    "y1": 386,
+    "y2": 458
+   },
+   {
+    "label": "rock",
+    "x1": 113,
+    "x2": 178,
+    "y1": 478,
+    "y2": 517
+   }
+  ],
+  "note": "Rock pile intrudes from the left, with large rocks obstructing the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 295,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 184
+  }
+ },
+ "seconds": 28.2
+}

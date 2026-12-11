@@ -1,0 +1,92 @@
+{
+ "stem": "云E29415_2_f0002088",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 203,
+    "y1": 374,
+    "y2": 450
+   },
+   {
+    "label": "rock",
+    "x1": 92,
+    "x2": 114,
+    "y1": 361,
+    "y2": 374
+   },
+   {
+    "label": "rock",
+    "x1": 80,
+    "x2": 96,
+    "y1": 410,
+    "y2": 423
+   },
+   {
+    "label": "rock",
+    "x1": 100,
+    "x2": 114,
+    "y1": 473,
+    "y2": 488
+   },
+   {
+    "label": "rock",
+    "x1": 235,
+    "x2": 250,
+    "y1": 365,
+    "y2": 378
+   },
+   {
+    "label": "rock",
+    "x1": 298,
+    "x2": 314,
+    "y1": 337,
+    "y2": 356
+   },
+   {
+    "label": "rock",
+    "x1": 392,
+    "x2": 418,
+    "y1": 368,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 430,
+    "x2": 446,
+    "y1": 355,
+    "y2": 368
+   },
+   {
+    "label": "rock",
+    "x1": 483,
+    "x2": 509,
+    "y1": 347,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 564,
+    "x2": 587,
+    "y1": 400,
+    "y2": 415
+   }
+  ],
+  "note": "Scattered rocks across both lanes, with a dense small-stone patch along the left edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 533,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 252
+  }
+ },
+ "seconds": 16.6
+}

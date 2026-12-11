@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0017736",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 30,
+    "x2": 75,
+    "y1": 378,
+    "y2": 405
+   },
+   {
+    "label": "rock",
+    "x1": 9,
+    "x2": 44,
+    "y1": 356,
+    "y2": 379
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 27,
+    "y1": 376,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 185,
+    "x2": 205,
+    "y1": 495,
+    "y2": 509
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 96,
+    "y1": 398,
+    "y2": 452
+   },
+   {
+    "label": "debris",
+    "x1": 127,
+    "x2": 283,
+    "y1": 346,
+    "y2": 360
+   }
+  ],
+  "note": "Fallen rocks and small rubble patches along the left shoulder and lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 599,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 418
+  }
+ },
+ "seconds": 28.8
+}

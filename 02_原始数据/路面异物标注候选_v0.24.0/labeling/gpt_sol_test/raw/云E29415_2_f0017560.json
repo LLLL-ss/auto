@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017560",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 516,
+    "x2": 704,
+    "y1": 263,
+    "y2": 286
+   },
+   {
+    "label": "rock",
+    "x1": 888,
+    "x2": 909,
+    "y1": 223,
+    "y2": 251
+   },
+   {
+    "label": "debris",
+    "x1": 923,
+    "x2": 1098,
+    "y1": 241,
+    "y2": 256
+   }
+  ],
+  "note": "Rubble patches along the slope-side shoulder and one larger rock near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 304,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 192
+  }
+ },
+ "seconds": 24.7
+}

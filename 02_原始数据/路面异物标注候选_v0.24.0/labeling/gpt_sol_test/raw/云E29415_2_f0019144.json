@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0019144",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 252,
+    "x2": 278,
+    "y1": 295,
+    "y2": 314
+   }
+  ],
+  "note": "One fallen rock in the left lane; scattered smaller stones are sparse.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 127,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 68
+  }
+ },
+ "seconds": 21.2
+}

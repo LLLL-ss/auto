@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018560",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 100,
+    "y1": 287,
+    "y2": 344
+   },
+   {
+    "label": "rock",
+    "x1": 30,
+    "x2": 66,
+    "y1": 282,
+    "y2": 315
+   },
+   {
+    "label": "rock",
+    "x1": 114,
+    "x2": 139,
+    "y1": 304,
+    "y2": 319
+   }
+  ],
+  "note": "Rock pile intrudes onto the left carriageway, with a separate rock farther right.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 299,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 188
+  }
+ },
+ "seconds": 17.9
+}

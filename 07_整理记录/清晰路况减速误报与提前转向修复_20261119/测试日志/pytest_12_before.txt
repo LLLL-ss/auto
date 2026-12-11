@@ -1,0 +1,35 @@
+﻿............F.F.                                                         [100%]
+================================== FAILURES ===================================
+_ test_an_angle_still_unwinding_is_not_shown_once_the_road_ahead_turns_the_other_way _
+
+    def test_an_angle_still_unwinding_is_not_shown_once_the_road_ahead_turns_the_other_way():
+        # After the hairpin the vehicle straightens (2 deg/s) and the road ahead bends the other way. On the corridor
+        # line the target stays on the side still being driven while the wheel comes down at its limited rate.
+        shown, notes = shown_angles([HAIRPIN, (40, 2., -20.)])
+        assert shown[63] == pytest.approx(measured_angle(30., 6.), abs=.1)
+        hidden = [k for k, angle in enumerate(shown) if angle is None]
+>       assert hidden == list(range(68, 92)) and all("已换向" in notes[k] for k in hidden)
+E       assert ([] == [68, 69, 70, 71, 72, 73, ...]
+E         Right contains 24 more items, first extra item: 68
+E         Use -v to get more diff)
+
+tests\test_corridor_line_and_start_confirm.py:180: AssertionError
+_ test_road_only_history_spans_the_target_window_and_exists_only_with_the_corridor_line _
+
+    def test_road_only_history_spans_the_target_window_and_exists_only_with_the_corridor_line():
+        e = CorridorSteeringEstimator(full_config())
+>       values = [e._road_only(value, k/16.) for k, value in enumerate([10., 10., -20., -20., -20.])]
+
+tests\test_corridor_line_and_start_confirm.py:198: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = <enumerate object at 0x000001AE36F6B9C0>
+
+>   values = [e._road_only(value, k/16.) for k, value in enumerate([10., 10., -20., -20., -20.])]
+E   AttributeError: 'CorridorSteeringEstimator' object has no attribute '_road_only'
+
+tests\test_corridor_line_and_start_confirm.py:198: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_corridor_line_and_start_confirm.py::test_an_angle_still_unwinding_is_not_shown_once_the_road_ahead_turns_the_other_way
+FAILED tests/test_corridor_line_and_start_confirm.py::test_road_only_history_spans_the_target_window_and_exists_only_with_the_corridor_line
+2 failed, 14 passed in 1.18s

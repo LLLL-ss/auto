@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0005352",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 489,
+    "x2": 561,
+    "y1": 350,
+    "y2": 386
+   }
+  ],
+  "note": "Large rock pile encroaches onto the left side of the carriageway ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 218,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 156
+  }
+ },
+ "seconds": 20.6
+}

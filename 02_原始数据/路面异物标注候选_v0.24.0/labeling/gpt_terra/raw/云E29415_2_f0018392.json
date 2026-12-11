@@ -1,0 +1,157 @@
+{
+ "stem": "云E29415_2_f0018392",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 430,
+    "y1": 345,
+    "y2": 500
+   },
+   {
+    "label": "rock",
+    "x1": 34,
+    "x2": 68,
+    "y1": 472,
+    "y2": 501
+   },
+   {
+    "label": "rock",
+    "x1": 267,
+    "x2": 309,
+    "y1": 405,
+    "y2": 432
+   },
+   {
+    "label": "rock",
+    "x1": 315,
+    "x2": 346,
+    "y1": 382,
+    "y2": 403
+   },
+   {
+    "label": "rock",
+    "x1": 354,
+    "x2": 389,
+    "y1": 371,
+    "y2": 395
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 17,
+    "y1": 570,
+    "y2": 593
+   },
+   {
+    "label": "debris",
+    "x1": 530,
+    "x2": 812,
+    "y1": 625,
+    "y2": 678
+   },
+   {
+    "label": "rock",
+    "x1": 621,
+    "x2": 664,
+    "y1": 638,
+    "y2": 668
+   },
+   {
+    "label": "rock",
+    "x1": 723,
+    "x2": 750,
+    "y1": 638,
+    "y2": 665
+   }
+  ],
+  "note": "Rubble spills across the left lane, with additional rocks and scattered debris across the foreground pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1292,
+  "output_tokens_details": {
+   "reasoning_tokens": 1034
+  },
+  "total_tokens": 3130,
+  "attribution": {
+   "items": {
+    "msg_07d2969a2f6d82bf016afae36e676087d18ee10007deaea290": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_07d2969a2f6d82bf016afae39d247c87d19e37144bbc7190b4": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 258,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 258
+      }
+     ]
+    },
+    "rs_07d2969a2f6d82bf016afae387b30887d1ba4fc962585ea4ec": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_07d2969a2f6d82bf016afae39c92b487d19eecd7a19923908a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 60.7
+}

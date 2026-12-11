@@ -1,0 +1,402 @@
+{
+  "coverage": {
+    "old": {
+      "ref_instances": 192,
+      "matched": 166,
+      "with_range": 166
+    },
+    "new": {
+      "ref_instances": 192,
+      "matched": 166,
+      "with_range": 166
+    }
+  },
+  "lost": [],
+  "gained": [],
+  "all": {
+    "n": 166,
+    "tracks": 9,
+    "old": {
+      "median": 0.617,
+      "p90": 5.47,
+      "within": 68,
+      "too_close": 36
+    },
+    "new": {
+      "median": 0.617,
+      "p90": 7.396,
+      "within": 68,
+      "too_close": 36
+    },
+    "better": 0,
+    "worse": 28,
+    "better_1m": 0,
+    "worse_1m": 17,
+    "worst": {
+      "key": "0015",
+      "frame": 61,
+      "gt_track": 6,
+      "nearest": 63.559,
+      "furthest": 67.754,
+      "old_m": 71.85,
+      "new_m": 77.78,
+      "old_error": 4.096,
+      "new_error": 10.026,
+      "delta": 5.93,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_height"
+    },
+    "best": {
+      "key": "0001",
+      "frame": 40,
+      "gt_track": 7,
+      "nearest": 18.58,
+      "furthest": 22.918,
+      "old_m": 16.48,
+      "new_m": 16.48,
+      "old_error": 2.1,
+      "new_error": 2.1,
+      "delta": 0.0,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "near": {
+    "n": 117,
+    "tracks": 7,
+    "old": {
+      "median": 0.0,
+      "p90": 1.83,
+      "within": 62,
+      "too_close": 36
+    },
+    "new": {
+      "median": 0.0,
+      "p90": 1.83,
+      "within": 62,
+      "too_close": 36
+    },
+    "better": 0,
+    "worse": 11,
+    "better_1m": 0,
+    "worse_1m": 0,
+    "worst": {
+      "key": "0001",
+      "frame": 40,
+      "gt_track": 9,
+      "nearest": 42.243,
+      "furthest": 47.059,
+      "old_m": 42.1,
+      "new_m": 42.08,
+      "old_error": 0.143,
+      "new_error": 0.163,
+      "delta": 0.02,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    },
+    "best": {
+      "key": "0001",
+      "frame": 40,
+      "gt_track": 7,
+      "nearest": 18.58,
+      "furthest": 22.918,
+      "old_m": 16.48,
+      "new_m": 16.48,
+      "old_error": 2.1,
+      "new_error": 2.1,
+      "delta": 0.0,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "far": {
+    "n": 49,
+    "tracks": 5,
+    "old": {
+      "median": 4.319,
+      "p90": 7.83,
+      "within": 6,
+      "too_close": 0
+    },
+    "new": {
+      "median": 5.372,
+      "p90": 12.594,
+      "within": 6,
+      "too_close": 0
+    },
+    "better": 0,
+    "worse": 17,
+    "better_1m": 0,
+    "worse_1m": 17,
+    "worst": {
+      "key": "0015",
+      "frame": 61,
+      "gt_track": 6,
+      "nearest": 63.559,
+      "furthest": 67.754,
+      "old_m": 71.85,
+      "new_m": 77.78,
+      "old_error": 4.096,
+      "new_error": 10.026,
+      "delta": 5.93,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_height"
+    },
+    "best": {
+      "key": "0011",
+      "frame": 40,
+      "gt_track": 0,
+      "nearest": 66.198,
+      "furthest": 70.739,
+      "old_m": 77.33,
+      "new_m": 77.33,
+      "old_error": 6.591,
+      "new_error": 6.591,
+      "delta": 0.0,
+      "old_source": "ground_depth_fused",
+      "new_source": "ground_depth_fused"
+    }
+  },
+  "sequences": {
+    "0001": {
+      "n": 33,
+      "tracks": 2,
+      "old": {
+        "median": 1.696,
+        "p90": 2.188,
+        "within": 1,
+        "too_close": 32
+      },
+      "new": {
+        "median": 1.706,
+        "p90": 2.188,
+        "within": 1,
+        "too_close": 32
+      },
+      "better": 0,
+      "worse": 11,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0001",
+        "frame": 40,
+        "gt_track": 9,
+        "nearest": 42.243,
+        "furthest": 47.059,
+        "old_m": 42.1,
+        "new_m": 42.08,
+        "old_error": 0.143,
+        "new_error": 0.163,
+        "delta": 0.02,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      },
+      "best": {
+        "key": "0001",
+        "frame": 40,
+        "gt_track": 7,
+        "nearest": 18.58,
+        "furthest": 22.918,
+        "old_m": 16.48,
+        "new_m": 16.48,
+        "old_error": 2.1,
+        "new_error": 2.1,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0005": {
+      "n": 15,
+      "tracks": 1,
+      "old": {
+        "median": 0.0,
+        "p90": 0.288,
+        "within": 12,
+        "too_close": 3
+      },
+      "new": {
+        "median": 0.0,
+        "p90": 0.288,
+        "within": 12,
+        "too_close": 3
+      },
+      "better": 0,
+      "worse": 0,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0005",
+        "frame": 40,
+        "gt_track": 0,
+        "nearest": 17.16,
+        "furthest": 21.908,
+        "old_m": 16.74,
+        "new_m": 16.74,
+        "old_error": 0.42,
+        "new_error": 0.42,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      },
+      "best": {
+        "key": "0005",
+        "frame": 40,
+        "gt_track": 0,
+        "nearest": 17.16,
+        "furthest": 21.908,
+        "old_m": 16.74,
+        "new_m": 16.74,
+        "old_error": 0.42,
+        "new_error": 0.42,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0011": {
+      "n": 60,
+      "tracks": 3,
+      "old": {
+        "median": 0.99,
+        "p90": 5.801,
+        "within": 19,
+        "too_close": 1
+      },
+      "new": {
+        "median": 0.99,
+        "p90": 5.801,
+        "within": 19,
+        "too_close": 1
+      },
+      "better": 0,
+      "worse": 0,
+      "better_1m": 0,
+      "worse_1m": 0,
+      "worst": {
+        "key": "0011",
+        "frame": 40,
+        "gt_track": 0,
+        "nearest": 66.198,
+        "furthest": 70.739,
+        "old_m": 77.33,
+        "new_m": 77.33,
+        "old_error": 6.591,
+        "new_error": 6.591,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      },
+      "best": {
+        "key": "0011",
+        "frame": 40,
+        "gt_track": 0,
+        "nearest": 66.198,
+        "furthest": 70.739,
+        "old_m": 77.33,
+        "new_m": 77.33,
+        "old_error": 6.591,
+        "new_error": 6.591,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    },
+    "0015": {
+      "n": 58,
+      "tracks": 3,
+      "old": {
+        "median": 0.0,
+        "p90": 7.248,
+        "within": 36,
+        "too_close": 0
+      },
+      "new": {
+        "median": 0.0,
+        "p90": 12.01,
+        "within": 36,
+        "too_close": 0
+      },
+      "better": 0,
+      "worse": 17,
+      "better_1m": 0,
+      "worse_1m": 17,
+      "worst": {
+        "key": "0015",
+        "frame": 61,
+        "gt_track": 6,
+        "nearest": 63.559,
+        "furthest": 67.754,
+        "old_m": 71.85,
+        "new_m": 77.78,
+        "old_error": 4.096,
+        "new_error": 10.026,
+        "delta": 5.93,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_height"
+      },
+      "best": {
+        "key": "0015",
+        "frame": 40,
+        "gt_track": 3,
+        "nearest": 55.407,
+        "furthest": 59.679,
+        "old_m": 58.93,
+        "new_m": 58.93,
+        "old_error": 0.0,
+        "new_error": 0.0,
+        "delta": 0.0,
+        "old_source": "ground_depth_fused",
+        "new_source": "ground_depth_fused"
+      }
+    }
+  },
+  "frame_field_changes": {
+    "0001": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0005": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0011": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    },
+    "0015": {
+      "clip_frame": 0,
+      "source_frame": 0,
+      "road": 0,
+      "corridor": 0,
+      "turn_valid": 0,
+      "advice": 0,
+      "objects": 0,
+      "valid_ranges": 0
+    }
+  },
+  "same_detection_rows": {
+    "0001": true,
+    "0005": true,
+    "0011": true,
+    "0015": true
+  }
+}

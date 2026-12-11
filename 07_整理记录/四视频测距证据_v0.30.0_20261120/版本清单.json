@@ -1,0 +1,78 @@
+{
+  "archives": {
+    "before": {
+      "version": "0.29.0",
+      "zip": "v0.29.0_修改前.zip",
+      "count": 436,
+      "sha256": "beb79a41dfa9ce382dcca608ff5a82099e246b34aad7c4e5a7c23d384cbc8a53"
+    },
+    "after": {
+      "version": "0.30.0",
+      "zip": "v0.30.0_修改后.zip",
+      "count": 438,
+      "sha256": "e36b118b2cb495c6a322d6c63e491c044b344e3caec26de64121c47c80b7b7bb"
+    }
+  },
+  "changes": {
+    "README.md": {
+      "before": "1cddc23ee86ceb1c1b9bdcc5e41687d689bfc102973445526cc66bd2e8af51a3",
+      "after": "462c45ff5ef0c6c9202f2bb6b37b159aca3f8a19c21b22483122792f5b4cdab9"
+    },
+    "configs/kitti_20110926_cam02.yaml": {
+      "before": null,
+      "after": "521b8b8b2e532cba5b120e3b51e37068e531f6f6470de78bbcec98cd224af68b"
+    },
+    "ruralav/__init__.py": {
+      "before": "fe319256dfce0cf37f46b112d38b98041854baf0640efde428cedef1a31b3bb4",
+      "after": "98f7c5ad8a368aefc6c2720d0b860e9f83bc399e4a2c1357143bb1b942dcd205"
+    },
+    "ruralav/export.py": {
+      "before": "9b5c786a28f366e7494ad86acb12bad3e4b27ff96f455d85f21d6ccda2ebf721",
+      "after": "280e6cc4101884ecd80d2127a4c5ae32f62b9eba8c8f5d3b853db7a0cabc574e"
+    },
+    "ruralav/gui/panel.py": {
+      "before": "9014b2442292bbd04eb7efe918821af6e2c76144799a78e97aeec2ab482ab2bb",
+      "after": "c024eeed86cc3c743ac998e97680f79cfd267008cabe4eaa55a7f183fa7f0104"
+    },
+    "ruralav/perception/range_tracking.py": {
+      "before": "aefd40cfe2fa9bc0b454f23e1fe3358f9c153928fdb67b7c7739fc43437763fe",
+      "after": "699f0f01eb8f48dae097033ba0538b797ad32903f9e0fbf29b964b076028079f"
+    },
+    "ruralav/perception/ranging.py": {
+      "before": "74e741224e2dd8cdf97f53e41927dcaa7b12a642ad952a50124201d973c6225a",
+      "after": "82d37cd5d63a38c2a6f83b1e8c27a8f223a86738b8c301993aaeb167d73e4800"
+    },
+    "ruralav/types.py": {
+      "before": "b8915fff9555068d8ece816bfe6f6acb7bf13bfc58e106bed3629c271367f3ab",
+      "after": "90e55afd37e5adc04a1cc4dfacaccfd05c8ef5631fec487f15d19cd185786c15"
+    },
+    "ruralav/viz/render.py": {
+      "before": "330ef9d80f5af96dc92d6ab8f07f250fda3b6639b1199610bc46ba89226567ae",
+      "after": "1371b60d6dc9b0933a4401b70c4734e6939d7a81e38a7977f3dd3240858ca604"
+    },
+    "tests/test_range_evidence.py": {
+      "before": null,
+      "after": "579370fb2ec1d467e3300be212ed09d8b7316588e1c0da141543ca47579c3e1d"
+    },
+    "tests/test_turn_geometry.py": {
+      "before": "124343d5fa2b9ec12a512daf7a39e642c89777b20eda0aff71813b4ffbadb581",
+      "after": "b408bba2cbc4ec06e3640726ee71a10dfbc9fda71fc0235927330c6f0b289338"
+    },
+    "tools/annotate_turn_scenes.py": {
+      "before": "cdcd25050a9d4ee15d2450755cc1a95480f60187dc0c53d23014d35b26dcbe85",
+      "after": "f543f5b2b6a584be3e0c2bd2cad8b56e0fd89dd5bd618f12431620dbbe938b20"
+    },
+    "tools/turn_scene_experiment.py": {
+      "before": "07528eb40bfa8dfef6711f46ef54e47a6748a5d7138b54b1ea4e319168bd321c",
+      "after": "b736d0572699c9aeaa343f5cde97f9904d6cfa166720458abcd473a379817642"
+    }
+  },
+  "overview": {
+    "before": "21263a0f1bb648fb6b30fad4379955f56907de78ffd12e8bb536b3e36cbeb832",
+    "after": "838701045ca89a0b071f10d3f5b2d485efccec11ee3b175f1fbf3bbb45e27b0c"
+  },
+  "guide": {
+    "before": "2cc98ea7925894328229223c263153b2743428c9e058c204004a3a1c09a79759",
+    "after": "c50ec7f49ecbac2117241e1b8f78e668fd43f670b9681a6bf454e8f053da67ba"
+  }
+}

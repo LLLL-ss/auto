@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0007184",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Rocks remain along the slope and roadside; only small stones lie on the carriageway.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 117,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 79
+  }
+ },
+ "seconds": 26.4
+}

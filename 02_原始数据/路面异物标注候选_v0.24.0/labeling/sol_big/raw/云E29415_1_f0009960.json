@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_1_f0009960",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 195,
+    "y1": 297,
+    "y2": 353
+   },
+   {
+    "label": "rock",
+    "x1": 194,
+    "x2": 274,
+    "y1": 303,
+    "y2": 328
+   },
+   {
+    "label": "rock",
+    "x1": 274,
+    "x2": 310,
+    "y1": 306,
+    "y2": 326
+   },
+   {
+    "label": "rock",
+    "x1": 337,
+    "x2": 352,
+    "y1": 298,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 135,
+    "x2": 174,
+    "y1": 432,
+    "y2": 463
+   },
+   {
+    "label": "rock",
+    "x1": 160,
+    "x2": 198,
+    "y1": 414,
+    "y2": 435
+   },
+   {
+    "label": "rock",
+    "x1": 326,
+    "x2": 366,
+    "y1": 539,
+    "y2": 561
+   }
+  ],
+  "note": "Several large rocks and roadside debris encroach onto the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 630,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 427
+  }
+ },
+ "seconds": 42.4
+}

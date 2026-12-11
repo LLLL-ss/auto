@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0013744",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 123,
+    "y1": 474,
+    "y2": 624
+   },
+   {
+    "label": "debris",
+    "x1": 380,
+    "x2": 661,
+    "y1": 278,
+    "y2": 318
+   },
+   {
+    "label": "rock",
+    "x1": 430,
+    "x2": 476,
+    "y1": 264,
+    "y2": 297
+   },
+   {
+    "label": "rock",
+    "x1": 664,
+    "x2": 690,
+    "y1": 269,
+    "y2": 288
+   },
+   {
+    "label": "rock",
+    "x1": 899,
+    "x2": 916,
+    "y1": 254,
+    "y2": 265
+   }
+  ],
+  "note": "Large roadside boulder and rockfall extend onto pavement; isolated rocks lie farther ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 364,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 205
+  }
+ },
+ "seconds": 33.0
+}

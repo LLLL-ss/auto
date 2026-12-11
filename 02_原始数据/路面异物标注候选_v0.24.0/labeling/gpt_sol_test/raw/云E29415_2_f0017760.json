@@ -1,0 +1,64 @@
+{
+ "stem": "云E29415_2_f0017760",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 285,
+    "y1": 320,
+    "y2": 375
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 25,
+    "y1": 329,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 29,
+    "x2": 52,
+    "y1": 329,
+    "y2": 345
+   },
+   {
+    "label": "rock",
+    "x1": 79,
+    "x2": 104,
+    "y1": 353,
+    "y2": 370
+   },
+   {
+    "label": "rock",
+    "x1": 423,
+    "x2": 449,
+    "y1": 679,
+    "y2": 699
+   },
+   {
+    "label": "debris",
+    "x1": 474,
+    "x2": 539,
+    "y1": 673,
+    "y2": 715
+   }
+  ],
+  "note": "Rubble on the left roadway and small foreground rubble with a separate rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 492,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 310
+  }
+ },
+ "seconds": 22.4
+}

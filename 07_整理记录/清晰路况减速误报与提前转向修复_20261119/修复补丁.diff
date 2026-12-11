@@ -1,0 +1,2232 @@
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,8 @@
+ # 乡村物流车辆行车视频：车辆转向角度分析软件
+ 
+-当前版本：**v0.27.1**（2026-11-17）。版本归档从 v0.20 起保留；早期版本记录和已确认无用的临时文件已移入 Windows 回收站，清理明细见项目根目录 `07_整理记录/` 下的清理记录。
++当前版本：**v0.28.0**（2026-11-19）。版本归档从 v0.20 起保留；早期版本记录和已确认无用的临时文件已移入 Windows 回收站，清理明细见项目根目录 `07_整理记录/` 下的清理记录。
++
++2026-11-19 **v0.28.0 清晰路况下的减速误报、未到弯道先显示转向、中线图层与提速**：云E29415_1 第 2907 帧路面清晰、车在直行，界面却显示“左转 +9.67°”和“减速（道路几何置信度低 0.55）”。① “减速（道路几何置信度低）”改为按近 1 秒有没有道路依据判断（道路状态正常、本帧实测几何质量达标、行驶走廊经本帧路面确认，任一条成立即有依据），不再只看被“路缘出画”等上限压住的单帧置信度。② 转向置信度取近 1 秒证据分的中位数，提示条不再逐帧闪动。③ 转向目标改取在所画走廊的同一条融合线上；起步、跳转或观测中断后，道路目标连续三帧同向超过 ±10° 才显示转向；换向时不显示还在回落的旧方向角度。④ 图层开关新增“中线识别”（青色，默认关闭）。⑤ 光流移到前端进程提前测量。⑥ 信号灯暂时量不到距离时沿用此前的估算；异物堵路的停车建议要求观测前后相隔 0.5 秒。四段录像全片 76844 帧，在修改前的逐帧感知结果上回放：“减速（道路几何置信度低）”68.17% → 0.15%，“道路依据不足”4.37% → 0.27%，建议切换 25.1 → 2.5 次/分钟；未到弯道先显示转向 14 段 → 3 段，建议方向与实际相反 119 帧 → 11 帧，“转向置信度低”提示条 21.7% → 14.8%（直行时 9.6% → 2.6%）。截图一帧：修改前的软件从 13 个起点跳转播放都给出与截图相同的数字，修改后显示直行、正常行驶。处理速度 6.47 → 6.94 帧/秒（3 个片段各 320 帧，约 +7%），逐帧结果不变。代价与局限：缓弯里显示为直行的时间略增（自实际 ≥6° 起算 4.18% → 4.71%）；20° 以上的弯道里提示条仍占 45%；跳转后误报转向由 54 个跳转点降到 18 个，没有消除；弯道里路边目标引起的 8 段短时减速或停车误报和 1 段黄灯误识别没有修；画出的走廊几何没有改；全片数字来自回放，修改后的软件实际运行过的只有截图一段、3 个片段和每段录像的前 30 秒（后者与回放逐帧一致），全片实跑核对尚未做。未训练模型；无真值。详见 `docs/clear_road_advice_v0280.md`。
+ 
+ 2026-11-17 **v0.27.1 土路路面闪烁与蠕行时走廊消失**：云E29729_1 的 14:25–15:10。① 快速模型在车辙土路上逐帧丢掉大块路面：新增丢失路面复核，最近 0.5 秒内是路面、本帧成片丢失的区域交给 B2 复核后恢复，只恢复原有路面，沿路缘的细条不恢复。② 发卡弯里 2 km/h 及以下走廊被关闭：走廊车速门限 0.8 → 0.2 m/s，停下后保持 5 秒。③ 蠕行时走廊近段收到本帧路面边缘内，不再盖到路缘和边沟。目标片段行驶中走廊显示 91.6% → 99.9%，连续消失 ≥8 帧的段由 2 段变为 0；四视频抽样掩码闪烁 0.43 → 0.34%，障碍物检测不变，单帧耗时 +4%。全片停车建议不变；片尾长时间停车一段的道路状态由“正常”变为“道路丢失”（该段本身不稳定，单独回放时改前改后一致）。详见 `docs/corridor_loss_v0271.md`。
+ 
+@@ -70,14 +72,16 @@
+ 
+ ## 3. 界面
+ 
+-- 左侧：视频画面，叠加路面（绿）、边界（橙，实线 = 直接观测，点 = 由路宽模型推算）、中线（青）、
++- 左侧：视频画面，叠加路面（绿）、边界（橙，实线 = 直接观测，点 = 由路宽模型推算）、中线识别（青，默认关闭；
++  实线 = 本帧拟合，虚线 = 沿用前几帧结果，识别失败不画）、
+   参考路径（品红）和预瞄点（白圈）、障碍物框（红 = 在行驶走廊内）、中文目标类别和距离。
+ - 右侧：方向指示、近1秒车头偏转角、跟踪状态、行为建议及原因、转向置信度与转向示意图。
+   新增“目标距离”，按水平距离从近到远显示，悬停可查看全部目标、估算来源和距离未知的原因。
+   转向跟踪不可用或置信度较低时顶部显示提示条。
+ - 下方：短时转向角曲线（灰带为转向置信度，红线为跟踪不可用帧）。
+ - 控制：播放 / 暂停（空格）、上一帧 / 下一帧（← / →）、进度条跳转、倍速（0.25×–4×、最快）、
+-  图层开关、导出（Ctrl+E）。跳转或后退时先静默处理前 8 帧，恢复时域平滑。
++  图层开关（路面、边界、中线识别、行驶走廊、障碍物、运动跟踪、信息面板、转向示意）、导出（Ctrl+E，
++  按当前勾选的图层导出）。跳转或后退时先静默处理前 8 帧，恢复时域平滑。
+   拖动进度条会同步显示目标时间、帧号和原始画面，松开后刷新转向/道路/障碍物分析；点击任意位置直接跳转。
+   鼠标悬停进度条时，上方提示所指位置的时间/帧号，当前播放位置不会因此改变。
+ 
+--- a/configs/default.yaml
++++ b/configs/default.yaml
+@@ -7,6 +7,7 @@
+ opencv_threads: 4         # 光流/图像处理线程上限；-1 = 保留 OpenCV 当前设置
+ parallel_motion: true     # 同一当前帧的CPU光流与GPU分割重叠，不跳帧、不复用旧观测
+ frontend_process: true    # 界面播放与导出时，雨刷/检测跟踪/分割在独立进程中提前处理下一帧（仅CUDA）；逐帧结果与单进程相同，false = 单进程
++frontend_motion: true     # 独立前端进程同时提前测量下一帧的光流（所用俯仰角由主进程逐帧给出，结果与主进程内测量相同）；false = 光流在主进程内测量（原行为）
+ 
+ segmentation:
+   backend: segformer      # segformer（默认，Cityscapes road 类）| twinlitenet（MIT，BDD100K 可行驶区域）
+@@ -186,6 +187,10 @@
+     return_requires_release: true  # 弯道内目标的短时下探按普通变化处理，不走快速回正
+     return_median_window_s: 0.2 # 实测转向回落时目标中值窗口缩短，回正不被0.5秒窗口拖住
+     target_median_window_s: 0.5 # 目标先取0.5秒中值，一两帧来源切换或异常值不带动方向盘
++    confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧
++    corridor_line:              # 转向目标取在所画走廊的同一条融合线上：近处按实测行驶圆弧、远处按道路几何，权重即 road_guidance.vehicle_anchor 的 motion_weight / motion_full_until_m / motion_zero_at_m
++      enabled: true             # false：目标只取道路参考线（原行为）
++    start_confirm: true         # 起步、跳转进度或观测中断后，道路目标也要连续三帧同向且超过±10度才显示转向，确认前不显示角度；false：首帧超过即显示（原行为）。运动预测来源本身已经过多帧确认，不受此项影响
+     bend_fusion:                # 弯道超出相机视野时，道路预瞄必然偏小，并入实测转向曲率
+       enabled: true
+       band_deg: 4.0             # 距视野边界4度内线性过渡
+@@ -562,13 +567,18 @@
+   stop_ttc_s: 1.5
+   slow_dist_m: 12.0               # 仅标定模式
+   stop_dist_m: 5.0                # 仅标定模式
+-  lost_stop_s: 0.5                # 中线丢失超过该时间：建议停车
++  lost_stop_s: 0.5                # 道路识别失败且没有经路面核对的走廊，连续超过该时间：提示“道路依据不足”（静止不计时）
+   release_frames: 8               # 降级（解除减速/停车）需连续保持的帧数
++  road_evidence:                  # 何时因道路本身提示“减速（道路几何置信度低）”和“道路依据不足”
++    enabled: true                 # false：恢复为按单帧 low / hold / fail 状态直接提示
++    window_s: 1.0                 # 统计窗口
++    weak_share: 0.75              # 窗口内没有道路依据的帧占到该比例才提示减速；有道路依据 = 本帧实测几何质量
++                                  # 不低于 road.confidence.low，或行驶走廊经本帧路面核对
+   signal:                         # 信号灯建议（按直行判断）
+     enabled: true
+     moving_speed_mps: 0.8         # 车速不高于该值视为已停住
+     stop_within_m: 25.0           # 行驶中：停车位置在该距离或制动距离以内显示“停车等待”，更远显示“减速”
+-    light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近
++    light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近；灯暂时量不到时沿用此前的估算值并扣除已行驶距离，从未估算过距离的灯按“已到路口”处理
+     reaction_s: 1.0
+     comfort_decel_mps2: 2.5
+     right_turn:                   # 红灯右转（实施条例第三十八条第三款；右转箭头红灯禁止右转，第四十、四十一条）
+@@ -606,6 +616,7 @@
+     window_s: 1.5                 # 按同一目标该时间内的各次观测表决（检测框逐帧抖动、时有时无）
+     min_observations: 3           # 少于该次数：先减速接近，不下结论
+     confirm_share: 0.6
++    block_confirm_s: 0.5          # “两侧都过不去→建议停车”还要求窗口内的观测前后至少相隔该时间；不足时仍按“减速接近，正在判断能否通过”处理（连续两三帧的路面误分不足以建议停车）
+     side:                         # 两侧空闲路面的量法沿用 advisory.bypass，下面的项单独覆盖
+       ahead_m: 2.0                # 只量到障碍物后沿之外这么远：石头本身很短，更远处的另一块石头到跟前再单独判断
+   emergency:                      # 紧急情况触发停车建议
+--- /dev/null
++++ b/docs/clear_road_advice_v0280.md
+@@ -0,0 +1,315 @@
++# v0.28.0 清晰路况下的减速误报、未到弯道先显示转向、中线图层与处理速度（2026-11-19）
++
++## 问题
++
++反馈的界面截图是云E29415_1 第 2907 帧（03:01.7）：路面清晰、车辆直行，界面显示“左转，方向盘建议转角 +9.67°”，行为建议“减速”，原因“道路几何置信度低（0.55）”。提出五点：
++
++1. 路况清晰时总出现置信度低的提示；
++2. 还没到左转的位置就显示左转，与路况不符，要求提高行驶走廊预测的准确性；
++3. 界面下方的图层选项增加“中线识别”；
++4. 不降低质量的前提下提高每秒处理帧数；
++5. 多测视频，提高行为建议的准确性。
++
++本次没有训练或更换任何模型，改的是感知之后的判断规则、显示和流程编排。
++
++## 原因
++
++**减速（道路几何置信度低）。** 行为建议原先只看单帧道路状态：状态为 low 或 hold 就提示减速。但道路置信度是“本帧量得怎样”再压上一组上限，这些上限描述的是路径怎么补全的（路缘出画、近段沿可见路面延伸、路径受车辆运动约束），不是路看得清不清。山路弯道和窄路上路缘出画是常态，置信度就长期停在 0.40、0.55、0.60 这几个上限值上，状态为 low，于是一直提示减速——截图里的 0.55 就是这样一个上限。而此时行驶走廊已在本帧路面上核对过。
++
++**“转向置信度低”提示条反复出现。** 显示的建议角由近 0.5 秒的目标取中值再滤波得到，置信度却只取当前一帧的证据分。单帧证据分在 0.50 上下跳动，提示条就一闪一闪。
++
++**未到弯道先显示左转。** 用修改前的软件能复现截图，条件是**跳转进度后开始播放**。让整条流程（含各模型）从第 2850–2906 帧的 57 个起点分别冷启动，按界面跳转的做法先静默处理 8 帧，再处理到第 2907 帧：41 个起点显示左转，其中 13 个（起点 2863–2875，相当于跳转到第 2871–2883 帧）显示 +9.67°～+9.68°、置信度 0.55、可见道路引导 24.5 m，与截图的三个数字相同；其余 16 个显示直行。从头连续播放到这一帧则显示直行。该处车辆实际在直行（按画面测得的横摆角速度和车速折算，方向盘约 +1.8°），真正的左转从第 2956–2963 帧才开始，约晚 3 秒。原因有两条：
++
++- 起步、跳转或观测中断后，道路目标首帧超过 ±10° 就立即显示转向，没有连续观测确认；
++- 转向目标只取道路参考线上的远处预瞄点，而画出来的行驶走廊近处按实测行驶圆弧、远处才按道路几何。两者不是同一条线，远处道路稍一弯，建议角就先跟过去。连续播放时修改前在第 2920–2952 帧也已标成左转（角度 +0.0°～+5.3°，实际行驶角在 −2.7°～+1.5°）。
++
++## 修改
++
++| 位置 | 内容 |
++|---|---|
++| `planning/advisory.py`、`types.py`、`pipeline.py`；配置 `advisory.road_evidence` | **“减速（道路几何置信度低）”改为按有没有道路依据判断。** 一帧有道路依据，指下列任一条成立：道路状态 ok；状态 low 但本帧实测几何质量（覆盖、双侧、拟合、离群、分割、视距、与前几帧一致七项的加权几何平均，不含上述上限，新增 `RoadGeometry.measured_confidence`）不低于 `road.confidence.low`；行驶走廊有效、带内路面经本帧确认且不是沿用旧观测；车辆静止。近 1 秒（`window_s`）内没有依据的帧占到 75%（`weak_share`）才提示减速。“道路依据不足”要求道路识别失败且没有依据，连续超过 `lost_stop_s`。`enabled: false` 恢复按单帧状态提示。道路置信度本身、状态划分和面板上显示的数值未改。 |
++| `planning/advisory.py`；配置 `advisory.signal.light_within_m` 的说明 | **信号灯距离的记忆。** 没有识别到停车位置时按灯的估算距离判断远近。灯暂时量不到距离的帧，原先直接按“已到路口”处理，建议会在“减速”和“停车等待”之间跳；现在沿用此前的估算值并扣除已行驶距离，从未估算过距离的灯仍按“已到路口”处理。 |
++| `perception/passing.py`；配置 `advisory.hazard.block_confirm_s`（0.5） | **异物堵路的停车建议需要时间跨度。** “两侧都过不去→建议停车”除原有的投票比例外，还要求窗口内的观测前后至少相隔 0.5 秒；不足时按“减速接近，正在判断能否通过”处理。连续两三帧的路面误分不再直接导致停车。 |
++| `planning/corridor_steering.py`、`types.py`；配置 `corridor_control.confidence_window_s`（1.0） | **转向置信度与显示角用同样的时间尺度。** 显示和导出的置信度取近 1 秒各帧证据分的中位数；逐帧证据分保留在 `VehicleTurn.evidence_score`。0.50 的提示阈值和证据分的算法未改。设为 0 恢复只用当前帧。 |
++| `planning/corridor_steering.py`、`planning/verge_confidence.py`；配置 `corridor_control.corridor_line.enabled` | **转向目标取在所画走廊的同一条融合线上。** 预瞄点在 12 m 以内完全按实测行驶圆弧，12–30 m 线性过渡到道路几何，30 m 以外完全按道路几何；权重直接读取 `road_guidance.vehicle_anchor` 的 `motion_weight / motion_full_until_m / motion_zero_at_m`，不另设参数。只用于可见道路引导和雨刷道路引导。路宽敏感度（假设路宽 ±25% 时建议角的变化）相应地只计建议角中来自道路几何的那一部分。`enabled: false` 恢复只取道路参考线。 |
++| `planning/corridor_steering.py`；配置 `corridor_control.start_confirm` | **起步、跳转或观测中断后先确认再显示转向。** 道路目标要连续三帧同向且超过 ±10° 才显示转向，确认前不显示角度（提示“正在确认连续同向观测”）。运动预测来源本身已经过多帧确认，不受此项影响。`false` 恢复首帧超过即显示。 |
++| `planning/corridor_steering.py` | **换向时不显示还在回落的旧方向角度。** 取融合线后目标偏向正在行驶的一侧，换向比前方道路晚，原有的“当前道路已换向，旧方向建议暂停”规则会晚触发。补充一条：道路目标（并入实测转向之前、0.5 秒中值）已在另一侧且超过 10°，而显示角仍超过 8°、并比当前目标大 10° 以上（还在从旧弯回落）时，同样暂停显示。阈值沿用 `straight_enter_deg / straight_exit_deg`，只在 `corridor_line.enabled` 时生效。 |
++| `viz/render.py`（界面的图层开关由 `LAYERS` 自动生成） | **图层“中线识别”。** 画出识别到的道路中线（本帧左右路缘的中点连线，青色）：本帧拟合的画实线，沿用前几帧结果时画虚线，识别失败不画，出画的点不画。位置在“边界”和“行驶走廊”之间，默认关闭；界面播放和导出都可用。 |
++| `frontend_process.py`、`pipeline.py`、`config.py`；配置 `frontend_motion`（true） | **提速：光流移到前端进程提前测量。** 独立前端进程在提前处理下一帧的雨刷、检测、分割时，同时测量下一帧的光流（所用俯仰角由主进程逐帧给出），结果与主进程内测量相同。false 恢复在主进程内测量。 |
++
++导出的 `vehicle_turn_confidence` 含义随之变为“近 1 秒证据分的中位数”。其余导出列不变。
++
++另试过一项提速改动（B2 复核提前启动），实测没有收益，没有合入，见“处理速度”一节。
++
++## 结果
++
++### 怎么测的
++
++四段录像（云E29415_1、云E29415_2 为雨天山区乡村路，云E29729_1 为晴天城区，云E29729_2 为晴天乡村路；1280×720，16 帧/秒）各用修改前的软件从头到尾跑一遍，把每一帧的感知结果和软件当时的输出缓存下来；行为建议和转向建议这两级不反馈到感知，修改前后的代码在同一份缓存上逐帧回放。修改前代码的回放与软件当时的输出逐帧一致（行为建议和转向建议均为 0 帧不同）。
++
++视频 4 段，共 76844 帧（29415_1 19215、29415_2 19215、29729_1 19215、29729_2 19199）。
++修改前的回放与缓存时软件当场给出的建议不一致的帧：0。
++
++没有人工标注的真值。转向的参照是“实际行驶角”：由画面测得的横摆角速度和画面叠加的车速折算成的方向盘角，它本身也是估计值。行为建议没有独立参照，只能逐段对照画面和车速变化复核。
++
++### 行为建议
++
++| 视频 | 帧数 | 道路置信度低→减速：修改前 | 修改后 | 道路依据不足：修改前 | 修改后 | 建议切换（次/分钟）修改前 | 修改后 |
++|---|---:|---:|---:|---:|---:|---:|---:|
++| 云E29415_1 | 19215 | 17795 帧（92.61%）/ 188 段 | 19 帧（0.10%）/ 1 段 | 232 帧（1.21%）/ 15 段 | 17 帧（0.09%）/ 1 段 | 15.9 | 2.0 |
++| 云E29415_2 | 19215 | 17650 帧（91.86%）/ 178 段 | 0 帧（0.00%）/ 0 段 | 215 帧（1.12%）/ 6 段 | 0 帧（0.00%）/ 0 段 | 15.9 | 2.2 |
++| 云E29729_1 | 19215 | 8323 帧（43.32%）/ 259 段 | 88 帧（0.46%）/ 10 段 | 1620 帧（8.43%）/ 35 段 | 192 帧（1.00%）/ 10 段 | 29.8 | 4.8 |
++| 云E29729_2 | 19199 | 8615 帧（44.87%）/ 375 段 | 8 帧（0.04%）/ 1 段 | 1293 帧（6.73%）/ 26 段 | 0 帧（0.00%）/ 0 段 | 38.9 | 0.9 |
++| 合计 | 76844 | 52383 帧（68.17%）/ 1000 段 | 115 帧（0.15%）/ 12 段 | 3360 帧（4.37%）/ 82 段 | 209 帧（0.27%）/ 11 段 | 25.1 | 2.5 |
++
++按原因统计（四段合计；一“段”是同一状态、同一原因的连续帧；CRUISE 正常、SLOW 减速、STOP 停车、WAIT 停车等待、PASS 可绕行、LOST 道路依据不足）：
++
++| 建议：原因 | 修改前 | 修改后 |
++|---|---:|---:|
++| SLOW:道路置信度 | 52383 帧（68.17%）/ 1000 段 | 115 帧（0.15%）/ 12 段 |
++| LOST:已持续 | 3360 帧（4.37%）/ 82 段 | 209 帧（0.27%）/ 11 段 |
++| WAIT:红灯 | 890 帧（1.16%）/ 8 段 | 878 帧（1.14%）/ 7 段 |
++| WAIT:正前方 | 733 帧（0.95%）/ 19 段 | 733 帧（0.95%）/ 19 段 |
++| SLOW:汽车 | 85 帧（0.11%）/ 39 段 | 782 帧（1.02%）/ 21 段 |
++| PASS:正前方 | 385 帧（0.50%）/ 5 段 | 385 帧（0.50%）/ 5 段 |
++| SLOW:落石 | 238 帧（0.31%）/ 25 段 | 342 帧（0.45%）/ 18 段 |
++| SLOW:红灯 | 115 帧（0.15%）/ 4 段 | 168 帧（0.22%）/ 4 段 |
++| SLOW:路面异物 | 62 帧（0.08%）/ 13 段 | 116 帧（0.15%）/ 11 段 |
++| SLOW:黄灯 | 28 帧（0.04%）/ 1 段 | 42 帧（0.05%）/ 1 段 |
++| PASS:路面异物 | 29 帧（0.04%）/ 2 段 | 29 帧（0.04%）/ 2 段 |
++| STOP:汽车 | 29 帧（0.04%）/ 2 段 | 29 帧（0.04%）/ 2 段 |
++| SLOW:货车 | 12 帧（0.02%）/ 3 段 | 38 帧（0.05%）/ 7 段 |
++| SLOW:行人 | 18 帧（0.02%）/ 1 段 | 26 帧（0.03%）/ 1 段 |
++| SLOW:石土堆 | 17 帧（0.02%）/ 4 段 | 27 帧（0.04%）/ 2 段 |
++| SLOW:客车 | 6 帧（0.01%）/ 4 段 | 32 帧（0.04%）/ 6 段 |
++| STOP:正前方 | 11 帧（0.01%）/ 1 段 | 11 帧（0.01%）/ 1 段 |
++| PASS:石土堆 | 10 帧（0.01%）/ 1 段 | 10 帧（0.01%）/ 1 段 |
++| WAIT:黄灯 | 14 帧（0.02%）/ 1 段 | 0 帧（0.00%）/ 0 段 |
++| SLOW:摩托/电动车 | 0 帧（0.00%）/ 0 段 | 11 帧（0.01%）/ 1 段 |
++| STOP:石土堆 | 8 帧（0.01%）/ 1 段 | 0 帧（0.00%）/ 0 段 |
++
++| 建议状态 | 修改前 | 修改后 |
++|---|---:|---:|
++| SLOW | 52964 帧（68.92%） | 1699 帧（2.21%） |
++| CRUISE | 18411 帧（23.96%） | 72861 帧（94.82%） |
++| LOST | 3360 帧（4.37%） | 209 帧（0.27%） |
++| WAIT | 1637 帧（2.13%） | 1611 帧（2.10%） |
++| PASS | 424 帧（0.55%） | 424 帧（0.55%） |
++| STOP | 48 帧（0.06%） | 40 帧（0.05%） |
++
++前后建议状态相同的帧：22193（28.88%）。
++
++修改后还剩的各段建议逐段对照了原始画面和画面叠加的车速：每段录像前 6800 帧在修改过程中复核，其余在全片回放后复核（抽帧图见记录目录 `评估输出/sheets/`）。没有真值，下面的“属实 / 误报”是看画面的人工判断。
++
++**属实的。** 落石和路面异物的各段，画面里都有实物：云E29415_1 第 9180–9193 帧路上一块木板、第 9950–9969 帧塌到路面的土石、第 13814–13841 帧车道中间的树枝（提示从右侧绕行）；云E29415_2 第 2081–2126、7291–8017、13770–13787、17789–17822、18590–18631 帧成片的落石；云E29729_1 第 12931–12945 帧路上一根长棍（提示从左侧绕行）。云E29415_1 第 18435–19146 帧跟在一辆轿车后面，前车刹车靠边时提示“停车等待”。城区的红灯等待与司机停车一致。修改后剩下的“减速（道路几何置信度低）”12 段和“道路依据不足”11 段里抽看了 8 段，都在路口或院落里转弯途中，镜头对着墙、护栏、玉米地或凸面镜，画面里看不到前方道路。
++
++**本次修掉的。** 云E29729_1 第 1640–1700 帧远处的红灯一时检测不到，建议从“减速”跳到“停车等待”再跳回：第 1645–1656 帧现在保持“减速”。云E29729_2 第 4720–4727 帧宽路上一小片杂草树枝被报成“道路被石土堆阻挡，建议停车”：现在是“减速接近，正在判断能否通过”。
++
++**没有修的误报。** 下表各段都只有 0.5–2.6 秒。除黄灯一段外，都出现在弯道里镜头正对路边目标的时候。障碍物“是否在行驶路线上”的判断本次没有改；这些段在修改前大多被“道路几何置信度低”的减速盖住，现在单独显示出来。
++
++| 录像与帧 | 画面里是什么 | 给出的建议 |
++|---|---|---|
++| 云E29415_2 第 11695–11702 帧 | 左弯外侧路边停着的面包车 | “正前方汽车约 4.8 m：停车等待”0.5 秒，车速 35 km/h |
++| 云E29415_2 第 15805–15825 帧 | 窄路会车，对向驶来的 SUV | 停车 1.3 秒（TTC≈1.4 s），司机靠右以 39–40 km/h 通过 |
++| 云E29415_2 第 14087–14098 帧 | 左弯外侧的防撞墩 | 报成路面异物，减速 0.8 秒 |
++| 云E29415_2 第 7643–7653 帧 | 路边停放的摩托车 | 减速 0.7 秒 |
++| 云E29415_2 第 6378–6419 帧 | 没有信号灯，路左侧一个 4–6 像素的黄色目标 | 报成黄灯，减速 2.6 秒（修改前其中 14 帧是“停车等待”） |
++| 云E29729_1 第 10670–10692 帧 | 转弯时镜头正对的围挡后面的货车 | 减速 1.4 秒 |
++| 云E29729_1 第 15879–15886 帧 | 左弯处的路缘 | 报成路面异物，减速 0.5 秒 |
++| 云E29729_2 第 7903–7910 帧 | 弯道外侧空地上停着的面包车 | 减速 0.5 秒 |
++| 云E29729_2 第 13772–13789 帧 | 弯道外侧路边停放的车辆 | 减速两次，各 0.5 秒 |
++
++另有一处类别标错但建议相符：云E29729_2 第 17541–17554 帧，停在路边、占了部分路面的自卸车被标成“路面异物”，提示从左侧绕行。
++
++黄灯一段没有改规则：四段全片只出现过这一次黄灯判断，没有一次真黄灯可以对照，无法确认加严的规则不会把真黄灯也滤掉。
++
++**反过来看。** 建议为“正常行驶”而司机停车 2 秒以上的有 16 段（修改前 19 段），1 秒内减速 8 km/h 以上的有 22 段（修改前 11 段）。后者增加，是因为修改前 68% 的帧本来就在提示减速。抽看了其中 20 段的画面，前方都没有障碍物：司机在路口停车、靠边停车、过弯或进入土路前减速（云E29729_2 第 11992 帧附近路边站着一名行人）。软件不判断弯道和路口该用多大车速，这类减速它不会提示。
++
++### 转向建议
++
++截图所在的云E29415_1 第 2907 帧：
++
++| 怎么运行到这一帧 | 修改前 | 修改后 |
++|---|---|---|
++| 从头连续播放（回放） | 直行 0.0°，置信度 0.55；减速（道路几何置信度低） | 直行 0.0°，置信度 0.55；正常行驶 |
++| 跳转后播放：整条流程从第 2850–2906 帧的 57 个起点冷启动，先静默处理 8 帧（`real_seek_scan.py`） | 41 个起点显示左转：13 个为 +9.67°～+9.68°、置信度 0.55、可见道路引导 24.5 m（与截图相同），2 个 +9.48°，1 个 +7.50°，25 个在 +0.8°～+3.6°；16 个直行。57 个全部是“减速（道路几何置信度低）” | 56 个直行 0.0°；1 个（起点 2864）标成左转，角度 +0.01°。57 个全部是“正常行驶” |
++| 软件自带的导出，从第 2869 帧起（上一行能复现截图的 13 个起点之一；`jump_export.ps1`） | 左转 +9.67°，置信度 0.55，可见道路引导 24.5 m（与截图相同）；减速（道路几何置信度低） | 直行 0.0°，置信度 0.55；正常行驶 |
++| 软件自带的导出，从第 2893、2894、2899、2900、2901、2902 帧起各一次 | 6 次都是直行 0.0°；减速（道路几何置信度低） | 6 次都是直行 0.0°；正常行驶 |
++| 在缓存的感知结果上只重启走廊显示和转向建议两级，第 2850–2907 帧的 58 个起点 | 5 个左转 +9.4°～+10.1°，1 个右转 −8.7°，52 个直行 | 58 个都是直行 |
++
++这一帧车辆实际在直行（实际行驶角约 +1.9°）。第二、三行是与截图条件最接近的两项。第二行里修改前的软件在 13 个起点上给出了与截图完全相同的三个数字；修改前后各跑一遍，合入项目后又用项目里的代码跑了一遍，结果与合入前的修改后代码相同（`评估输出/seek_real/`）。57 个起点里第 2907 帧转向置信度低于 0.50 的，修改前 14 个（13 个 0.30、1 个 0.45），修改后 2 个（0.30、0.45）。第三行从这 13 个起点里取一个，用软件自带的导出各跑一次（第 2869–2917 帧）：修改前导出的第 2907 帧就是截图上的三个数字，49 帧全部是“减速（道路几何置信度低）”；修改后是直行 0.0°，49 帧全部是“正常行驶”（`评估输出/e2e_jump_before/frame_2907.png`、`e2e_jump_after/frame_2907.png` 可直接对照）。第四行的 6 个起点都不在能复现的 41 个之内，所以导出里修改前也是直行。
++
++这一段从头连续播放时的逐帧显示（每 8 帧取一帧；角度单位为度，“—”为直行）：
++
++| 帧 | 车速 km/h | 实际行驶角 | 修改前：方向 / 角度 / 置信度 / 建议 | 修改后：方向 / 角度 / 置信度 / 建议 |
++|---:|---:|---:|---|---|
++| 2900 | 36 | +1.2 | — / +0.0 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2908 | 36 | +1.9 | — / +0.0 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2916 | 36 | +0.9 | — / +0.0 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2924 | 36 | +0.5 | 左 / +5.3 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2932 | 36 | −0.9 | 左 / +0.9 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2940 | 36 | −2.2 | 左 / +0.2 / 0.30 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2948 | 36 | −2.0 | 左 / +0.0 / 0.75 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2956 | 36 | +5.7 | — / +0.0 / 0.55 / 减速 | — / +0.0 / 0.55 / 正常 |
++| 2964 | 36 | +9.9 | 左 / +6.4 / 0.45 / 减速 | 左 / +6.3 / 0.55 / 正常 |
++| 2972 | 36 | +9.8 | 左 / +9.7 / 0.55 / 减速 | 左 / +9.6 / 0.55 / 正常 |
++| 2980 | 35 | +8.7 | 左 / +9.4 / 0.55 / 减速 | 左 / +9.3 / 0.55 / 正常 |
++
++连续播放，四段合计：
++
++| 指标（占有建议帧的比例 / 段数） | 修改前 | 修改后 |
++|---|---:|---:|
++| 未到弯道先显示转向（车在直行，显示 ≥6°，1–5 秒后才向该侧转） | 0.25% / 14 段 | 0.02% / 3 段 |
++| 无依据的转向（同上，但之后并没有向该侧转） | 0.29% / 20 段 | 0.05% / 4 段 |
++| 已在转弯却仍显示直行（实际 ≥10° 持续 0.5 秒，建议 <3°） | 0.36% / 55 段 | 0.21% / 33 段 |
++| 同上，自实际 ≥6° 起算（含界面有意显示为直行的缓弯） | 4.18% / 344 段 | 4.71% / 374 段 |
++| 弯道附近建议角与实际行驶角之差的平均：对当时 / 0.5 秒后 / 1 秒后的实际角 | 4.03° / 4.56° / 5.69° | 2.99° / 4.13° / 5.64° |
++| “转向置信度低”提示条占有建议帧的比例 | 21.7% | 14.8% |
++| 没有转向建议的帧 | 8554 | 8565 |
++
++建议方向与实际行驶方向相反的帧（实际行驶角已知的 66965 帧中）：
++
++| 情形（帧 / 段） | 修改前 | 修改后 |
++|---|---:|---:|
++| 建议 ≥6° 而实际正向另一侧转 ≥6° | 119 / 16 | 11 / 4 |
++| 其中建议 ≥20°（旧方向的大角度没有退掉） | 21 / 3 | 0 / 0 |
++| 实际在转弯（≥6°）而界面暂不给建议 | 112 / 18 | 100 / 18 |
++
++“转向置信度低”提示条（置信度低于 0.50）按实际行驶状态分：
++
++| 实际行驶状态 | 帧数（修改后） | 提示条占比：修改前 | 修改后 | 提示条出现次数：修改前 | 修改后 |
++|---|---:|---:|---:|---:|---:|
++| 直行（实际 <5°） | 27575 | 9.6% | 2.6% | 1268 | 79 |
++| 缓弯（5–20°） | 26290 | 17.8% | 8.8% | 1480 | 185 |
++| 弯道（20–60°） | 11319 | 48.1% | 45.0% | 730 | 147 |
++| 急弯（>60°） | 1651 | 96.9% | 99.6% | 26 | 7 |
++| 实际角未知 | 1444 | 29.3% | 24.2% | 86 | 22 |
++| 合计 | | | | 3590 | 440 |
++
++跳转后开始播放（每 48 帧取一个跳转点，从跳转点前 8 帧冷启动——与界面跳转时先静默处理前 8 帧相同——看跳转后 1 秒）：
++
++| 视频 | 跳转点 | 跳转后 1 秒内显示 ≥6° 而车在直行：修改前 | 修改后 | 车在转弯（≥10°）而 1 秒后仍无建议或 <3°：修改前 | 修改后 |
++|---|---:|---:|---:|---:|---:|
++| 云E29415_1 | 384 | 16 | 9 | 2 | 1 |
++| 云E29415_2 | 384 | 15 | 2 | 1 | 0 |
++| 云E29729_1 | 384 | 14 | 4 | 1 | 0 |
++| 云E29729_2 | 384 | 9 | 3 | 0 | 0 |
++| 合计 | 1536 | 54（3.5%） | 18（1.2%） | 4 | 1 |
++
++说明：
++
++- **变差的一项。** “已在转弯却仍显示直行”自实际 ≥10° 起算由 0.36%（55 段）降到 0.21%（33 段），自实际 ≥6° 起算则由 4.18%（344 段）升到 4.71%（374 段）：缓弯里显示为直行的时间略有增加，这是不提前显示转向的代价。截图所在的一段，连续播放时修改前后都从第 2962 帧开始显示左转，此时实际行驶角已到 +9.4°。
++- **提示条。** 直行和缓弯时明显减少（直行 9.6% → 2.6%，缓弯 17.8% → 8.8%），出现次数由 3590 次降到 440 次；20° 以上的弯道里仍占 45.0%，60° 以上的急弯几乎全程（99.6%）。弯道里转向目标常在画面之外，证据分确实低；没有为了让提示条消失而降低 0.50 的阈值。
++- **跳转。** 跳转后 1 秒内误报转向的跳转点由 54 个降到 18 个，没有消除；跳转后目标帧没有建议的跳转点数基本不变（173 → 172）。这项统计是在连续运行缓存的感知结果上冷启动走廊显示和转向建议两级，不是软件跳转后整条流程重跑。
++- **方向相反。** 建议方向与实际行驶方向相反的帧由 119 帧（16 段）降到 11 帧（4 段，每段 1–5 帧）。
++
++### 行驶走廊
++
++画出来的走廊几何**没有改**。截图里与路况不符的是“左转 +9.67°”这个转向建议，它原先不取在走廊那条线上；现在转向目标改为取走廊的同一条融合线，两者一致。走廊本身的准确度用“走廊中线与车辆随后实际驶过的轨迹之间的横向距离”衡量（米，中位数 / 90 分位；轨迹由车速和横摆角速度积分得到）：
++
++| 视频 | 行驶状态 | 12 m | 16 m | 20 m | 24 m |
++|---|---|---:|---:|---:|---:|
++| 云E29415_1 | 转向稳定 | 0.05 / 0.19 | 0.07 / 0.24 | 0.11 / 0.37 | 0.17 / 0.57 |
++| 云E29415_1 | 转向在变化 | 0.11 / 0.35 | 0.17 / 0.52 | 0.24 / 0.75 | 0.34 / 1.01 |
++| 云E29415_2 | 转向稳定 | 0.05 / 0.16 | 0.06 / 0.20 | 0.10 / 0.35 | 0.17 / 0.57 |
++| 云E29415_2 | 转向在变化 | 0.08 / 0.27 | 0.13 / 0.43 | 0.21 / 0.64 | 0.29 / 0.86 |
++| 云E29729_1 | 转向稳定 | 0.04 / 0.31 | 0.05 / 0.20 | 0.09 / 0.33 | 0.15 / 0.55 |
++| 云E29729_1 | 转向在变化 | 0.25 / 1.16 | 0.24 / 0.92 | 0.30 / 0.99 | 0.34 / 1.05 |
++| 云E29729_2 | 转向稳定 | 0.06 / 0.29 | 0.05 / 0.17 | 0.09 / 0.27 | 0.13 / 0.42 |
++| 云E29729_2 | 转向在变化 | 0.16 / 0.49 | 0.14 / 0.39 | 0.19 / 0.53 | 0.26 / 0.72 |
++| 四段合计 | 转向稳定 | 0.05 / 0.23 | 0.06 / 0.20 | 0.10 / 0.33 | 0.16 / 0.52 |
++| 四段合计 | 转向在变化 | 0.13 / 0.51 | 0.16 / 0.51 | 0.22 / 0.68 | 0.30 / 0.89 |
++
++另在四段各前 8800 帧上重算走廊，试了 6 组参数（重算与软件当时画出的走廊逐帧相同，34400 帧 0 处差异）。距离为中位数，单位米；“逐帧移动”是走廊中线相邻两帧横向移动量的 90 分位，越大画面越抖：
++
++| 参数 | 画出走廊的帧 | 转向稳定：8 / 12 / 16 / 20 / 24 m | 转向在变化：8 / 12 / 16 / 20 / 24 m | 变化时 90 分位：12 / 20 m | 逐帧移动：12 / 20 m |
++|---|---:|---:|---:|---:|---:|
++| 现用参数 | 29016 | 0.05 / 0.04 / 0.06 / 0.11 / 0.16 | 0.11 / 0.14 / 0.16 / 0.23 / 0.30 | 0.55 / 0.73 | 0.030 / 0.077 |
++| 平滑时间常数 0.30 → 0.15 秒 | 29058 | 0.05 / 0.04 / 0.06 / 0.10 / 0.16 | 0.11 / 0.13 / 0.14 / 0.20 / 0.28 | 0.53 / 0.66 | 0.042 / 0.110 |
++| 不平滑 | 29109 | 0.05 / 0.04 / 0.06 / 0.11 / 0.18 | 0.11 / 0.12 / 0.13 / 0.20 / 0.29 | 0.53 / 0.65 | 0.072 / 0.243 |
++| 近段衔接长度 8 → 5 m | 27522 | 0.04 / 0.04 / 0.06 / 0.11 / 0.16 | 0.09 / 0.11 / 0.16 / 0.23 / 0.30 | 0.41 / 0.73 | 0.037 / 0.077 |
++| 实测圆弧全权重范围 12 → 16 m | 28807 | 0.05 / 0.05 / 0.06 / 0.09 / 0.15 | 0.11 / 0.14 / 0.18 / 0.23 / 0.30 | 0.56 / 0.75 | 0.031 / 0.069 |
++| 实测圆弧权重归零距离 30 → 40 m | 28942 | 0.05 / 0.04 / 0.06 / 0.09 / 0.13 | 0.11 / 0.14 / 0.17 / 0.23 / 0.31 | 0.55 / 0.76 | 0.030 / 0.069 |
++| 实测转向的中值窗口改为 0.15 秒 | 29010 | 0.05 / 0.04 / 0.06 / 0.10 / 0.16 | 0.11 / 0.13 / 0.16 / 0.22 / 0.30 | 0.54 / 0.71 | 0.030 / 0.078 |
++
++没有一组全面更好：减小平滑能把转向变化时 16–20 m 处的偏差降 0.02–0.03 m，但逐帧移动增加四成（0.15 秒）到 2.4–3.2 倍（不平滑），而 v0.20.0 正是为了走廊不左右晃动才选的 0.30 秒；缩短近段衔接能改善 8–12 m，但能画出走廊的帧少 5%；其余各组有增有减，幅度在 0.03 m 以内。因此保留现用参数。走廊底边固定在画面底部、起始方向朝正前，是 v0.20.0 的显示约定（见 `corridor_fixed_base_v0200.md`），弯道中近段与实际轨迹的偏差主要来自这一约定，本次未动。
++
++### 中线图层
++
++界面下方的图层开关依次为：路面、边界、**中线识别**、行驶走廊、障碍物、运动跟踪、信息面板、转向示意。“中线识别”默认不勾选，勾选后立即生效；从界面导出标注视频时按当前勾选的图层导出，命令行 `main.py process` 用默认图层（不含中线）。
++
++用软件自己的导出功能（打开中线图层）导出云E29415_1 第 2899–2998 帧（181.25–187.5 秒，100 帧），修改前、合入项目后各一次（`e2e_export.py`，输出在 `评估输出/e2e_before/`、`评估输出/e2e_after/`）。导出从第 2899 帧冷启动，所以数值与上面从头连续播放的回放不完全相同。
++
++| | 修改前（v0.27.1） | 修改后（v0.28.0） |
++|---|---|---|
++| 行为建议 | 100 帧全部“减速（道路几何置信度低）” | 100 帧全部“正常行驶” |
++| 第 2907 帧（截图一帧） | 直行 0.0°，置信度 0.55 | 直行 0.0°，置信度 0.55 |
++| 入弯前（第 2899–2955 帧，车在直行）标成左转的帧 | 35 帧（最大 +6.5°） | 0 帧 |
++| 入弯后第一次显示 3° 以上的左转 | 第 2962 帧 | 第 2971 帧 |
++| 第 2964 帧（实际行驶角约 +9.9°） | 左转 +7.1°，置信度 0.30 | 左转 +2.4°，置信度 0.55 |
++| 第 2972–2998 帧（实际行驶角 +7.5°～+9.8°） | +10.3°～+16.5° | +6.0°～+12.0° |
++| “转向置信度低”（低于 0.50）的帧 | 16 帧 | 4 帧 |
++
++- 标注视频里中线（青色）、路面、边界、行驶走廊和信息面板都正常画出（`e2e_after/frame_2907.png`、`frame_2930.png`、`frame_2964.png`）。修改后第 2907 帧的面板是“直行，方向盘建议转角 +0.00°，建议：正常”。
++- **代价：这个弯入弯时显示得更晚。** 修改后到第 2971 帧才显示 3° 以上的左转，比修改前晚 9 帧（约 0.56 秒）；第 2962–2970 帧实际已在左转约 9°～10°，显示的是 0°～2.8°。这与上面“已在转弯却仍显示直行（自实际 ≥6° 起算）”略增是同一个方向。进弯之后，修改后的角度比修改前更接近实际行驶角。
++- 另从第 2893、2894、2900、2901、2902 帧起各导出一小段（`seek_export.ps1`，输出在 `评估输出/seek_e2e_before/`、`seek_e2e_after/`）：第 2907 帧修改前后都是直行 0.0°；行为建议修改前 5 次合计 100 帧中 99 帧是“减速（道路几何置信度低）”，修改后 100 帧全部是“正常行驶”。
++- 再从第 2869 帧起导出到第 2917 帧（`jump_export.ps1`，输出在 `评估输出/e2e_jump_before/`、`e2e_jump_after/`）。从这个起点开始，修改前的软件能复现截图：第 2907 帧是左转 +9.67°、置信度 0.55、可见道路引导 24.5 m，行为建议“减速（道路几何置信度低）”，49 帧全部是减速；修改后第 2907 帧是直行 0.0°，49 帧全部是“正常行驶”。修改后那一次导出的日志里速度只有 0.51 帧/秒（修改前那一次 2.29）；第二天早上重跑同一条命令是 2.17 帧/秒，两次导出除耗时列外逐列相同（`评估输出/e2e_jump_after2/`、`测试日志/export_same_jump_after.txt`）。那一次为什么慢没有查明。
++
++### 处理速度
++
++计时方式与界面播放相同（`gui_bench.py`：取帧、处理、绘制的循环，不含显示窗口），3 个片段各 320 帧：云E29415_1 第 2800 帧起、云E29729_1 第 5200 帧起、云E29415_2 第 2000 帧起。试了两项提速改动，各自开、关共 4 种配置，每种 2 轮，交替运行，第二轮顺序相反（`fps_ablation.ps1`，结果在 `fps2/report.txt`）。单位：帧/秒，两轮平均。
++
++| 配置 | 云E29415_1 | 云E29729_1 | 云E29415_2 | 三段平均 | 相对两项都关 |
++|---|---:|---:|---:|---:|---:|
++| 两项都关（流程与修改前相同） | 5.55 | 7.43 | 6.43 | 6.47 | — |
++| 只把光流移到前端进程（**本次采用**） | 6.04 | 7.83 | 6.96 | 6.94 | +7.3% |
++| 只让 B2 复核提前启动 | 5.64 | 7.84 | 6.26 | 6.58 | +1.7% |
++| 两项都开 | 5.75 | 7.77 | 6.60 | 6.71 | +3.7% |
++
++- **光流移到前端进程：采用。** 同片段、同一轮的 6 组成对比较全部更快（+2.1%～+11.8%）。主进程原先每帧要等光流 12–17 毫秒，现在不用等。
++- **B2 复核提前启动：试过，没有收益，已撤掉。** 做法是最近用过 B2 复核时，下一帧一开始就把 B2 推理放上 GPU，用不上就丢弃。单独开时 6 组里 4 组快、1 组持平、1 组慢，平均 +1.7%，在测量波动之内；与光流前移同开时，6 组里 5 组比只开光流前移慢，平均慢 3.3%。分段耗时说明了原因（云E29415_1 片段，毫秒/帧，开 / 关）：B2 复核 15.3 / 38.0，省了约 23 毫秒；但前端进程的分割 53.0 / 27.0、检测 56.7 / 49.7，慢了约 33 毫秒——B2 提前上 GPU 时，正好与前端进程为下一帧做的检测、分割争用 GPU。这项改动的代码和测试都没有合入（过程留在归档的 `edits/08_refiner_lookahead.json` 和 `edits/14_withdraw_refiner_lookahead.json`）。
++- **质量不变。** 4 种配置之间逐帧结果（道路、转向、障碍物、行为建议等各项的摘要）完全相同：每个片段、每一轮 320 帧，0 帧不同。撤掉 B2 提前启动之后的最终代码在这 3 个片段上又各跑一次，与“只把光流移到前端进程”和“两项都关”逐帧比较，同样 0 帧不同（`fps3/digest_check.txt`）。
++- **波动。** 测量时机器上还有别的程序在运行（每次开始前 CPU 占用 11%–54%），同一配置两轮之间相差 1%–10%，所以用交替运行、成对比较来判断，单看某一次的绝对帧率没有意义。“两项都关”与修改前的软件速度相同：第一次测量（4 个片段各 2 轮，`fps/report.txt`）里修改前的软件 6.27 帧/秒，新代码两项都关 6.28 帧/秒。
++
++### 测试
++
++合入项目后在 `01_软件/rural_av_sim` 下跑全量测试（`python -m pytest tests -q`，日志 `测试日志/pytest_project_after.txt`）：**1625 通过，1 个预期失败（xfail），1 个失败**。失败的是 `tests/test_turn_geometry.py::test_turn_dataset_has_separate_events_and_explicit_weak_label_scope`：它要读的历史文件 `07_整理记录/弯道专项优化_20261108/dataset/annotations.json` 不存在，本次修改之前就失败（v0.27.1 的文档已有记载），这次没有绕过它。
++
++本次新增 6 个测试文件，共 63 个测试函数：
++
++| 文件 | 测试函数 | 测的是什么 |
++|---|---:|---|
++| `tests/test_road_evidence_advice.py` | 10 | 路况清晰时不再因“道路几何置信度低”提示减速；近 1 秒没有道路依据时仍然提示 |
++| `tests/test_signal_distance_memory.py` | 9 | 信号灯暂时量不到距离时沿用此前的估算并扣除已行驶距离 |
++| `tests/test_hazard_block_confirm.py` | 10 | “道路被堵，建议停车”要求观测前后相隔 0.5 秒 |
++| `tests/test_corridor_line_and_start_confirm.py` | 16 | 转向建议的五项改动：置信度取近 1 秒中位数、转向目标取在走廊的融合线上、路宽敏感度的计法、起步和跳转后先确认、换向时暂停显示 |
++| `tests/test_centerline_layer.py` | 7 | “中线识别”图层只画识别到的道路中线，默认关闭 |
++| `tests/test_frontend_motion.py` | 11 | 前端进程提前测量的光流与主进程内测量的结果相同 |
++
++“B2 复核提前启动”的 12 个测试随代码一起撤掉，没有合入（文件留在归档的 `脚本/withdrawn/`）。合入前在工作目录的代码副本上跑的全量测试结果相同（1625 通过、1 个预期失败、1 个失败，`测试日志/pytest_cand_full14.txt`）；合入后项目的 `ruralav`、`configs`、`tests` 共 170 个文件与那份副本逐字节相同（版本号是合入后另改的）。
++
++## 局限
++
++- 没有人工标注的真值。转向用的参照（实际行驶角）是由画面运动和画面上的车速折算的估计值；行为建议只能逐段对照画面复核。文中的比例是修改前后的对比，不是正确率。
++- 全片的数字来自回放：在修改前的软件跑出的逐帧感知结果上，重算行为建议和转向建议两级。修改后的软件实际运行过的只有：3 个片段各 320 帧、截图一段的导出、第 2907 帧之前 57 个起点的冷启动，以及四段录像各自的前 30 秒（各 480 帧，用 `main.py process` 实跑后与回放逐帧比较：行为建议、有无转向建议、方向、角度、置信度都是 0 帧不同；云E29729_2 的前 30 秒两边都没有转向建议，只比了行为建议；`测试日志/full_test_check.txt`）。四段全片的实跑核对（`修改后全片实跑核对.bat`，约 2–3 小时）还没有做。
++- 缓弯里显示为直行的时间略有增加：自实际 ≥6° 起算，4.18% → 4.71%。
++- “转向置信度低”提示条在 20° 以上的弯道里仍占 45.0%，60° 以上的急弯几乎全程。
++- 跳转后 1 秒内误报转向没有消除：1536 个跳转点里还有 18 个（修改前 54 个）。
++- “没有修的误报”一表的 9 段（8 段障碍物、1 段黄灯）没有修。障碍物的 8 段都出现在弯道里镜头正对路边目标的时候，“目标是否在行驶路线上”的判断本次没有改；改它要重新在全片上验证，而且没有真值。
++- “正常行驶”的帧由 24.0% 升到 94.8%。它只表示没有发现需要提示的情况，不表示当前车速合适：软件不判断弯道和路口该用多大车速，司机过弯、进路口减速时建议仍是“正常行驶”。
++- 处理速度只提高约 7%（3 个片段平均 6.47 → 6.94 帧/秒），录像是 16 帧/秒，离实时还远。测量时机器上有别的程序在运行，同一配置两轮之间相差 1%–10%。
++- 新增的阈值（1 秒窗口、75% 占比、连续三帧确认、0.5 秒时间跨度）是在这四段录像上定的，没有在别的录像上验证。
++
++## 复现
++
++脚本、逐文件改动清单和评估输出归档在项目根目录 `07_整理记录/清晰路况减速误报与提前转向修复_20261119/`（`脚本/`、`评估输出/`、`测试日志/`、`修复前源码与配置.zip`、`修复后源码与配置.zip`、`修复补丁.diff`；本文在那里另存一份为 `说明.md`）。逐帧缓存有几十 GB，没有归档，留在工作目录 `D:\codex_paper\output\clear-road-20261119\cache_base\`，删除后可按第 1 步重新生成。以下命令在脚本所在目录执行，`tree\base`、`tree\cand` 分别是两个压缩包解开后的 `rural_av_sim` 目录（只需要其中的 `ruralav` 和 `configs`，模型仍用项目里的）。
++
++1. 修改前的逐帧缓存（每段录像一条命令，需要显卡；四段同时跑约 3 小时）：`python cache_all.py --video 29415_1 --out cache_base --app tree\base`，其余三段把 `29415_1` 换成 `29415_2`、`29729_1`、`29729_2`。
++2. 修改前后的逐帧回放和全部统计（只用 CPU）：`powershell -NoProfile -ExecutionPolicy Bypass -File final_eval.ps1 -Out final`，进度见 `final\progress.log`；本文的表格由 `python doc_tables.py --dir final` 从这些输出生成（`final\tables.md`）。
++3. 处理速度（需要显卡和 CPU 空闲）：修改前后的对比 `powershell -NoProfile -ExecutionPolicy Bypass -File fps_measure.ps1 -Out fps`（约 40 分钟，结果在 `fps\report.txt`）。两项提速改动各自开关的对比 `fps_ablation.ps1 -Out fps2`（约 35 分钟）用的是还带着“B2 复核提前启动”的中间版本：把 `脚本/edits/` 里的 03–13 依次用 `python edit.py <编辑文件> --root tree\cand` 应用到修改前的代码上得到；最终代码里已经没有这个开关。最终代码在 3 个片段上的逐帧核对：`final_bench.ps1`，再 `python final_digest_check.py`（结果在 `fps3\digest_check.txt`）。
++4. 截图一帧的跳转核对（整条流程从 57 个起点冷启动，需要显卡，约 5 分钟）：`python real_seek_scan.py --out seek_real\project_after.txt`；加 `--app tree\base` 得到修改前的结果。
++5. 用软件自己的导出跑截图所在的一段（带中线图层）：`python e2e_export.py --out e2e_after --start 181.25 --end 187.5`；加 `--app tree\base` 得到修改前的结果。从能复现截图的起点（第 2869 帧）导出的前后对照：`powershell -NoProfile -ExecutionPolicy Bypass -File jump_export.ps1`；两次导出是否相同用 `python export_same.py <导出目录 A> <导出目录 B>` 比对。
++6. 修改后的软件在四段全片上实际运行并与回放逐帧核对（约 2–3 小时，需要显卡；尚未运行）：双击 `修改后全片实跑核对.bat`，结果在 `full_after\check.txt`。只跑每段前 30 秒的试跑（约 7 分钟，已运行）：`powershell -NoProfile -ExecutionPolicy Bypass -File full_run_after.ps1 -End 30 -Out full_test`，结果在 `full_test\check.txt`。
++7. 单元测试：在 `01_软件/rural_av_sim` 下执行 `python -m pytest -q`。本次新增的测试文件：`tests/test_road_evidence_advice.py`、`tests/test_signal_distance_memory.py`、`tests/test_hazard_block_confirm.py`、`tests/test_corridor_line_and_start_confirm.py`、`tests/test_centerline_layer.py`、`tests/test_frontend_motion.py`。
++
++每项改动都可以单独关闭，用来对比或回退（`configs/default.yaml`）：`advisory.road_evidence.enabled: false`、`advisory.hazard.block_confirm_s: 0`、`steering_wheel.corridor_control.confidence_window_s: 0`、`steering_wheel.corridor_control.corridor_line.enabled: false`、`steering_wheel.corridor_control.start_confirm: false`、`frontend_motion: false`。信号灯距离的记忆和换向时暂停显示两项没有单独的开关（后者随 `corridor_line.enabled` 一起关闭）。
+--- a/ruralav/__init__.py
++++ b/ruralav/__init__.py
+@@ -6,4 +6,4 @@
+ os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
+ os.environ.setdefault("USE_FLAX", "0")
+ 
+-__version__ = "0.27.1"
++__version__ = "0.28.0"
+--- a/ruralav/config.py
++++ b/ruralav/config.py
+@@ -387,6 +387,8 @@
+ def validate_motion(cfg):
+     if not isinstance(cfg.get("parallel_motion", True), bool):
+         raise ConfigError("parallel_motion 必须为布尔值")
++    if not isinstance(cfg.get("frontend_motion", True), bool):
++        raise ConfigError("frontend_motion 必须为布尔值")
+     motion = cfg.get("motion_tracking", {})
+     if "local_turn_horizon_s" in motion:
+         try:
+--- a/ruralav/frontend_process.py
++++ b/ruralav/frontend_process.py
+@@ -10,6 +10,12 @@
+ The parent writes each frame into shared memory and receives, per frame:
+ wiper observation, tracked obstacles, road probability and the two semantic
+ context maps read from the same forward pass.
++
++Visual motion (optical flow) can be measured here as well. It reads the image,
++the detector's boxes, the wiper mask and its own history, plus one value the
++rest of the pipeline changes: the camera pitch. The parent supplies the pitch
++for each frame as soon as it is final, so the measurement is the one the parent
++would make itself, made while the parent finishes the previous frame.
+ """
+ from __future__ import annotations
+ 
+@@ -48,6 +54,34 @@
+     if surface_enabled and hasattr(segmenter, "surface_context"):
+         surface = segmenter.surface_context()
+     return prob, person, surface, (time.perf_counter()-started)*1e3
++
++
++def front_motion(tracker, img, t, obstacles, occlusion_mask=None):
++    """Visual motion from the previous frame to this one, and the time the measurement took (ms)."""
++    started = time.perf_counter()
++    result = (tracker.update(img, t, obstacles, occlusion_mask=occlusion_mask)
++              if occlusion_mask is not None else tracker.update(img, t, obstacles))
++    return result, (time.perf_counter()-started)*1e3
++
++
++def measure_ahead(conn, tracker, img, t, obstacles, occlusion):
++    """Front-end side of the look-ahead: wait for this frame's camera pitch, then measure the motion.
++
++    The parent sends ("pitch", value) once it has finished the horizon update of the frame before this
++    one. None means the parent is discarding this frame: nothing is measured, and the tracker keeps the
++    history it had (the reset that follows clears it).
++    """
++    from .perception.traffic_light import split_lights
++    reply = conn.recv()
++    if reply[0] == "stop":
++        raise EOFError("front end stopped while waiting for the camera pitch")
++    if reply[0] != "pitch":
++        raise RuntimeError(f"front end expected the camera pitch, received {reply[0]!r}")
++    if reply[1] is None:
++        return None
++    tracker.cam.pitch = reply[1]
++    # Light housings are not obstacles: the pipeline removes them before measuring motion.
++    return front_motion(tracker, img, t, split_lights(obstacles)[0], occlusion)
+ 
+ 
+ def _serve(conn, cfg, device, width, height, shm_name, resource_dir, person_enabled, surface_enabled):
+@@ -81,6 +115,7 @@
+         hazards = build_hazard_detector(cfg, device)
+         shm = shared_memory.SharedMemory(name=shm_name)
+         frame = np.ndarray((height, width, 3), np.uint8, buffer=shm.buf)
++        motion = None               # built when the parent sends its camera: FrontEndProcess.start_motion
+         conn.send(("ready", None))
+         while True:
+             message = conn.recv()
+@@ -93,14 +128,22 @@
+                     detector.reset()
+                 if hazards:
+                     hazards.reset()
++                if motion is not None:
++                    motion.reset()
+                 conn.send(("reset", None))
++                continue
++            if kind == "motion":
++                from .perception.motion import VisualMotionTracker
++                motion = VisualMotionTracker(message[1], message[2])
++                conn.send(("motion", None))
+                 continue
+             _, t = message
+             img = frame.copy()          # the parent may overwrite the buffer for the next frame
+             observation, occlusion, obstacles, wiper_ms, detect_ms = front_detect(wiper, detector, img, t, hazards)
+             segmented = front_segment(segmenter, img, obstacles, person_enabled, surface_enabled)
++            measured = measure_ahead(conn, motion, img, t, obstacles, occlusion) if motion is not None else None
+             conn.send(("frame", ((occlusion, observation.coverage, observation.confidence, observation.active,
+-                                  observation.note), obstacles, wiper_ms, detect_ms, segmented)))
++                                  observation.note), obstacles, wiper_ms, detect_ms, segmented, measured)))
+     except (EOFError, KeyboardInterrupt):
+         pass
+     except BaseException as exc:      # report, then let the parent fall back
+@@ -122,9 +165,19 @@
+ class _Job:
+     def __init__(self, owner):
+         self.owner, self.value, self.done = owner, None, False
++        self.pitch = None
++        self.pitch_sent = not owner.motion
++
++    def provide(self, pitch):
++        """Supply the camera pitch for this frame's motion measurement, once. None skips the measurement."""
++        if not self.pitch_sent:
++            self.pitch_sent = True
++            self.pitch = None if pitch is None else float(pitch)
++            self.owner._send(("pitch", self.pitch))
+ 
+     def result(self):
+         if not self.done:
++            self.provide(None)      # nobody supplied the pitch: the frame is being discarded
+             self.value, self.done = self.owner._receive("frame"), True
+         return self.value
+ 
+@@ -150,6 +203,7 @@
+         child.close()
+         self.start_timeout = float(start_timeout_s)
+         self.ready = False
++        self.motion = False
+         self.pending = None
+ 
+     def wait_ready(self):
+@@ -174,10 +228,29 @@
+             raise FrontEndError(f"前端进程应答顺序异常：{kind}")
+         if kind != "frame":
+             return payload
+-        (occlusion, coverage, confidence, active, note), obstacles, wiper_ms, detect_ms, segmented = payload
++        (occlusion, coverage, confidence, active, note), obstacles, wiper_ms, detect_ms, segmented, measured = payload
+         observation = self._observation(occlusion if occlusion is not None else self._empty_mask,
+                                         coverage, confidence, active, note)
+-        return (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented
++        return (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented, measured
++
++    def _send(self, message):
++        try:
++            self.conn.send(message)
++        except (OSError, ValueError) as exc:
++            raise FrontEndError(f"前端进程连接中断：{exc}") from exc
++
++    def start_motion(self, cfg, camera):
++        """Measure visual motion in this process as well, with a copy of the parent's camera.
++
++        Call before the first frame. From then on each frame needs its camera
++        pitch before its result can be read: see _Job.provide.
++        """
++        self.wait_ready()
++        if self.pending is not None and not self.pending.done:
++            raise FrontEndError("上一帧尚未取回")
++        self._send(("motion", cfg, camera))
++        self._receive("motion")
++        self.motion = True
+ 
+     def submit(self, img, t):
+         """Start a frame; call result() on the returned job before submitting the next."""
+--- a/ruralav/perception/centerline.py
++++ b/ruralav/perception/centerline.py
+@@ -14,11 +14,9 @@
+ 
+ from ..geometry.camera import CameraModel
+ from ..geometry.poly import polyval, unit_scale
+-from ..types import RoadGeometry
++from ..types import RoadGeometry, combine_confidence
+ from .road_extract import RowScan
+ 
+-CONF_WEIGHTS = {"coverage": 1.0, "bilateral": 0.8, "fit": 1.0, "inlier": 0.8, "seg": 0.6, "range": 0.8,
+-                "temporal": 1.0}
+ CONF_TEXT = {"coverage": "有效行覆盖", "bilateral": "双侧边界", "fit": "拟合残差", "inlier": "离群行过多",
+              "seg": "分割概率", "range": "可见距离", "temporal": "时间一致性"}
+ 
+@@ -50,12 +48,6 @@
+         return [k * x ** (k - 1) if k else 0.0 for k in range(n)]
+ 
+     return np.array([val(xn), val(xp), der(xp), der(xf)][:n], float)
+-
+-
+-def combine_confidence(parts: dict) -> float:
+-    keys = [k for k in parts if k in CONF_WEIGHTS]
+-    num = sum(CONF_WEIGHTS[k] * math.log(max(float(parts[k]), 1e-3)) for k in keys)
+-    return math.exp(num / sum(CONF_WEIGHTS[k] for k in keys)) if keys else 0.0
+ 
+ 
+ class CenterlineTracker:
+--- a/ruralav/perception/passing.py
++++ b/ruralav/perception/passing.py
+@@ -168,6 +168,7 @@
+         self.window = float(o.get("window_s", 1.5))
+         self.min_obs = int(o.get("min_observations", 3))
+         self.share = float(o.get("confirm_share", .6))
++        self.block_confirm = float(o.get("block_confirm_s", .5))
+         self.reset()
+ 
+     def reset(self) -> None:
+@@ -248,7 +249,10 @@
+             elif small:
+                 # A small rock is steered around or taken between the wheels; a full free lane beside it is not needed.
+                 ob.clear_kind = "small"
+-            elif sum(not item[1] and not item[2] for item in history) >= self.share*n:
++            elif sum(not item[1] and not item[2] for item in history) >= self.share*n \
++                    and t-history[0][0] >= self.block_confirm-1e-6:
++                # Advice to stop needs the finding to last: in a few consecutive frames it can come from
++                # passing gaps in the road mask. Until then the object stays "pending" (slow down).
+                 ob.clear_kind = "blocked"
+                 ob.clear_note = next((item[5] for item in reversed(history) if not item[1] and not item[2]), "")
+             else:
+--- a/ruralav/pipeline.py
++++ b/ruralav/pipeline.py
+@@ -27,7 +27,7 @@
+ from .perception.shadow import ShadowPavementReview
+ from .perception.road_loss import LostPavementReview, ego_ground_homography
+ from .perception.display_mask import DisplayMaskStabilizer
+-from .frontend_process import FrontEndError, FrontEndProcess, front_detect, front_segment
++from .frontend_process import FrontEndError, FrontEndProcess, front_detect, front_motion, front_segment
+ from .perception.road_motion import ground_motion, TurnPathTracker, PathContinuityFilter
+ from .perception.turn_geometry import TurnGeometryGuard,prefer_turn_specialist,reversal_amplitude
+ from .perception.visible_verge import VisibleVergeTracker
+@@ -59,11 +59,8 @@
+ _MOTION_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="visual-motion")
+ 
+ 
+-def _timed_motion(tracker, image, timestamp, obstacles, occlusion_mask=None):
+-    started = time.perf_counter()
+-    result = (tracker.update(image, timestamp, obstacles, occlusion_mask=occlusion_mask)
+-              if occlusion_mask is not None else tracker.update(image, timestamp, obstacles))
+-    return result, (time.perf_counter() - started) * 1e3
++# One function, whether the measurement runs on this process's motion thread or in the front-end process.
++_timed_motion = front_motion
+ 
+ 
+ def _frame_ground_transform(transform, observation_dt_s, previous_t, timestamp):
+@@ -187,6 +184,12 @@
+         self.last_t: float | None = None
+         log.info("相机：%s；地平线 v=%.1f px；俯仰 %.2f°，偏航 %.2f°", self.cam.note, self.horizon_v,
+                  np.degrees(self.cam.pitch), np.degrees(self.cam.yaw))
++        if self._remote is not None and self.motion_tracker and self.cfg.get("frontend_motion", True):
++            # Optical flow joins the image-only work the front-end process does ahead: see _provide_pitch.
++            try:
++                self._remote.start_motion(self.cfg, self.cam)
++            except FrontEndError as exc:
++                self._remote_failed(exc)
+ 
+     def describe(self) -> dict:
+         return {
+@@ -246,6 +249,7 @@
+             "steering_reference": {"version": "0.9.0", "filter": "median + 1 Euro + bounded rate/acceleration",
+                 "config": self.cfg["steering"], "visible_path_only": True, "vehicle_interface": False,
+                 "parallel_current_frame_motion": self.cfg.get("parallel_motion", True),
++                "motion_measured_ahead_in_front_process": bool(getattr(getattr(self, "_remote", None), "motion", False)),
+                 "path_reference_definition": "preview bearing in degrees; not a wheel angle"},
+             "road_tracking": {"version":"0.9.9","paved_surface_recovery":self.surface_recovery.enabled,
+                              "midpoint_fit":"observed_verges_only_prefer_paired",
+@@ -355,6 +359,8 @@
+         self._front_jobs = {}
+         if remote is not None:
+             remote.close()
++            if getattr(remote, "motion", False) and getattr(self, "motion_tracker", None):
++                self.motion_tracker.reset()      # the motion history was kept by the front-end process
+         self.wiper.reset()
+         if self.detector:
+             self.detector.reset()
+@@ -392,6 +398,23 @@
+                 self._remote_failed(exc)
+         self._front_next = None
+ 
++    def _provide_pitch(self) -> None:
++        """Give the front-end process the camera pitch for the frame it is working on ahead.
++
++        A motion measurement made in this process reads the pitch at the start
++        of its frame, which is the pitch left by the previous frame's horizon
++        update. That update has just run and nothing else changes the pitch
++        before the next frame, except a reset, which discards the work started
++        ahead. So the value is final here, and the front-end process can measure
++        the next frame's motion while this frame is still being finished.
++        """
++        for job in list(self._front_jobs.values()):
++            try:
++                job.provide(self.cam.pitch)
++            except FrontEndError as exc:
++                self._remote_failed(exc)
++                break
++
+     def close(self) -> None:
+         """Stop the front-end process, if any. The pipeline must not be used afterwards."""
+         remote, self._remote = getattr(self, "_remote", None), None
+@@ -447,15 +470,22 @@
+         job = getattr(self, "_front_jobs", {}).pop(idx, None)
+         tm["prefetched"] = int(job is not None)
+         front = None
++        motion_ahead = None
+         if getattr(self, "_remote", None) is not None:
+             try:
+-                front = (job if job is not None else self._remote.submit(img, t)).result()
++                if job is None:
++                    job = self._remote.submit(img, t)
++                # A frame started ahead already has its pitch: see _provide_pitch.
++                job.provide(self.cam.pitch)
++                if job.pitch is not None and job.pitch != self.cam.pitch:
++                    log.error("前端进程测量运动时使用的俯仰角与当前值不一致：%r / %r", job.pitch, self.cam.pitch)
++                front = job.result()
+             except FrontEndError as exc:
+                 self._remote_failed(exc)
+         if front is None:
+             wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)
+         else:
+-            (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented = front
++            (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented, motion_ahead = front
+         # Light housings come from the detector's forward pass but are not obstacles.
+         obstacles, light_boxes = split_lights(obstacles)
+         self._front_next = idx+1
+@@ -467,7 +497,8 @@
+         tm["wiper_coverage"] = wiper.coverage
+         motion_tracker = getattr(self, "motion_tracker", None)
+         motion_future = (_MOTION_POOL.submit(_timed_motion, motion_tracker, img, t, obstacles, occlusion)
+-                         if motion_tracker and self.cfg.get("parallel_motion", True) else None)
++                         if motion_tracker and motion_ahead is None and self.cfg.get("parallel_motion", True)
++                         else None)
+         if front is None:
+             try:
+                 segmented = self._front_segment(img, obstacles)
+@@ -499,7 +530,10 @@
+                 tm["shadow_recovered_fraction"] = shadow.last_fraction
+         t2 = time.perf_counter()
+         motion_start = time.perf_counter()
+-        if motion_future is not None:
++        tm["motion_ahead"] = int(motion_ahead is not None)
++        if motion_ahead is not None:
++            motion, motion_ms = motion_ahead
++        elif motion_future is not None:
+             motion, motion_ms = motion_future.result()
+         else:
+             motion = ((motion_tracker.update(img,t,obstacles,occlusion_mask=occlusion) if occlusion is not None
+@@ -588,6 +622,7 @@
+         scan = self.extractor.extract(prob, self.horizon_v, boxes, occlusion_mask=occlusion)
+         if not wiper.active:
+             self._adapt_horizon(scan, t)
++        self._provide_pitch()
+         self.last_t = t
+         road = self.tracker.update(scan, t)
+         refined, adopted = False, False
+@@ -845,6 +880,10 @@
+                               # or standing does not switch off the rules for a target straight ahead.
+                               corridor_available=bool(guidance is not None and guidance.valid
+                                                       and (not math.isfinite(speed_mps) or speed_mps > self.fsm.moving)),
++                              # Road evidence of its own: the band was checked on this frame's pavement.
++                              corridor_verified=bool(guidance is not None and guidance.valid
++                                                     and not guidance.pavement_unverified
++                                                     and not guidance.observation_age_s > 0.),
+                               yaw_rate_deg_s=motion.yaw_rate_deg_s if motion.valid else math.nan)
+         if (self.steering_wheel.sensor_configured
+                 or self.cfg.get("steering_wheel", {}).get("mode", "corridor") == "kinematic"):
+--- a/ruralav/planning/advisory.py
++++ b/ruralav/planning/advisory.py
+@@ -28,6 +28,13 @@
+ - 小障碍物：减速，稍作避让通过；量得到一侧有整车宽的空闲路面时写明往哪边让。
+ - 大障碍物、旁边有路：减速绕行（“可绕行”）。
+ - 大障碍物且两侧空闲路面都不够一辆车通过：才建议停车。大小量不出来（没有相机地面投影）时按阻断处理。
++
++道路依据（advisory.road_evidence）
++- 一帧“有道路依据”：本帧实测的道路几何质量不低于 road.confidence.low，或者行驶走廊经本帧路面核对过。
++  “近处边界出画”“近车段按可见路面延伸”等只说明路径是怎么补全的，不说明路看不清，不单独触发提示。
++- 减速（道路几何置信度低）：最近 window_s 内没有道路依据的帧占到 weak_share 才提示，个别帧不提示。
++- 道路依据不足：道路识别失败且没有经路面核对的走廊，连续超过 lost_stop_s。
++- 车辆静止时两者都不计时（与紧急停车的计时规则一致）；车速未知时按行驶中处理。
+ 
+ 紧急情况
+ - 走廊内近处有落石等静止障碍且无法从旁边通过：建议停车。
+@@ -78,6 +85,10 @@
+         self.slow_ttc, self.stop_ttc = float(a["slow_ttc_s"]), float(a["stop_ttc_s"])
+         self.slow_d, self.stop_d = float(a["slow_dist_m"]), float(a["stop_dist_m"])
+         self.lost_s, self.release = float(a["lost_stop_s"]), int(a["release_frames"])
++        v = a.get("road_evidence") or {}
++        self.evidence_enabled = bool(v.get("enabled", True))
++        self.road_low = float(((cfg.get("road") or {}).get("confidence") or {}).get("low", .45))
++        self.weak_window, self.weak_share = float(v.get("window_s", 1.)), float(v.get("weak_share", .75))
+         s = a.get("signal") or {}
+         self.signal_enabled = bool(s.get("enabled", True))
+         self.moving = float(s.get("moving_speed_mps", .8))
+@@ -109,11 +120,13 @@
+     def reset(self) -> None:
+         self.state, self.base_reason, self.calm, self.fail_since = "CRUISE", "", 0, None
+         self.blind_since = None
++        self.weak = deque()
+         self.ahead_seen = {}
+         self.still_since = None
+         self.yaw = deque()
+         self.release_now = False
+         self.right_active = False
++        self.light_memory = None
+ 
+     def _right_heading(self, t: float, yaw_rate_deg_s: float) -> float:
+         """Heading change to the right over the last moments, in degrees (positive = turned right)."""
+@@ -127,9 +140,10 @@
+ 
+     def update(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
+                speed_mps: float = math.nan, corridor_available: bool = True,
+-               yaw_rate_deg_s: float = math.nan) -> Advisory:
++               yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> Advisory:
+         self.release_now = False
+-        want, why = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available, yaw_rate_deg_s)
++        want, why = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available, yaw_rate_deg_s,
++                                   corridor_verified)
+         green = signal is not None and getattr(signal, "state", "none") == "green"
+         if SEVERITY[want] >= SEVERITY[self.state] or (self.state == "WAIT" and (green or self.release_now)):
+             # A confirmed green, or a right turn the red light does not forbid, ends the wait at once;
+@@ -144,16 +158,10 @@
+ 
+     def _evaluate(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
+                   speed_mps: float = math.nan, corridor_available: bool = True,
+-                  yaw_rate_deg_s: float = math.nan) -> tuple[str, str]:
+-        state, reason = "CRUISE", ""
+-        if road.status == "fail":
+-            self.fail_since = t if self.fail_since is None else self.fail_since
+-            if t - self.fail_since >= self.lost_s:
+-                state, reason = "LOST", f"已持续 {t - self.fail_since:.1f} s：{road.reason}"
+-        else:
+-            self.fail_since = None
+-            if road.status in ("low", "hold"):
+-                state, reason = "SLOW", f"道路几何置信度低（{road.confidence:.2f}）"
++                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> tuple[str, str]:
++        known = math.isfinite(speed_mps)
++        moving = known and speed_mps > self.moving
++        state, reason = self._road(road, t, known and not moving, corridor_verified)
+         for ob in obs:
+             if not ob.in_corridor:
+                 continue
+@@ -175,8 +183,6 @@
+                     state, reason = cand, desc      # what is lying on the road says more than a low road confidence
+             if cand and SEVERITY[cand] > SEVERITY[state]:
+                 state, reason = cand, desc
+-        known = math.isfinite(speed_mps)
+-        moving = known and speed_mps > self.moving
+         if known and not moving:
+             self.still_since = t if self.still_since is None else self.still_since
+         else:
+@@ -189,7 +195,8 @@
+         turning_right = (self.right_enabled and moving and math.isfinite(yaw_rate_deg_s)
+                          and -yaw_rate_deg_s >= self.right_rate, heading)
+         bypass = ahead[2] if ahead is not None else ""
+-        cand = self._signal(signal, speed_mps, known, moving, turning_right, bypass) if self.signal_enabled else None
++        cand = (self._signal(signal, speed_mps, known, moving, turning_right, bypass, t)
++                if self.signal_enabled else None)
+         if cand and (SEVERITY[cand[0]] > SEVERITY[state] or (cand[0] == state == "SLOW" and reason.startswith("道路几何"))):
+             # At equal severity the red light is the more useful thing to tell the driver than a low road confidence.
+             state, reason = cand
+@@ -207,6 +214,38 @@
+             else:
+                 self.blind_since = None
+         return state, reason
++
++    def _road(self, road: RoadGeometry, t: float, stopped: bool, corridor_verified: bool) -> tuple[str, str]:
++        """Advice from the road evidence alone."""
++        if not self.evidence_enabled:
++            if road.status == "fail":
++                self.fail_since = t if self.fail_since is None else self.fail_since
++                if t - self.fail_since >= self.lost_s:
++                    return "LOST", f"已持续 {t - self.fail_since:.1f} s：{road.reason}"
++                return "CRUISE", ""
++            self.fail_since = None
++            if road.status in ("low", "hold"):
++                return "SLOW", f"道路几何置信度低（{road.confidence:.2f}）"
++            return "CRUISE", ""
++        # The status ``low`` also marks a path completed where the verges are outside the image. What
++        # counts here is what this frame measured, or a corridor that was checked on this frame's pavement.
++        measured = road.status == "ok" or (road.status == "low" and road.measured_confidence >= self.road_low)
++        weak = not (measured or corridor_verified or stopped)
++        if weak and road.status == "fail":
++            self.fail_since = t if self.fail_since is None else self.fail_since
++        else:
++            self.fail_since = None
++        if self.weak and not 0. < t-self.weak[-1][0] <= .5:
++            self.weak.clear()               # frames further apart are not one sequence of observations
++        self.weak.append((t, weak))
++        while t-self.weak[0][0] > self.weak_window:
++            self.weak.popleft()
++        if self.fail_since is not None and t-self.fail_since >= self.lost_s:
++            return "LOST", f"已持续 {t-self.fail_since:.1f} s：{road.reason}"
++        if (t-self.weak[0][0] >= .75*self.weak_window
++                and sum(flag for _, flag in self.weak) >= self.weak_share*len(self.weak)):
++            return "SLOW", f"道路几何置信度低（{road.confidence:.2f}）"
++        return "CRUISE", ""
+ 
+     def _hazard(self, ob, name: str) -> tuple[str, str]:
+         """Advice for a rock, debris or object close ahead: drive over, pass beside, or (only then) stop."""
+@@ -234,10 +273,34 @@
+         # Size and side space could not be measured at all: the old, cautious rule.
+         return "STOP", f"道路被{name}阻挡，无法直接通行（{where}）"
+ 
+-    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass=""):
++    def _light_distance(self, signal, speed_mps: float, t: float) -> tuple[float, bool]:
++        """(distance to the lights in metres, whether it is carried over from an earlier estimate).
++
++        The lamp-size estimate ends a moment before the held light state does. The lights are then still
++        where they were, less the distance driven since; only lights whose distance was never estimated
++        are unknown.
++        """
++        measured = signal.light_distance_m
++        if math.isfinite(measured):
++            self.light_memory = (t, measured)
++            return measured, False
++        if self.light_memory is None:
++            return math.nan, False
++        seen, distance = self.light_memory
++        if not 0. <= t-seen <= .5:
++            self.light_memory = None            # frames further apart are not one approach
++            return math.nan, False
++        if math.isfinite(speed_mps):
++            distance = max(distance-max(speed_mps, 0.)*(t-seen), 0.)
++        self.light_memory = (t, distance)
++        return distance, True
++
++    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass="", t=math.nan):
+         if signal is None or not getattr(signal, "enabled", False) or signal.state not in ("red", "yellow"):
+             self.right_active = False
++            self.light_memory = None
+             return None
++        light, carried = self._light_distance(signal, speed_mps, t)
+         stop = signal.stop
+         place = stop_place_text(stop)
+         name = SIGNAL_TEXT[signal.state]
+@@ -249,7 +312,7 @@
+         # swing is taken as the turn; once taken, it holds until the heading swings back.
+         need = self.right_heading if located else self.right_heading_far
+         # Far from the lights the road itself may bend to the right: that is not the turn at the junction.
+-        close = located or (math.isfinite(signal.light_distance_m) and signal.light_distance_m <= self.right_light)
++        close = located or (math.isfinite(light) and light <= self.right_light)
+         self.right_active = bool(right and moving and close and (
+             (turning_right[0] and turning_right[1] >= need) or (self.right_active and turning_right[1] >= .5*need)))
+         if self.right_active:
+@@ -273,15 +336,16 @@
+         braking = speed_mps*self.reaction+speed_mps*speed_mps/(2.*self.decel)
+         if math.isfinite(distance):
+             near = distance <= max(self.signal_near, braking)
+-        elif math.isfinite(signal.light_distance_m):
+-            near = signal.light_distance_m <= max(self.signal_light_near, braking)
++        elif math.isfinite(light):
++            near = light <= max(self.signal_light_near, braking)
+         else:
+-            near = True
++            near = True                         # no distance was ever estimated for these lights
+         if near:
+             if stop is not None and getattr(stop, "reached", False):
+                 return "WAIT", f"{name}{rule}：{place}，停车等待{turn}"
+             return "WAIT", f"{name}{rule}：在{place}停车等待{turn}"
+-        far = f"，信号灯约 {signal.light_distance_m:.0f} m（按灯径估算）" if math.isfinite(signal.light_distance_m) else ""
++        basis = "按此前的灯径估算和已行驶距离推算" if carried else "按灯径估算"
++        far = f"，信号灯约 {light:.0f} m（{basis}）" if math.isfinite(light) else ""
+         return "SLOW", f"前方{name}{rule}{far}：减速，准备在{place}停车{turn}"
+ 
+     def _ahead(self, obs, t: float = 0., standing: bool = False, stopped: bool = False):
+--- a/ruralav/planning/corridor_steering.py
++++ b/ruralav/planning/corridor_steering.py
+@@ -95,6 +95,14 @@
+         self.fusion_min_speed = float(fusion.get("min_speed_mps", 2.))
+         self.fusion_half_width = float(fusion.get("band_half_width_m", 1.15))
+         self.median_window = float(o.get("target_median_window_s", 0.))
++        self.confidence_window = float(o.get("confidence_window_s", 0.))
++        # Corridor line (see _line): the weights are those of the drawn corridor.
++        anchor = (cfg.get("road_guidance", {}) or {}).get("vehicle_anchor", {}) or {}
++        self.line_weight = (float(anchor.get("motion_weight", 0.))
++                            if (o.get("corridor_line", {}) or {}).get("enabled", False) else 0.)
++        self.line_full = float(anchor.get("motion_full_until_m", 12.))
++        self.line_zero = float(anchor.get("motion_zero_at_m", 30.))
++        self.start_confirm = bool(o.get("start_confirm", False))
+         # Bend entry (see _entry): the mirror image of the release above.
+         entry = o.get("entry", {}) or {}
+         self.entry_enabled = bool(entry.get("enabled", False))
+@@ -123,6 +131,8 @@
+         self.turn_target_sign = None
+         self.turn_candidate = None
+         self.targets = deque()
++        self.road_targets = deque()
++        self.scores = deque()
+         self.motions = deque()
+         self.last_motion = None
+         self.releasing = self.measured_now = self.release_persistent = False
+@@ -244,6 +254,40 @@
+             fused, weight = self.fusion_floor*angle, min(weight, share)
+         return fused, weight
+ 
++    def _line(self, raw, distance, source, measured):
++        """Angle of the target taken on the line the drawn corridor follows.
++
++        The drawn corridor leans the near part of the road path on the arc the
++        vehicle is measurably driving and keeps the road geometry far ahead
++        (road_guidance.vehicle_anchor.motion_*). The steering target used to lie
++        on the bare road reference, whose direction wanders by a few degrees on
++        a straight: the suggestion then showed a turn that the corridor on the
++        screen did not. Pure pursuit is nearly linear in the lateral position
++        of its target at a given distance, so the corridor's weights applied to
++        the measured angle and the road angle give the angle of the target on
++        the blended line. Motion-derived sources already are that arc.
++        Returns (angle, share of the road geometry in it).
++        """
++        if (self.line_weight <= 0. or measured is None or not math.isfinite(distance)
++                or source not in ("visible_road_guidance", "wiper_road_guidance")):
++            return raw, 1.
++        share = self.line_weight*float(np.clip((self.line_zero-distance)/max(self.line_zero-self.line_full, 1e-6), 0., 1.))
++        return share*measured[0]+(1.-share)*raw, 1.-share
++
++    def _road_only(self, value, t_s):
++        """Median of the road target before the measured turn is blended in (None without the corridor line).
++
++        Used for the pause after a change of direction: see the end of ``update``.
++        """
++        if self.line_weight <= 0.:
++            return None
++        if self.road_targets and t_s-self.road_targets[-1][0] > self.max_gap:
++            self.road_targets.clear()
++        self.road_targets.append((t_s, value))
++        while self.road_targets and self.road_targets[0][0] < t_s-self.median_window-1e-9:
++            self.road_targets.popleft()
++        return float(np.median([v for _, v in self.road_targets]))
++
+     def _median(self, value, t_s):
+         """Short robust window on the target: one or two deviating frames cannot move the wheel."""
+         if self.median_window <= 0.:
+@@ -273,6 +317,22 @@
+                     value = short
+         return value
+ 
++    def _confidence(self, score, t_s):
++        """Confidence of the displayed angle: the evidence of the frames it was built from.
++
++        The angle follows the median of the last targets through a filter. One frame with weak evidence
++        neither moves it nor makes it unreliable, and one good frame does not make a poorly supported
++        angle reliable: the middle evidence score of the same span is reported.
++        """
++        if self.confidence_window <= 0.:
++            return score
++        if self.scores and not 0. < t_s-self.scores[-1][0] <= self.max_gap:
++            self.scores.clear()
++        self.scores.append((t_s, score))
++        while self.scores[0][0] < t_s-self.confidence_window-1e-9:
++            self.scores.popleft()
++        return float(np.median([value for _, value in self.scores]))
++
+     def _empty(self, reason):
+         self.turn_candidate = None
+         self.last_result = VehicleTurn(source=self.SOURCE, status="unavailable", note=reason,
+@@ -286,11 +346,34 @@
+         Once centred, demand three consistent observations before leaving the
+         zero band. A sustained bend keeps its full gain; the existing bounded
+         trajectory handles both entry and return instead of snapping a display.
++        With ``start_confirm`` the same holds for a road target after a start, a
++        jump in the video or an interruption: until the observations agree the
++        result is None and no angle is shown, instead of taking the first frame
++        at its word. A road target is the estimate of one frame; a motion
++        prediction is only valid after several agreeing observations of its own
++        and keeps the first-observation rule.
+         """
+         if not self.straight_zero:
+             return raw
+         size = abs(raw)
+         sign = 1 if raw > 0 else -1
++        if (self.turn_target_active is None and self.start_confirm
++                and self.input_source in ("visible_road_guidance", "wiper_road_guidance")):
++            if size <= self.straight_enter:
++                self.turn_target_active = False
++            elif self.entering is not None and not guarded and raw*self.entering > 0.:
++                self.turn_target_active, self.turn_target_sign, self.turn_candidate = True, sign, None
++            else:
++                if guarded:
++                    self.turn_candidate = None
++                elif self.turn_candidate is None or self.turn_candidate[0] != sign:
++                    self.turn_candidate = (sign, timestamp, 1)
++                else:
++                    self.turn_candidate = (sign, self.turn_candidate[1], self.turn_candidate[2]+1)
++                if (self.turn_candidate is None or self.turn_candidate[2] < 3
++                        or timestamp-self.turn_candidate[1]+1e-9 < self.straight_confirm):
++                    return None
++                self.turn_target_active, self.turn_target_sign, self.turn_candidate = True, sign, None
+         if self.turn_target_active is None:
+             self.turn_target_active = size > self.straight_enter
+             self.turn_target_sign = sign if self.turn_target_active else None
+@@ -500,10 +583,12 @@
+             self.filtered_target = None
+             self.last_valid_t = None
+             self.low_observations.clear()
++            self.scores.clear()
+             self.turn_target_active = None
+             self.turn_target_sign = None
+             self.turn_candidate = None
+         self.input_source = source
++        road_only = None
+         if road_guided:
+             if not guidance.valid:
+                 return self._empty(guidance.reason)
+@@ -513,6 +598,7 @@
+                 return self._empty("道路预瞄目标或车速无效")
+             curvature = 2.*y/(x*x+y*y)
+             raw = self.ratio*math.degrees(math.atan(self.wheelbase*curvature))
++            road_only = self._road_only(raw, t_s)
+             measured = self._measured(prediction, t_s)
+             if self.releasing and self.release_confirm:
+                 # The yaw estimate itself drops out for a few frames now and then
+@@ -527,6 +613,7 @@
+                     confirmed = self.release_persistent
+                 if not confirmed:
+                     self.releasing, measured = False, self.steady
++            raw, geometry_share = self._line(raw, x, source, measured)
+             raw, road_weight = self._fuse(raw, guidance.lookahead_m, source, measured)
+             self.entering = self._entry(t_s)
+             if self.entering is not None:
+@@ -549,7 +636,7 @@
+             return self._empty(reason)
+         raw, curvature, distance, x, y = target
+         if not road_guided:
+-            road_weight = 1.
++            road_weight = geometry_share = 1.
+         observed = raw                       # this frame's target, kept for audit
+         if road_guided:
+             raw = self._median(raw, t_s)
+@@ -575,6 +662,11 @@
+         # evidence; its short bridge must not manufacture an entry from zero.
+         entry_guarded = protected and (not road_guided or source == "wiper_road_guidance")
+         filter_raw = self._condition_straight(low_target if low else raw, t_s, entry_guarded)
++        if filter_raw is None:
++            candidate = self.turn_candidate
++            result = self._empty("起步、跳转或观测中断后，正在确认连续同向观测")
++            self.turn_candidate = candidate
++            return result
+         returning = (not protected and not low_protected and initialized and abs(filter_raw) < abs(self.trajectory.angle)
+                      and (filter_raw*self.trajectory.angle >= 0 or abs(filter_raw) <= self.straight_exit))
+         # The quick return profile is for leaving a bend. Inside a bend the target
+@@ -621,6 +713,12 @@
+         # the bounded trajectory, but hide that conflicting intermediate angle.
+         if road_guided and raw*angle < 0 and abs(raw) > self.straight_enter and abs(angle) > self.straight_exit:
+             return self._empty("当前道路已换向，旧方向建议暂停，等待平稳收敛")
++        # On the corridor line the target leans on the turn being driven and changes side later than the
++        # road ahead does. An angle still coming down from the old turn (well above its target) is not
++        # shown either once the road itself asks for the other side, as before the corridor line.
++        if (road_only is not None and road_only*angle < 0 and abs(road_only) > self.straight_enter
++                and abs(angle) > self.straight_exit and abs(angle)-abs(raw) > self.straight_enter):
++            return self._empty("当前道路已换向，旧方向建议暂停，等待平稳收敛")
+         note = ("依据本帧路面约束道路走廊预瞄点计算方向盘建议；近车不可见段不外推"
+                 if road_guided else "依据预测行驶走廊预瞄曲率计算方向盘建议转角；相机地面原点近似控制原点")
+         if self.parameters_estimated:
+@@ -645,11 +743,14 @@
+         confidence_reason = ""
+         if (self.single_verge_evidence_score and road_guided and source == "visible_road_guidance"
+                 and guidance.verge_evidence is not None):
+-            confidence, confidence_reason, details = assess_verge(guidance, self.wheelbase, self.ratio, road_weight)
++            confidence, confidence_reason, details = assess_verge(guidance, self.wheelbase, self.ratio, road_weight,
++                                                                 geometry_share)
+             note += f"；单侧路缘证据分 {confidence:.2f}（非概率），限制项：{confidence_reason}；{details}"
++        evidence = float(np.clip(confidence, 0., 1.))
+         self.last_result = VehicleTurn(
+             valid=True, angle_deg=angle, direction=self._direction(angle),
+-            confidence=float(np.clip(confidence, 0., 1.)), confidence_reason=confidence_reason, source=self.SOURCE,
++            confidence=self._confidence(evidence, t_s), confidence_reason=confidence_reason,
++            evidence_score=evidence, source=self.SOURCE,
+             measurement_kind="suggested", raw_angle_deg=observed, uncertainty_deg=uncertainty,
+             status=("straight_zero" if self.straight_zero and not self.turn_target_active and abs(angle) < .005 else
+                     "low_speed_tracking" if low else "occlusion_guarded" if protected else
+--- a/ruralav/planning/verge_confidence.py
++++ b/ruralav/planning/verge_confidence.py
+@@ -160,8 +160,12 @@
+     return None
+ 
+ 
+-def assess(g, wheelbase, ratio, road_weight):
+-    """Score the final target (after range filtering); never change its angle or availability."""
++def assess(g, wheelbase, ratio, road_weight, geometry_share=1.):
++    """Score the final target (after range filtering); never change its angle or availability.
++
++    ``geometry_share`` is the part of the suggested angle that comes from the road geometry; the rest is
++    the measured turn, which does not depend on the reference width.
++    """
+     e = g.verge_evidence
+     x, y = g.target_x_m, g.target_y_m
+     if not _ordered(e.reference_m):
+@@ -172,7 +176,7 @@
+     def angle(lateral):
+         return ratio*math.degrees(math.atan(wheelbase*2*lateral/(x*x+lateral*lateral)))
+     # Stress the lateral placement at fixed forward distance under +/-25% reference width.
+-    spread = max(abs(angle(y+sign*.25*e.offset_m)-angle(y)) for sign in (-1, 1))
++    spread = geometry_share*max(abs(angle(y+sign*.25*e.offset_m)-angle(y)) for sign in (-1, 1))
+     numbers = (e.fit_per_1280, e.span_widths, e.offset_m, spread, x, y, road_weight)
+     if not all(math.isfinite(v) for v in numbers):
+         return min(g.confidence, .45), '单侧路缘证据不完整', ''
+@@ -227,6 +231,7 @@
+     if section is not None:
+         coverage = f'实测端部横截面横差 {section[1]:.2f} m（前向坐标超出 {forward_gap:.3f} m，垂足在观测段内）'
+     comparison = '无合格主路径可比' if main_gap is None else f'主路径同距横差 {main_gap:.2f} m'
++    share_note = '' if geometry_share >= 1. else f'（建议角中道路几何占 {geometry_share:.0%}）'
+     detail = (f'候选轮廓拟合残差 {e.fit_per_1280:.1f} px（1280宽等效）；{fit_detail}，路缘长 {e.span_widths:.1f} 倍路宽，'
+-              f'前方 {x:.2f} m：{coverage}，{comparison}；路宽±25%角度敏感量 {spread:.1f}°，跨帧同距横差 {temporal}')
++              f'前方 {x:.2f} m：{coverage}，{comparison}；路宽±25%角度敏感量 {spread:.1f}°{share_note}，跨帧同距横差 {temporal}')
+     return score, reason, detail
+--- a/ruralav/types.py
++++ b/ruralav/types.py
+@@ -20,6 +20,15 @@
+                         "metric3d": "Metric3D 度量深度", "ground_depth_fused": "地面与深度融合",
+                         "track_predicted": "跟踪推算（非本帧测量）", "unavailable": "无法测距"}
+ DISTANCE_ORIGIN_TEXT = {"camera_ground": "相机地面投影点", "vehicle_front": "车头前沿"}
++# Measured parts of the road confidence and their weights (weighted geometric mean).
++ROAD_CONFIDENCE_WEIGHTS = {"coverage": 1.0, "bilateral": 0.8, "fit": 1.0, "inlier": 0.8, "seg": 0.6, "range": 0.8,
++                           "temporal": 1.0}
++
++
++def combine_confidence(parts: dict) -> float:
++    keys = [k for k in parts if k in ROAD_CONFIDENCE_WEIGHTS]
++    num = sum(ROAD_CONFIDENCE_WEIGHTS[k] * math.log(max(float(parts[k]), 1e-3)) for k in keys)
++    return math.exp(num / sum(ROAD_CONFIDENCE_WEIGHTS[k] for k in keys)) if keys else 0.0
+ 
+ 
+ @dataclass
+@@ -65,6 +74,18 @@
+         return self.coef is not None
+ 
+     @property
++    def measured_confidence(self) -> float:
++        """Quality of what this frame measured: coverage, fit, segmentation, range, agreement with the last frames.
++
++        ``confidence`` is this value under upper limits for how missing parts were completed (verges outside the
++        image, a near section extended over visible pavement, a path constrained by the vehicle's motion). Those
++        limits describe how the path was built, not how well the road is seen.
++        """
++        if any(key in ROAD_CONFIDENCE_WEIGHTS for key in self.conf_parts):
++            return combine_confidence(self.conf_parts)
++        return float(self.confidence)
++
++    @property
+     def geometry_source(self) -> str:
+         if not self.usable:
+             return "unavailable"
+@@ -170,6 +191,7 @@
+     road_preview_weight: float = math.nan       # 道路预瞄在本帧目标中的权重；<1 表示弯道超出视野、并入实测转向曲率
+ 
+     confidence_reason: str = ""              # 限制建议角证据分的主要因素
++    evidence_score: float = math.nan          # 本帧目标的证据分；confidence 是显示角所用近几帧证据分的中位数
+ 
+     @property
+     def definition(self) -> str:
+--- a/ruralav/viz/render.py
++++ b/ruralav/viz/render.py
+@@ -11,15 +11,18 @@
+ from .text import TextPainter
+ 
+ C_ROAD, C_EDGE, C_CORR = (60, 200, 60), (0, 190, 255), (255, 160, 60)
++C_CENTER = (255, 255, 0)
+ WHITE, GRAY = (235, 235, 235), (170, 170, 170)
+ STATE_COLOR = {"CRUISE": (80, 220, 80), "SLOW": (0, 200, 255), "STOP": (70, 70, 255), "LOST": (70, 70, 255),
+                "WAIT": (70, 70, 255), "PASS": (0, 200, 255)}
+ LAMP_COLOR = {"red": (60, 60, 255), "yellow": (0, 215, 255), "green": (90, 230, 90), "off": (170, 170, 170)}
+ STATUS_COLOR = {"ok": (80, 220, 80), "low": (0, 200, 255), "hold": (0, 200, 255), "fail": (70, 70, 255)}
+ DIR_COLOR = {"left": (255, 200, 0), "right": (255, 200, 0), "straight": (80, 220, 80), "unknown": GRAY}
+-LAYERS = {"mask": "路面", "edges": "边界", "corridor": "行驶走廊",
++# "centerline" is the recognised road centre (midway between this frame's road edges), off by default.
++# It is not the removed "center"/"reference" pair: nothing is steered towards it and no reference path is drawn.
++LAYERS = {"mask": "路面", "edges": "边界", "centerline": "中线识别", "corridor": "行驶走廊",
+           "obstacles": "障碍物", "motion": "运动跟踪", "hud": "信息面板", "bev": "转向示意"}
+-DEFAULT_LAYERS = {"mask": True, "edges": True, "corridor": True,
++DEFAULT_LAYERS = {"mask": True, "edges": True, "centerline": False, "corridor": True,
+                   "obstacles": True, "motion": False, "hud": True, "bev": False}
+ FONT = cv2.FONT_HERSHEY_SIMPLEX
+ 
+@@ -103,6 +106,8 @@
+         if L["edges"]:
+             if g.visible_edge_px is not None:_polyline(out,g.visible_edge_px,C_EDGE,2)
+             elif g.rows_v is not None:self._edges(out,g)
++        if L["centerline"]:
++            self._centerline(out, g)
+         if L["motion"] and r.motion.valid:
+             self._motion(out,r)
+         hidden = getattr(r, "wiper_mask", None)
+@@ -235,6 +240,27 @@
+                 a = tuple(np.rint(p).astype(int))
+                 b = tuple(np.rint(p-np.clip(d*3,-25,25)).astype(int))
+                 cv2.arrowedLine(out,b,a,(100,240,150),1,cv2.LINE_AA,tipLength=.3)
++
++    def _centerline(self, out, g):
++        """Recognised road centre line: solid when fitted to this frame, dashed while carried over from earlier frames."""
++        if g.center_px is None or g.status not in ("ok", "low", "hold"):
++            return
++        pts = np.asarray(g.center_px, float).reshape(-1, 2)
++        H, W = out.shape[:2]
++        seen = np.isfinite(pts).all(1)
++        seen[seen] = ((pts[seen, 0] >= 0) & (pts[seen, 0] <= W-1) & (pts[seen, 1] >= 0) & (pts[seen, 1] <= H-1))
++        if g.status != "hold":
++            _polyline(out, np.where(seen[:, None], pts, np.nan), C_CENTER, 2)
++            return
++        ids = np.flatnonzero(seen)
++        for run in np.split(ids, np.flatnonzero(np.diff(ids) > 1)+1):
++            if len(run) < 2:
++                continue
++            part = pts[run]
++            along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(part, axis=0), axis=1))]
++            for start in np.arange(0., along[-1], 28.):
++                at = np.linspace(start, min(start+16., along[-1]), 5)
++                _polyline(out, np.column_stack([np.interp(at, along, part[:, k]) for k in range(2)]), C_CENTER, 2)
+ 
+     def _edges(self, out, g):
+         used = g.row_w > 0
+--- /dev/null
++++ b/tests/test_centerline_layer.py
+@@ -0,0 +1,113 @@
++"""The optional "中线识别" layer draws the recognised road centre and nothing else."""
++import os
++
++os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
++
++# Windows needs torch DLLs loaded before Qt.
++from ruralav import pipeline  # noqa: F401,E402
++import numpy as np  # noqa: E402
++import pytest  # noqa: E402
++from PyQt5.QtWidgets import QApplication  # noqa: E402
++
++from ruralav.config import load_config  # noqa: E402
++from ruralav.gui.main_window import MainWindow  # noqa: E402
++from ruralav.types import FrameResult, RoadGeometry, SteeringOutput  # noqa: E402
++from ruralav.viz.render import C_CENTER, DEFAULT_LAYERS, LAYERS, Renderer  # noqa: E402
++
++
++@pytest.fixture(scope="module")
++def app():
++    return QApplication.instance() or QApplication([])
++
++
++def _draw(road, layers=None, **result_fields):
++    renderer = Renderer(load_config())
++    renderer.tp.panel = lambda *args, **kwargs: None
++    selected = {key: False for key in DEFAULT_LAYERS}
++    selected.update(layers if layers is not None else {"centerline": True})
++    image = np.full((720, 1280, 3), 100, np.uint8)
++    result = FrameResult(0, 0., road, SteeringOutput(), **result_fields)
++    return image, renderer.draw(image, result, selected)
++
++
++def _road(status="ok", **fields):
++    centre = np.column_stack((np.linspace(500., 700., 64), np.linspace(700., 300., 64)))
++    return RoadGeometry(status=status, center_px=centre, ref_px=centre+[150., 0.], **fields)
++
++
++def _changed(image, painted):
++    return np.any(painted != image, axis=2)
++
++
++def test_layer_is_listed_between_edges_and_corridor_and_off_by_default():
++    assert LAYERS["centerline"] == "中线识别"
++    assert list(LAYERS) == list(DEFAULT_LAYERS)
++    keys = list(LAYERS)
++    assert keys.index("edges") < keys.index("centerline") < keys.index("corridor")
++    assert DEFAULT_LAYERS["centerline"] is False
++    assert not {"center", "reference", "raw_points"}.intersection(LAYERS)
++
++
++def test_centre_line_is_drawn_only_when_selected():
++    image, painted = _draw(_road())
++    changed = _changed(image, painted)
++    assert changed.any()
++    assert np.any(np.all(painted[498:503, 598:603] == C_CENTER, axis=2))      # the centre line itself
++    # Only the centre line: nothing near the reference path 150 px to its right.
++    rows, columns = np.nonzero(changed)
++    expected = np.interp(rows, np.linspace(300., 700., 64), np.linspace(700., 500., 64))
++    assert np.max(np.abs(columns-expected)) <= 5
++    image, untouched = _draw(_road(), layers={})
++    assert np.array_equal(untouched, image)
++
++
++@pytest.mark.parametrize("road", [_road("fail"), RoadGeometry(status="ok"),
++                                  RoadGeometry(status="ok", center_px=np.full((8, 2), np.nan))])
++def test_nothing_is_drawn_without_a_recognised_centre(road):
++    image, painted = _draw(road)
++    assert np.array_equal(painted, image)
++
++
++def test_centre_carried_over_from_earlier_frames_is_dashed():
++    image, solid = _draw(_road("low"))
++    _, dashed = _draw(_road("hold"))
++    solid_rows = np.flatnonzero(_changed(image, solid).any(axis=1))
++    dashed_rows = np.flatnonzero(_changed(image, dashed).any(axis=1))
++    assert len(dashed_rows) and set(dashed_rows) <= set(solid_rows)
++    assert np.all(np.diff(solid_rows) == 1)               # one continuous stroke
++    assert np.sum(np.diff(dashed_rows) > 1) >= 5          # several separate dashes
++    assert .35 < len(dashed_rows)/len(solid_rows) < .85
++
++
++def test_points_outside_the_image_are_skipped():
++    road = _road()
++    road.center_px = np.vstack((road.center_px, [[5000., -400.], [np.nan, np.nan], [640., 9000.]]))
++    image, painted = _draw(road)
++    _, reference = _draw(_road())
++    assert np.array_equal(painted, reference)
++
++
++def test_centre_line_is_not_painted_on_the_wiper():
++    wiper = np.zeros((180, 320), np.uint8)
++    wiper[100:150] = 1                                     # image rows 400..599
++    image, painted = _draw(_road(), wiper_mask=wiper)
++    changed = _changed(image, painted)
++    assert changed[300:400].any() and changed[600:700].any()
++    assert not changed[400:600].any()
++
++
++def test_checkbox_toggles_the_layer_and_export_receives_it(app):
++    window = MainWindow()
++    sent = []
++    window._send = lambda *command: sent.append(command)
++    try:
++        box = window.layer_boxes["centerline"]
++        assert box.text() == "中线识别"
++        assert not box.isChecked()
++        box.setChecked(True)
++        assert sent[-1] == ("layers", {"centerline": True})
++        box.setChecked(False)
++        assert sent[-1] == ("layers", {"centerline": False})
++        assert list(window.layer_boxes) == list(LAYERS)
++    finally:
++        window.close()
+--- /dev/null
++++ b/tests/test_corridor_line_and_start_confirm.py
+@@ -0,0 +1,219 @@
++"""转向建议的五项改动（清晰路况下“转向置信度低”频繁出现、未到弯道先显示转向）：
++
++- 显示角的置信度取近一段时间各帧证据分的中位数（显示角本身就是由这几帧的目标滤波得到的）；
++- 转向目标取在所画行驶走廊的同一条融合线上：近处按实测行驶圆弧，远处按道路几何；
++- 起步、跳转进度或观测中断之后，道路目标也要连续三帧同向才显示转向；
++- 路宽敏感度只计建议角中来自道路几何的那一部分；
++- 显示角还在从旧方向回落、而前方道路已转向另一侧时，不显示这个滞后的角度（与取融合线之前一致）。
++"""
++import copy
++import math
++
++import pytest
++
++from ruralav.config import load_config
++from ruralav.perception.verge_fit import transition_bounds
++from ruralav.planning.corridor_steering import CorridorSteeringEstimator
++from ruralav.planning.verge_confidence import assess
++from ruralav.types import RoadGuidanceOutput
++from test_bend_steering import guidance as bend_guidance, measured_angle, motion
++from test_corridor_steering import prediction
++from test_verge_target_fit import guidance as verge_guidance, straight_edge
++
++ROAD = "visible_road_guidance"
++
++
++def estimator(**control):
++    return CorridorSteeringEstimator({"steering_wheel": {"wheelbase_m": 2.7, "steering_ratio": 15.,
++                                                         "corridor_control": control}})
++
++
++def road(angle, confidence=.9, source=ROAD, x=12.):
++    """Road guidance whose pure-pursuit target at x metres gives this steering-wheel angle."""
++    curvature = math.tan(math.radians(angle/15.))/2.7
++    y = 0. if abs(curvature) < 1e-12 else curvature*x*x/(1.+math.sqrt(1.-(curvature*x)**2))
++    return RoadGuidanceOutput(valid=True, source=source, confidence=confidence, speed_mps=10.,
++                              target_x_m=x, target_y_m=y)
++
++
++def full_config(**control):
++    cfg = copy.deepcopy(load_config())
++    cfg["steering_wheel"]["corridor_control"].update(control)
++    return cfg
++
++
++# ---------------------------------------------------------------- confidence of the displayed angle
++
++def test_one_weak_frame_does_not_lower_the_confidence_and_one_good_frame_does_not_raise_it():
++    e = estimator(confidence_window_s=1.)
++    assert [e._confidence(score, k/16.) for k, score in enumerate([.9]*6+[.2]+[.9]*3)] == [.9]*10
++    e = estimator(confidence_window_s=1.)
++    assert [e._confidence(score, k/16.) for k, score in enumerate([.2]*6+[.9]+[.2]*3)] == [.2]*10
++
++
++def test_a_lasting_change_of_evidence_shows_after_half_the_window():
++    e = estimator(confidence_window_s=1.)
++    values = [e._confidence(.9 if k < 16 else .2, k/16.) for k in range(40)]
++    assert values[:24] == [.9]*24 and values[24:] == [.2]*16          # 8 frames = 0.5 s after the change
++
++
++def test_confidence_history_ends_at_an_interruption_and_is_not_kept_without_a_window():
++    e = estimator(confidence_window_s=1.)
++    for k in range(8):
++        e._confidence(.9, k/16.)
++    assert e._confidence(.2, 2.) == .2 and len(e.scores) == 1          # more than max_gap_s later
++    legacy = estimator()
++    assert legacy._confidence(.3, 0.) == .3 and not legacy.scores
++
++
++def test_the_reported_confidence_is_that_median_and_the_frame_score_is_kept_beside_it():
++    e = estimator(confidence_window_s=1., straight_zero_enabled=False)
++    for k in range(8):
++        strong = e.update(None, k/16., road(20., confidence=.9))
++    weak = e.update(None, 8/16., road(20., confidence=.3))
++    assert strong.evidence_score == strong.confidence
++    assert weak.evidence_score < strong.evidence_score and weak.confidence == strong.confidence
++    legacy = estimator(straight_zero_enabled=False)
++    for k in range(8):
++        legacy.update(None, k/16., road(20., confidence=.9))
++    weak = legacy.update(None, 8/16., road(20., confidence=.3))
++    assert weak.confidence == weak.evidence_score < strong.confidence
++
++
++# ---------------------------------------------------------------- the line of the drawn corridor
++
++def test_target_angle_is_taken_on_the_line_the_drawn_corridor_follows():
++    e = CorridorSteeringEstimator(load_config())
++    assert (e.line_weight, e.line_full, e.line_zero) == (1., 12., 30.)      # road_guidance.vehicle_anchor.motion_*
++    measured = (4., None)
++    assert e._line(10., 8., ROAD, measured) == (4., 0.)                     # near: the arc the vehicle drives
++    assert e._line(10., 21., ROAD, measured) == (pytest.approx(7.), pytest.approx(.5))
++    assert e._line(10., 40., ROAD, measured) == (10., 1.)                   # far: the road geometry
++    assert e._line(10., 8., "wiper_road_guidance", measured) == (4., 0.)
++    # A motion-derived source already is that arc; without a measurement or a distance nothing is blended.
++    assert e._line(10., 8., "constant_speed_yaw", measured) == (10., 1.)
++    assert e._line(10., 8., ROAD, None) == (10., 1.)
++    assert e._line(10., math.nan, ROAD, measured) == (10., 1.)
++
++
++def test_corridor_line_needs_its_switch_and_uses_the_corridor_weight():
++    legacy = estimator()
++    assert legacy.line_weight == 0. and legacy._line(10., 8., ROAD, (4., None)) == (10., 1.)
++    assert CorridorSteeringEstimator(full_config(corridor_line={"enabled": False})).line_weight == 0.
++    cfg = full_config()
++    cfg["road_guidance"]["vehicle_anchor"]["motion_weight"] = .5
++    assert CorridorSteeringEstimator(cfg)._line(10., 8., ROAD, (4., None)) == (pytest.approx(7.), pytest.approx(.5))
++
++
++def test_a_near_road_target_follows_the_measured_turn_and_a_far_one_the_road():
++    # The vehicle is measured to turn gently (3 deg/s) while the road target of this frame asks for 14 degrees.
++    near = CorridorSteeringEstimator(full_config(start_confirm=False)).update(motion(-3.), 0., bend_guidance(-14., lookahead=10.))
++    far = CorridorSteeringEstimator(full_config(start_confirm=False)).update(motion(-3.), 0., bend_guidance(-14., lookahead=32.))
++    assert near.raw_angle_deg == pytest.approx(measured_angle(-3.), abs=.01)
++    assert far.raw_angle_deg == pytest.approx(-14., abs=.01)
++    off = CorridorSteeringEstimator(full_config(start_confirm=False, corridor_line={"enabled": False}))
++    assert off.update(motion(-3.), 0., bend_guidance(-14., lookahead=10.)).raw_angle_deg == pytest.approx(-14., abs=.01)
++
++
++# ---------------------------------------------------------------- confirmation after a start
++
++def test_after_a_start_a_road_target_shows_no_turn_until_three_frames_agree():
++    e = estimator(start_confirm=True)
++    rows = [e.update(None, k/16., road(35.)) for k in range(4)]
++    assert [row.valid for row in rows] == [False, False, True, True]
++    assert math.isnan(rows[0].angle_deg) and "正在确认连续同向观测" in rows[0].note
++    assert rows[2].angle_deg == pytest.approx(35.)
++    # Without the switch the first frame is taken at its word (the old behaviour).
++    assert estimator().update(None, 0., road(35.)).angle_deg == pytest.approx(35.)
++
++
++def test_three_frames_must_also_span_the_confirmation_time():
++    e = estimator(start_confirm=True)
++    rows = [e.update(None, k/60., road(35.)) for k in range(10)]
++    assert [row.valid for row in rows].index(True) == 8                   # 8/60 s is the first time >= 0.12 s
++
++
++def test_a_small_first_angle_is_straight_at_once_and_a_change_of_side_starts_over():
++    e = estimator(start_confirm=True)
++    assert [(row.valid, row.angle_deg) for row in (e.update(None, k/16., road(6.)) for k in range(3))] == [(True, 0.)]*3
++    e = estimator(start_confirm=True)
++    rows = [e.update(None, k/16., road(angle)) for k, angle in enumerate([35., -35., -35., -35.])]
++    assert [row.valid for row in rows] == [False, False, False, True]
++    assert rows[-1].angle_deg == pytest.approx(-35.)
++
++
++def test_confirmation_starts_again_after_an_interruption():
++    e = estimator(start_confirm=True)
++    for k in range(4):
++        assert e.update(None, k/16., road(35.)).valid == (k >= 2)
++    late = [e.update(None, 2.+k/16., road(35.)) for k in range(3)]
++    assert [row.valid for row in late] == [False, False, True]
++
++
++def test_a_motion_prediction_keeps_the_first_observation_rule():
++    row = CorridorSteeringEstimator({"steering_wheel": {
++        "wheelbase_m": 2.7, "steering_ratio": 15., "parameters_estimated": False,
++        "corridor_control": {"start_confirm": True}}}, "clip.mp4").update(prediction(60.), 0.)
++    assert row.valid and row.angle_deg == pytest.approx(60., abs=.001)
++
++
++# ---------------------------------------------------------------- pause after a change of direction
++
++def shown_angles(phases, **control):
++    """Shown angle per frame (None = no suggestion) and the notes, for (frames, yaw deg/s, road angle) at 6 m/s."""
++    e = CorridorSteeringEstimator(full_config(start_confirm=False, **control))
++    inputs = [(yaw, angle) for frames, yaw, angle in phases for _ in range(frames)]
++    turns = [e.update(motion(yaw, speed=6.), k/16., bend_guidance(angle, lookahead=10., speed=6.))
++             for k, (yaw, angle) in enumerate(inputs)]
++    return [turn.angle_deg if turn.valid else None for turn in turns], [turn.note for turn in turns]
++
++
++HAIRPIN = (64, 30., 199.)           # 30 deg/s at 6 m/s: 199 degrees at the wheel
++
++
++def test_an_angle_still_unwinding_is_not_shown_once_the_road_ahead_turns_the_other_way():
++    # After the hairpin the vehicle straightens (2 deg/s) and the road ahead bends the other way. On the corridor
++    # line the target stays on the side still being driven while the wheel comes down at its limited rate.
++    shown, notes = shown_angles([HAIRPIN, (40, 2., -20.)])
++    assert shown[63] == pytest.approx(measured_angle(30., 6.), abs=.1)
++    hidden = [k for k, angle in enumerate(shown) if angle is None]
++    assert hidden == list(range(68, 92)) and all("已换向" in notes[k] for k in hidden)
++    # Shown again within straight_enter (10 deg) of its target, which is the turn still being driven.
++    target = measured_angle(2., 6.)
++    assert target < shown[92] < target+10. and shown[-1] == pytest.approx(target, abs=1.)
++    # Without the corridor line the target itself is on the other side: the pause of before, unchanged.
++    legacy, _ = shown_angles([HAIRPIN, (40, 2., -20.)], corridor_line={"enabled": False})
++    assert [k for k, angle in enumerate(legacy) if angle is None] == list(range(66, 94))
++
++
++def test_unwinding_towards_a_straight_road_and_a_turn_still_being_driven_stay_shown():
++    straight, _ = shown_angles([HAIRPIN, (40, 2., 0.)])
++    assert None not in straight and straight[75] == pytest.approx(135., abs=1.)     # coming down, shown
++    driven, _ = shown_angles([HAIRPIN, (24, 30., -20.)])        # the road ahead turns back, the vehicle not yet
++    assert all(angle == pytest.approx(measured_angle(30., 6.), abs=.1) for angle in driven[64:])
++
++
++def test_road_only_history_spans_the_target_window_and_exists_only_with_the_corridor_line():
++    e = CorridorSteeringEstimator(full_config())
++    values = [e._road_only(value, k/16.) for k, value in enumerate([10., 10., -20., -20., -20.])]
++    assert values == [10., 10., 10., -5., -20.]
++    assert e._road_only(4., 2.) == 4. and len(e.road_targets) == 1          # later than max_gap_s: a new sequence
++    for k in range(1, 12):
++        e._road_only(float(k), 2.+k/16.)
++    assert [value for _, value in e.road_targets] == [3., 4., 5., 6., 7., 8., 9., 10., 11.]     # 0.5 s window
++    e.reset()
++    assert not e.road_targets
++    legacy = CorridorSteeringEstimator(full_config(corridor_line={"enabled": False}))
++    assert legacy._road_only(10., 0.) is None and not legacy.road_targets
++
++
++# ---------------------------------------------------------------- width sensitivity
++
++def test_width_sensitivity_counts_only_the_road_geometry_share_of_the_angle():
++    g = verge_guidance(transition_bounds(*straight_edge(1, 1280, shift=.02)), x=8.)
++    full, half, none = (assess(g, 2.7, 15., 1., share) for share in (1., .5, 0.))
++    assert assess(g, 2.7, 15., 1.) == full
++    assert full[1] == "对参考路宽的敏感度" and none[1] != "对参考路宽的敏感度"
++    assert full[0] < half[0] < none[0]
++    assert "路宽±25%角度敏感量 18.1°，" in full[2]
++    assert "路宽±25%角度敏感量 9.1°（建议角中道路几何占 50%）" in half[2]
+--- /dev/null
++++ b/tests/test_frontend_motion.py
+@@ -0,0 +1,204 @@
++"""Visual motion measured ahead in the front-end process is the measurement the pipeline would make itself."""
++import dataclasses
++import math
++import pickle
++import types
++
++import numpy as np
++import pytest
++
++from ruralav import frontend_process
++from ruralav.config import ConfigError, load_config, validate_motion
++from ruralav.frontend_process import FrontEndError, FrontEndProcess, front_motion, measure_ahead
++from ruralav.perception.motion import VisualMotionTracker
++from ruralav.perception.traffic_light import LIGHT_CLASS
++from ruralav.pipeline import Pipeline
++from ruralav.types import Obstacle
++from test_motion_occlusion_mask import scene
++
++
++def through_the_pipe(value):
++    return pickle.loads(pickle.dumps(value))
++
++
++def same(a, b):
++    for field in dataclasses.fields(a):
++        x, y = getattr(a, field.name), getattr(b, field.name)
++        if isinstance(x, np.ndarray) or isinstance(y, np.ndarray):
++            np.testing.assert_array_equal(x, y, err_msg=field.name)
++        elif isinstance(x, float) and math.isnan(x):
++            assert isinstance(y, float) and math.isnan(y), field.name
++        else:
++            assert x == y, field.name
++
++
++class Pipe:
++    def __init__(self, replies=()):
++        self.sent, self.replies = [], list(replies)
++
++    def send(self, message):
++        self.sent.append(message)
++
++    def poll(self, timeout=0.):
++        return bool(self.replies)
++
++    def recv(self):
++        return self.replies.pop(0)
++
++
++def frame_reply(measured=None):
++    return "frame", ((None, 0., 0., False, ""), [], 1., 2., ("road", None, None, 3.), measured)
++
++
++def handle(replies=(), motion=True):
++    from ruralav.perception.wiper import WiperObservation
++
++    front = FrontEndProcess.__new__(FrontEndProcess)
++    front.conn = Pipe(replies)
++    front.process = types.SimpleNamespace(is_alive=lambda: True)
++    front.ready, front.motion, front.pending = True, motion, None
++    front.frame = np.zeros((2, 4, 3), np.uint8)
++    front._empty_mask = np.zeros((2, 4), np.uint8)
++    front._observation = WiperObservation
++    return front
++
++
++def test_a_tracker_on_a_copy_of_the_camera_given_each_frames_pitch_measures_the_same_motion():
++    cam, render = scene()
++    cfg = load_config()
++    local = VisualMotionTracker(cfg, cam)
++    remote = VisualMotionTracker(*through_the_pipe((cfg, cam)))
++    stale = VisualMotionTracker(*through_the_pipe((cfg, cam)))
++    assert remote.cam is not cam
++    start = cam.pitch
++    valid = differs = 0
++    for k in range(12):
++        img, mask = render(k, .004, blade=k % 4 == 3)
++        occlusion = mask if k % 4 == 3 else None
++        if k:
++            cam.pitch = start+.04*math.sin(k)          # the pipeline's horizon update after the frame before
++        expected, _ = front_motion(local, img, k/16., [], occlusion)
++        conn = Pipe([through_the_pipe(("pitch", cam.pitch))])
++        got, elapsed_ms = through_the_pipe(measure_ahead(conn, remote, img.copy(), k/16., [], occlusion))
++        same(expected, got)
++        assert elapsed_ms >= 0.
++        valid += expected.valid
++        old, _ = front_motion(stale, img, k/16., [], occlusion)
++        differs += old.valid != expected.valid or (expected.valid and old.raw_yaw_rate_deg_s != expected.raw_yaw_rate_deg_s)
++    assert valid >= 8
++    # The pitch is part of the measurement: a copy that never receives it measures something else.
++    assert differs >= 1
++
++
++def test_light_housings_are_removed_before_measuring_as_in_the_pipeline():
++    seen = []
++    tracker = types.SimpleNamespace(cam=types.SimpleNamespace(pitch=0.),
++                                    update=lambda img, t, obstacles, **kw: seen.append((obstacles, kw)) or "motion")
++    car = Obstacle(track_id=1, cls="car", score=.9, box=(1., 2., 3., 4.))
++    light = Obstacle(track_id=2, cls=LIGHT_CLASS, score=.9, box=(5., 6., 7., 8.))
++    result, _ = measure_ahead(Pipe([("pitch", .25)]), tracker, None, 1., [car, light], None)
++    assert result == "motion" and tracker.cam.pitch == .25
++    assert seen == [([car], {})]
++    mask = np.ones((2, 2), np.uint8)
++    measure_ahead(Pipe([("pitch", .5)]), tracker, None, 2., [light], mask)
++    assert seen[1][0] == [] and seen[1][1]["occlusion_mask"] is mask
++
++
++def test_a_discarded_frame_is_not_measured_and_a_stop_ends_the_wait():
++    def fail(*args, **kw):
++        raise AssertionError("measured")
++
++    tracker = types.SimpleNamespace(cam=types.SimpleNamespace(pitch=.1), update=fail)
++    assert measure_ahead(Pipe([("pitch", None)]), tracker, None, 1., [], None) is None
++    assert tracker.cam.pitch == .1
++    with pytest.raises(EOFError):
++        measure_ahead(Pipe([("stop",)]), tracker, None, 1., [], None)
++    with pytest.raises(RuntimeError):
++        measure_ahead(Pipe([("frame", 2.)]), tracker, None, 1., [], None)
++
++
++def test_each_frame_is_given_its_pitch_exactly_once():
++    measured = ("motion", 4.)
++    front = handle([frame_reply(measured)])
++    job = front.submit(np.ones((2, 4, 3), np.uint8), .5)
++    job.provide(.125)
++    job.provide(.75)                                  # the value is final when first supplied
++    (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented, got = job.result()
++    assert front.conn.sent == [("frame", .5), ("pitch", .125)]
++    assert job.pitch == .125 and got == measured and segmented[0] == "road"
++    assert occlusion is None and not observation.active and (wiper_ms, detect_ms) == (1., 2.)
++    assert job.result()[2] == measured and len(front.conn.sent) == 2
++
++
++def test_a_frame_read_back_without_a_pitch_is_discarded_unmeasured():
++    front = handle([frame_reply(None), ("reset", None)])
++    front.submit(np.ones((2, 4, 3), np.uint8), .5)
++    front.reset()                                     # a seek while a frame was started ahead
++    assert front.conn.sent == [("frame", .5), ("pitch", None), ("reset",)]
++    assert front.pending is None
++
++
++def test_without_motion_in_the_front_end_no_pitch_is_exchanged():
++    front = handle([frame_reply(None)], motion=False)
++    job = front.submit(np.ones((2, 4, 3), np.uint8), .5)
++    job.provide(.125)
++    assert job.result()[2] is None
++    assert front.conn.sent == [("frame", .5)] and job.pitch is None
++
++
++def test_starting_motion_sends_the_configuration_and_the_camera():
++    front = handle([("motion", None)], motion=False)
++    front.start_motion({"motion_tracking": {}}, "camera")
++    assert front.motion and front.conn.sent == [("motion", {"motion_tracking": {}}, "camera")]
++    job = front.submit(np.ones((2, 4, 3), np.uint8), .5)
++    assert not job.pitch_sent
++
++
++def test_a_broken_connection_is_reported_as_a_front_end_error():
++    front = handle()
++
++    def broken(message):
++        raise OSError("pipe closed")
++
++    job = front.submit(np.ones((2, 4, 3), np.uint8), .5)
++    front.conn.send = broken
++    with pytest.raises(FrontEndError):
++        job.provide(.1)
++
++
++def test_the_pipeline_supplies_the_pitch_left_by_the_horizon_update():
++    supplied = []
++    pipe = Pipeline.__new__(Pipeline)
++    pipe.cam = types.SimpleNamespace(pitch=.0625)
++    pipe._front_jobs = {8: types.SimpleNamespace(provide=supplied.append)}
++    pipe._provide_pitch()
++    assert supplied == [.0625]
++    pipe._front_jobs = {}
++    pipe._provide_pitch()                             # nothing started ahead: nothing to do
++    assert supplied == [.0625]
++
++
++def test_a_front_end_failure_while_supplying_the_pitch_falls_back_to_one_process():
++    def broken(pitch):
++        raise FrontEndError("gone")
++
++    closed, resets = [], []
++    part = lambda name: types.SimpleNamespace(reset=lambda: resets.append(name))
++    pipe = Pipeline.__new__(Pipeline)
++    pipe.cam = types.SimpleNamespace(pitch=.0625)
++    pipe._remote = types.SimpleNamespace(motion=True, close=lambda: closed.append(True))
++    pipe._front_jobs = {8: types.SimpleNamespace(provide=broken)}
++    pipe.wiper, pipe.detector, pipe.hazards, pipe.motion_tracker = part("wiper"), part("detector"), None, part("motion")
++    pipe._provide_pitch()
++    assert pipe._remote is None and pipe._front_jobs == {} and closed == [True]
++    # The motion history lived in the front-end process: the local tracker starts again as after a seek.
++    assert resets == ["motion", "wiper", "detector"]
++
++
++def test_the_switch_must_be_a_boolean():
++    cfg = load_config()
++    assert cfg["frontend_motion"] is True
++    validate_motion(cfg)
++    cfg["frontend_motion"] = "yes"
++    with pytest.raises(ConfigError):
++        validate_motion(cfg)
+--- /dev/null
++++ b/tests/test_hazard_block_confirm.py
+@@ -0,0 +1,139 @@
++""""The road is blocked: stop" needs the same finding over some time (advisory.hazard.block_confirm_s).
++
++Found on a recording: a patch of weeds on a wide road was reported as blocking it. In two frames gaps in the
++road mask just in front of the vehicle made the free side look closed; the third frame measured it free, but
++two observations out of three were enough for the verdict, and the advice to stop then stayed for half a second.
++"""
++import copy
++
++import numpy as np
++import pytest
++
++from ruralav.config import load_config
++from ruralav.geometry.camera import CameraModel
++from ruralav.perception.passing import HazardAssessor
++from ruralav.planning.advisory import AdvisoryFSM
++from ruralav.types import Obstacle, RoadGeometry
++
++W, H = 1280, 720
++
++
++def camera():
++    return CameraModel(W, H, 1000., 1000., W/2, H/2, pitch=0., yaw=0., height_m=1.4, calibrated=True)
++
++
++def road_mask(cam, y_right, y_left):
++    """Road between two lateral positions (left positive), as a quarter-resolution mask."""
++    mask = np.zeros((H//4, W//4), np.uint8)
++    vs, us = np.mgrid[0:H//4, 0:W//4]
++    x, y = cam.image_to_ground(us.ravel()*4+2., vs.ravel()*4+2.)
++    mask.ravel()[np.isfinite(x) & (y >= y_right) & (y <= y_left)] = 1
++    return mask
++
++
++def rock(cam, forward=8., lateral=0., width=1.6, height=.8, track=900001):
++    """A rock standing on the road: box from its foot line up to its top."""
++    u, v = cam.ground_to_image([forward, forward], [lateral+width/2, lateral-width/2])
++    _, top = cam.ground_to_image([forward*cam.height_m/(cam.height_m-height)], [lateral])
++    return Obstacle(track, "rock", .5, (float(u[0]), float(top[0]), float(u[1]), float(v[0])), in_corridor=True,
++                    zone="near", distance_m=forward, distance_forward_m=forward, distance_lateral_m=lateral)
++
++
++def assessor(**hazard):
++    cfg = copy.deepcopy(load_config(None))
++    cfg["advisory"]["hazard"].update(hazard)
++    return HazardAssessor(cfg, W, H)
++
++
++def good_road():
++    return RoadGeometry(status="ok", confidence=.9)
++
++
++def verdicts(a, cam, roads, times=None, **shape):
++    """The verdict after each frame; `roads` gives the road mask of each frame."""
++    out = []
++    for k, road in enumerate(roads):
++        ob = rock(cam, **shape)
++        a.update([ob], road, cam, k/16. if times is None else times[k])
++        out.append(ob.clear_kind)
++    return out
++
++
++CAM = camera()
++NARROW = road_mask(CAM, -2., 2.)       # 1.2 m beside a 1.6 m rock on either side: no way round
++WIDE = road_mask(CAM, -2., 6.)         # 5.2 m on the left
++
++
++def test_default_confirmation_time():
++    assert assessor().block_confirm == pytest.approx(.5)
++    assert load_config(None)["advisory"]["hazard"]["block_confirm_s"] == pytest.approx(.5)
++
++
++def test_blocked_road_is_reported_once_it_has_been_seen_blocked_for_the_confirmation_time():
++    seen = verdicts(assessor(), CAM, [NARROW]*12)
++    # 16 frames a second: the ninth frame is 0.5 s after the first.
++    assert seen[:8] == ["pending"]*8 and seen[8:] == ["blocked"]*4
++
++
++def test_two_frames_without_a_way_round_do_not_stop_the_vehicle():
++    """The recorded case: closed, closed, free - and then the object is no longer detected."""
++    a, f = assessor(), AdvisoryFSM(load_config(None))
++    kinds, states = [], []
++    for k, road in enumerate([NARROW, NARROW, WIDE]):
++        ob = rock(CAM)
++        a.update([ob], road, CAM, k/16.)
++        adv = f.update(good_road(), [ob], k/16., False, speed_mps=10.)
++        kinds.append(ob.clear_kind)
++        states.append(adv.state)
++    assert kinds == ["pending"]*3
++    assert states == ["SLOW"]*3 and "正在判断" in adv.reason
++    for k in range(3, 20):                 # the object is gone
++        states.append(f.update(good_road(), [], k/16., False, speed_mps=10.).state)
++    assert "STOP" not in states and states[-1] == "CRUISE"
++
++
++def test_without_the_confirmation_time_three_frames_decide_as_before():
++    seen = verdicts(assessor(block_confirm_s=0.), CAM, [NARROW, NARROW, WIDE])
++    assert seen == ["pending", "pending", "blocked"]
++
++
++def test_a_way_round_is_still_given_after_three_observations():
++    seen = verdicts(assessor(), CAM, [WIDE]*5)
++    assert seen == ["pending", "pending", "bypass", "bypass", "bypass"]
++
++
++def test_low_and_small_objects_are_not_delayed_either():
++    low = verdicts(assessor(), CAM, [NARROW]*4, width=1.2, height=.06)
++    small = verdicts(assessor(), CAM, [NARROW]*4, width=.4, height=.25)
++    assert low == ["pending", "pending", "low", "low"]
++    assert small == ["pending", "pending", "small", "small"]
++
++
++def test_mostly_free_side_wins_over_a_few_closed_frames_however_long_it_lasts():
++    seen = verdicts(assessor(), CAM, [NARROW, NARROW]+[WIDE]*14)
++    assert "blocked" not in seen and seen[-1] == "bypass"
++
++
++def test_the_time_counts_within_the_observation_window_only():
++    """Observations older than window_s are dropped: a sighting long ago does not confirm today's."""
++    times = [0., 1/16, 2/16, 10., 10+1/16, 10+2/16, 10+7/16, 10+8/16]
++    seen = verdicts(assessor(), CAM, [NARROW]*len(times), times=times)
++    assert seen == ["pending"]*7+["blocked"]
++
++
++def test_sparse_detections_confirm_by_time_not_by_count():
++    """Detected in every fourth frame only: three observations 0.5 s apart are enough."""
++    assert verdicts(assessor(), CAM, [NARROW]*3, times=[0., .25, .5]) == ["pending", "pending", "blocked"]
++    assert verdicts(assessor(), CAM, [NARROW]*3, times=[0., .2, .4]) == ["pending"]*3
++
++
++def test_confirmed_blocked_road_gives_the_advice_to_stop():
++    a, f = assessor(), AdvisoryFSM(load_config(None))
++    states = []
++    for k in range(12):
++        ob = rock(CAM)
++        a.update([ob], NARROW, CAM, k/16.)
++        adv = f.update(good_road(), [ob], k/16., False, speed_mps=5.)
++        states.append(adv.state)
++    assert states[:8] == ["SLOW"]*8 and states[8:] == ["STOP"]*4
++    assert "两侧空闲路面都不够" in adv.reason
+--- /dev/null
++++ b/tests/test_road_evidence_advice.py
+@@ -0,0 +1,117 @@
++"""行为建议中的道路依据：路况清晰时不再因“道路几何置信度低”提示减速。
++
++原规则：道路状态为 low / hold 的每一帧都提示减速。状态 low 同时表示“路径中有补全的部分”（路缘在画面外、
++近车段延伸等），这类帧的置信度被限制在上限以下，即使路面看得很清楚。新规则看本帧实测的几何质量、
++行驶走廊是否经本帧路面核对，并要求没有道路依据的状态持续一段时间。
++"""
++import copy
++
++import pytest
++
++from ruralav.config import load_config
++from ruralav.planning.advisory import AdvisoryFSM
++from ruralav.types import ROAD_CONFIDENCE_WEIGHTS, RoadGeometry
++
++FPS = 16.
++
++
++def fsm(**evidence):
++    cfg = copy.deepcopy(load_config(None))
++    cfg["advisory"]["road_evidence"].update(evidence)
++    return AdvisoryFSM(cfg)
++
++
++def clear_but_completed():
++    """The frame of the report: status low, confidence 0.55 - a path with completed parts on a clearly seen road."""
++    return RoadGeometry(status="low", confidence=.55)
++
++
++def poorly_seen(status="low"):
++    return RoadGeometry(status=status, confidence=.30, reason="有效扫描行过少")
++
++
++def well_seen():
++    return RoadGeometry(status="ok", confidence=.9)
++
++
++def run(f, roads, start=0, speed=8., **more):
++    return [f.update(road, [], (start+k)/FPS, True, speed_mps=speed, **more) for k, road in enumerate(roads)]
++
++
++def test_a_clearly_seen_road_with_a_completed_path_gives_no_slow_advice():
++    rows = run(fsm(), [clear_but_completed()]*48)
++    assert {row.state for row in rows} == {"CRUISE"}
++    # The old rule, still available: every such frame asks to slow down.
++    old = run(fsm(enabled=False), [clear_but_completed()]*3)
++    assert all(row.state == "SLOW" and row.reason == "道路几何置信度低（0.55）" for row in old)
++
++
++def test_the_measured_quality_counts_not_the_limit_put_on_a_completed_path():
++    good_parts = {name: .9 for name in ROAD_CONFIDENCE_WEIGHTS}
++    limited = RoadGeometry(status="low", confidence=.40, conf_parts=good_parts)        # limited to 0.40 by how it was built
++    assert limited.measured_confidence > .45 > limited.confidence
++    assert {row.state for row in run(fsm(), [limited]*32)} == {"CRUISE"}
++    bad_parts = {name: .2 for name in ROAD_CONFIDENCE_WEIGHTS}
++    unseen = RoadGeometry(status="low", confidence=.40, conf_parts=bad_parts)
++    assert run(fsm(), [unseen]*32)[-1].state == "SLOW"
++
++
++def test_a_poorly_seen_road_slows_only_after_it_has_lasted():
++    rows = run(fsm(), [poorly_seen()]*20)
++    states = [row.state for row in rows]
++    assert states[:12] == ["CRUISE"]*12 and states[12:] == ["SLOW"]*8          # 0.75 s of the 1 s window
++    assert rows[12].reason == "道路几何置信度低（0.30）"
++
++
++def test_poor_frames_in_a_minority_of_the_window_do_not_slow():
++    pattern = ([poorly_seen()]*8+[well_seen()]*8)*4                             # half of every second
++    assert {row.state for row in run(fsm(), pattern)} == {"CRUISE"}
++    mostly = ([poorly_seen()]*14+[well_seen()]*2)*4
++    assert "SLOW" in {row.state for row in run(fsm(), mostly)}
++
++
++def test_a_corridor_checked_on_this_frames_pavement_is_road_evidence():
++    rows = run(fsm(), [poorly_seen()]*32, corridor_verified=True)
++    assert {row.state for row in rows} == {"CRUISE"}
++    failed = run(fsm(), [poorly_seen("fail")]*32, corridor_verified=True)
++    assert {row.state for row in failed} == {"CRUISE"}
++
++
++def test_standing_still_is_not_a_reason_to_slow_down_or_to_report_missing_road_evidence():
++    assert {row.state for row in run(fsm(), [poorly_seen()]*32, speed=0.)} == {"CRUISE"}
++    assert {row.state for row in run(fsm(), [poorly_seen("fail")]*32, speed=0.)} == {"CRUISE"}
++
++
++def test_failed_recognition_without_a_checked_corridor_reports_missing_road_evidence_after_half_a_second():
++    rows = run(fsm(), [poorly_seen("fail")]*12)
++    states = [row.state for row in rows]
++    assert states[:8] == ["CRUISE"]*8 and states[8:] == ["LOST"]*4               # lost_stop_s = 0.5
++    assert rows[8].reason == "已持续 0.5 s：有效扫描行过少"
++    # One recognised frame in between: the time starts again.
++    f = fsm()
++    states = [row.state for row in run(f, [poorly_seen("fail")]*6+[well_seen()]+[poorly_seen("fail")]*9)]
++    assert "LOST" not in states[:15] and states[15] == "LOST"
++
++
++def test_frames_far_apart_are_not_one_sequence():
++    f = fsm()
++    assert {row.state for row in run(f, [poorly_seen()]*11)} == {"CRUISE"}
++    later = run(f, [poorly_seen()]*11, start=40)                               # after a jump in the video
++    assert {row.state for row in later} == {"CRUISE"}
++    assert run(f, [poorly_seen()]*2, start=51)[-1].state == "SLOW"
++
++
++def test_the_slow_advice_ends_after_the_usual_quiet_period():
++    f = fsm()
++    assert run(f, [poorly_seen()]*16)[-1].state == "SLOW"
++    states = [row.state for row in run(f, [well_seen()]*16, start=16)]
++    assert "CRUISE" in states and states[-1] == "CRUISE"
++    first = states.index("CRUISE")
++    assert all(state == "SLOW" for state in states[:first]) and first >= 8      # release_frames
++
++
++@pytest.mark.parametrize("status", ["low", "hold"])
++def test_low_and_hold_follow_the_same_rule(status):
++    road = RoadGeometry(status=status, confidence=.30)
++    states = [row.state for row in run(fsm(), [road]*16)]
++    assert states[11] == "CRUISE" and states[12] == "SLOW"
+--- /dev/null
++++ b/tests/test_signal_distance_memory.py
+@@ -0,0 +1,112 @@
++"""信号灯暂时量不到时的远近判断：沿用此前的灯径估算并扣除已行驶距离，不把“距离未知”当成“已到路口”。
++
++识别器的灯径距离只保留到最后一次看到亮灯之后的保持时间，而灯色状态从最后一次确认算起保持同样长的时间，
++所以每次灯消失前都有一小段“状态还在、距离已无”的帧。原来这些帧按“已到路口”给出停车等待。
++"""
++import math
++
++from ruralav.config import load_config
++from ruralav.planning.advisory import AdvisoryFSM
++from ruralav.types import RoadGeometry, StopTarget, TrafficSignal
++
++FPS = 16.
++
++
++def fsm():
++    return AdvisoryFSM(load_config(None))
++
++
++def road():
++    return RoadGeometry(status="ok", confidence=.9)
++
++
++def light(distance=math.nan, state="red", stop=None):
++    return TrafficSignal(state=state, light_distance_m=distance, stop=stop or StopTarget("none"))
++
++
++def step(f, i, signal, speed=5., **more):
++    return f.update(road(), [], i/FPS, True, signal=signal, speed_mps=speed, **more)
++
++
++def test_far_lights_stay_far_while_their_size_cannot_be_measured():
++    f = fsm()
++    assert step(f, 0, light(120.), speed=8.).state == "SLOW"
++    for i in range(1, 9):
++        adv = step(f, i, light(), speed=8.)
++        assert adv.state == "SLOW", i
++    assert "按此前的灯径估算和已行驶距离推算" in adv.reason and "信号灯约 116 m" in adv.reason      # 120 m less 8 frames at 8 m/s
++    # Measured again: the measurement is used and named as such.
++    adv = step(f, 9, light(99.))
++    assert adv.state == "SLOW" and "信号灯约 99 m（按灯径估算）" in adv.reason
++
++
++def test_yellow_lights_are_treated_the_same_way():
++    f = fsm()
++    assert step(f, 0, light(169., "yellow")).state == "SLOW"
++    assert all(step(f, i, light(state="yellow")).state == "SLOW" for i in range(1, 8))
++
++
++def test_the_carried_distance_shrinks_with_the_distance_driven():
++    f = fsm()
++    assert step(f, 0, light(70.), speed=10.).state == "SLOW"
++    states = [step(f, i, light(), speed=10.).state for i in range(1, 20)]
++    # 10 m/s: the 60 m limit is reached after 16 frames (1 s).
++    assert states[:15] == ["SLOW"]*15 and states[16:] == ["WAIT"]*3
++
++
++def test_lights_whose_distance_was_never_estimated_are_still_taken_as_reached():
++    adv = step(fsm(), 0, light())
++    assert adv.state == "WAIT" and "停车等待" in adv.reason
++
++
++def test_the_distance_is_forgotten_when_the_light_state_ends():
++    f = fsm()
++    assert step(f, 0, light(116.)).state == "SLOW"
++    for i in range(1, 12):
++        step(f, i, TrafficSignal(state="none"))
++    assert f.state == "CRUISE"
++    assert step(f, 12, light()).state == "WAIT"            # other lights: nothing is known about their distance
++    f = fsm()
++    step(f, 0, light(116.))
++    for i in range(1, 12):
++        step(f, i, TrafficSignal(state="green", light_distance_m=math.nan))
++    assert step(f, 12, light()).state == "WAIT"
++
++
++def test_frames_far_apart_and_a_reset_drop_the_distance():
++    f = fsm()
++    assert step(f, 0, light(116.)).state == "SLOW"
++    assert step(f, 16, light()).state == "WAIT"             # one second later: not the same approach
++    f = fsm()
++    step(f, 0, light(116.))
++    f.reset()
++    assert f.light_memory is None and step(f, 1, light()).state == "WAIT"
++
++
++def test_a_located_stop_position_decides_before_the_carried_distance():
++    f = fsm()
++    assert step(f, 0, light(116.)).state == "SLOW"
++    adv = step(f, 1, light(stop=StopTarget("crosswalk", 12., note="")))
++    assert adv.state == "WAIT" and "人行横道前" in adv.reason
++
++
++def test_standing_still_keeps_the_distance_for_the_moment_the_vehicle_moves_again():
++    f = fsm()
++    assert step(f, 0, light(116.), speed=0.).state == "WAIT"
++    for i in range(1, 6):
++        assert step(f, i, light(), speed=0.).state == "WAIT"
++    assert f.light_memory[1] == 116.
++
++
++def test_right_turn_at_the_junction_continues_while_the_lamps_are_out_of_view():
++    f = fsm()
++    near = TrafficSignal(state="red", light_distance_m=25., stop=StopTarget("none"), right_turn="allowed")
++    gone = TrafficSignal(state="red", light_distance_m=math.nan, stop=StopTarget("none"), right_turn="allowed")
++    for i in range(8):
++        step(f, i, near, speed=6., yaw_rate_deg_s=0.)
++    for i in range(8, 26):
++        adv = step(f, i, near, speed=6., yaw_rate_deg_s=-8.)
++    assert adv.state == "SLOW" and "红灯右转" in adv.reason
++    for i in range(26, 32):
++        adv = step(f, i, gone, speed=6., yaw_rate_deg_s=-8.)
++        assert adv.state == "SLOW" and "红灯右转" in adv.reason, i
+--- a/tests/test_traffic_light.py
++++ b/tests/test_traffic_light.py
+@@ -509,7 +509,7 @@
+     cam = camera()
+     road = road_mask(cam, -2., 2.)
+     make = lambda: hazard_on_road(cam, width=1.6, height=.8, cls="rock")
+-    ob = assess(cam, make, road)
++    ob = assess(cam, make, road, frames=9)          # seen for 0.5 s: advisory.hazard.block_confirm_s
+     assert ob.clear_kind == "blocked"
+     adv = fsm().update(ok_road(), [ob], 0., False, speed_mps=5.)
+     assert adv.state == "STOP" and "两侧空闲路面都不够" in adv.reason

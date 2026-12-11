@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0018064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 951,
+    "x2": 974,
+    "y1": 250,
+    "y2": 269
+   }
+  ],
+  "note": "One rock on the road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 153,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 99
+  }
+ },
+ "seconds": 11.0
+}

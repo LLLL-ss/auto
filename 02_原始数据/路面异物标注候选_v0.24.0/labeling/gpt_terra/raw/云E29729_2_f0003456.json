@@ -1,0 +1,116 @@
+{
+ "stem": "云E29729_2_f0003456",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 0,
+    "x2": 230,
+    "y1": 427,
+    "y2": 482
+   },
+   {
+    "label": "debris",
+    "x1": 468,
+    "x2": 514,
+    "y1": 418,
+    "y2": 444
+   },
+   {
+    "label": "debris",
+    "x1": 494,
+    "x2": 537,
+    "y1": 477,
+    "y2": 509
+   },
+   {
+    "label": "debris",
+    "x1": 631,
+    "x2": 740,
+    "y1": 480,
+    "y2": 541
+   }
+  ],
+  "note": "Fallen branch and several small-stone patches are present on the road and its edges.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 654,
+  "output_tokens_details": {
+   "reasoning_tokens": 516
+  },
+  "total_tokens": 2492,
+  "attribution": {
+   "items": {
+    "msg_0df2ce2c28854284016afae389ca6c87d0a898d29b92d88e44": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0df2ce2c28854284016afae393a40087d0ad0f52bd7430591a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 138,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 138
+      }
+     ]
+    },
+    "rs_0df2ce2c28854284016afae39375fc87d0a31cfedfb2e08287": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 14.8
+}

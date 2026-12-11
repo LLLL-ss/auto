@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0018848",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 499,
+    "y1": 287,
+    "y2": 421
+   },
+   {
+    "label": "rock",
+    "x1": 137,
+    "x2": 207,
+    "y1": 305,
+    "y2": 362
+   },
+   {
+    "label": "rock",
+    "x1": 140,
+    "x2": 218,
+    "y1": 381,
+    "y2": 425
+   },
+   {
+    "label": "rock",
+    "x1": 245,
+    "x2": 308,
+    "y1": 325,
+    "y2": 358
+   },
+   {
+    "label": "rock",
+    "x1": 307,
+    "x2": 389,
+    "y1": 310,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 556,
+    "x2": 576,
+    "y1": 288,
+    "y2": 302
+   },
+   {
+    "label": "rock",
+    "x1": 896,
+    "x2": 920,
+    "y1": 399,
+    "y2": 418
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder and pavement; isolated rocks extend across the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 442,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 235
+  }
+ },
+ "seconds": 32.6
+}

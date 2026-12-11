@@ -1,0 +1,23 @@
+{
+  "profile": "云E29729",
+  "device": "cuda",
+  "segmenter": "SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)",
+  "refiner": null,
+  "turn_specialist": "SegFormer(segformer-b0-turn-scenes-20261108)",
+  "detector": "models/yolo/yolo26m.pt",
+  "metric_depth": {
+    "available": false
+  },
+  "version": "0.29.0",
+  "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "fps": 15.99337607674155,
+  "detector_size": 640,
+  "base_input": [
+    1024,
+    576
+  ],
+  "hazard_size": 1280,
+  "frontend": true,
+  "frontend_at_end": true,
+  "last_depth_error": null
+}

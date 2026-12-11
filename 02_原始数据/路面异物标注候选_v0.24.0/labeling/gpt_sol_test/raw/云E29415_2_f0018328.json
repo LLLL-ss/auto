@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018328",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 472,
+    "x2": 611,
+    "y1": 253,
+    "y2": 287
+   }
+  ],
+  "note": "Small rockfall debris spills onto the left side of the road ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 259,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 199
+  }
+ },
+ "seconds": 23.7
+}

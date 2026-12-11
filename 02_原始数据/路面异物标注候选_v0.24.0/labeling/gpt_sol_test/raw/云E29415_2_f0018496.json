@@ -1,0 +1,108 @@
+{
+ "stem": "云E29415_2_f0018496",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 231,
+    "y1": 272,
+    "y2": 416
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 75,
+    "y1": 301,
+    "y2": 350
+   },
+   {
+    "label": "rock",
+    "x1": 26,
+    "x2": 52,
+    "y1": 273,
+    "y2": 300
+   },
+   {
+    "label": "rock",
+    "x1": 53,
+    "x2": 79,
+    "y1": 278,
+    "y2": 303
+   },
+   {
+    "label": "rock",
+    "x1": 82,
+    "x2": 103,
+    "y1": 273,
+    "y2": 299
+   },
+   {
+    "label": "rock",
+    "x1": 55,
+    "x2": 93,
+    "y1": 331,
+    "y2": 359
+   },
+   {
+    "label": "rock",
+    "x1": 127,
+    "x2": 150,
+    "y1": 316,
+    "y2": 337
+   },
+   {
+    "label": "rock",
+    "x1": 96,
+    "x2": 117,
+    "y1": 340,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 80,
+    "x2": 103,
+    "y1": 385,
+    "y2": 414
+   },
+   {
+    "label": "rock",
+    "x1": 138,
+    "x2": 159,
+    "y1": 374,
+    "y2": 391
+   },
+   {
+    "label": "rock",
+    "x1": 184,
+    "x2": 213,
+    "y1": 321,
+    "y2": 334
+   },
+   {
+    "label": "rock",
+    "x1": 61,
+    "x2": 80,
+    "y1": 523,
+    "y2": 536
+   }
+  ],
+  "note": "Rockfall and dense rubble occupy the left road edge, with individual stones extending into the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 571,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 242
+  }
+ },
+ "seconds": 25.4
+}

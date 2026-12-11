@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0011160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 992,
+    "x2": 1019,
+    "y1": 290,
+    "y2": 310
+   }
+  ],
+  "note": "One large rock at the paved road edge ahead; scattered foreground stones are small.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 98,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 36
+  }
+ },
+ "seconds": 22.6
+}

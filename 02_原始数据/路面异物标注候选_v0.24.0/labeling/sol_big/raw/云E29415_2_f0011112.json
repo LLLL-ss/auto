@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0011112",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 840,
+    "x2": 933,
+    "y1": 246,
+    "y2": 310
+   },
+   {
+    "label": "rock",
+    "x1": 924,
+    "x2": 960,
+    "y1": 235,
+    "y2": 267
+   },
+   {
+    "label": "rock",
+    "x1": 1018,
+    "x2": 1072,
+    "y1": 240,
+    "y2": 276
+   }
+  ],
+  "note": "Three large rocks obstruct the paved road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 212,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 106
+  }
+ },
+ "seconds": 30.3
+}

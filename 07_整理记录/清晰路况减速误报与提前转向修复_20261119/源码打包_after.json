@@ -1,0 +1,35 @@
+{
+ "stage": "after",
+ "zip": "修复后源码与配置.zip",
+ "files": 434,
+ "zip_bytes": 3371493,
+ "zip_sha256": "ca476bfe4ee82bfbc2e34acae12163b017d0dfc8d2145544b0fbfa8ddb7e8ed2",
+ "compared_with": "07_整理记录/直行误报复核_20261118/修复后源码与配置.zip",
+ "changed_since_previous_record": [
+  "README.md",
+  "configs/default.yaml",
+  "ruralav/__init__.py",
+  "ruralav/config.py",
+  "ruralav/frontend_process.py",
+  "ruralav/perception/centerline.py",
+  "ruralav/perception/passing.py",
+  "ruralav/pipeline.py",
+  "ruralav/planning/advisory.py",
+  "ruralav/planning/corridor_steering.py",
+  "ruralav/planning/verge_confidence.py",
+  "ruralav/types.py",
+  "ruralav/viz/render.py",
+  "tests/test_traffic_light.py"
+ ],
+ "not_in_previous_record": [
+  "docs/clear_road_advice_v0280.md",
+  "tests/test_centerline_layer.py",
+  "tests/test_corridor_line_and_start_confirm.py",
+  "tests/test_frontend_motion.py",
+  "tests/test_hazard_block_confirm.py",
+  "tests/test_road_evidence_advice.py",
+  "tests/test_signal_distance_memory.py"
+ ],
+ "missing_now": [],
+ "large": []
+}

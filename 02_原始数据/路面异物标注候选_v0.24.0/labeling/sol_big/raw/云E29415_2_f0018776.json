@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018776",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 520,
+    "x2": 544,
+    "y1": 233,
+    "y2": 251
+   },
+   {
+    "label": "debris",
+    "x1": 543,
+    "x2": 577,
+    "y1": 227,
+    "y2": 245
+   }
+  ],
+  "note": "Large rock and adjacent rock cluster intrude onto the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 249,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 163
+  }
+ },
+ "seconds": 22.1
+}

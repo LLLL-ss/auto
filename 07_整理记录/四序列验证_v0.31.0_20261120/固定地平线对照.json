@@ -1,0 +1,202 @@
+{
+  "fixed_nominal": {
+    "coverage": 320,
+    "all": {
+      "n": 320,
+      "tracks": 22,
+      "median": 6.972,
+      "p90": 13.413,
+      "within": 0,
+      "under": 320,
+      "track_equal_median": 6.802
+    },
+    "per_video": {
+      "0009": {
+        "n": 72,
+        "tracks": 10,
+        "median": 6.152,
+        "p90": 11.385,
+        "within": 0,
+        "under": 72,
+        "track_equal_median": 5.277
+      },
+      "0013": {
+        "n": 64,
+        "tracks": 3,
+        "median": 6.173,
+        "p90": 7.859,
+        "within": 0,
+        "under": 64,
+        "track_equal_median": 6.748
+      },
+      "0018": {
+        "n": 98,
+        "tracks": 6,
+        "median": 5.918,
+        "p90": 13.471,
+        "within": 0,
+        "under": 98,
+        "track_equal_median": 6.808
+      },
+      "0056": {
+        "n": 86,
+        "tracks": 3,
+        "median": 8.78,
+        "p90": 14.013,
+        "within": 0,
+        "under": 86,
+        "track_equal_median": 8.778
+      }
+    }
+  },
+  "fixed_fx": {
+    "coverage": 320,
+    "all": {
+      "n": 320,
+      "tracks": 22,
+      "median": 2.335,
+      "p90": 3.528,
+      "within": 30,
+      "under": 283,
+      "track_equal_median": 2.29
+    },
+    "per_video": {
+      "0009": {
+        "n": 72,
+        "tracks": 10,
+        "median": 2.131,
+        "p90": 3.232,
+        "within": 0,
+        "under": 72,
+        "track_equal_median": 2.034
+      },
+      "0013": {
+        "n": 64,
+        "tracks": 3,
+        "median": 2.31,
+        "p90": 3.102,
+        "within": 0,
+        "under": 64,
+        "track_equal_median": 2.404
+      },
+      "0018": {
+        "n": 98,
+        "tracks": 6,
+        "median": 2.336,
+        "p90": 3.04,
+        "within": 8,
+        "under": 90,
+        "track_equal_median": 2.256
+      },
+      "0056": {
+        "n": 86,
+        "tracks": 3,
+        "median": 2.748,
+        "p90": 4.049,
+        "within": 22,
+        "under": 57,
+        "track_equal_median": 0.047
+      }
+    }
+  },
+  "fixed_K": {
+    "coverage": 320,
+    "all": {
+      "n": 320,
+      "tracks": 22,
+      "median": 2.268,
+      "p90": 3.538,
+      "within": 31,
+      "under": 283,
+      "track_equal_median": 2.25
+    },
+    "per_video": {
+      "0009": {
+        "n": 72,
+        "tracks": 10,
+        "median": 2.161,
+        "p90": 3.163,
+        "within": 0,
+        "under": 72,
+        "track_equal_median": 2.075
+      },
+      "0013": {
+        "n": 64,
+        "tracks": 3,
+        "median": 2.26,
+        "p90": 3.092,
+        "within": 0,
+        "under": 64,
+        "track_equal_median": 2.364
+      },
+      "0018": {
+        "n": 98,
+        "tracks": 6,
+        "median": 2.235,
+        "p90": 2.946,
+        "within": 8,
+        "under": 90,
+        "track_equal_median": 2.155
+      },
+      "0056": {
+        "n": 86,
+        "tracks": 3,
+        "median": 2.748,
+        "p90": 4.049,
+        "within": 23,
+        "under": 57,
+        "track_equal_median": 0.0
+      }
+    }
+  },
+  "fixed_K_height": {
+    "coverage": 320,
+    "all": {
+      "n": 320,
+      "tracks": 22,
+      "median": 0.084,
+      "p90": 5.374,
+      "within": 159,
+      "under": 89,
+      "track_equal_median": 1.099
+    },
+    "per_video": {
+      "0009": {
+        "n": 72,
+        "tracks": 10,
+        "median": 0.673,
+        "p90": 7.356,
+        "within": 34,
+        "under": 17,
+        "track_equal_median": 0.871
+      },
+      "0013": {
+        "n": 64,
+        "tracks": 3,
+        "median": 0.0,
+        "p90": 1.706,
+        "within": 41,
+        "under": 23,
+        "track_equal_median": 0.0
+      },
+      "0018": {
+        "n": 98,
+        "tracks": 6,
+        "median": 1.492,
+        "p90": 4.355,
+        "within": 24,
+        "under": 45,
+        "track_equal_median": 1.509
+      },
+      "0056": {
+        "n": 86,
+        "tracks": 3,
+        "median": 0.0,
+        "p90": 4.697,
+        "within": 60,
+        "under": 4,
+        "track_equal_median": 1.72
+      }
+    }
+  }
+}

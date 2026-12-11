@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0018816",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 211,
+    "y1": 329,
+    "y2": 388
+   },
+   {
+    "label": "debris",
+    "x1": 201,
+    "x2": 543,
+    "y1": 275,
+    "y2": 334
+   },
+   {
+    "label": "rock",
+    "x1": 378,
+    "x2": 419,
+    "y1": 264,
+    "y2": 291
+   },
+   {
+    "label": "rock",
+    "x1": 429,
+    "x2": 465,
+    "y1": 285,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 491,
+    "x2": 524,
+    "y1": 278,
+    "y2": 295
+   }
+  ],
+  "note": "Rockfall rubble along the left shoulder spills onto pavement, with several larger rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 407,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 248
+  }
+ },
+ "seconds": 29.2
+}

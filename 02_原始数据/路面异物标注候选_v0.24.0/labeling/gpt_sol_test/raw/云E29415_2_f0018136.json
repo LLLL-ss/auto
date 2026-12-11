@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018136",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 282,
+    "x2": 444,
+    "y1": 389,
+    "y2": 425
+   },
+   {
+    "label": "rock",
+    "x1": 652,
+    "x2": 671,
+    "y1": 303,
+    "y2": 319
+   }
+  ],
+  "note": "Small stone patch in the left lane; isolated rock near the distant left shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 316,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 230
+  }
+ },
+ "seconds": 17.6
+}

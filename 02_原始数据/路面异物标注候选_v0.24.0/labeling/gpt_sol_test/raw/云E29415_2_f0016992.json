@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0016992",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet pavement with sparse small stones; no qualifying rocks or dense rubble patches.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 175,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 140
+  }
+ },
+ "seconds": 27.0
+}

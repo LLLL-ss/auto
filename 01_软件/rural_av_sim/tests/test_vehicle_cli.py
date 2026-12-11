@@ -1,0 +1,105 @@
+"""Command-line vehicle access: dry run by default, protocol timing kept, exact bytes on the wire when live."""
+import json
+import socket
+import time
+
+import main as entry
+from ruralav import config
+from ruralav.vehicle import cli
+from ruralav.vehicle.transport import SendResult
+
+
+def test_check_is_a_dry_run_unless_live_is_requested(capsys, monkeypatch):
+    monkeypatch.setattr(socket, "socket", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network")))
+    assert entry.main(["vehicle", "check"]) == 0
+    out = capsys.readouterr().out
+    assert "演练" in out and "AT+STA" in out and "192.168.1.9:8002" in out
+
+
+def test_send_puts_exact_cr_terminated_commands_on_the_wire_and_spaces_gear_changes(capsys):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", 0))
+        receiver.settimeout(3)
+        port = str(receiver.getsockname()[1])
+        code = entry.main(["vehicle", "send", "b249", "D249", "AT+C200", "tl5", "--transport", "udp",
+                           "--host", "127.0.0.1", "--port", port, "--live"])
+        received = []
+        for _ in range(4):
+            data, _ = receiver.recvfrom(64)
+            received.append((time.monotonic(), data))
+    assert code == 0
+    assert [data for _, data in received] == [b"AT+B249\r", b"AT+D249\r", b"AT+C200\r", b"AT+TL5\r"]
+    assert "实际发送" in capsys.readouterr().out
+
+
+def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys):
+    start = time.monotonic()
+    assert entry.main(["vehicle", "send", "B249", "D249", "--dry-run"]) == 0
+    assert time.monotonic() - start >= .6
+    capsys.readouterr()
+    # A throttle value outside the protocol range is refused before anything is sent, the commands before it included.
+    assert entry.main(["vehicle", "send", "TM", "Y300", "--dry-run"]) == 2
+    refused = capsys.readouterr()
+    assert "超出协议范围" in refused.err and "AT+TM" not in refused.out
+    assert entry.main(["vehicle", "send", "!Y300", "MAN", "--dry-run"]) == 0     # asked for explicitly; not a protocol command
+    assert "AT+Y300" in capsys.readouterr().out
+    assert entry.main(["vehicle", "send", "AT+TL5;B1", "--dry-run"]) == 2
+    assert "指令格式无效" in capsys.readouterr().err
+
+
+def test_demo_follows_the_protocol_and_reports_the_self_check(capsys, monkeypatch):
+    monkeypatch.setattr(cli, "DEMO", ((1.6, "cruise", 2.), (.3, "hold", None)))
+    assert entry.main(["vehicle", "demo", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    sent = [line.split()[1] for line in out.splitlines() if "AT+" in line]
+    # The steering is set while the gears are selected (set_before_start), before the start command.
+    assert sent[:7] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
+    assert sent[-1] == "AT+B249" and "AT+TM" in sent
+    assert "0 项违规，0 项提醒" in out
+
+
+def test_demo_that_cannot_finish_sends_an_emergency_stop(capsys, monkeypatch):
+    class Flaky:
+        """One send fails after the vehicle has started; the link itself still works."""
+        kind, confirms_delivery = "tcp", True
+
+        def __init__(self):
+            self.sent, self.calls = [], 0
+
+        def send(self, command):
+            self.calls += 1
+            if self.calls == 8:
+                return SendResult(False, error="测试：链路断开")
+            self.sent.append(command.text)
+            return SendResult(True)
+
+        def close(self):
+            pass
+
+    link = Flaky()
+    monkeypatch.setattr(cli, "DEMO", ((3., "cruise", 2.), (.3, "hold", None)))
+    monkeypatch.setattr(cli, "create_transport", lambda options: link)
+    assert entry.main(["vehicle", "demo", "--dry-run"]) == 2
+    assert link.sent[:7] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
+    assert len(link.sent) == 8
+    assert link.sent[-1] == "AT+B1"                  # the vehicle was rolling when the demo gave up
+    assert "演示没有走完" in capsys.readouterr().out
+    unreachable = Flaky()
+    unreachable.calls = 7                            # the very first command fails: nothing was ever sent
+    monkeypatch.setattr(cli, "create_transport", lambda options: unreachable)
+    assert entry.main(["vehicle", "demo", "--dry-run"]) == 2
+    assert unreachable.sent == []
+
+
+def test_setup_saves_the_link_for_later_sessions(capsys):
+    assert entry.main(["vehicle", "setup", "--transport", "http_relay", "--host", "127.0.0.1", "--port", "8080",
+                       "--auto-id", "255", "--live", "--show-panel", "on"]) == 0
+    saved = json.loads(config.vehicle_settings_path().read_text("utf-8"))
+    assert saved == {"transport": {"kind": "http_relay", "host": "127.0.0.1", "port": 8080, "auto_id": 255,
+                                   "dry_run": False}, "enabled": True}
+    assert "yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送" in capsys.readouterr().out
+    assert entry.main(["vehicle", "setup", "--port", "70000"]) == 2
+    assert entry.main(["vehicle", "setup"]) == 2
+    assert json.loads(config.vehicle_settings_path().read_text("utf-8")) == saved      # failed calls change nothing
+    assert entry.main(["vehicle", "setup", "--show-panel", "off"]) == 0
+    assert json.loads(config.vehicle_settings_path().read_text("utf-8")) == {**saved, "enabled": False}

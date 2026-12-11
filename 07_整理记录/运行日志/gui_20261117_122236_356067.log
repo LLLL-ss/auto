@@ -1,0 +1,20 @@
+12:23:34 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+12:23:35 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+12:23:35 WARNING dinov2: xFormers not available
+12:23:35 WARNING dinov2: xFormers not available
+12:23:35 INFO dinov2: using MLP layer as FFN
+12:23:35 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+12:23:36 INFO ruralav.pipeline: 相机：未标定：焦距 2259 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2207–2311）；消失点取自标定 FOE；地平线 v=202.3 px；俯仰 3.99°，偏航 0.01°
+12:23:37 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+12:23:37 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+12:23:37 WARNING dinov2: xFormers not available
+12:23:37 WARNING dinov2: xFormers not available
+12:23:37 INFO dinov2: using MLP layer as FFN
+12:23:37 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+12:23:37 INFO ruralav.pipeline: 相机：未标定：焦距 2315 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2280–2350）；消失点取自标定 FOE；地平线 v=340.4 px；俯仰 0.49°，偏航 -0.68°
+[h264 @ 00000172d0a7ed80] Overread VUI by 8 bits
+[h264 @ 00000172d0b4e900] Overread VUI by 8 bits
+[h264 @ 0000017284f9a740] Overread VUI by 8 bits
+[h264 @ 0000017284f97080] Overread VUI by 8 bits
+[h264 @ 0000017283ec5880] Overread VUI by 8 bits
+[h264 @ 0000017283ec3d00] Overread VUI by 8 bits

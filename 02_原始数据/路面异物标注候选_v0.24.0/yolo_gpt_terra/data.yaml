@@ -1,0 +1,8 @@
+path: D:/codex_paper/自动驾驶项目/02_原始数据/路面异物标注候选_v0.24.0/yolo_gpt_terra
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: rock
+  1: debris
+  2: object

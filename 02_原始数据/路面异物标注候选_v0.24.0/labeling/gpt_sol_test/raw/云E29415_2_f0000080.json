@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0000080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 66,
+    "y1": 333,
+    "y2": 381
+   },
+   {
+    "label": "debris",
+    "x1": 881,
+    "x2": 926,
+    "y1": 309,
+    "y2": 355
+   }
+  ],
+  "note": "Small rubble patches along both road edges; wet pavement otherwise clear.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 267,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 183
+  }
+ },
+ "seconds": 17.5
+}

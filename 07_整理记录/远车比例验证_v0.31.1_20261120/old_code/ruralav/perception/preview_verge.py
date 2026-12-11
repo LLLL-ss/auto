@@ -1,0 +1,322 @@
+"""Current visible verge geometry for road preview, independent of vehicle yaw.
+
+This produces an explicitly uncertain road-width offset from an observed edge.
+It is a preview input only: it does not replace the displayed segmentation or
+the motion prediction. Local windows are fitted before rejecting a whole edge,
+so a hairpin's near and far sections need not share one polynomial.
+"""
+from __future__ import annotations
+
+import math
+
+import cv2
+import numpy as np
+from scipy.interpolate import splprep, splev
+from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
+
+from ..types import RoadGeometry
+from .reference_offset import reference_fraction_from_edge
+from .visible_verge import pixel_support, runs
+from .verge_fit import verge_observations
+
+
+def _windows(indices):
+    yield indices
+    if len(indices) < 60:
+        return
+    for ratio in (2 / 3, .5):
+        size = round(len(indices) * ratio)
+        for start in sorted({0, (len(indices) - size) // 2, len(indices) - size}):
+            yield indices[start:start + size]
+
+
+def _candidates(paved, evidence, cam, width, cfg, excluded_boxes=()):
+    h, w = paved.shape
+    mask = (paved > .85).astype(np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE,
+                           cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contours:
+        return []
+    contour = max(contours, key=cv2.contourArea)[:, 0, :].astype(float)
+    valid = ((contour[:, 0] > 3) & (contour[:, 0] < w - 4)
+             & (contour[:, 1] > cam.horizon_v() * h / cam.height + .04 * h)
+             & (contour[:, 1] < .97 * h))
+    for x1, y1, x2, y2 in excluded_boxes:
+        valid &= ~((contour[:, 0] >= x1 * w / cam.width - 4)
+                   & (contour[:, 0] <= x2 * w / cam.width + 4)
+                   & (contour[:, 1] >= y1 * h / cam.height - 4)
+                   & (contour[:, 1] <= y2 * h / cam.height + 4))
+    chunks = runs(valid)
+    if len(chunks) > 1 and valid[0] and valid[-1]:
+        chunks = [np.r_[chunks[-1], chunks[0]]] + chunks[1:-1]
+    output = []
+    for chunk in chunks:
+        uv = (contour[chunk] + .5) * [cam.width / w, cam.height / h] - .5
+        ground = np.column_stack(cam.image_to_ground(*uv.T))
+        finite = (np.isfinite(ground).all(1) & (ground[:, 0] > .5 * cam.height_m)
+                  & (ground[:, 0] < 60 * cam.height_m))
+        for whole in runs(finite):
+            for part in _windows(whole):
+                observed = uv[part]
+                if len(observed) < 30:
+                    continue
+                arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(observed, axis=0), axis=1))]
+                if arc[-1] < .18 * cam.width:
+                    continue
+                parameter = arc / arc[-1]
+                segments = max(1, min(3, int(arc[-1] / 350.)))
+                knots = np.r_[np.zeros(4), np.linspace(0., 1., segments + 1)[1:-1], np.ones(4)]
+                try:
+                    spline, _ = splprep(observed.T, u=parameter, t=knots, k=3, task=-1, s=0.)
+                except (ValueError, TypeError):
+                    continue
+                fitted = np.column_stack(splev(parameter, spline))
+                error = np.linalg.norm(fitted - observed, axis=1)
+                if np.median(error) > 7. or np.percentile(error, 90) > 20.:
+                    continue
+                edge_px = np.column_stack(splev(np.linspace(.005, .995, 160), spline))
+                edge = gaussian_filter1d(np.column_stack(cam.image_to_ground(*edge_px.T)), 1.2, axis=0)
+                if not np.isfinite(edge).all():
+                    continue
+                # Fit a parametric local quadratic in the edge's principal
+                # coordinates. No y(x) assumption or motion sign is required.
+                origin = np.median(edge, axis=0)
+                _, _, basis = np.linalg.svd(edge - origin, full_matrices=False)
+                axis = basis[0]
+                cross = np.array([-axis[1], axis[0]])
+                along = (edge - origin) @ axis
+                if np.ptp(along) < 2 * cam.height_m:
+                    continue
+                coef = np.polynomial.polynomial.polyfit(along, (edge - origin) @ cross, 2,
+                                                       w=1 / np.maximum(edge[:, 0], cam.height_m))
+                projected = origin + along[:, None] * axis + np.polynomial.polynomial.polyval(along, coef)[:, None] * cross
+                _, fit_px = pixel_support(projected, evidence, cam)
+                smooth_error = np.linalg.norm(fit_px - edge_px, axis=1)
+                if np.median(smooth_error) > 9. or np.percentile(smooth_error, 90) > 24.:
+                    continue
+                progress = np.linspace(along.min(), along.max(), 96)
+                edge = origin + progress[:, None] * axis + np.polynomial.polynomial.polyval(progress, coef)[:, None] * cross
+                slope = np.polynomial.polynomial.polyval(progress, np.polynomial.polynomial.polyder(coef))
+                tangent = axis + slope[:, None] * cross
+                tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+                normal = np.c_[-tangent[:, 1], tangent[:, 0]]
+                plus, _ = pixel_support(edge + .35 * cam.height_m * normal, paved, cam, .8)
+                minus, _ = pixel_support(edge - .35 * cam.height_m * normal, paved, cam, .8)
+                if minus.sum() > plus.sum():
+                    normal = -normal
+                    plus, minus = minus, plus
+                # A border needs current pavement on one side and an actual
+                # non-pavement transition on the other, not a road interior.
+                outside, _ = pixel_support(edge - cam.height_m * normal, paved, cam, .8)
+                transition = plus & ~outside
+                if np.mean(transition) < .45:
+                    continue
+                curvature = abs(2 * coef[2]) / (1 + slope * slope) ** 1.5
+                if np.max(curvature) * width >= .8:
+                    continue
+                center = edge + .5 * width * normal
+                if np.linalg.norm(center[-1]) < np.linalg.norm(center[0]):
+                    edge, normal, center = edge[::-1], normal[::-1], center[::-1]
+                    transition = transition[::-1]
+                    plus = plus[::-1]
+                tangent = np.gradient(center, axis=0)
+                left = np.c_[-tangent[:, 1], tangent[:, 0]]
+                edge_is_left = np.median(np.sum(left * normal, axis=1)) < 0
+                fraction = reference_fraction_from_edge(cfg, edge_is_left=edge_is_left)
+                reference = edge + fraction * width * normal
+                supported, _ = pixel_support(reference, evidence, cam, .5)
+                supported &= plus
+                for segment in runs(supported):
+                    if len(segment) < 16:
+                        continue
+                    e, n, c, ref = edge[segment], normal[segment], center[segment], reference[segment]
+                    length = np.linalg.norm(np.diff(ref, axis=0), axis=1).sum()
+                    if length < 2 * cam.height_m:
+                        continue
+                    # Keep only a forward traversal; an uncertain U-turn
+                    # behind the camera cannot establish a preview target.
+                    if ref[-1, 0] < ref[0, 0] - cam.height_m:
+                        continue
+                    output.append(dict(edge=e, normal=n, center=c, reference=ref,
+                                       length=float(length), fit_px=float(np.median(error)),
+                                       edge_is_left=bool(edge_is_left)))
+    return output
+
+
+def _local_candidates(paved, evidence, cam, width, cfg, excluded_boxes=()):
+    """Fit observed contour pieces without imposing one quadratic on a bend.
+
+    A long jagged verge (or both sides joined at the distant tip) is not one
+    polynomial. Work in image arc length, then use the local ground normal.
+    All returned samples still require current pavement and a real transition;
+    image borders and object-box edges cannot become road observations.
+    """
+    h, w = paved.shape
+    mask = (paved > .85).astype(np.uint8)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not contours:
+        return []
+    contour = max(contours, key=cv2.contourArea)[:, 0, :].astype(float)
+    valid = ((contour[:, 0] > 3) & (contour[:, 0] < w-4)
+             & (contour[:, 1] > cam.horizon_v()*h/cam.height+.04*h)
+             & (contour[:, 1] < .97*h))
+    for x1, y1, x2, y2 in excluded_boxes:
+        valid &= ~((contour[:, 0] >= x1*w/cam.width-4)
+                   & (contour[:, 0] <= x2*w/cam.width+4)
+                   & (contour[:, 1] >= y1*h/cam.height-4)
+                   & (contour[:, 1] <= y2*h/cam.height+4))
+    chunks = runs(valid)
+    if len(chunks) > 1 and valid[0] and valid[-1]:
+        chunks = [np.r_[chunks[-1], chunks[0]]] + chunks[1:-1]
+    output = []
+    for chunk in chunks:
+        observed = (contour[chunk]+.5)*[cam.width/w, cam.height/h]-.5
+        if len(observed) < 30:
+            continue
+        arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(observed, axis=0), axis=1))]
+        if arc[-1] < .18*cam.width:
+            continue
+        observed_tree = cKDTree(observed)
+        # Dense local knots follow a changing bend; smoothing removes pixel
+        # stair steps without the global quadratic's inward corner cutting.
+        count = max(40, int(arc[-1]/2.)+1)
+        sample_s = np.linspace(0., arc[-1], count)
+        uv = np.column_stack([np.interp(sample_s, arc, observed[:, k]) for k in range(2)])
+        uv = gaussian_filter1d(uv, 3., axis=0, mode="nearest")
+        edge = np.column_stack(cam.image_to_ground(*uv.T))
+        finite = (np.isfinite(edge).all(1) & (edge[:, 0] > .5*cam.height_m)
+                  & (edge[:, 0] < 60.*cam.height_m))
+        for part in runs(finite):
+            if len(part) < 20:
+                continue
+            e = edge[part]
+            progress = np.r_[0., np.cumsum(np.linalg.norm(np.diff(e, axis=0), axis=1))]
+            if progress[-1] < 2.*cam.height_m:
+                continue
+            s = np.linspace(0., progress[-1], max(32, int(progress[-1]/(.12*cam.height_m))+1))
+            e = np.column_stack([np.interp(s, progress, e[:, k]) for k in range(2)])
+            e = gaussian_filter1d(e, 8., axis=0, mode="nearest")
+            tangent = np.gradient(e, axis=0)
+            tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
+            normal = np.c_[-tangent[:, 1], tangent[:, 0]]
+            plus, _ = pixel_support(e+.35*cam.height_m*normal, paved, cam, .8)
+            minus, _ = pixel_support(e-.35*cam.height_m*normal, paved, cam, .8)
+            if minus.sum() > plus.sum():
+                normal = -normal
+                plus = minus
+            outside, _ = pixel_support(e-cam.height_m*normal, paved, cam, .8)
+            curvature = np.linalg.norm(np.gradient(tangent, axis=0), axis=1)/np.maximum(
+                np.linalg.norm(np.gradient(e, axis=0), axis=1), 1e-9)
+            usable = plus & ~outside & (curvature*width < .8)
+            # A few noisy normals need not split one otherwise observed edge.
+            # This joins qualification only, never pavement pixels: the final
+            # full-width guidance must independently reject any actual hole.
+            for gap in runs(~usable):
+                if (gap[0] > 0 and gap[-1]+1 < len(usable)
+                        and s[gap[-1]]-s[gap[0]] <= .8*cam.height_m
+                        and np.all(curvature[gap]*width < 1.2)):
+                    usable[gap] = True
+            for segment in runs(usable):
+                if len(segment) < 16:
+                    continue
+                ee, nn = e[segment], normal[segment]
+                _, edge_pixels = pixel_support(ee, evidence, cam)
+                fit_px = float(np.median(observed_tree.query(edge_pixels)[0]))
+                center = ee+.5*width*nn
+                if np.linalg.norm(center[-1]) < np.linalg.norm(center[0]):
+                    ee, nn, center = ee[::-1], nn[::-1], center[::-1]
+                forward = np.gradient(center, axis=0)
+                left = np.c_[-forward[:, 1], forward[:, 0]]
+                edge_is_left = bool(np.median(np.sum(left*nn, axis=1)) < 0.)
+                reference = ee+reference_fraction_from_edge(cfg, edge_is_left=edge_is_left)*width*nn
+                reference = gaussian_filter1d(reference, 4., axis=0, mode="nearest")
+                supported, _ = pixel_support(reference, evidence, cam, .5)
+                for section in runs(supported):
+                    ref = reference[section]
+                    length = float(np.linalg.norm(np.diff(ref, axis=0), axis=1).sum())
+                    if len(ref) < 16 or length < 2.*cam.height_m or ref[-1, 0] <= ref[0, 0]:
+                        continue
+                    # Offset normals amplify edge ripples. Regularize only
+                    # the supported local section; the full edge may fold at
+                    # a distant tip that is absent from this usable section.
+                    degree = 0
+                    if np.all(np.diff(ref[:, 0]) > 1e-6):
+                        _, reference_pixels = pixel_support(ref, evidence, cam)
+                        for order in (1, 2, 3):
+                            coef = np.polynomial.polynomial.polyfit(ref[:, 0], ref[:, 1], order,
+                                w=1./np.maximum(ref[:, 0], cam.height_m))
+                            fitted = np.c_[ref[:, 0], np.polynomial.polynomial.polyval(ref[:, 0], coef)]
+                            accepted, fitted_pixels = pixel_support(fitted, evidence, cam)
+                            error = np.linalg.norm(fitted_pixels-reference_pixels, axis=1)
+                            if (accepted.all() and np.median(error) <= 8.
+                                    and np.percentile(error, 90.) <= 20. and np.max(error) <= 30.):
+                                ref, degree = fitted, order
+                                length = float(np.linalg.norm(np.diff(ref, axis=0), axis=1).sum())
+                                break
+                    output.append(dict(edge=ee[section], normal=nn[section], center=center[section],
+                        reference=ref, length=length, fit_px=fit_px, edge_is_left=edge_is_left,
+                        local_contour=True, reference_degree=degree))
+    return output
+
+
+def preview_road(road, motion, paved, evidence, cam, cfg, excluded_boxes=()):
+    """Return supported preview geometry, or the original road when uncertain.
+
+    ``motion`` is accepted for the pipeline interface; its direction never
+    determines the direction of the road ahead.
+    """
+    if paved is None or evidence is None or paved.shape != evidence.shape:
+        return road
+    if road.usable and road.path_model == 'polyline' and (
+            road.conf_parts.get('paired_visible') or road.conf_parts.get('visible_verge')):
+        return road
+    width = float(road.width)
+    default_width = not math.isfinite(width) or not 2 <= width / cam.height_m <= 8
+    if default_width:
+        width = float(cfg.get('obstacles', {}).get('default_width_h', 4.)) * cam.height_m
+    candidates = _candidates(paved, evidence, cam, width, cfg, excluded_boxes)
+    if not candidates:
+        candidates = _local_candidates(paved, evidence, cam, width, cfg, excluded_boxes)
+    if not candidates:
+        return road
+    def score(c):
+        # Prefer long nearby evidence. This does not reward a larger angle.
+        near_weight = 1.2 if c.get('local_contour') else .3
+        return min(c['length'], 5 * width) - near_weight * np.linalg.norm(c['reference'][0]) - .1 * c['fit_px']
+    chosen = max(candidates, key=score)
+    ref, center, edge, normal = (chosen[key] for key in ('reference', 'center', 'edge', 'normal'))
+    tangent = np.gradient(ref, axis=0)
+    angles = np.degrees(np.arctan2(tangent[:, 1], tangent[:, 0]))
+    # Ordinary well-supported road geometry already supplies the preview.
+    # This fallback specifically covers visibly curved sections or lost rows.
+    if road.usable and np.percentile(abs(angles), 90) < 15:
+        if (road.ref_ground is None
+                or np.linalg.norm(ref[0])+2.*cam.height_m >= np.linalg.norm(road.ref_ground[0])):
+            return road
+    _, rp = pixel_support(ref, evidence, cam)
+    _, cp = pixel_support(center, evidence, cam)
+    _, ep = pixel_support(edge, evidence, cam)
+    left = edge if chosen['edge_is_left'] else edge + width * normal
+    right = edge + width * normal if chosen['edge_is_left'] else edge
+    # Preserve the legacy planning/selection weight. The offline wheel display
+    # grades the selected target separately, after range and anchoring filters.
+    assumed_width = bool(default_width or road.conf_parts.get('width_defaulted', 0.))
+    diagnostics = cfg.get('steering_wheel', {}).get('corridor_control', {}).get('single_verge_evidence_score', True)
+    fit, width_errors = verge_observations(edge, normal, width, paved, cam, excluded_boxes,
+                                          check_width=assumed_width and diagnostics)
+    return RoadGeometry(status='low', confidence=.45, unit=road.unit,
+                        reason='道路预瞄：当前单侧可见路缘法向推算，路宽为参考值',
+                        conf_parts={'visible_verge': 1., 'preview_only': 1., 'inferred_fraction': 1.,
+                                    'verge_fit_px': chosen['fit_px'], 'pavement_support': 1.,
+                                    'local_contour': float(chosen.get('local_contour', False)),
+                                    'local_reference_degree': float(chosen.get('reference_degree', 0)),
+                                    'width_reference': 1., 'verge_default_width': float(assumed_width),
+                                    'verge_width_fraction': reference_fraction_from_edge(cfg, edge_is_left=chosen['edge_is_left'])},
+                        path_model='polyline', path_camera=cam, width=width,
+                        x_near=float(ref[:, 0].min()), x_far=float(ref[:, 0].max()),
+                        center_ground=center, ref_ground=ref, center_px=cp, ref_px=rp,
+                        left_ground=left, right_ground=right, visible_edge_px=ep,
+                        verge_fit_bound_widths=fit, verge_width_error_bounds=width_errors,
+                        support_mask=(evidence >= .5).astype(np.uint8))

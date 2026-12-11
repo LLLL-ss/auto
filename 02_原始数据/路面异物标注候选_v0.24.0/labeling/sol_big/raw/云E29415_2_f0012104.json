@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0012104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 243,
+    "x2": 283,
+    "y1": 216,
+    "y2": 245
+   },
+   {
+    "label": "object",
+    "x1": 804,
+    "x2": 849,
+    "y1": 362,
+    "y2": 383
+   }
+  ],
+  "note": "Large rock on the left and a concrete block near the right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 205,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 121
+  }
+ },
+ "seconds": 14.9
+}

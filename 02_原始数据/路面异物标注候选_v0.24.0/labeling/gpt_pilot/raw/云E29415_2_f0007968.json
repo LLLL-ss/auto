@@ -1,0 +1,151 @@
+{
+ "stem": "云E29415_2_f0007968",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 190,
+    "x2": 679,
+    "y1": 318,
+    "y2": 433
+   },
+   {
+    "label": "debris",
+    "x1": 1025,
+    "x2": 1279,
+    "y1": 316,
+    "y2": 401
+   },
+   {
+    "label": "rock",
+    "x1": 56,
+    "x2": 178,
+    "y1": 401,
+    "y2": 464
+   },
+   {
+    "label": "rock",
+    "x1": 204,
+    "x2": 366,
+    "y1": 379,
+    "y2": 423
+   },
+   {
+    "label": "rock",
+    "x1": 430,
+    "x2": 466,
+    "y1": 382,
+    "y2": 411
+   },
+   {
+    "label": "rock",
+    "x1": 507,
+    "x2": 543,
+    "y1": 441,
+    "y2": 473
+   },
+   {
+    "label": "rock",
+    "x1": 593,
+    "x2": 627,
+    "y1": 407,
+    "y2": 433
+   },
+   {
+    "label": "rock",
+    "x1": 1127,
+    "x2": 1190,
+    "y1": 450,
+    "y2": 523
+   },
+   {
+    "label": "rock",
+    "x1": 1083,
+    "x2": 1125,
+    "y1": 396,
+    "y2": 427
+   }
+  ],
+  "note": "Rockfall debris and several large rocks scattered across the road and roadside.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1742,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 659,
+  "output_tokens_details": {
+   "reasoning_tokens": 400
+  },
+  "total_tokens": 2401,
+  "attribution": {
+   "items": {
+    "msg_018756cf23dcc75f016afae0f5b13887d0a0042c56dce64e6d": {
+     "input_tokens": 1603,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 497,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_018756cf23dcc75f016afae0fd9f7c87d090cdce03deac8f99": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 259,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 259
+      }
+     ]
+    },
+    "rs_018756cf23dcc75f016afae0fd717487d0b4e8dd38ff825d94": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 400
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 16.0
+}

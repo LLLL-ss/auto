@@ -1,0 +1,71 @@
+{
+ "stem": "云E29415_2_f0018488",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 284,
+    "y1": 286,
+    "y2": 417
+   },
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 133,
+    "y1": 302,
+    "y2": 336
+   },
+   {
+    "label": "rock",
+    "x1": 130,
+    "x2": 163,
+    "y1": 318,
+    "y2": 345
+   },
+   {
+    "label": "rock",
+    "x1": 171,
+    "x2": 196,
+    "y1": 311,
+    "y2": 333
+   },
+   {
+    "label": "rock",
+    "x1": 138,
+    "x2": 161,
+    "y1": 349,
+    "y2": 370
+   },
+   {
+    "label": "rock",
+    "x1": 216,
+    "x2": 233,
+    "y1": 347,
+    "y2": 367
+   },
+   {
+    "label": "rock",
+    "x1": 49,
+    "x2": 79,
+    "y1": 376,
+    "y2": 397
+   }
+  ],
+  "note": "Rockfall rubble spills onto the left side of the pavement, including several larger rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 474,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 267
+  }
+ },
+ "seconds": 26.6
+}

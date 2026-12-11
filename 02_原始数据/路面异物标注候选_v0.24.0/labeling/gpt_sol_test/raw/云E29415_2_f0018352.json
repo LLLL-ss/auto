@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018352",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 211,
+    "x2": 479,
+    "y1": 259,
+    "y2": 319
+   },
+   {
+    "label": "rock",
+    "x1": 278,
+    "x2": 305,
+    "y1": 279,
+    "y2": 300
+   },
+   {
+    "label": "rock",
+    "x1": 305,
+    "x2": 340,
+    "y1": 283,
+    "y2": 308
+   },
+   {
+    "label": "rock",
+    "x1": 407,
+    "x2": 429,
+    "y1": 281,
+    "y2": 301
+   }
+  ],
+  "note": "Rockfall debris and individual rocks spill onto the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 340,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 207
+  }
+ },
+ "seconds": 18.6
+}

@@ -1,0 +1,50 @@
+{
+ "stem": "云E29415_2_f0005240",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 145,
+    "x2": 167,
+    "y1": 465,
+    "y2": 491
+   },
+   {
+    "label": "rock",
+    "x1": 998,
+    "x2": 1022,
+    "y1": 567,
+    "y2": 586
+   },
+   {
+    "label": "debris",
+    "x1": 1017,
+    "x2": 1280,
+    "y1": 451,
+    "y2": 657
+   },
+   {
+    "label": "object",
+    "x1": 1036,
+    "x2": 1145,
+    "y1": 608,
+    "y2": 632
+   }
+  ],
+  "note": "Two isolated rocks, roadside rubble along the right edge, and a branch on the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 343,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 202
+  }
+ },
+ "seconds": 18.4
+}

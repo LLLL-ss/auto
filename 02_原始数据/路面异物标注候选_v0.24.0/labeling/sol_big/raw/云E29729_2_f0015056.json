@@ -1,0 +1,19 @@
+{
+ "stem": "云E29729_2_f0015056",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Clear paved carriageway; small stones and roadside slope material do not qualify.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 33,
+  "input_tokens_details": {},
+  "output_tokens_details": {}
+ },
+ "seconds": 11.2
+}

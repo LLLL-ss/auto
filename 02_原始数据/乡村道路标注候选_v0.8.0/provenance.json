@@ -1,0 +1,34 @@
+{
+  "sources": [
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29415_1.mp4",
+      "sha256": "f6cccea50c0aec7079f4a72f7bb3b2e19b062afbd2469af598b71270a190b1a9",
+      "fps": 15.995431779267037,
+      "frames": 19216
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29415_2.mp4",
+      "sha256": "3a019e5fa38bd6dfd8571d18c05625bd5644cc594423064b13270b94a9d21f57",
+      "fps": 15.997043011200262,
+      "frames": 19216
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29729_1.mp4",
+      "sha256": "c7201374461e5b01ce8d5eb63be710db36737b8efd145c162236dbbaf46b2bac",
+      "fps": 15.994992408704686,
+      "frames": 19216
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29729_2.mp4",
+      "sha256": "cb7584aa9fe5e31a95e77d6028b6314876ce70aa72f9955e6954b3c6a6427d42",
+      "fps": 15.99337607674155,
+      "frames": 19200
+    }
+  ],
+  "candidate_frames": 156,
+  "per_video_uniform": 36,
+  "labeled_masks": 0,
+  "training_run": false,
+  "split_status": "not assigned; verify overlapping routes before splitting",
+  "selection": "uniform over complete videos plus documented failure windows; not a random evaluation sample"
+}

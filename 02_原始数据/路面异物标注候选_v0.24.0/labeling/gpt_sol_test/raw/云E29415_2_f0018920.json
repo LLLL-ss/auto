@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018920",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 298,
+    "x2": 320,
+    "y1": 330,
+    "y2": 344
+   },
+   {
+    "label": "rock",
+    "x1": 1093,
+    "x2": 1118,
+    "y1": 484,
+    "y2": 497
+   }
+  ],
+  "note": "Two isolated stones near the left shoulder and right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 298,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 32.7
+}

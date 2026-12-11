@@ -1,0 +1,44 @@
+[
+ {
+  "file": "ruralav/planning/corridor_steering.py",
+  "edits": [
+   {
+    "old": "        the blended line. Motion-derived sources already are that arc.\n        \"\"\"\n        if (self.line_weight <= 0. or measured is None or not math.isfinite(distance)\n                or source not in (\"visible_road_guidance\", \"wiper_road_guidance\")):\n            return raw\n        share = self.line_weight*float(np.clip((self.line_zero-distance)/max(self.line_zero-self.line_full, 1e-6), 0., 1.))\n        return share*measured[0]+(1.-share)*raw\n",
+    "new": "        the blended line. Motion-derived sources already are that arc.\n        Returns (angle, share of the road geometry in it).\n        \"\"\"\n        if (self.line_weight <= 0. or measured is None or not math.isfinite(distance)\n                or source not in (\"visible_road_guidance\", \"wiper_road_guidance\")):\n            return raw, 1.\n        share = self.line_weight*float(np.clip((self.line_zero-distance)/max(self.line_zero-self.line_full, 1e-6), 0., 1.))\n        return share*measured[0]+(1.-share)*raw, 1.-share\n"
+   },
+   {
+    "old": "            raw = self._line(raw, x, source, measured)\n",
+    "new": "            raw, geometry_share = self._line(raw, x, source, measured)\n"
+   },
+   {
+    "old": "        if not road_guided:\n            road_weight = 1.\n",
+    "new": "        if not road_guided:\n            road_weight = geometry_share = 1.\n"
+   },
+   {
+    "old": "assess_verge(guidance, self.wheelbase, self.ratio, road_weight)\n",
+    "new": "assess_verge(guidance, self.wheelbase, self.ratio, road_weight,\n                                                                 geometry_share)\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/planning/verge_confidence.py",
+  "edits": [
+   {
+    "old": "def assess(g, wheelbase, ratio, road_weight):\n    \"\"\"Score the final target (after range filtering); never change its angle or availability.\"\"\"\n",
+    "new": "def assess(g, wheelbase, ratio, road_weight, geometry_share=1.):\n    \"\"\"Score the final target (after range filtering); never change its angle or availability.\n\n    ``geometry_share`` is the part of the suggested angle that comes from the road geometry; the rest is\n    the measured turn, which does not depend on the reference width.\n    \"\"\"\n"
+   },
+   {
+    "old": "    spread = max(abs(angle(y+sign*.25*e.offset_m)-angle(y)) for sign in (-1, 1))\n",
+    "new": "    spread = geometry_share*max(abs(angle(y+sign*.25*e.offset_m)-angle(y)) for sign in (-1, 1))\n"
+   },
+   {
+    "old": "路宽±25%角度敏感量 {spread:.1f}°，跨帧同距横差 {temporal}')\n",
+    "new": "路宽±25%角度敏感量 {spread:.1f}°{share_note}，跨帧同距横差 {temporal}')\n"
+   },
+   {
+    "old": "    comparison = '无合格主路径可比' if main_gap is None else f'主路径同距横差 {main_gap:.2f} m'\n",
+    "new": "    comparison = '无合格主路径可比' if main_gap is None else f'主路径同距横差 {main_gap:.2f} m'\n    share_note = '' if geometry_share >= 1. else f'（建议角中道路几何占 {geometry_share:.0%}）'\n"
+   }
+  ]
+ }
+]

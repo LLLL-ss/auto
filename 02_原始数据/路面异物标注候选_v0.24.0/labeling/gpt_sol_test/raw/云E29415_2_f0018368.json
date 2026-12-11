@@ -1,0 +1,80 @@
+{
+ "stem": "云E29415_2_f0018368",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 24,
+    "x2": 447,
+    "y1": 267,
+    "y2": 352
+   },
+   {
+    "label": "rock",
+    "x1": 4,
+    "x2": 23,
+    "y1": 353,
+    "y2": 373
+   },
+   {
+    "label": "rock",
+    "x1": 139,
+    "x2": 172,
+    "y1": 300,
+    "y2": 334
+   },
+   {
+    "label": "rock",
+    "x1": 181,
+    "x2": 207,
+    "y1": 324,
+    "y2": 344
+   },
+   {
+    "label": "rock",
+    "x1": 205,
+    "x2": 235,
+    "y1": 310,
+    "y2": 336
+   },
+   {
+    "label": "rock",
+    "x1": 320,
+    "x2": 356,
+    "y1": 311,
+    "y2": 336
+   },
+   {
+    "label": "rock",
+    "x1": 335,
+    "x2": 351,
+    "y1": 296,
+    "y2": 311
+   },
+   {
+    "label": "object",
+    "x1": 813,
+    "x2": 842,
+    "y1": 316,
+    "y2": 329
+   }
+  ],
+  "note": "Rockfall debris and individual stones along the left road edge; white litter on right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 512,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 280
+  }
+ },
+ "seconds": 27.1
+}

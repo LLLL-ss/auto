@@ -1,0 +1,419 @@
+......................FF................................................ [ 32%]
+...F.....F...F..F.....F.F...F..F.....F.F......F................F........ [ 65%]
+................FF..F.............F..................................... [ 98%]
+....                                                                     [100%]
+================================== FAILURES ===================================
+__________ test_demo_follows_the_protocol_and_reports_the_self_check __________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000027E5C71E770>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000027E5C747370>
+
+    def test_demo_follows_the_protocol_and_reports_the_self_check(capsys, monkeypatch):
+        monkeypatch.setattr(cli, "DEMO", ((1.6, "cruise", 2.), (.3, "hold", None)))
+        assert entry.main(["vehicle", "demo", "--dry-run"]) == 0
+        out = capsys.readouterr().out
+        sent = [line.split()[1] for line in out.splitlines() if "AT+" in line]
+>       assert sent[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...TM', 'AT+TL2'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_cli.py:55: AssertionError
+____________ test_demo_that_cannot_finish_sends_an_emergency_stop _____________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000027E5C780F10>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000027E5C780190>
+
+    def test_demo_that_cannot_finish_sends_an_emergency_stop(capsys, monkeypatch):
+        class Flaky:
+            """One send fails after the vehicle has started; the link itself still works."""
+            kind, confirms_delivery = "tcp", True
+    
+            def __init__(self):
+                self.sent, self.calls = [], 0
+    
+            def send(self, command):
+                self.calls += 1
+                if self.calls == 7:
+                    return SendResult(False, error="测试：链路断开")
+                self.sent.append(command.text)
+                return SendResult(True)
+    
+            def close(self):
+                pass
+    
+        link = Flaky()
+        monkeypatch.setattr(cli, "DEMO", ((3., "cruise", 2.), (.3, "hold", None)))
+        monkeypatch.setattr(cli, "create_transport", lambda options: link)
+        assert entry.main(["vehicle", "demo", "--dry-run"]) == 2
+>       assert link.sent[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"] and len(link.sent) == 7
+E       AssertionError: assert (['AT+Y254', '...TM', 'AT+TL2'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff)
+
+tests\test_vehicle_cli.py:82: AssertionError
+---------------------------- Captured stdout call -----------------------------
+UDP 直连 192.168.1.9:8002 · 演练（只记录，不发送）
+脚本：直行 → 向左 3 → 向右 3 → 减速 → 刹车等待 → 停车挂空挡
+12:06:07.756  AT+Y254    油门 254
+12:06:07.864  AT+X200    刹车 200
+12:06:08.751  AT+B249    挂空挡
+12:06:08.862  AT+TM      方向回正
+12:06:09.064  AT+TL2     向左打方向 2
+12:06:09.363  AT+D249    挂前进挡
+12:06:09.969  AT+C200    起步：松刹车，油门 200  失败：测试：链路断开
+演示没有走完：发送急刹
+12:06:09.969  AT+B1      急刹并停车
+__ test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing ___
+
+    def test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing():
+        bench = started()
+>       assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:70: AssertionError
+_____ test_rounding_hysteresis_stops_chatter_between_neighbouring_values ______
+
+    def test_rounding_hysteresis_stops_chatter_between_neighbouring_values():
+        bench = started()
+        mark = len(bench.sent)
+        for units in (.45, .55, .45, .6, .7, .52, .74):
+            bench.run(.4, DriveTarget("cruise", units, "正常"))
+>       assert [t for t in bench.texts(mark) if t.startswith("AT+T")] == []
+E       AssertionError: assert ['AT+TL1'] == []
+E         Left contains one more item: 'AT+TL1'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:144: AssertionError
+_ test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion _
+
+    def test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion():
+        """The recorded car is parked, or its speed cannot be read: the advice is "正常" and there is no suggestion."""
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(8., DriveTarget("cruise", None, "正常"))
+        assert bench.texts() == ["AT+Y254", "AT+X200"]              # the initial braked state and nothing more
+        assert bench.controller.steer_missing and bench.controller.gear == "?" and bench.vehicle.speed_mps == 0.
+        bench.run(4., CRUISE)
+>       assert bench.texts()[2:5] == ["AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E         At index 1 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:195: AssertionError
+_______________ test_the_steering_time_out_can_be_switched_off ________________
+
+    def test_the_steering_time_out_can_be_switched_off():
+        bench = Bench(timing__steer_timeout_s=0.)
+        bench.controller.engage(0.)
+        bench.run(8., DriveTarget("cruise", None, "正常"))
+>       assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:236: AssertionError
+__ test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging __
+
+    def test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging():
+        bench = started()
+        bench.run(.3, DriveTarget("cruise", 5., "正常"))
+        mark = len(bench.sent)
+        bench.controller.emergency_stop(bench.t)
+        bench.run(2., CRUISE)
+        assert bench.texts(mark) == ["AT+B1"]
+        assert not bench.controller.engaged and bench.controller.estop_latched
+        with pytest.raises(RuntimeError):
+            bench.controller.engage(bench.t)
+        bench.controller.reset_emergency()
+        bench.controller.engage(bench.t)
+        bench.run(4., CRUISE)
+        # After AT+B1 no weaker brake command is sent; only the gears are selected again before starting.
+>       assert bench.texts(mark)[1:4] == ["AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E         At index 1 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:314: AssertionError
+__________ test_disengage_parks_releases_centres_and_selects_neutral __________
+
+    def test_disengage_parks_releases_centres_and_selects_neutral():
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(5., DriveTarget("cruise", 3., "正常"))
+        mark = len(bench.sent)
+        bench.controller.disengage(bench.t)
+        assert bench.controller.busy
+        bench.run(3., DriveTarget("cruise", 3., "正常"))      # frames may keep arriving; they are ignored
+        assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+        assert not bench.controller.busy and bench.controller.gear == "N" and bench.controller.motion == "braked"
+        assert bench.vehicle.violations == []
+        mark = len(bench.sent)
+        bench.controller.engage(bench.t)
+        bench.run(4., CRUISE)
+        # Another controller may have touched the vehicle meanwhile: the whole start sequence runs again.
+>       assert bench.texts(mark)[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:343: AssertionError
+_ test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive _
+
+    def test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive():
+        """The operator had selected reverse by hand; auto output must not carry on in that gear."""
+        bench = Bench()
+        controller = bench.controller
+        controller.send_manual(protocol.GEAR_REVERSE)
+        bench.run(.2)
+        assert controller.gear == "R"
+        controller.send_manual(protocol.START)
+        command = controller.poll(bench.t)
+        assert command is protocol.START
+        controller.engage(bench.t)                     # enabled while AT+C200 has not returned
+        bench.vehicle.handle(command.text, bench.t)
+        controller.sent(bench.t)
+        assert controller.engaged and controller.note == "等待画面结果"
+        assert (controller.gear, controller.motion, controller.throttle) == ("?", "unknown", None)
+        bench.run(4., CRUISE)
+        # Brake first, then the usual sequence through neutral, although the frames already say "drive".
+>       assert bench.texts()[:6] == ["AT+R249", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+R249', '...M', 'AT+D249'] == ['AT+R249', '...9', 'AT+C200']
+E         At index 4 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:401: AssertionError
+____________ test_failed_sends_do_not_change_state_and_are_retried ____________
+
+    def test_failed_sends_do_not_change_state_and_are_retried():
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(2., CRUISE, fail=True)
+        assert bench.sent == [] and bench.controller.throttle is None and bench.controller.failures >= 3
+        bench.run(5., CRUISE)
+>       assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:445: AssertionError
+_ test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over _
+
+    def test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over():
+        off = Bench(timing__park_on_link_restore=False)
+        off.controller.engage(0.)
+        off.run(5., CRUISE)
+        off.controller.link_lost()
+        assert off.controller.link_restored() is False
+        mark = len(off.sent)
+        off.run(3., CRUISE)
+        assert off.texts(mark) == [] and off.controller.note == "链路已恢复；自动输出未开启，车辆状态未知"
+        bench = started()
+        bench.controller.link_lost()
+        bench.controller.link_restored()
+        mark = len(bench.sent)
+        bench.controller.engage(bench.t)               # the operator switches auto output back on at once
+        bench.run(4., CRUISE)
+>       assert bench.texts(mark)[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E         At index 3 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:549: AssertionError
+____ test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again _____
+
+    def test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again():
+        bench = started()
+        controller = bench.controller
+        controller.estop_repeat = 3
+        mark = len(bench.sent)
+        controller.emergency_stop(bench.t)
+        assert controller.poll(bench.t) is protocol.EMERGENCY_STOP
+        controller.sent(bench.t)
+        bench.sent.append((round(bench.t, 3), "AT+B1"))
+        bench.vehicle.handle("AT+B1", bench.t)
+        controller.reset_emergency()                   # released and enabled again within the command interval
+        controller.engage(bench.t)
+        bench.run(4., CRUISE)
+>       assert bench.texts(mark)[:4] == ["AT+B1", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+B1', 'AT...M', 'AT+D249'] == ['AT+B1', 'AT...9', 'AT+C200']
+E         At index 2 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:590: AssertionError
+____ test_the_status_query_keeps_out_of_gear_changes_starting_and_parking _____
+
+    def test_the_status_query_keeps_out_of_gear_changes_starting_and_parking():
+        bench = Bench(timing__status_interval_s=.2)     # far more often than shipped, to make the point
+        bench.controller.engage(0.)
+        while "AT+D249" not in bench.texts():
+            bench.run(STEP, CRUISE)
+        first_gear = bench.time_of("AT+B249")
+        assert not [t for t, _ in bench.polls if t >= first_gear]       # waiting 0.6 s between the two gear commands
+        mark = len(bench.sent)
+        bench.controller.disengage(bench.t)             # parks at once: neutral has to wait for the gear spacing
+        bench.run(2.)
+>       assert bench.texts(mark) == ["AT+TM", "AT+B249"]
+E       AssertionError: assert ['AT+B249'] == ['AT+TM', 'AT+B249']
+E         At index 0 diff: 'AT+B249' != 'AT+TM'
+E         Right contains one more item: 'AT+B249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:720: AssertionError
+__________ test_connect_enable_drive_stop_and_disconnect_in_dry_run ___________
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000027E5E042CB0>
+window = <ruralav.gui.vehicle_panel.VehicleWindow object at 0x0000027E5E065A20>
+
+    def test_connect_enable_drive_stop_and_disconnect_in_dry_run(app, window):
+        statuses = []
+        window.status_text.connect(statuses.append)
+        window.connect_button.click()
+        assert until(app, window, lambda: window.link.snapshot()["usable"])
+        assert isinstance(window.link.transport, DryRunTransport)
+        assert window.state_label.text().startswith("演练模式") and window.auto_button.isEnabled()
+        assert not window.settings_button.isEnabled() and window.manual.isEnabled()
+        pump(app, window, .4, angle=60.)
+        assert commands(window.link.transport) == ["AT+STA"]      # connected, auto output still off
+        window.auto_button.click()
+        assert window.auto_button.isChecked() and not window.manual.isEnabled()
+        frames = pump(app, window, 2.6, angle=60.)
+        sent = commands(window.link.transport)
+>       assert sent[:6] == ["AT+STA", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+STA', 'A...TM', 'AT+TL2'] == ['AT+STA', 'A...9', 'AT+C200']
+E         At index 4 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_gui.py:126: AssertionError
+____ test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record ____
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-462/test_link_drives_brakes_on_pau0')
+
+    def test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        t = feed(link, 2.4, angle=45.)
+        state = link.snapshot()
+        assert state["engaged"] and state["gear"] == "D" and state["motion"] == "rolling" and state["steer"] == 3
+>       assert transport.texts()[:6] == ["AT+STA", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E       AssertionError: assert ['AT+STA', 'A...TM', 'AT+TL2'] == ['AT+STA', 'A...9', 'AT+C200']
+E         At index 4 diff: 'AT+TM' != 'AT+D249'
+E         Use -v to get more diff
+
+tests\test_vehicle_link.py:386: AssertionError
+_____ test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle ______
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-462/test_frames_without_a_steering0')
+
+    def test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle(tmp_path):
+        """The recorded car is parked or its speed cannot be read: the advice is "正常", the suggestion is missing."""
+        transport = Recorder()
+        link = VehicleLink(fast_config(steer_timeout_s=.7), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 2.4, valid=False)
+            state = link.snapshot()
+            assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]          # braked; no gear, no start
+            assert state["engaged"] and state["motion"] == "braked" and state["mode"] == "cruise"
+            assert state["steer_missing"] and state["steer_target"] is None
+            assert state["note"] == "没有转向建议：松油门并刹车（行驶建议：正常）"
+            t = feed(link, 2.8, angle=45., t0=t)                                  # the road suggestion appears
+            state = link.snapshot()
+>           assert transport.texts()[3:6] == ["AT+B249", "AT+D249", "AT+C200"]
+E           AssertionError: assert ['AT+B249', 'AT+TM', 'AT+TL2'] == ['AT+B249', '...9', 'AT+C200']
+E             At index 1 diff: 'AT+TM' != 'AT+D249'
+E             Use -v to get more diff
+
+tests\test_vehicle_link.py:430: AssertionError
+___________________ test_emergency_stop_latches_until_reset ___________________
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-462/test_emergency_stop_latches_un0')
+
+    def test_emergency_stop_latches_until_reset(tmp_path):
+        transport = Recorder()
+        link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 2.2)
+            link.emergency_stop()
+            assert wait_for(lambda: transport.texts()[-1] == "AT+B1")
+            mark = len(transport.sent)
+            t = feed(link, .5, t0=t)
+            state = link.snapshot()
+            assert transport.texts()[mark:] == [] and state["estop_latched"] and not state["engaged"]
+            with pytest.raises(RuntimeError):
+                link.set_auto(True)
+            link.reset_emergency()
+            link.set_auto(True)
+            feed(link, 2., t0=t)
+>           assert transport.texts()[mark:mark + 3] == ["AT+B249", "AT+D249", "AT+C200"]
+E           AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E             At index 1 diff: 'AT+TM' != 'AT+D249'
+E             Use -v to get more diff
+
+tests\test_vehicle_link.py:511: AssertionError
+_ test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-462/test_when_the_link_returns_a_v0')
+
+    def test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking(tmp_path):
+        transport = Outage()
+        link = VehicleLink(fast_config(retry_s=.1, status_interval_s=.2), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 3.)
+            assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 185
+            transport.down = True                        # the vehicle goes on in drive gear at throttle 185
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and not link.snapshot()["engaged"]
+            mark = len(transport.sent)
+            t, _ = keep_feeding(link, t, lambda: False, timeout=.5)
+            assert transport.texts()[mark:] == [] and link.snapshot()["note"].startswith("链路中断")
+            transport.down = False
+            t, parked = keep_feeding(link, t, lambda: link.snapshot()["note"] == "已停车并挂空挡")
+            state = link.snapshot()
+            assert parked and state["connection"] == "online" and not state["engaged"] and not state["busy"]
+            assert (state["gear"], state["motion"], state["throttle"], state["brake"]) == ("N", "braked", 254, 200)
+            assert transport.texts()[mark:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+            assert any("先停车并挂空挡" in detail for *_, detail in state["events"])
+            t, _ = keep_feeding(link, t, lambda: False, timeout=.6)
+            assert transport.texts()[mark:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]      # auto output stays off
+            link.set_auto(True)                          # the operator enables it again: the usual start
+            feed(link, 2.4, t0=t)
+>           assert transport.texts()[mark + 4:mark + 9] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E           AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E             At index 3 diff: 'AT+TM' != 'AT+D249'
+E             Use -v to get more diff
+
+tests\test_vehicle_link.py:919: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_cli.py::test_demo_follows_the_protocol_and_reports_the_self_check
+FAILED tests/test_vehicle_cli.py::test_demo_that_cannot_finish_sends_an_emergency_stop
+FAILED tests/test_vehicle_controller.py::test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing
+FAILED tests/test_vehicle_controller.py::test_rounding_hysteresis_stops_chatter_between_neighbouring_values
+FAILED tests/test_vehicle_controller.py::test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion
+FAILED tests/test_vehicle_controller.py::test_the_steering_time_out_can_be_switched_off
+FAILED tests/test_vehicle_controller.py::test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging
+FAILED tests/test_vehicle_controller.py::test_disengage_parks_releases_centres_and_selects_neutral
+FAILED tests/test_vehicle_controller.py::test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive
+FAILED tests/test_vehicle_controller.py::test_failed_sends_do_not_change_state_and_are_retried
+FAILED tests/test_vehicle_controller.py::test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over
+FAILED tests/test_vehicle_controller.py::test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again
+FAILED tests/test_vehicle_controller.py::test_the_status_query_keeps_out_of_gear_changes_starting_and_parking
+FAILED tests/test_vehicle_gui.py::test_connect_enable_drive_stop_and_disconnect_in_dry_run
+FAILED tests/test_vehicle_link.py::test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record
+FAILED tests/test_vehicle_link.py::test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle
+FAILED tests/test_vehicle_link.py::test_emergency_stop_latches_until_reset - ...
+FAILED tests/test_vehicle_link.py::test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking
+18 failed, 202 passed in 184.15s (0:03:04)

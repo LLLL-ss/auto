@@ -1,0 +1,109 @@
+{
+ "stem": "云E29415_2_f0007944",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 554,
+    "x2": 884,
+    "y1": 329,
+    "y2": 393
+   },
+   {
+    "label": "rock",
+    "x1": 443,
+    "x2": 494,
+    "y1": 495,
+    "y2": 510
+   },
+   {
+    "label": "rock",
+    "x1": 1091,
+    "x2": 1117,
+    "y1": 336,
+    "y2": 369
+   }
+  ],
+  "note": "Rockfall debris lines the bend, with a slab in the lane and a boulder by the right edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 634,
+  "output_tokens_details": {
+   "reasoning_tokens": 516
+  },
+  "total_tokens": 2557,
+  "attribution": {
+   "items": {
+    "msg_0311b005d48286b3016afb1a9d26e087d08314387abcad9f05": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0311b005d48286b3016afb1aa8b8a087d0a267a0ed0357e619": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 118,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 118
+      }
+     ]
+    },
+    "rs_0311b005d48286b3016afb1aa88ab887d080c25b0219efa97a": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 20.5
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0005448",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 91,
+    "x2": 224,
+    "y1": 339,
+    "y2": 443
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 264,
+    "y1": 420,
+    "y2": 462
+   }
+  ],
+  "note": "Large boulder and clustered rock debris encroach onto the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 254,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 166
+  }
+ },
+ "seconds": 23.4
+}

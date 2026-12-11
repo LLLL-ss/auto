@@ -1,0 +1,71 @@
+{
+ "stem": "云E29415_2_f0018512",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 61,
+    "y1": 249,
+    "y2": 286
+   },
+   {
+    "label": "rock",
+    "x1": 10,
+    "x2": 28,
+    "y1": 249,
+    "y2": 268
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 119,
+    "y1": 307,
+    "y2": 378
+   },
+   {
+    "label": "rock",
+    "x1": 13,
+    "x2": 33,
+    "y1": 306,
+    "y2": 326
+   },
+   {
+    "label": "rock",
+    "x1": 1,
+    "x2": 20,
+    "y1": 317,
+    "y2": 333
+   },
+   {
+    "label": "rock",
+    "x1": 69,
+    "x2": 104,
+    "y1": 318,
+    "y2": 333
+   },
+   {
+    "label": "object",
+    "x1": 233,
+    "x2": 289,
+    "y1": 305,
+    "y2": 316
+   }
+  ],
+  "note": "Two rubble patches with individual rocks and a thin branch on the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 408,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 203
+  }
+ },
+ "seconds": 26.3
+}

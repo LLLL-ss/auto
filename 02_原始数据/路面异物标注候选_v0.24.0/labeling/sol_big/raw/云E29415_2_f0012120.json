@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0012120",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 341,
+    "x2": 388,
+    "y1": 216,
+    "y2": 250
+   }
+  ],
+  "note": "One large rock intrudes onto the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 94,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 35
+  }
+ },
+ "seconds": 10.7
+}

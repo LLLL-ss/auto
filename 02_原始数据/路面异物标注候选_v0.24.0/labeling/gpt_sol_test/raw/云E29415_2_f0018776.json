@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018776",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 439,
+    "x2": 584,
+    "y1": 232,
+    "y2": 257
+   },
+   {
+    "label": "rock",
+    "x1": 520,
+    "x2": 543,
+    "y1": 235,
+    "y2": 250
+   },
+   {
+    "label": "rock",
+    "x1": 545,
+    "x2": 574,
+    "y1": 228,
+    "y2": 243
+   }
+  ],
+  "note": "Two rocks and scattered rubble spill onto the pavement near the left bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 321,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 213
+  }
+ },
+ "seconds": 21.1
+}

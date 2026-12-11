@@ -1,0 +1,608 @@
+{
+ "checked_at": "2026-11-05 19:00:55",
+ "github": {
+  "chequanghuy/TwinLiteNet": {
+   "url": "https://github.com/chequanghuy/TwinLiteNet",
+   "license": "MIT",
+   "stars": 194,
+   "pushed_at": "2025-03-10",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 2,
+     "example": "- Drivable Area Segmentation: [Google Drive](https://drive.google.com/file/d/1xy_DhUZRHR8yrZG3OwTQAHhYTnXn7URv/view?usp=sharing)"
+    }
+   }
+  },
+  "chequanghuy/TwinLiteNetPlus": {
+   "url": "https://github.com/chequanghuy/TwinLiteNetPlus",
+   "license": "MIT",
+   "stars": 63,
+   "pushed_at": "2026-05-05",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 2,
+     "example": "You can get the pre-trained model from <a href=\"https://drive.google.com/drive/folders/1EqBzUw0b17aEumZmWYrGZmbx_XJqU-vz?usp=sharing\">google</a>."
+    },
+    "old_torch": {
+     "n": 3,
+     "example": "This codebase has been developed with python version 3..8, PyTorch 1.8.0 and torchvision 0.9.0"
+    }
+   }
+  },
+  "hustvl/YOLOP": {
+   "url": "https://github.com/hustvl/YOLOP",
+   "license": "MIT",
+   "stars": 2258,
+   "pushed_at": "2023-10-20",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 3,
+     "example": "- Download the annotations of detection from [det_annotations](https://drive.google.com/file/d/1Ge-R8NTxG1eqd4zbryFo-1Uonuh0Nxyl/view?usp=sharing)."
+    },
+    "onnx": {
+     "n": 1,
+     "example": "* YOLOP ONNXRuntime C++ Demo: [lite.ai.toolkit](https://github.com/DefTruth/lite.ai.toolkit/blob/main/lite/ort/cv/yolop.cpp) from [DefTruth](https://g"
+    },
+    "tensorrt": {
+     "n": 3,
+     "example": "Our model can reason in real-time on `Jetson Tx2`, with `Zed Camera` to capture image. We use `TensorRT` tool for speeding up. We provide code for dep"
+    },
+    "old_torch": {
+     "n": 2,
+     "example": "This codebase has been developed with python version 3.7, PyTorch 1.7+ and torchvision 0.8+:"
+    }
+   }
+  },
+  "CAIC-AD/YOLOPv2": {
+   "url": "https://github.com/CAIC-AD/YOLOPv2",
+   "license": "MIT",
+   "stars": 697,
+   "pushed_at": "2024-06-30",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 2,
+     "example": "* `August 30, 2022`: We've released the inference code / trained  <a href=\"https://github.com/CAIC-AD/YOLOPv2/releases/download/V0.0.1/yolopv2.pt\">mod"
+    },
+    "gh_release": {
+     "n": 2,
+     "example": "* `August 30, 2022`: We've released the inference code / trained  <a href=\"https://github.com/CAIC-AD/YOLOPv2/releases/download/V0.0.1/yolopv2.pt\">mod"
+    },
+    "onnx": {
+     "n": 1,
+     "example": "* YOLOPv2 ONNX and OpenCV DNN Demo: [yolopv2-opencv-onnxrun-cpp-py](https://github.com/hpc203/yolopv2-opencv-onnxrun-cpp-py) from [hpc203](https://git"
+    }
+   }
+  },
+  "datvuthanh/HybridNets": {
+   "url": "https://github.com/datvuthanh/HybridNets",
+   "license": "MIT",
+   "stars": 692,
+   "pushed_at": "2023-12-01",
+   "archived": false,
+   "latest_release": {
+    "tag": "v1.0",
+    "date": "2022-03-13",
+    "assets": [
+     "hybridnets.pth"
+    ]
+   },
+   "readme": {
+    "google_drive": {
+     "n": 3,
+     "example": "- [det_annot](https://drive.google.com/file/d/1Ge-R8NTxG1eqd4zbryFo-1Uonuh0Nxyl/view)"
+    },
+    "gh_release": {
+     "n": 1,
+     "example": "curl --create-dirs -L -o weights/hybridnets.pth https://github.com/datvuthanh/HybridNets/releases/download/v1.0/hybridnets.pth"
+    },
+    "onnx": {
+     "n": 2,
+     "example": "|   export.py                     # UPDATED 10/2022: onnx weight with accompanying .npy anchors"
+    }
+   }
+  },
+  "NVlabs/SegFormer": {
+   "url": "https://github.com/NVlabs/SegFormer",
+   "license": "NOASSERTION",
+   "stars": 3705,
+   "pushed_at": "2024-08-02",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 2,
+     "example": "[google drive](https://drive.google.com/drive/folders/1GAku0G0iR9DsBxCbfENWMJ27c5lYUeQA?usp=sharing) |"
+    },
+    "mmcv": {
+     "n": 1,
+     "example": "pip install mmcv-full==1.2.7"
+    },
+    "mmseg/mmdet": {
+     "n": 4,
+     "example": "We use [MMSegmentation v0.13.0](https://github.com/open-mmlab/mmsegmentation/tree/v0.13.0) as the codebase."
+    },
+    "old_torch": {
+     "n": 1,
+     "example": "An example (works for me): ```CUDA 10.1``` and  ```pytorch 1.7.1```"
+    }
+   }
+  },
+  "facebookresearch/Mask2Former": {
+   "url": "https://github.com/facebookresearch/Mask2Former",
+   "license": "MIT",
+   "stars": 3413,
+   "pushed_at": "2024-07-29",
+   "archived": true,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 1,
+     "example": "Integrated into [Huggingface Spaces 🤗](https://huggingface.co/spaces) using [Gradio](https://github.com/gradio-app/gradio). Try out the Web Demo: [![H"
+    }
+   }
+  },
+  "SHI-Labs/OneFormer": {
+   "url": "https://github.com/SHI-Labs/OneFormer",
+   "license": "MIT",
+   "stars": 1743,
+   "pushed_at": "2024-10-03",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 4,
+     "example": "[![Framework: PyTorch](https://img.shields.io/badge/Framework-PyTorch-orange.svg)](https://pytorch.org/) [![Open In Colab](https://colab.research.goog"
+    },
+    "old_torch": {
+     "n": 1,
+     "example": "- We use Python 3.8, PyTorch 1.10.1 (CUDA 11.3 build)."
+    }
+   }
+  },
+  "XuJiacong/PIDNet": {
+   "url": "https://github.com/XuJiacong/PIDNet",
+   "license": "MIT",
+   "stars": 859,
+   "pushed_at": "2025-12-18",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 7,
+     "example": "**Caution: It appears the download links below are no longer working due to my missing Google Drive account. Please download all the weights via [this"
+    },
+    "tensorrt": {
+     "n": 1,
+     "example": "This implementation is based on [HRNet-Semantic-Segmentation](https://github.com/HRNet/HRNet-Semantic-Segmentation). Please refer to their repository "
+    }
+   }
+  },
+  "ydhongHIT/DDRNet": {
+   "url": "https://github.com/ydhongHIT/DDRNet",
+   "license": "MIT",
+   "stars": 491,
+   "pushed_at": "2023-06-19",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 7,
+     "example": "DDRNet_23_slim(top-1 error:29.8): [googledrive](https://drive.google.com/file/d/1mg5tMX7TJ9ZVcAiGSB4PEihPtrJyalB4/view?usp=sharing)"
+    },
+    "tensorrt": {
+     "n": 1,
+     "example": "**Achieve state-of-the-art trade-off between accuracy and speed on cityscapes and camvid, without using inference acceleration (like tensorRT) and ext"
+    }
+   }
+  },
+  "cfzd/Ultra-Fast-Lane-Detection-v2": {
+   "url": "https://github.com/cfzd/Ultra-Fast-Lane-Detection-v2",
+   "license": "MIT",
+   "stars": 862,
+   "pushed_at": "2024-04-15",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 6,
+     "example": "| CULane     | ResNet18 | 75.0  |  [Google](https://drive.google.com/file/d/1oEjJraFr-3lxhX_OXduAGFWalWa6Xh3W/view?usp=sharing)/[Baidu](https://pan.ba"
+    },
+    "baidu": {
+     "n": 6,
+     "example": "| CULane     | ResNet18 | 75.0  |  [Google](https://drive.google.com/file/d/1oEjJraFr-3lxhX_OXduAGFWalWa6Xh3W/view?usp=sharing)/[Baidu](https://pan.ba"
+    },
+    "onnx": {
+     "n": 3,
+     "example": "1. Convert to onnx model"
+    },
+    "tensorrt": {
+     "n": 3,
+     "example": "# Tensorrt Deploy"
+    }
+   }
+  },
+  "Turoad/CLRNet": {
+   "url": "https://github.com/Turoad/CLRNet",
+   "license": "Apache-2.0",
+   "stars": 599,
+   "pushed_at": "2024-07-16",
+   "archived": false,
+   "latest_release": {
+    "tag": "models",
+    "date": "2022-05-07",
+    "assets": [
+     "culane_dla34.pth.zip",
+     "culane_r18.pth.zip",
+     "culane_r34.pth.zip",
+     "culane_r101.pth.zip",
+     "llamas_dla34.pth.zip",
+     "llamas_r18.pth.zip",
+     "tusimple_r18.pth.zip"
+    ]
+   },
+   "readme": {
+    "mmseg/mmdet": {
+     "n": 1,
+     "example": "* [open-mmlab/mmdetection](https://github.com/open-mmlab/mmdetection)"
+    },
+    "old_torch": {
+     "n": 2,
+     "example": "- PyTorch >= 1.6 (tested with Pytorch1.6)"
+    }
+   }
+  },
+  "ultralytics/ultralytics": {
+   "url": "https://github.com/ultralytics/ultralytics",
+   "license": "AGPL-3.0",
+   "stars": 63150,
+   "pushed_at": "2026-11-05",
+   "archived": false,
+   "latest_release": {
+    "tag": "v8.4.202",
+    "date": "2026-11-04",
+    "assets": [
+     "sbom.spdx.json"
+    ]
+   },
+   "readme": {
+    "onnx": {
+     "n": 14,
+     "example": "# Export the model to ONNX format for deployment"
+    },
+    "tensorrt": {
+     "n": 12,
+     "example": "| Model                                                                  | size<br><sup>(pixels)</sup> | mAP<sup>val</sup><sub>50-95</sub> | mAP<sup>v"
+    }
+   }
+  },
+  "roboflow/rf-detr": {
+   "url": "https://github.com/roboflow/rf-detr",
+   "license": "Apache-2.0",
+   "stars": 9974,
+   "pushed_at": "2026-11-04",
+   "archived": false,
+   "latest_release": {
+    "tag": "1.11.2",
+    "date": "2026-10-04",
+    "assets": [
+     "rfdetr-1.11.2-py3-none-any.whl",
+     "rfdetr-1.11.2.tar.gz"
+    ]
+   },
+   "readme": {
+    "huggingface": {
+     "n": 1,
+     "example": "[![arXiv](https://img.shields.io/badge/arXiv-2511.09554-b31b1b.svg)](https://arxiv.org/abs/2511.09554) [![hf space](https://img.shields.io/badge/%F0%9"
+    },
+    "tensorrt": {
+     "n": 1,
+     "example": "RF-DETR achieves state-of-the-art results in both object detection and instance segmentation, with benchmarks reported on Microsoft COCO and RF100-VL "
+    }
+   }
+  },
+  "Peterande/D-FINE": {
+   "url": "https://github.com/Peterande/D-FINE",
+   "license": "Apache-2.0",
+   "stars": 3393,
+   "pushed_at": "2026-10-05",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 1,
+     "example": "<a href=\"https://huggingface.co/spaces/developer0hye/D-FINE\">"
+    },
+    "gh_release": {
+     "n": 14,
+     "example": "**D&#8209;FINE&#8209;N** | COCO | **42.8** | 4M | 2.12ms | 7 | [yml](./configs/dfine/dfine_hgnetv2_n_coco.yml) | [42.8](https://github.com/Peterande/s"
+    },
+    "onnx": {
+     "n": 6,
+     "example": "<!-- <summary>4. Export onnx </summary> -->"
+    },
+    "tensorrt": {
+     "n": 4,
+     "example": "- **Latency** is evaluated on a single T4 GPU with $batch\\\\_size = 1$, $fp16$, and $TensorRT==10.4.0$."
+    }
+   }
+  },
+  "Megvii-BaseDetection/YOLOX": {
+   "url": "https://github.com/Megvii-BaseDetection/YOLOX",
+   "license": "Apache-2.0",
+   "stars": 10687,
+   "pushed_at": "2025-06-08",
+   "archived": false,
+   "latest_release": {
+    "tag": "0.3.0",
+    "date": "2022-04-22",
+    "assets": []
+   },
+   "readme": {
+    "huggingface": {
+     "n": 1,
+     "example": "* Integrated into [Huggingface Spaces 🤗](https://huggingface.co/spaces) using [Gradio](https://github.com/gradio-app/gradio). Try out the Web Demo: [!"
+    },
+    "gh_release": {
+     "n": 14,
+     "example": "|[YOLOX-s](./exps/default/yolox_s.py)    |640  |40.5 |40.5      |9.8      |9.0 | 26.8 | [github](https://github.com/Megvii-BaseDetection/YOLOX/release"
+    },
+    "cuda_build": {
+     "n": 1,
+     "example": "pip3 install -v -e .  # or  python3 setup.py develop"
+    },
+    "onnx": {
+     "n": 2,
+     "example": "2. [ONNX export and an ONNXRuntime](./demo/ONNXRuntime)"
+    },
+    "tensorrt": {
+     "n": 1,
+     "example": "3. [TensorRT in C++ and Python](./demo/TensorRT)"
+    }
+   }
+  },
+  "ifzhang/ByteTrack": {
+   "url": "https://github.com/FoundationVision/ByteTrack",
+   "license": "MIT",
+   "stars": 6797,
+   "pushed_at": "2024-06-19",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 8,
+     "example": "|ByteTrack_ablation [[google]](https://drive.google.com/file/d/1iqhM-6V_r1FpOlOzrdP_Ejshgk0DxOob/view?usp=sharing), [[baidu(code:eeo8)]](https://pan.b"
+    },
+    "baidu": {
+     "n": 8,
+     "example": "|ByteTrack_ablation [[google]](https://drive.google.com/file/d/1iqhM-6V_r1FpOlOzrdP_Ejshgk0DxOob/view?usp=sharing), [[baidu(code:eeo8)]](https://pan.b"
+    },
+    "huggingface": {
+     "n": 2,
+     "example": "|[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1bDilg4cmXFa8HCKHbsZ_p16p0vrhLyu"
+    },
+    "cuda_build": {
+     "n": 1,
+     "example": "python3 setup.py develop"
+    },
+    "onnx": {
+     "n": 1,
+     "example": "1.  [ONNX export and ONNXRuntime](./deploy/ONNXRuntime)"
+    },
+    "tensorrt": {
+     "n": 2,
+     "example": "2.  [TensorRT in Python](./deploy/TensorRT/python)"
+    }
+   }
+  },
+  "NirAharon/BoT-SORT": {
+   "url": "https://github.com/NirAharon/BoT-SORT",
+   "license": "MIT",
+   "stars": 1573,
+   "pushed_at": "2024-08-08",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 1,
+     "example": "- Ours trained ReID models can be downloaded from [MOT17-SBS-S50](https://drive.google.com/file/d/1QZFWpoa80rqo7O-HXmlss8J8CnS7IUsN/view?usp=sharing),"
+    },
+    "cuda_build": {
+     "n": 1,
+     "example": "python3 setup.py develop"
+    },
+    "old_torch": {
+     "n": 1,
+     "example": "The code was tested using torch 1.11.0+cu113 and torchvision==0.12.0"
+    }
+   }
+  },
+  "roboflow/supervision": {
+   "url": "https://github.com/roboflow/supervision",
+   "license": "MIT",
+   "stars": 51496,
+   "pushed_at": "2026-11-05",
+   "archived": false,
+   "latest_release": {
+    "tag": "0.31.4",
+    "date": "2026-11-03",
+    "assets": [
+     "supervision-0.31.4-py3-none-any.whl",
+     "supervision-0.31.4.tar.gz"
+    ]
+   },
+   "readme": {
+    "huggingface": {
+     "n": 1,
+     "example": "[![Snyk Security](https://img.shields.io/badge/Snyk-Security-4C4A73?logo=snyk)](https://security.snyk.io/package/pip/supervision) [![colab](https://co"
+    },
+    "mmseg/mmdet": {
+     "n": 1,
+     "example": "Supervision was designed to be model agnostic. Just plug in any classification, detection, or segmentation model. For your convenience, we have create"
+    }
+   }
+  },
+  "AtsushiSakai/PythonRobotics": {
+   "url": "https://github.com/AtsushiSakai/PythonRobotics",
+   "license": "NOASSERTION",
+   "stars": 30862,
+   "pushed_at": "2026-11-04",
+   "archived": false,
+   "latest_release": null,
+   "readme": {}
+  },
+  "commaai/openpilot": {
+   "url": "https://github.com/commaai/openpilot",
+   "license": "MIT",
+   "stars": 64070,
+   "pushed_at": "2026-11-05",
+   "archived": false,
+   "latest_release": {
+    "tag": "v0.11.2",
+    "date": "2026-10-23",
+    "assets": []
+   },
+   "readme": {}
+  },
+  "DepthAnything/Depth-Anything-V2": {
+   "url": "https://github.com/DepthAnything/Depth-Anything-V2",
+   "license": "Apache-2.0",
+   "stars": 9102,
+   "pushed_at": "2026-03-24",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 15,
+     "example": "<a href='https://huggingface.co/spaces/depth-anything/Depth-Anything-V2'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Demo-blu"
+    },
+    "onnx": {
+     "n": 1,
+     "example": "- ONNX: https://github.com/fabio-sim/Depth-Anything-ONNX"
+    },
+    "tensorrt": {
+     "n": 3,
+     "example": "- TensorRT:"
+    }
+   }
+  },
+  "YvanYin/Metric3D": {
+   "url": "https://github.com/YvanYin/Metric3D",
+   "license": "BSD-2-Clause",
+   "stars": 2340,
+   "pushed_at": "2025-03-13",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "google_drive": {
+     "n": 12,
+     "example": "[//]: # (|    room   |    <img src=\"data/wild_demo/jonathan-borba-CnthDZXCdoY-unsplash.jpg\" width=\"300\" height=\"335\">     |     <img src=\"media/gifs/r"
+    },
+    "huggingface": {
+     "n": 8,
+     "example": "<a href='https://huggingface.co/spaces/JUGGHM/Metric3D'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue'></a>"
+    },
+    "onnx": {
+     "n": 14,
+     "example": "- `[2024/6/3]` ONNX is supported! We appreciate [@xenova](https://github.com/xenova) for their remarkable efforts!"
+    }
+   }
+  },
+  "facebookresearch/sam3": {
+   "url": "https://github.com/facebookresearch/sam3",
+   "license": "NOASSERTION",
+   "stars": 12214,
+   "pushed_at": "2026-10-23",
+   "archived": false,
+   "latest_release": null,
+   "readme": {
+    "huggingface": {
+     "n": 4,
+     "example": "- A new suite of improved model checkpoints (denoted as **SAM 3.1**) are released on [Hugging Face](https://huggingface.co/facebook/sam3.1). See [`REL"
+    }
+   }
+  }
+ },
+ "huggingface": {
+  "nvidia/segformer-b0-finetuned-cityscapes-1024-1024": {
+   "url": "https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024",
+   "license": "other",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2022-08-08",
+   "gated": false,
+   "downloads": 13411
+  },
+  "nvidia/segformer-b2-finetuned-cityscapes-1024-1024": {
+   "url": "https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+   "license": "other",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2022-08-09",
+   "gated": false,
+   "downloads": 14963
+  },
+  "facebook/mask2former-swin-large-cityscapes-semantic": {
+   "url": "https://huggingface.co/facebook/mask2former-swin-large-cityscapes-semantic",
+   "license": "other",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2023-09-07",
+   "gated": false,
+   "downloads": 208126
+  },
+  "shi-labs/oneformer_cityscapes_swin_large": {
+   "url": "https://huggingface.co/shi-labs/oneformer_cityscapes_swin_large",
+   "license": "mit",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2023-01-20",
+   "gated": false,
+   "downloads": 281798
+  },
+  "depth-anything/Depth-Anything-V2-Small-hf": {
+   "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf",
+   "license": "apache-2.0",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2024-07-05",
+   "gated": false,
+   "downloads": 1574470
+  },
+  "depth-anything/Depth-Anything-V2-Base-hf": {
+   "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf",
+   "license": "cc-by-nc-4.0",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2024-07-05",
+   "gated": false,
+   "downloads": 59155
+  },
+  "depth-anything/Depth-Anything-V2-Large-hf": {
+   "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf",
+   "license": "cc-by-nc-4.0",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2024-07-05",
+   "gated": false,
+   "downloads": 239298
+  },
+  "facebook/sam3": {
+   "url": "https://huggingface.co/facebook/sam3",
+   "license": "other",
+   "license_name": null,
+   "license_link": null,
+   "lastModified": "2025-11-20",
+   "gated": "manual",
+   "downloads": 1921413
+  }
+ },
+ "segformer_license_head": "NVIDIA Source Code License for SegFormer\n\n1. Definitions\n\n“Licensor” means any person or entity that distributes its Work.\n\n“Software” means the original work of authorship made available under this License.\n\n“Work” means the Software and any additions to or derivative works of the Software that are made available under\nthis License.\n\nThe terms “reproduce,” “reproduction,” “derivative works,” and “distribution” have the meaning as provided under\nU.S. copyright law; provided, however, that for the purposes of this License, derivative works shall not include\nworks that remain separable from, or "
+}

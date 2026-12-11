@@ -1,0 +1,94 @@
+{
+ "stem": "云E29415_2_f0018568",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 124,
+    "y1": 269,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 18,
+    "y1": 268,
+    "y2": 302
+   },
+   {
+    "label": "rock",
+    "x1": 15,
+    "x2": 36,
+    "y1": 279,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 30,
+    "x2": 57,
+    "y1": 281,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 51,
+    "x2": 83,
+    "y1": 272,
+    "y2": 308
+   },
+   {
+    "label": "rock",
+    "x1": 137,
+    "x2": 165,
+    "y1": 293,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 380,
+    "x2": 398,
+    "y1": 277,
+    "y2": 295
+   },
+   {
+    "label": "debris",
+    "x1": 121,
+    "x2": 313,
+    "y1": 522,
+    "y2": 570
+   },
+   {
+    "label": "rock",
+    "x1": 264,
+    "x2": 284,
+    "y1": 569,
+    "y2": 586
+   },
+   {
+    "label": "rock",
+    "x1": 326,
+    "x2": 341,
+    "y1": 548,
+    "y2": 563
+   }
+  ],
+  "note": "Rubble and larger rocks along the left edge; scattered stones and debris nearer the camera.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 604,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 323
+  }
+ },
+ "seconds": 23.7
+}

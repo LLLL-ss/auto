@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0005424",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 220,
+    "x2": 392,
+    "y1": 338,
+    "y2": 405
+   }
+  ],
+  "note": "Large boulder intrudes onto the left edge of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 137,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 77
+  }
+ },
+ "seconds": 15.1
+}

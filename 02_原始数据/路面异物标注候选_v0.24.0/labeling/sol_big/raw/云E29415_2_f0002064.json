@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0002064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 407,
+    "x2": 419,
+    "y1": 278,
+    "y2": 292
+   },
+   {
+    "label": "rock",
+    "x1": 533,
+    "x2": 551,
+    "y1": 283,
+    "y2": 296
+   },
+   {
+    "label": "rock",
+    "x1": 590,
+    "x2": 604,
+    "y1": 300,
+    "y2": 312
+   }
+  ],
+  "note": "Three larger rocks lie on the road ahead amid scattered small stones.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 303,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 197
+  }
+ },
+ "seconds": 22.3
+}

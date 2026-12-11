@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018088",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 231,
+    "x2": 364,
+    "y1": 320,
+    "y2": 345
+   },
+   {
+    "label": "debris",
+    "x1": 610,
+    "x2": 739,
+    "y1": 292,
+    "y2": 320
+   },
+   {
+    "label": "rock",
+    "x1": 668,
+    "x2": 695,
+    "y1": 285,
+    "y2": 310
+   }
+  ],
+  "note": "Scattered rockfall along the left shoulder, with a larger rock near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 322,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 210
+  }
+ },
+ "seconds": 17.4
+}

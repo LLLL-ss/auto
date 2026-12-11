@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0018744",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 399,
+    "x2": 443,
+    "y1": 235,
+    "y2": 252
+   }
+  ],
+  "note": "Cluster of large rocks encroaches onto the pavement at the left bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 252,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 191
+  }
+ },
+ "seconds": 27.6
+}

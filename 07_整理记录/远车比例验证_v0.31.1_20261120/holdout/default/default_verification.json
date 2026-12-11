@@ -1,0 +1,32 @@
+{
+  "0001": {
+    "frames": 48,
+    "all_object_rows": 263,
+    "warnings": 38,
+    "changed_fields": {
+      "distance_note": 38
+    }
+  },
+  "0005": {
+    "frames": 48,
+    "all_object_rows": 359,
+    "warnings": 1,
+    "changed_fields": {
+      "distance_note": 1
+    }
+  },
+  "0011": {
+    "frames": 48,
+    "all_object_rows": 221,
+    "warnings": 0,
+    "changed_fields": {}
+  },
+  "0015": {
+    "frames": 48,
+    "all_object_rows": 252,
+    "warnings": 44,
+    "changed_fields": {
+      "distance_note": 44
+    }
+  }
+}

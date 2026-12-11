@@ -1,0 +1,32 @@
+21:11:49 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+21:11:50 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+21:11:50 WARNING dinov2: xFormers not available
+21:11:50 WARNING dinov2: xFormers not available
+21:11:50 INFO dinov2: using MLP layer as FFN
+21:11:50 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+21:11:51 INFO ruralav.pipeline: 相机：未标定：焦距 2259 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2207–2311）；消失点取自标定 FOE；地平线 v=202.3 px；俯仰 3.99°，偏航 0.01°
+UDP 直连 127.0.0.1:8080 · 实际发送
+21:11:51.868  INFO  连接：UDP 直连 127.0.0.1:8080 · 实际发送
+21:11:51.870  TX    AT+STA  读取状态
+21:11:52.760  INFO  开启自动输出
+21:11:52.761  TX    AT+Y254  油门 254
+21:11:52.882  TX    AT+X200  刹车 200
+          视频  900.01 s  正常 → 巡航  等待画面结果
+21:12:01.447  TX    AT+B249  挂空挡
+21:12:02.060  TX    AT+D249  挂前进挡
+21:12:04.737  TX    AT+C200  起步：松刹车，油门 200
+21:12:04.855  TX    AT+TM  方向回正
+21:12:05.069  TX    AT+Y195  油门 195
+21:12:05.396  TX    AT+Y190  油门 190
+21:12:05.725  TX    AT+Y185  油门 185
+21:12:05.832  TX    AT+TL1  向左打方向 1
+          视频  901.01 s  正常 → 巡航  巡航：正常
+          视频  902.01 s  正常 → 巡航  巡航：正常
+          视频  903.01 s  正常 → 巡航  巡航：正常
+          视频  904.01 s  正常 → 巡航  巡航：正常
+21:12:12.366  ERR   目标端口没有程序在接收（端口不可达）：请核对主机和端口
+链路中断：目标端口没有程序在接收（端口不可达）：请核对主机和端口
+21:12:12.434  INFO  断开
+已发 30 条，失败 0 条；记录：D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\outputs\vehicle_logs\vehicle_20261202_211151_868587.csv
+[h264 @ 000001fa56929dc0] Overread VUI by 8 bits
+[h264 @ 000001fa119feb80] Overread VUI by 8 bits

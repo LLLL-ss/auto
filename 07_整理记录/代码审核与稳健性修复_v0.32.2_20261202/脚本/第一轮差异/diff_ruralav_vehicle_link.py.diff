@@ -1,0 +1,147 @@
+--- v0.32.1/ruralav/vehicle/link.py
++++ now/ruralav/vehicle/link.py
+@@ -15,9 +15,9 @@
+ 
+ from . import protocol
+ from .controller import MODE_TEXT, DriveTarget, VehicleController
+ from .mapping import target_from_result
+-from .transport import UDP_REJECTED, create_transport
++from .transport import UDP_REJECTED, SendResult, create_transport
+ 
+ CONNECTION_TEXT = {
+     "idle": "未连接", "checking": "正在检查链路…", "online": "已连接", "sent": "已发送（UDP 无送达确认）",
+     "dry_run": "演练模式（不发送）", "no_vehicle": "中继可达，车辆未注册", "unreachable": "链路不通",
+@@ -54,8 +54,9 @@
+         self._stop = False
+         self._t0 = clock()
+         self._reply_due: float | None = None
+         self._last_video_t: float | None = None
++        self._last_frame: tuple | None = None       # 最近一次提交的（帧号, 视频时间）；开启自动输出时不清除
+         self._hold_until = 0.
+ 
+     # ------------------------------------------------------------------ 界面线程接口
+     def connect(self) -> None:
+@@ -88,18 +89,30 @@
+                 self.controller.disengage(now)
+                 self._event("INFO", detail="关闭自动输出：停车并挂空挡")
+         self._wake.set()
+ 
+-    def update(self, result) -> None:
+-        """提交一帧分析结果。视频时间不连续（跳转、后退）时先刹车等待。"""
++    def update(self, result, live: bool = True) -> None:
++        """提交一帧分析结果。只有播放中送来的新画面才是行驶目标：
++
++        - 与上一次提交是同一帧（暂停时切换图层、改参考比例引起的重绘）：不是新的画面结果，直接忽略，
++          看门狗继续从上一帧新画面算起；
++        - live=False（播放已暂停：逐帧移动、跳转后停在某一帧）：刹车等待；
++        - 视频时间不连续（跳转、后退）：先刹车等待 video_gap_s。
++        """
++        frame = (result.frame_idx, result.t_s)
+         target = target_from_result(result, self.options, self.default_ratio)
+         with self._lock:
++            if frame == self._last_frame:
++                return
++            self._last_frame = frame
+             now = self.clock()
+             previous, self._last_video_t = self._last_video_t, result.t_s
+             if previous is not None and not 0. <= result.t_s - previous <= self.video_gap:
+                 self._hold_until = now + self.video_gap
+             if now < self._hold_until:
+                 target = DriveTarget("hold", None, "视频跳转")
++            elif not live:
++                target = DriveTarget("hold", None, "播放暂停")
+             self.target = target
+             self.frame = (result.frame_idx, result.t_s, result.advisory.state)
+             self.controller.set_target(target, now)
+         self._wake.set()
+@@ -179,8 +192,36 @@
+         atexit.unregister(self.close)
+ 
+     # ------------------------------------------------------------------ 收发线程
+     def _run(self) -> None:
++        try:
++            self._serve()
++        except Exception as exc:        # noqa: BLE001  意料之外的错误也不能让线程无声无息地结束
++            self._abort(exc)
++
++    def _abort(self, exc: Exception) -> None:
++        """收发线程无法继续：此后不会再有指令发出（包括急停），必须让界面显示出来。
++        本软件发出的行驶指令可能还在起作用时，直接经链路发一次 AT+B1。"""
++        detail = f"收发线程出错，已停止：{type(exc).__name__}: {exc}"
++        with self._lock:
++            stop = self.controller.in_control
++        result = None
++        if stop:
++            try:
++                result = self.transport.send(protocol.EMERGENCY_STOP)
++            except Exception as failure:        # noqa: BLE001
++                result = SendResult(False, error=f"{type(failure).__name__}: {failure}")
++        with self._lock:
++            self.controller.link_lost()
++            self.connection, self.error = "lost", detail
++            self._event("ERR", ok=False, detail=detail)
++            if result is not None:
++                self.sent_count += result.ok
++                self.failed_count += not result.ok
++                self._event("TX" if result.ok else "ERR", protocol.EMERGENCY_STOP, result.ok,
++                            "收发线程出错后发出的急刹" if result.ok else f"收发线程出错后急刹没有发出：{result.error}")
++
++    def _serve(self) -> None:
+         while not self._stop:
+             now = self.clock()
+             with self._lock:
+                 command = self.controller.poll(now)
+@@ -235,13 +276,30 @@
+     # ------------------------------------------------------------------ 记录
+     def _open_log(self) -> None:
+         if self._log_dir is None or not self.options.get("log", {}).get("enabled", True):
+             return
+-        self._log_dir.mkdir(parents=True, exist_ok=True)
+-        self.log_path = self._log_dir / f"vehicle_{datetime.now():%Y%m%d_%H%M%S_%f}.csv"
+-        self._log_file = self.log_path.open("w", encoding="utf-8-sig", newline="", buffering=1)
+-        self._log_writer = csv.writer(self._log_file)
+-        self._log_writer.writerow(LOG_COLUMNS)
++        if self._log_file is not None:      # 收发线程出错后重新连接：接着写同一个文件
++            return
++        try:
++            self._log_dir.mkdir(parents=True, exist_ok=True)
++            self.log_path = self._log_dir / f"vehicle_{datetime.now():%Y%m%d_%H%M%S_%f}.csv"
++            self._log_file = self.log_path.open("w", encoding="utf-8-sig", newline="", buffering=1)
++            self._log_writer = csv.writer(self._log_file)
++            self._log_writer.writerow(LOG_COLUMNS)
++        except OSError as exc:
++            self._drop_log(f"无法创建指令记录文件，本次连接不写入文件：{exc}")
++            self.log_path = None
++
++    def _drop_log(self, reason: str) -> None:
++        """记录写不进去（磁盘已满、文件被占用、目录不可写）不能影响指令收发：停止写文件，窗口里的记录照常。"""
++        stream, self._log_file, self._log_writer = self._log_file, None, None
++        if stream is not None:
++            try:
++                stream.close()
++            except (OSError, ValueError):
++                pass
++        self.events.append((datetime.now().strftime("%H:%M:%S.%f")[:-3], "ERR", "", "", reason))
++        self.event_total += 1
+ 
+     def _event(self, kind: str, command=None, ok=True, detail: str = "") -> None:
+         wall = datetime.now()
+         detail = " ".join(str(detail).split())
+@@ -250,9 +308,12 @@
+         self.event_total += 1
+         if self._log_writer is not None:
+             frame_idx, video_t, advisory = self.frame
+             units = self.target.steer_units
+-            self._log_writer.writerow([
+-                wall.isoformat(timespec="milliseconds"), f"{self.clock() - self._t0:.3f}", kind, text, label,
+-                int(bool(ok)), detail, "" if frame_idx is None else frame_idx,
+-                "" if video_t is None else f"{video_t:.3f}", advisory, self.target.mode,
+-                "" if units is None else f"{units:.2f}", self.controller.note])
++            try:
++                self._log_writer.writerow([
++                    wall.isoformat(timespec="milliseconds"), f"{self.clock() - self._t0:.3f}", kind, text, label,
++                    int(bool(ok)), detail, "" if frame_idx is None else frame_idx,
++                    "" if video_t is None else f"{video_t:.3f}", advisory, self.target.mode,
++                    "" if units is None else f"{units:.2f}", self.controller.note])
++            except (OSError, ValueError) as exc:
++                self._drop_log(f"指令记录写入失败，已停止写入文件：{exc}")

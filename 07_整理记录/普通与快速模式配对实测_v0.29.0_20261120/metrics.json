@@ -1,0 +1,400 @@
+{
+  "normal": {
+    "total": 993,
+    "n": 865,
+    "fps": 10.45704602603819,
+    "p50": 98.63079999922776,
+    "p95": 143.3039399991685,
+    "b2": 453,
+    "adopt": 37,
+    "verified": 765,
+    "steer_valid": 810,
+    "low_steer": 119,
+    "depth_frame": 286,
+    "frames_obj": 286,
+    "by_scene": [
+      {
+        "video": "29415_1",
+        "scene": "gentle",
+        "n": 145,
+        "fps": 10.819574000239552,
+        "p50": 98.7447000006796,
+        "p95": 124.82818000025868,
+        "b2": 103,
+        "verified": 134,
+        "steer_valid": 145,
+        "low_steer": 40,
+        "red": 0,
+        "direction": {
+          "left": 96,
+          "straight": 49
+        },
+        "advice": {
+          "CRUISE": 145
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "exit",
+        "n": 270,
+        "fps": 11.146917257077847,
+        "p50": 97.73919999952341,
+        "p95": 138.49357000071905,
+        "b2": 145,
+        "verified": 251,
+        "steer_valid": 270,
+        "low_steer": 66,
+        "red": 0,
+        "direction": {
+          "right": 141,
+          "straight": 89,
+          "left": 40
+        },
+        "advice": {
+          "CRUISE": 270
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "straight",
+        "n": 105,
+        "fps": 11.230558259184848,
+        "p50": 100.89400000106252,
+        "p95": 122.1704999999929,
+        "b2": 66,
+        "verified": 97,
+        "steer_valid": 105,
+        "low_steer": 0,
+        "red": 0,
+        "direction": {
+          "straight": 91,
+          "left": 14
+        },
+        "advice": {
+          "CRUISE": 105
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "rider",
+        "n": 49,
+        "fps": 11.88727063512484,
+        "p50": 78.62240000031306,
+        "p95": 125.80346000031567,
+        "b2": 13,
+        "verified": 49,
+        "steer_valid": 49,
+        "low_steer": 0,
+        "red": 0,
+        "direction": {
+          "right": 49
+        },
+        "advice": {
+          "CRUISE": 49
+        }
+      },
+      {
+        "video": "29415_2",
+        "scene": "passing",
+        "n": 48,
+        "fps": 9.269752461696584,
+        "p50": 93.59180000046763,
+        "p95": 136.59633999959624,
+        "b2": 13,
+        "verified": 48,
+        "steer_valid": 48,
+        "low_steer": 0,
+        "red": 0,
+        "direction": {
+          "straight": 48
+        },
+        "advice": {
+          "CRUISE": 34,
+          "SLOW": 14
+        }
+      },
+      {
+        "video": "29415_2",
+        "scene": "debris",
+        "n": 88,
+        "fps": 11.46314785543686,
+        "p50": 79.0786500001559,
+        "p95": 133.54797000065446,
+        "b2": 26,
+        "verified": 86,
+        "steer_valid": 86,
+        "low_steer": 7,
+        "red": 0,
+        "direction": {
+          "straight": 70,
+          "left": 16,
+          "unknown": 2
+        },
+        "advice": {
+          "SLOW": 46,
+          "CRUISE": 42
+        }
+      },
+      {
+        "video": "29729_1",
+        "scene": "signal",
+        "n": 80,
+        "fps": 9.525946511136322,
+        "p50": 113.74270000032993,
+        "p95": 135.1283650004916,
+        "b2": 44,
+        "verified": 24,
+        "steer_valid": 27,
+        "low_steer": 3,
+        "red": 80,
+        "direction": {
+          "unknown": 53,
+          "right": 22,
+          "left": 5
+        },
+        "advice": {
+          "WAIT": 80
+        }
+      },
+      {
+        "video": "29729_2",
+        "scene": "rural",
+        "n": 80,
+        "fps": 7.713671521452154,
+        "p50": 135.70735000030254,
+        "p95": 166.013564998957,
+        "b2": 43,
+        "verified": 76,
+        "steer_valid": 80,
+        "low_steer": 3,
+        "red": 0,
+        "direction": {
+          "right": 53,
+          "left": 16,
+          "straight": 11
+        },
+        "advice": {
+          "CRUISE": 72,
+          "SLOW": 8
+        }
+      }
+    ],
+    "exit_frame": 14658,
+    "exit_seconds": 0.25007139883416585,
+    "gentle": {
+      "left": 35
+    },
+    "road_probes": {
+      "0": 48,
+      "1": 48
+    },
+    "objects_hit": 10
+  },
+  "fast": {
+    "total": 993,
+    "n": 865,
+    "fps": 17.500418113311493,
+    "p50": 54.277000001093256,
+    "p95": 83.55334000043513,
+    "b2": 0,
+    "adopt": 0,
+    "verified": 752,
+    "steer_valid": 809,
+    "low_steer": 128,
+    "depth_frame": 0,
+    "frames_obj": 286,
+    "by_scene": [
+      {
+        "video": "29415_1",
+        "scene": "gentle",
+        "n": 145,
+        "fps": 18.539010162311683,
+        "p50": 52.98880000009376,
+        "p95": 72.2987799988914,
+        "b2": 0,
+        "verified": 134,
+        "steer_valid": 145,
+        "low_steer": 43,
+        "red": 0,
+        "direction": {
+          "left": 96,
+          "straight": 49
+        },
+        "advice": {
+          "CRUISE": 145
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "exit",
+        "n": 270,
+        "fps": 17.295064582384686,
+        "p50": 54.85720000069705,
+        "p95": 92.85578499948313,
+        "b2": 0,
+        "verified": 248,
+        "steer_valid": 270,
+        "low_steer": 45,
+        "red": 0,
+        "direction": {
+          "right": 141,
+          "straight": 89,
+          "left": 40
+        },
+        "advice": {
+          "CRUISE": 270
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "straight",
+        "n": 105,
+        "fps": 18.37224627585323,
+        "p50": 54.182899999432266,
+        "p95": 75.02642000072227,
+        "b2": 0,
+        "verified": 97,
+        "steer_valid": 105,
+        "low_steer": 7,
+        "red": 0,
+        "direction": {
+          "straight": 91,
+          "left": 14
+        },
+        "advice": {
+          "CRUISE": 105
+        }
+      },
+      {
+        "video": "29415_1",
+        "scene": "rider",
+        "n": 49,
+        "fps": 19.963671821142203,
+        "p50": 50.46299999958137,
+        "p95": 65.66394000110449,
+        "b2": 0,
+        "verified": 49,
+        "steer_valid": 49,
+        "low_steer": 0,
+        "red": 0,
+        "direction": {
+          "right": 49
+        },
+        "advice": {
+          "CRUISE": 49
+        }
+      },
+      {
+        "video": "29415_2",
+        "scene": "passing",
+        "n": 48,
+        "fps": 17.551728417417014,
+        "p50": 51.21294999935344,
+        "p95": 106.11368499976379,
+        "b2": 0,
+        "verified": 47,
+        "steer_valid": 48,
+        "low_steer": 0,
+        "red": 0,
+        "direction": {
+          "straight": 48
+        },
+        "advice": {
+          "CRUISE": 34,
+          "SLOW": 14
+        }
+      },
+      {
+        "video": "29415_2",
+        "scene": "debris",
+        "n": 88,
+        "fps": 18.36249143953131,
+        "p50": 51.67959999926097,
+        "p95": 70.7786249995479,
+        "b2": 0,
+        "verified": 86,
+        "steer_valid": 86,
+        "low_steer": 9,
+        "red": 0,
+        "direction": {
+          "straight": 70,
+          "left": 16,
+          "unknown": 2
+        },
+        "advice": {
+          "SLOW": 46,
+          "CRUISE": 42
+        }
+      },
+      {
+        "video": "29729_1",
+        "scene": "signal",
+        "n": 80,
+        "fps": 18.17710122409184,
+        "p50": 53.94464999972115,
+        "p95": 69.73964999942837,
+        "b2": 0,
+        "verified": 24,
+        "steer_valid": 26,
+        "low_steer": 3,
+        "red": 80,
+        "direction": {
+          "unknown": 54,
+          "straight": 24,
+          "left": 2
+        },
+        "advice": {
+          "WAIT": 80
+        }
+      },
+      {
+        "video": "29729_2",
+        "scene": "rural",
+        "n": 80,
+        "fps": 13.56676904037253,
+        "p50": 71.83644999986427,
+        "p95": 94.87486000052739,
+        "b2": 0,
+        "verified": 67,
+        "steer_valid": 80,
+        "low_steer": 21,
+        "red": 0,
+        "direction": {
+          "right": 41,
+          "straight": 22,
+          "left": 17
+        },
+        "advice": {
+          "CRUISE": 72,
+          "SLOW": 8
+        }
+      }
+    ],
+    "exit_frame": 14658,
+    "exit_seconds": 0.25007139883416585,
+    "gentle": {
+      "left": 35
+    },
+    "road_probes": {
+      "0": 48,
+      "1": 48
+    },
+    "objects_hit": 10
+  },
+  "paired": {
+    "both": 809,
+    "direction_agree": 772,
+    "med_angle": 7.12526051393083e-06,
+    "q90_angle": 0.9224683183965794,
+    "advice_agree": 865,
+    "mid_pairs": 529,
+    "jump90": [
+      21.568070244881618,
+      21.756517157257054
+    ],
+    "mid_visible": [
+      594,
+      593
+    ]
+  }
+}

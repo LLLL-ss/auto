@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0007344",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 670,
+    "x2": 811,
+    "y1": 196,
+    "y2": 278
+   },
+   {
+    "label": "rock",
+    "x1": 947,
+    "x2": 976,
+    "y1": 605,
+    "y2": 628
+   }
+  ],
+  "note": "Large boulder at the bend and a brick-sized rock on the foreground carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 188,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 102
+  }
+ },
+ "seconds": 26.0
+}

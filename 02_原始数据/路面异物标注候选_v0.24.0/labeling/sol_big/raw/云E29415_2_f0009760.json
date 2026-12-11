@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0009760",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 812,
+    "x2": 902,
+    "y1": 251,
+    "y2": 286
+   },
+   {
+    "label": "rock",
+    "x1": 901,
+    "x2": 937,
+    "y1": 260,
+    "y2": 285
+   }
+  ],
+  "note": "Rockfall debris and a prominent large rock extend onto the road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 206,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 120
+  }
+ },
+ "seconds": 20.2
+}

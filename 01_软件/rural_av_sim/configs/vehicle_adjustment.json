@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "transport": {
+    "kind": "tcp",
+    "host": "192.168.1.101",
+    "port": 8002,
+    "auto_id": 255,
+    "dry_run": false
+  },
+  "steering": {
+    "units_per_front_wheel_deg": 1.0,
+    "max_units": 15,
+    "invert": false
+  },
+  "throttle": {
+    "cruise": 160,
+    "slow": 170,
+    "step": 10
+  },
+  "timing": {
+    "status_interval_s": 1.0
+  }
+}

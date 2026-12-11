@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0017768",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 290,
+    "y1": 332,
+    "y2": 407
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 13,
+    "y1": 333,
+    "y2": 352
+   },
+   {
+    "label": "rock",
+    "x1": 22,
+    "x2": 44,
+    "y1": 386,
+    "y2": 403
+   },
+   {
+    "label": "rock",
+    "x1": 247,
+    "x2": 269,
+    "y1": 368,
+    "y2": 381
+   }
+  ],
+  "note": "Scattered rockfall and rubble cover part of the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 463,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 332
+  }
+ },
+ "seconds": 21.4
+}

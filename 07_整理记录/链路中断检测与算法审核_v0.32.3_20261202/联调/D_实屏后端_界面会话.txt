@@ -1,0 +1,38 @@
+21:58:45  platform windows; screen 1280x800 logical px, device pixel ratio 2; version 0.32.3
+21:59:11  ok  the recording is open and its first frame shown (25.6 s)
+21:59:11      window title: 云E29415_1.mp4 · 车辆转向角度（离线分析） | controls enabled: True
+21:59:13  ok  jumped to 900 s (2.3 s)
+21:59:14  ok  connected to the simulated vehicle (0.9 s)
+21:59:14  ok  the vehicle answered the status query (0.1 s)
+21:59:14      link label: UDP 直连 127.0.0.1:8080 · 实际发送 | state: 已连接 | reply: STA G=N Y=254 X=254 T=M V=0.0
+21:59:16  ok  playing: the vehicle started and cruises (2.6 s)
+21:59:22      status bar: 车辆（实发）自动输出：前进挡 · 行驶 · Y185 · 左1 | frame 14455 | 15:03 / 20:01  帧 14455
+21:59:22      panel: 转向 方向盘建议转角 | 状态 <span style='color:#50dc50'>路面约束运动预览 · 家用车参考参数 · 沿用0.19秒前走廊 · 雨刷恢复保护<br>轴距 2.7 m · 转向比 15:1</span>
+21:59:22      rendered D_实屏后端_主窗口_行驶中.png: 2406x1374 px
+21:59:22      rendered D_实屏后端_车辆窗口_行驶中.png: 1306x1240 px
+21:59:22  -- the simulated vehicle's program is closed while the vehicle cruises
+21:59:24  ok  the link noticed (1.5 s)
+21:59:24      1.5 s after it was closed | state: 链路不通：目标端口没有程序在接收（端口不可达）：请核对主机和端口 | status bar: 车辆：链路不通
+21:59:24      auto output button checked False, enabled False; emergency stop enabled True; connect enabled True
+21:59:24      rendered D_实屏后端_车辆窗口_链路不通.png: 1306x1240 px
+21:59:27      over the next 3 s the state label read: ['链路不通：目标端口没有程序在接收（端口不可达）：请核对主机和端口']
+21:59:27  -- the simulated vehicle's program is started again; nobody clicks 连接
+21:59:29  ok  the link is back (1.5 s)
+21:59:29      1.5 s after it was started | state: 已连接 | status bar: 车辆（实发）：已连接，自动输出关闭 | 当前动作: 链路已恢复；自动输出未开启，车辆状态未知 | auto output False
+21:59:30  ok  auto output switched on again: the vehicle drives (1.5 s)
+21:59:31  ok  paused: the watchdog braked (1.2 s)
+21:59:34      two layer switches while paused; vehicle braked; note: 画面结果超时：松油门并刹车
+21:59:34  ok  playing again: the vehicle started again (0.2 s)
+21:59:34  ok  emergency stop (0.1 s)
+21:59:35      state: 急刹停车（急停锁定） | note: 人工急停：已发送 AT+B1 | status bar: 车辆（实发）：急停锁定
+21:59:36  ok  released and switched on again: the vehicle drives (1.4 s)
+21:59:36      settings dialog: 链路检查间隔 = 1.0 s; values()['timing'] = {'status_interval_s': 1.0}
+21:59:36      rendered D_实屏后端_设置窗口.png: 590x968 px
+21:59:37  ok  a message box of the application opens on this backend (0.1 s)
+21:59:37  ok  an error in a slot: the program goes on and reports it (0.1 s)
+21:59:37      auto output False; vehicle braked, gear N; message: KeyError: '测试：槽函数出错'
+21:59:37      rendered D_实屏后端_出错提示.png: 1360x840 px
+21:59:37      rendered D_实屏后端_车辆窗口_出错后已停车.png: 1306x1240 px
+21:59:37      commands sent 49, failed 0
+21:59:37  -- closing the main window
+21:59:39  run_gui returned 0

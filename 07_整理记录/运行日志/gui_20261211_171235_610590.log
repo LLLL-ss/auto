@@ -1,0 +1,19 @@
+17:12:42 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+17:12:42 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+17:12:42 WARNING dinov2: xFormers not available
+17:12:42 WARNING dinov2: xFormers not available
+17:12:42 INFO dinov2: using MLP layer as FFN
+17:12:42 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+17:12:43 INFO ruralav.pipeline: 相机：未标定：焦距 2259 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2207–2311）；消失点取自标定 FOE；地平线 v=202.3 px；俯仰 3.99°，偏航 0.01°
+17:13:03 INFO ruralav.live: 实时画面：摄像头 0，640x480，相机报告 0.0 帧/秒
+17:13:03 INFO ruralav.live: 实时画面录制到 D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\outputs\live_records\live_camera0_20261211_171303.mp4
+17:13:04 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x480
+17:13:04 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x480
+17:13:04 WARNING dinov2: xFormers not available
+17:13:04 WARNING dinov2: xFormers not available
+17:13:04 INFO dinov2: using MLP layer as FFN
+17:13:04 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+17:13:04 INFO ruralav.pipeline: 相机：未标定：名义视场角 100.0°（焦距 269 px）；地平线配置值、消失点列配置值；地平线 v=225.6 px；俯仰 3.07°，偏航 0.00°
+17:13:06 INFO ruralav.live: 实时画面录像按 29.92 帧/秒写入（measured；相机报告 0.0）
+[h264 @ 000001fe09a5ed80] Overread VUI by 8 bits
+[h264 @ 000001fe3b766740] Overread VUI by 8 bits

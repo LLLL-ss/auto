@@ -1,0 +1,28 @@
+{
+  "normal": {
+    "stage_matches": {
+      "model": 7,
+      "screened": 7,
+      "distinct": 7,
+      "association": 7,
+      "tracked": 0,
+      "emitted": 0,
+      "pipeline": 0
+    },
+    "longest_miss": 32,
+    "matched_wrongclass_only": 0
+  },
+  "detail": {
+    "stage_matches": {
+      "model": 24,
+      "screened": 24,
+      "distinct": 24,
+      "association": 24,
+      "tracked": 14,
+      "emitted": 14,
+      "pipeline": 14
+    },
+    "longest_miss": 13,
+    "matched_wrongclass_only": 0
+  }
+}

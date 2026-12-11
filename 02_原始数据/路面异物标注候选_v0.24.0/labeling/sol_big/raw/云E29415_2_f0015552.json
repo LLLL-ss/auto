@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0015552",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 174,
+    "x2": 207,
+    "y1": 208,
+    "y2": 231
+   }
+  ],
+  "note": "A large rock lies on the carriageway near the distant left bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 189,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 130
+  }
+ },
+ "seconds": 15.6
+}

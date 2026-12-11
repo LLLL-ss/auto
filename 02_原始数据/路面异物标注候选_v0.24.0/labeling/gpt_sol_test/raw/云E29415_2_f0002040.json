@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0002040",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 298,
+    "x2": 480,
+    "y1": 321,
+    "y2": 376
+   }
+  ],
+  "note": "Small rock debris spills from the left shoulder onto the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 240,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 182
+  }
+ },
+ "seconds": 14.9
+}

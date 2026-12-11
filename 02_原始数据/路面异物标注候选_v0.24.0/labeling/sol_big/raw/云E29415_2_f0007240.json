@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0007240",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 800,
+    "x2": 946,
+    "y1": 269,
+    "y2": 287
+   },
+   {
+    "label": "rock",
+    "x1": 898,
+    "x2": 919,
+    "y1": 261,
+    "y2": 281
+   },
+   {
+    "label": "rock",
+    "x1": 950,
+    "x2": 978,
+    "y1": 267,
+    "y2": 282
+   }
+  ],
+  "note": "Rockfall debris and larger rocks obstruct the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 334,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 226
+  }
+ },
+ "seconds": 31.0
+}

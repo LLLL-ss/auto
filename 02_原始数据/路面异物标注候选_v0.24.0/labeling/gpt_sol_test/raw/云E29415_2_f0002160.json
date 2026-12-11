@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0002160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 707,
+    "x2": 802,
+    "y1": 541,
+    "y2": 553
+   }
+  ],
+  "note": "A thin fallen branch lies near the right edge of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 294,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 235
+  }
+ },
+ "seconds": 17.5
+}

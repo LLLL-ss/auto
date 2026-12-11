@@ -1,0 +1,87 @@
+{
+ "stem": "云E29415_2_f0007976",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 124,
+    "y1": 410,
+    "y2": 495
+   },
+   {
+    "label": "rock",
+    "x1": 294,
+    "x2": 350,
+    "y1": 553,
+    "y2": 596
+   },
+   {
+    "label": "rock",
+    "x1": 447,
+    "x2": 486,
+    "y1": 471,
+    "y2": 499
+   },
+   {
+    "label": "rock",
+    "x1": 240,
+    "x2": 283,
+    "y1": 441,
+    "y2": 468
+   },
+   {
+    "label": "rock",
+    "x1": 581,
+    "x2": 613,
+    "y1": 397,
+    "y2": 421
+   },
+   {
+    "label": "rock",
+    "x1": 232,
+    "x2": 270,
+    "y1": 399,
+    "y2": 417
+   },
+   {
+    "label": "rock",
+    "x1": 273,
+    "x2": 300,
+    "y1": 417,
+    "y2": 431
+   },
+   {
+    "label": "rock",
+    "x1": 397,
+    "x2": 420,
+    "y1": 398,
+    "y2": 418
+   },
+   {
+    "label": "rock",
+    "x1": 373,
+    "x2": 414,
+    "y1": 375,
+    "y2": 400
+   }
+  ],
+  "note": "Several large rocks obstruct the left side and center of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 433,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 182
+  }
+ },
+ "seconds": 30.5
+}

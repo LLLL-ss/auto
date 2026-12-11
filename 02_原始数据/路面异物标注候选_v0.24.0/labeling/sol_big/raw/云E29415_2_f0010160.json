@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0010160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 329,
+    "x2": 380,
+    "y1": 225,
+    "y2": 260
+   }
+  ],
+  "note": "Rock pile extends from the left roadside onto the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 253,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 192
+  }
+ },
+ "seconds": 24.7
+}

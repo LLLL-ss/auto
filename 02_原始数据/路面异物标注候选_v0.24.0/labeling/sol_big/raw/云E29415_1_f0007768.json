@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0007768",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 1040,
+    "x2": 1089,
+    "y1": 350,
+    "y2": 395
+   }
+  ],
+  "note": "A fallen traffic cone lies on the paved right edge of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 127,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 66
+  }
+ },
+ "seconds": 10.5
+}

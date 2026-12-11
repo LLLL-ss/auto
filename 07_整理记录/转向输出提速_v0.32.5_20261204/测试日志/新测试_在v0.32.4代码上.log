@@ -1,0 +1,21 @@
+# v0.32.4 source (clean extract of v0.32.4_修改前.zip) with the v0.32.5 test files; only the tests added in v0.32.5
+FFFF                                                                     [100%]
+================================== FAILURES ===================================
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_controller.py:87: AssertionError: assert ['AT+Y254', '... 'AT+TM', ...] == ['AT+Y254', '...AT+D249', ...]
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_controller.py:107: AssertionError: assert [['AT+C200', ...4', 'AT+TL5']] == [['AT+TL2', '...4', 'AT+TL5']]
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_controller.py:207: AssertionError: assert ['AT+TL2', 'AT+TM'] == ['AT+TL1', 'A...TL1', 'AT+TM']
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_gui.py:427: AssertionError: assert ['picture', '... 'panel', ...] == ['vehicle', '...picture', ...]
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_the_steering_is_set_while_the_gears_are_selected_and_the_start_waits_for_it
+FAILED tests/test_vehicle_controller.py::test_a_vehicle_braked_in_gear_is_steered_to_the_suggestion_before_it_moves_off
+FAILED tests/test_vehicle_controller.py::test_the_hysteresis_holds_back_reversals_only
+FAILED tests/test_vehicle_gui.py::test_main_window_hands_each_frame_to_the_vehicle_before_drawing_it
+4 failed in 5.03s
+FF                                                                       [100%]
+================================== FAILURES ===================================
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_config.py:50: Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+D:\codex_paper\自动驾驶项目\07_整理记录\转向输出提速_v0.32.5_20261204\脚本\tree\base_newtests\01_软件\rural_av_sim\tests\test_vehicle_config.py:50: Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.hysteresis_reversal_only-yes]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.set_before_start-1]
+2 failed, 49 deselected in 0.13s

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018288",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 151,
+    "y1": 373,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 80,
+    "x2": 99,
+    "y1": 372,
+    "y2": 389
+   },
+   {
+    "label": "debris",
+    "x1": 222,
+    "x2": 325,
+    "y1": 370,
+    "y2": 399
+   },
+   {
+    "label": "debris",
+    "x1": 645,
+    "x2": 751,
+    "y1": 211,
+    "y2": 227
+   }
+  ],
+  "note": "Scattered rubble patches in the left lane, including one larger stone.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 362,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 228
+  }
+ },
+ "seconds": 18.6
+}

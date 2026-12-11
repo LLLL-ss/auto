@@ -1,0 +1,812 @@
+........FFFFFF................FFFFFFFF.................................. [ 39%]
+FFFFFFFFF...FFFFFF......................................F.........F..... [ 79%]
+.........FF...FFF....F............F...                                   [100%]
+================================== FAILURES ===================================
+__________ test_briefly_unavailable_steering_keeps_the_last_command ___________
+
+    def test_briefly_unavailable_steering_keeps_the_last_command():
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(5., DriveTarget("cruise", 4., "正常"))
+        mark = len(bench.sent)
+        bench.run(.9, DriveTarget("cruise", None, "正常"))
+>       assert bench.texts(mark) == [] and bench.controller.steer == 4 and not bench.controller.steer_missing
+E       AttributeError: 'VehicleController' object has no attribute 'steer_missing'
+
+tests\test_vehicle_controller.py:161: AttributeError
+_ test_driving_on_without_a_steering_suggestion_ends_after_the_time_out[cruise-\u6b63\u5e38] _
+
+mode = 'cruise', advice = '正常'
+
+    @pytest.mark.parametrize("mode, advice", [("cruise", "正常"), ("slow", "减速")])
+    def test_driving_on_without_a_steering_suggestion_ends_after_the_time_out(mode, advice):
+        """The picture says "drive" but not where to steer: the last steering command is not followed under throttle."""
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(5., DriveTarget(mode, 4., advice))
+        assert bench.controller.motion == "rolling"
+        mark, last = len(bench.sent), bench.t - STEP                # the last frame that carried a suggestion
+        bench.run(4., DriveTarget(mode, None, advice))
+>       assert bench.texts(mark) == ["AT+Y254", "AT+X200"]
+E       AssertionError: assert [] == ['AT+Y254', 'AT+X200']
+E         Right contains 2 more items, first extra item: 'AT+Y254'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:175: AssertionError
+_ test_driving_on_without_a_steering_suggestion_ends_after_the_time_out[slow-\u51cf\u901f] _
+
+mode = 'slow', advice = '减速'
+
+    @pytest.mark.parametrize("mode, advice", [("cruise", "正常"), ("slow", "减速")])
+    def test_driving_on_without_a_steering_suggestion_ends_after_the_time_out(mode, advice):
+        """The picture says "drive" but not where to steer: the last steering command is not followed under throttle."""
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(5., DriveTarget(mode, 4., advice))
+        assert bench.controller.motion == "rolling"
+        mark, last = len(bench.sent), bench.t - STEP                # the last frame that carried a suggestion
+        bench.run(4., DriveTarget(mode, None, advice))
+>       assert bench.texts(mark) == ["AT+Y254", "AT+X200"]
+E       AssertionError: assert [] == ['AT+Y254', 'AT+X200']
+E         Right contains 2 more items, first extra item: 'AT+Y254'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:175: AssertionError
+_ test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion _
+
+    def test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion():
+        """The recorded car is parked, or its speed cannot be read: the advice is "正常" and there is no suggestion."""
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(8., DriveTarget("cruise", None, "正常"))
+>       assert bench.texts() == ["AT+Y254", "AT+X200"]              # the initial braked state and nothing more
+E       AssertionError: assert ['AT+Y254', '... 'AT+TM', ...] == ['AT+Y254', 'AT+X200']
+E         Left contains 7 more items, first extra item: 'AT+B249'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:192: AssertionError
+__ test_releasing_the_throttle_and_waiting_do_not_need_a_steering_suggestion __
+
+    def test_releasing_the_throttle_and_waiting_do_not_need_a_steering_suggestion():
+        bench = started()
+        mark = len(bench.sent)
+        bench.run(3., DriveTarget("coast", None, "道路依据不足"))
+        assert bench.texts(mark) == ["AT+Y254"] and bench.controller.motion == "rolling"
+>       assert not bench.controller.steer_missing
+E       AttributeError: 'VehicleController' object has no attribute 'steer_missing'
+
+tests\test_vehicle_controller.py:209: AttributeError
+_______________ test_the_steering_time_out_can_be_switched_off ________________
+
+    def test_the_steering_time_out_can_be_switched_off():
+        bench = Bench(timing__steer_timeout_s=0.)
+        bench.controller.engage(0.)
+        bench.run(8., DriveTarget("cruise", None, "正常"))
+        assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+>       assert bench.controller.throttle == 185 and not bench.controller.steer_missing
+E       AttributeError: 'VehicleController' object has no attribute 'steer_missing'
+
+tests\test_vehicle_controller.py:219: AttributeError
+____ test_when_the_link_returns_a_vehicle_that_was_being_driven_is_parked _____
+
+    def test_when_the_link_returns_a_vehicle_that_was_being_driven_is_parked():
+        """During the outage it kept following its last command (drive gear, throttle) with nobody in control."""
+        bench = started()
+        controller = bench.controller
+        controller.link_lost()
+        mark = len(bench.sent)
+        bench.run(2., CRUISE)                          # the link is down: frames keep arriving, nothing is planned
+        assert bench.texts(mark) == [] and not controller.busy
+>       assert controller.link_restored() is True
+E       assert None is True
+E        +  where None = <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE865C0>>()
+E        +    where <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE865C0>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE865C0>.link_restored
+
+tests\test_vehicle_controller.py:448: AssertionError
+_ test_a_vehicle_started_by_hand_is_parked_too_and_one_that_was_never_driven_is_left_alone _
+
+    def test_a_vehicle_started_by_hand_is_parked_too_and_one_that_was_never_driven_is_left_alone():
+        bench = Bench()
+        for command in (protocol.GEAR_NEUTRAL, protocol.GEAR_DRIVE, protocol.START):
+            bench.controller.send_manual(command)
+        bench.run(3.)
+        assert bench.controller.motion == "rolling"
+        bench.controller.link_lost()
+>       assert bench.controller.link_restored() is True
+E       assert None is True
+E        +  where None = <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EE036FB0>>()
+E        +    where <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EE036FB0>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EE036FB0>.link_restored
+E        +      where <ruralav.vehicle.controller.VehicleController object at 0x000001E8EE036FB0> = <test_vehicle_controller.Bench object at 0x000001E8EDE40A00>.controller
+
+tests\test_vehicle_controller.py:467: AssertionError
+_____ test_an_outage_that_interrupts_parking_is_followed_by_parking_again _____
+
+    def test_an_outage_that_interrupts_parking_is_followed_by_parking_again():
+        bench = started()
+        bench.controller.disengage(bench.t)
+        mark = len(bench.sent)
+        while len(bench.sent) == mark:                 # until the throttle is released; the brake is not yet applied
+            bench.run(STEP)
+        assert bench.texts(mark) == ["AT+Y254"] and bench.controller.busy
+        bench.controller.link_lost()
+        assert not bench.controller.busy
+>       assert bench.controller.link_restored() is True
+E       assert None is True
+E        +  where None = <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDD83A30>>()
+E        +    where <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDD83A30>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDD83A30>.link_restored
+E        +      where <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDD83A30> = <test_vehicle_controller.Bench object at 0x000001E8EDE631F0>.controller
+
+tests\test_vehicle_controller.py:489: AssertionError
+_ test_the_emergency_stop_not_the_parking_sequence_follows_an_outage_while_the_stop_is_latched _
+
+    def test_the_emergency_stop_not_the_parking_sequence_follows_an_outage_while_the_stop_is_latched():
+        bench = started()
+        controller = bench.controller
+        controller.emergency_stop(bench.t)
+        assert controller.poll(bench.t) is protocol.EMERGENCY_STOP
+        controller.failed(bench.t)
+        controller.link_lost()                         # the stop was pressed as the link went
+>       assert controller.link_restored() is False and controller.estop_pending
+E       assert (None is False)
+E        +  where None = <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDFB0C40>>()
+E        +    where <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDFB0C40>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDFB0C40>.link_restored
+
+tests\test_vehicle_controller.py:502: AssertionError
+_ test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over _
+
+    def test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over():
+        off = Bench(timing__park_on_link_restore=False)
+        off.controller.engage(0.)
+        off.run(5., CRUISE)
+        off.controller.link_lost()
+>       assert off.controller.link_restored() is False
+E       assert None is False
+E        +  where None = <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE42CB0>>()
+E        +    where <bound method VehicleController.link_restored of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE42CB0>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE42CB0>.link_restored
+E        +      where <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE42CB0> = <test_vehicle_controller.Bench object at 0x000001E8EDE62260>.controller
+
+tests\test_vehicle_controller.py:521: AssertionError
+_ test_without_delivery_confirmation_every_emergency_stop_goes_out_several_times _
+
+    def test_without_delivery_confirmation_every_emergency_stop_goes_out_several_times():
+        """UDP: a datagram that is lost is lost silently. The link sets estop_repeat for such a transport."""
+        bench = started()
+        controller = bench.controller
+        controller.estop_repeat = 3
+        mark, pressed = len(bench.sent), bench.t
+        controller.emergency_stop(bench.t)
+        bench.run(.05, CRUISE)
+>       assert bench.texts(mark) == ["AT+B1"] and not controller.estop_pending and controller.busy
+E       AssertionError: assert (['AT+B1'] == ['AT+B1']
+E         Use -v to get more diff and not False and False)
+E        +  where False = <ruralav.vehicle.controller.VehicleController object at 0x000001E8FEC5CFD0>.estop_pending
+E        +  and   False = <ruralav.vehicle.controller.VehicleController object at 0x000001E8FEC5CFD0>.busy
+
+tests\test_vehicle_controller.py:543: AssertionError
+____ test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again _____
+
+    def test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again():
+        bench = started()
+        controller = bench.controller
+        controller.estop_repeat = 3
+        mark = len(bench.sent)
+        controller.emergency_stop(bench.t)
+        assert controller.poll(bench.t) is protocol.EMERGENCY_STOP
+        controller.sent(bench.t)
+        bench.sent.append((round(bench.t, 3), "AT+B1"))
+        bench.vehicle.handle("AT+B1", bench.t)
+        controller.reset_emergency()                   # released and enabled again within the command interval
+        controller.engage(bench.t)
+        bench.run(4., CRUISE)
+        assert bench.texts(mark)[:4] == ["AT+B1", "AT+B249", "AT+D249", "AT+C200"]
+        assert bench.texts(mark).count("AT+B1") == 1
+        late = started()                               # ... also when the repeat was on its way at that moment
+        late.controller.estop_repeat = 2
+        late.controller.emergency_stop(late.t)
+        assert late.controller.poll(late.t) is protocol.EMERGENCY_STOP
+        late.controller.sent(late.t)
+>       assert late.controller.poll(late.t + .1) is protocol.EMERGENCY_STOP
+E       AssertionError: assert None is Command(text='AT+B1', kind='estop', label='急刹并停车', value=None)
+E        +  where None = <bound method VehicleController.poll of <ruralav.vehicle.controller.VehicleController object at 0x000001E8821EE6E0>>((5.0 + 0.1))
+E        +    where <bound method VehicleController.poll of <ruralav.vehicle.controller.VehicleController object at 0x000001E8821EE6E0>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8821EE6E0>.poll
+E        +      where <ruralav.vehicle.controller.VehicleController object at 0x000001E8821EE6E0> = <test_vehicle_controller.Bench object at 0x000001E8EDEFB8B0>.controller
+E        +    and   5.0 = <test_vehicle_controller.Bench object at 0x000001E8EDEFB8B0>.t
+E        +  and   Command(text='AT+B1', kind='estop', label='急刹并停车', value=None) = protocol.EMERGENCY_STOP
+
+tests\test_vehicle_controller.py:579: AssertionError
+____ test_a_repeat_that_is_refused_makes_the_manual_stop_undelivered_again ____
+
+    def test_a_repeat_that_is_refused_makes_the_manual_stop_undelivered_again():
+        """UDP: the repeat finds the earlier datagram rejected. Whether the first stop arrived is then in doubt."""
+        controller = Bench().controller
+        controller.estop_repeat = 3
+        controller.emergency_stop(0.)
+        assert controller.poll(0.) is protocol.EMERGENCY_STOP
+        controller.sent(0.)
+        assert not controller.estop_pending and controller.poll(.05) is None
+>       assert controller.poll(.1) is protocol.EMERGENCY_STOP
+E       AssertionError: assert Command(text='AT+STA', kind='status', label='定时查询状态', value=None) is Command(text='AT+B1', kind='estop', label='急刹并停车', value=None)
+E        +  where Command(text='AT+STA', kind='status', label='定时查询状态', value=None) = <bound method VehicleController.poll of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE61FF0>>(0.1)
+E        +    where <bound method VehicleController.poll of <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE61FF0>> = <ruralav.vehicle.controller.VehicleController object at 0x000001E8EDE61FF0>.poll
+E        +  and   Command(text='AT+B1', kind='estop', label='急刹并停车', value=None) = protocol.EMERGENCY_STOP
+
+tests\test_vehicle_controller.py:597: AssertionError
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[TL45] _
+
+typed = 'TL45'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[tr31] _
+
+typed = 'tr31'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[Y300] _
+
+typed = 'Y300'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[AT+X999] _
+
+typed = 'AT+X999'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[y255] _
+
+typed = 'y255'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[TL100] _
+
+typed = 'TL100'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[Y0300] _
+
+typed = 'Y0300'
+
+    @pytest.mark.parametrize("typed", ["TL45", "tr31", "Y300", "AT+X999", "y255", "TL100", "Y0300"])
+    def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed(typed):
+        """A slip of the hand such as TL45 for TL4 must not reach the vehicle as an "other" command."""
+>       with pytest.raises(ValueError, match="超出协议范围"):
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+tests\test_vehicle_protocol.py:67: Failed
+_ test_values_in_range_and_other_commands_are_typed_as_before_and_a_mark_sends_as_typed _
+
+    def test_values_in_range_and_other_commands_are_typed_as_before_and_a_mark_sends_as_typed():
+        assert protocol.raw("TL30") == protocol.steer(30) and protocol.raw("tr030") == protocol.steer(-30)
+        assert protocol.raw("Y0") == protocol.throttle(0) and protocol.raw("X254") == protocol.brake(254)
+        for other in ("D100", "R100", "MAN", "TL", "Y2.5"):        # not the four numeric protocol commands
+            assert protocol.raw(other).kind == "raw"
+>       forced = protocol.raw(" !y300 ")                            # the peer uses another scale: asked for explicitly
+
+tests\test_vehicle_protocol.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+text = 'AT+!Y300'
+
+    def raw(text: str) -> Command:
+        """人工输入的指令：可省略 "AT+"，字母转为大写；协议内的指令按取值范围检查，其余原样发送。"""
+        text = text.strip().upper()
+        if not text.startswith(PREFIX):
+            text = PREFIX + text
+        if not re.fullmatch(r"AT\+[A-Z0-9:,./=_-]{1,32}", text):
+>           raise ValueError(f"指令格式无效：{text!r}")
+E           ValueError: 指令格式无效：'AT+!Y300'
+
+ruralav\vehicle\protocol.py:88: ValueError
+___________________ test_defaults_keep_the_software_offline ___________________
+
+    def test_defaults_keep_the_software_offline():
+        vehicle = load_config()["vehicle"]
+        assert vehicle["enabled"] is False and vehicle["transport"]["dry_run"] is True
+        assert (vehicle["transport"]["host"], vehicle["transport"]["port"]) == ("192.168.1.9", 8002)
+        assert vehicle["transport"]["line_ending"] == "cr"
+        assert vehicle["timing"]["gear_interval_s"] >= .5 and vehicle["throttle"]["floor"] > 140
+        assert vehicle["steering"]["max_units"] <= 15 and vehicle["steering"]["accept"] == ["suggested"]
+        assert vehicle["advisory_map"]["STOP"] == "estop" and vehicle["advisory_map"]["WAIT"] == "hold"
+        # "可绕行" asks the driver to check behind and steer round: automatic output waits instead.
+>       assert vehicle["advisory_map"]["PASS"] == "hold"
+E       AssertionError: assert 'slow' == 'hold'
+E         - hold
+E         + slow
+
+tests\test_vehicle_config.py:21: AssertionError
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.steer_timeout_s--1] _
+
+path = 'timing.steer_timeout_s', value = -1
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.steer_timeout_s-61] _
+
+path = 'timing.steer_timeout_s', value = 61
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.park_on_link_restore-1] _
+
+path = 'timing.park_on_link_restore', value = 1
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-0] _
+
+path = 'timing.estop_repeat', value = 0
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-6] _
+
+path = 'timing.estop_repeat', value = 6
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-2.0] _
+
+path = 'timing.estop_repeat', value = 2.0
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:46: Failed
+______ test_advisory_states_map_to_drive_modes_and_unknown_states_brake _______
+
+    def test_advisory_states_map_to_drive_modes_and_unknown_states_brake():
+        vehicle = load_config()["vehicle"]
+        modes = {state: target_from_result(frame(0, 0., state), vehicle, 15.).mode
+                 for state in ("CRUISE", "SLOW", "PASS", "LOST", "WAIT", "STOP")}
+        # "可绕行" tells the driver to check behind and steer round the obstacle: neither is in the steering
+        # suggestion, so automatic output brakes and waits.
+>       assert modes == {"CRUISE": "cruise", "SLOW": "slow", "PASS": "hold", "LOST": "coast", "WAIT": "hold",
+                         "STOP": "estop"}
+E       AssertionError: assert {'CRUISE': 'c...: 'slow', ...} == {'CRUISE': 'c...: 'slow', ...}
+E         Omitting 5 identical items, use -vv to show
+E         Differing items:
+E         {'PASS': 'slow'} != {'PASS': 'hold'}
+E         Use -v to get more diff
+
+tests\test_vehicle_link.py:167: AssertionError
+_____ test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle ______
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-441/test_frames_without_a_steering0')
+
+    def test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle(tmp_path):
+        """The recorded car is parked or its speed cannot be read: the advice is "正常", the suggestion is missing."""
+        transport = Recorder()
+        link = VehicleLink(fast_config(steer_timeout_s=.7), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 2.4, valid=False)
+            state = link.snapshot()
+>           assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]          # braked; no gear, no start
+E           AssertionError: assert ['AT+STA', 'A...AT+C200', ...] == ['AT+STA', 'A...4', 'AT+X200']
+E             Left contains 7 more items, first extra item: 'AT+B249'
+E             Use -v to get more diff
+
+tests\test_vehicle_link.py:396: AssertionError
+_ test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-441/test_a_vehicle_that_stops_answ0')
+
+    def test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers(tmp_path):
+        transport = Deaf()
+        link, t = cruising(transport, tmp_path)          # a status query every 0.2 s for the test
+        try:
+            assert link.snapshot()["connection"] == "online"
+            mark, gone = len(transport.sent), time.monotonic()
+            transport.deaf = True                        # nothing to send while cruising: only the queries can tell
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and .4 < time.monotonic() - gone < 1.6           # three unanswered queries
+            state = link.snapshot()
+            assert "车辆不再回传" in state["error"] and not state["usable"] and not state["engaged"]
+            assert state["motion"] == "unknown" and transport.texts()[mark:] == []
+            seen = set()
+            t, _ = keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=1.)
+            assert seen == {"lost"}                      # the queries still "go out": that does not count as connected
+            assert sum("车辆不再回传" in detail for *_, detail in link.snapshot()["events"]) == 1
+            link.connect()                               # the operator clicks 连接: one unanswered query is enough
+            assert link.snapshot()["connection"] == "checking"
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and "车辆不再回传" in link.snapshot()["error"]
+            transport.deaf = False
+            t, back = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "online")
+            state = link.snapshot()
+            assert back and state["error"] == "" and not state["engaged"]          # auto output stays off
+            assert any(detail == "链路恢复：已连接" for *_, detail in state["events"])
+            # It was cruising when it stopped answering and may have gone on doing so: it is parked first.
+            t, parked = keep_feeding(link, t, lambda: link.snapshot()["note"] == "已停车并挂空挡")
+            state = link.snapshot()
+>           assert parked and not state["engaged"] and not state["busy"]
+E           assert (False)
+
+tests\test_vehicle_link.py:828: AssertionError
+_ test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-441/test_when_the_link_returns_a_v0')
+
+    def test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking(tmp_path):
+        transport = Outage()
+        link = VehicleLink(fast_config(retry_s=.1, status_interval_s=.2), transport, log_dir=tmp_path)
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        try:
+            t = feed(link, 3.)
+            assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 185
+            transport.down = True                        # the vehicle goes on in drive gear at throttle 185
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and not link.snapshot()["engaged"]
+            mark = len(transport.sent)
+            t, _ = keep_feeding(link, t, lambda: False, timeout=.5)
+            assert transport.texts()[mark:] == [] and link.snapshot()["note"].startswith("链路中断")
+            transport.down = False
+            t, parked = keep_feeding(link, t, lambda: link.snapshot()["note"] == "已停车并挂空挡")
+            state = link.snapshot()
+>           assert parked and state["connection"] == "online" and not state["engaged"] and not state["busy"]
+E           assert (False)
+
+tests\test_vehicle_link.py:855: AssertionError
+_ test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-441/test_a_udp_peer_that_never_ans0')
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="relies on Windows reporting ICMP port-unreachable on the socket")
+    def test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts(tmp_path):
+        """The operator's own set-up: commands go by UDP to a program that only displays them (yunweb's UDP port)."""
+    
+        def listen(port=0):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.bind(("127.0.0.1", port))
+            sock.settimeout(.05)
+            return sock
+    
+        def drain(sock):
+            got = []
+            while True:
+                try:
+                    got.append(sock.recvfrom(256)[0])
+                except (socket.timeout, OSError):
+                    return got
+    
+        receiver = listen()
+        port = receiver.getsockname()[1]
+        cfg = fast_config(status_interval_s=.2)
+        cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=port, dry_run=False)
+        link = VehicleLink(cfg, log_dir=tmp_path)
+        link.connect()
+        try:
+            assert link.snapshot()["connection"] == "checking"           # not "sent" before the check has passed
+            assert wait_for(lambda: link.snapshot()["connection"] == "sent")
+            link.set_auto(True)
+            t = feed(link, 3.)
+            assert link.snapshot()["motion"] == "rolling" and b"AT+C200\r" in drain(receiver)
+            receiver.close()                             # the program is shut while the vehicle cruises
+            gone = time.monotonic()
+            t, missed = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "unreachable")
+            assert missed and time.monotonic() - gone < 1.5
+            state = link.snapshot()
+            assert "端口" in state["error"] and not state["engaged"] and not state["usable"]
+            link.emergency_stop()                        # nobody receives it: it stays "not delivered" and is retried
+            seen = set()
+            t, _ = keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=1.)
+            assert seen == {"unreachable"}               # not shown as sent again between two checks
+            state = link.snapshot()
+>           assert state["estop_pending"] and state["estop_latched"] and "尚未送达" in state["note"]
+E           assert (False)
+
+tests\test_vehicle_link.py:998: AssertionError
+_ test_udp_puts_an_emergency_stop_on_the_wire_even_when_the_datagram_before_it_was_rejected _
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="relies on Windows reporting ICMP port-unreachable on the socket")
+    def test_udp_puts_an_emergency_stop_on_the_wire_even_when_the_datagram_before_it_was_rejected():
+        """The rejection concerns the earlier datagram; the program may have been started again since."""
+    
+        def rejected_then_listening():
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+            probe.close()
+            transport = UdpTransport({"host": "127.0.0.1", "port": port})
+            assert transport.send(protocol.STATUS_POLL).ok           # leaves this computer; nobody is listening
+            time.sleep(.1)                                           # the port-unreachable report has come back
+            receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            receiver.bind(("127.0.0.1", port))
+            receiver.settimeout(.3)
+            return transport, receiver
+    
+        transport, receiver = rejected_then_listening()
+        try:
+            result = transport.send(protocol.GEAR_DRIVE)             # an ordinary command is not sent on
+            assert not result.ok and result.fatal and "端口" in result.error
+            with pytest.raises(socket.timeout):
+                receiver.recvfrom(64)
+        finally:
+            transport.close()
+            receiver.close()
+        transport, receiver = rejected_then_listening()
+        try:
+            result = transport.send(protocol.EMERGENCY_STOP)
+            assert not result.ok and result.fatal                    # still reported, so that the caller retries
+>           assert receiver.recvfrom(64)[0] == b"AT+B1\r"            # ... but the stop itself has gone out
+E           TimeoutError: timed out
+
+tests\test_vehicle_link.py:1049: TimeoutError
+_ test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_delivery_is_confirmed _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-441/test_over_udp_the_emergency_st0')
+
+    def test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_delivery_is_confirmed(tmp_path):
+        receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        receiver.bind(("127.0.0.1", 0))
+        receiver.settimeout(.05)
+        cfg = fast_config(command_interval_s=.1)
+        cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=receiver.getsockname()[1], dry_run=False)
+        link = VehicleLink(cfg, log_dir=tmp_path)
+        link.connect()
+        try:
+            assert wait_for(lambda: link.snapshot()["connection"] == "sent")
+            link.emergency_stop()
+            assert wait_for(lambda: link.snapshot()["motion"] == "estop" and not link.snapshot()["busy"])
+            time.sleep(.3)
+            arrivals = []
+            while True:
+                try:
+                    arrivals.append(receiver.recvfrom(64)[0])
+                except socket.timeout:
+                    break
+>           assert arrivals.count(b"AT+B1\r") == 3
+E           AssertionError: assert 1 == 3
+E            +  where 1 = <built-in method count of list object at 0x000001E8EDEFC640>(b'AT+B1\r')
+E            +    where <built-in method count of list object at 0x000001E8EDEFC640> = [b'AT+STA\r', b'AT+B1\r'].count
+
+tests\test_vehicle_link.py:1075: AssertionError
+_ test_the_window_says_why_the_vehicle_waits_when_the_picture_gives_no_steering_suggestion _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000001E8EE0AAF80>
+window = <ruralav.gui.vehicle_panel.VehicleWindow object at 0x000001E8EE0AA560>
+
+    def test_the_window_says_why_the_vehicle_waits_when_the_picture_gives_no_steering_suggestion(app, window):
+        window.connect_button.click()
+        assert until(app, window, lambda: window.link.snapshot()["usable"])
+        window.auto_button.click()
+        for i in range(50):                                  # 2.5 s of "正常" without a suggestion (a parked recording)
+            window.on_frame(FrameResult(i, i / 20., RoadGeometry(), SteeringOutput(), advisory=Advisory("CRUISE"),
+                                        steering_wheel_turn=VehicleTurn()))
+            app.processEvents()
+            time.sleep(.05)
+        window.refresh()
+>       assert commands(window.link.transport) == ["AT+STA", "AT+Y254", "AT+X200"]       # braked, never started
+E       AssertionError: assert ['AT+STA', 'A...AT+C200', ...] == ['AT+STA', 'A...4', 'AT+X200']
+E         Left contains 7 more items, first extra item: 'AT+B249'
+E         Use -v to get more diff
+
+tests\test_vehicle_gui.py:151: AssertionError
+___________ test_send_waits_the_gear_interval_and_rejects_bad_input ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x000001E8EE1127D0>
+
+    def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys):
+        start = time.monotonic()
+        assert entry.main(["vehicle", "send", "B249", "D249", "--dry-run"]) == 0
+        assert time.monotonic() - start >= .6
+        capsys.readouterr()
+        # A throttle value outside the protocol range is refused before anything is sent, the commands before it included.
+>       assert entry.main(["vehicle", "send", "TM", "Y300", "--dry-run"]) == 2
+E       AssertionError: assert 0 == 2
+E        +  where 0 = <function main at 0x000001E8EDE98AF0>(['vehicle', 'send', 'TM', 'Y300', '--dry-run'])
+E        +    where <function main at 0x000001E8EDE98AF0> = entry.main
+
+tests\test_vehicle_cli.py:41: AssertionError
+---------------------------- Captured stdout call -----------------------------
+UDP 直连 192.168.1.9:8002 · 演练（只记录，不发送）
+00:45:47.277  AT+TM      方向回正
+00:45:47.391  AT+Y300    人工指令
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_briefly_unavailable_steering_keeps_the_last_command
+FAILED tests/test_vehicle_controller.py::test_driving_on_without_a_steering_suggestion_ends_after_the_time_out[cruise-\u6b63\u5e38]
+FAILED tests/test_vehicle_controller.py::test_driving_on_without_a_steering_suggestion_ends_after_the_time_out[slow-\u51cf\u901f]
+FAILED tests/test_vehicle_controller.py::test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion
+FAILED tests/test_vehicle_controller.py::test_releasing_the_throttle_and_waiting_do_not_need_a_steering_suggestion
+FAILED tests/test_vehicle_controller.py::test_the_steering_time_out_can_be_switched_off
+FAILED tests/test_vehicle_controller.py::test_when_the_link_returns_a_vehicle_that_was_being_driven_is_parked
+FAILED tests/test_vehicle_controller.py::test_a_vehicle_started_by_hand_is_parked_too_and_one_that_was_never_driven_is_left_alone
+FAILED tests/test_vehicle_controller.py::test_an_outage_that_interrupts_parking_is_followed_by_parking_again
+FAILED tests/test_vehicle_controller.py::test_the_emergency_stop_not_the_parking_sequence_follows_an_outage_while_the_stop_is_latched
+FAILED tests/test_vehicle_controller.py::test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over
+FAILED tests/test_vehicle_controller.py::test_without_delivery_confirmation_every_emergency_stop_goes_out_several_times
+FAILED tests/test_vehicle_controller.py::test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again
+FAILED tests/test_vehicle_controller.py::test_a_repeat_that_is_refused_makes_the_manual_stop_undelivered_again
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[TL45]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[tr31]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[Y300]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[AT+X999]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[y255]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[TL100]
+FAILED tests/test_vehicle_protocol.py::test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_as_typed[Y0300]
+FAILED tests/test_vehicle_protocol.py::test_values_in_range_and_other_commands_are_typed_as_before_and_a_mark_sends_as_typed
+FAILED tests/test_vehicle_config.py::test_defaults_keep_the_software_offline
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.steer_timeout_s--1]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.steer_timeout_s-61]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.park_on_link_restore-1]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-0]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-6]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[timing.estop_repeat-2.0]
+FAILED tests/test_vehicle_link.py::test_advisory_states_map_to_drive_modes_and_unknown_states_brake
+FAILED tests/test_vehicle_link.py::test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle
+FAILED tests/test_vehicle_link.py::test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers
+FAILED tests/test_vehicle_link.py::test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking
+FAILED tests/test_vehicle_link.py::test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts
+FAILED tests/test_vehicle_link.py::test_udp_puts_an_emergency_stop_on_the_wire_even_when_the_datagram_before_it_was_rejected
+FAILED tests/test_vehicle_link.py::test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_delivery_is_confirmed
+FAILED tests/test_vehicle_gui.py::test_the_window_says_why_the_vehicle_waits_when_the_picture_gives_no_steering_suggestion
+FAILED tests/test_vehicle_cli.py::test_send_waits_the_gear_interval_and_rejects_bad_input

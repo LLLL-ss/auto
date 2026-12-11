@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017672",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 333,
+    "x2": 361,
+    "y1": 318,
+    "y2": 338
+   },
+   {
+    "label": "rock",
+    "x1": 657,
+    "x2": 704,
+    "y1": 641,
+    "y2": 662
+   }
+  ],
+  "note": "Two rocks: one on the left shoulder, one on the foreground pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 213,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 129
+  }
+ },
+ "seconds": 10.8
+}

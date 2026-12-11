@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 951,
+    "x2": 975,
+    "y1": 251,
+    "y2": 269
+   }
+  ],
+  "note": "One large rock projects onto the paved road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 184,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 127
+  }
+ },
+ "seconds": 17.9
+}

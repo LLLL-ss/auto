@@ -1,0 +1,71 @@
+{
+ "stem": "云E29415_2_f0019048",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 8,
+    "x2": 354,
+    "y1": 333,
+    "y2": 405
+   },
+   {
+    "label": "debris",
+    "x1": 158,
+    "x2": 256,
+    "y1": 282,
+    "y2": 306
+   },
+   {
+    "label": "rock",
+    "x1": 308,
+    "x2": 325,
+    "y1": 274,
+    "y2": 287
+   },
+   {
+    "label": "rock",
+    "x1": 135,
+    "x2": 156,
+    "y1": 347,
+    "y2": 363
+   },
+   {
+    "label": "rock",
+    "x1": 269,
+    "x2": 294,
+    "y1": 344,
+    "y2": 362
+   },
+   {
+    "label": "rock",
+    "x1": 224,
+    "x2": 239,
+    "y1": 363,
+    "y2": 376
+   },
+   {
+    "label": "rock",
+    "x1": 40,
+    "x2": 68,
+    "y1": 420,
+    "y2": 438
+   }
+  ],
+  "note": "Scattered rocks and patches of small rubble on the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 530,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 323
+  }
+ },
+ "seconds": 24.7
+}

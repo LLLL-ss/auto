@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0004560",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 645,
+    "x2": 659,
+    "y1": 212,
+    "y2": 228
+   }
+  ],
+  "note": "One small rock at the left pavement edge near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 272,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 14.8
+}

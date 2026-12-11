@@ -1,0 +1,102 @@
+{
+ "stem": "云E29415_2_f0017616",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 320,
+    "x2": 650,
+    "y1": 372,
+    "y2": 442
+   },
+   {
+    "label": "rock",
+    "x1": 545,
+    "x2": 570,
+    "y1": 388,
+    "y2": 405
+   }
+  ],
+  "note": "Rubble spill and a larger rock lie across the left edge of the wet pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 557,
+  "output_tokens_details": {
+   "reasoning_tokens": 470
+  },
+  "total_tokens": 2395,
+  "attribution": {
+   "items": {
+    "msg_096890cb0df767ba016afae35ad02487d2bea33b8058756a55": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_096890cb0df767ba016afae36410b087d2bacf1f64210825f8": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 87,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 87
+      }
+     ]
+    },
+    "rs_096890cb0df767ba016afae363e2b487d2afeb4d0d0047a778": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 470
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 14.7
+}

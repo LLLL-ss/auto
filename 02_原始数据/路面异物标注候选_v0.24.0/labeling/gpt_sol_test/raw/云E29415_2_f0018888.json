@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018888",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 451,
+    "x2": 480,
+    "y1": 412,
+    "y2": 425
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 220,
+    "y1": 367,
+    "y2": 406
+   }
+  ],
+  "note": "Small rock on pavement and scattered rubble along the left shoulder; broad wet areas excluded.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 302,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 30.5
+}

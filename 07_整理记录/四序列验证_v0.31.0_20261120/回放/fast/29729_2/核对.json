@@ -1,0 +1,28 @@
+{
+  "version": "0.31.0",
+  "video": "29729_2",
+  "mode": "fast",
+  "start": 4664,
+  "end": 4724,
+  "frames": 61,
+  "objects": 63,
+  "has_diagnostic": 14,
+  "paired": 60,
+  "only_old": 3,
+  "only_new": 3,
+  "paired_radial_changes_csv_precision": 0,
+  "last_frame": [
+    {
+      "frame": "4724",
+      "cls": "truck",
+      "distance_m": "52.65",
+      "distance_caveat": "跟踪限幅"
+    },
+    {
+      "frame": "4724",
+      "cls": "truck",
+      "distance_m": "12.53",
+      "distance_caveat": "跟踪限幅"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0018488",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 199,
+    "y1": 279,
+    "y2": 407
+   },
+   {
+    "label": "rock",
+    "x1": 49,
+    "x2": 79,
+    "y1": 375,
+    "y2": 398
+   }
+  ],
+  "note": "A roadside landslide pile extends onto the left carriageway, with one prominent separate rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 223,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 135
+  }
+ },
+ "seconds": 18.3
+}

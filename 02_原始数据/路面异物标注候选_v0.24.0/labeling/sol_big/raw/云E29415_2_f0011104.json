@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0011104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 935,
+    "x2": 1010,
+    "y1": 257,
+    "y2": 314
+   },
+   {
+    "label": "rock",
+    "x1": 1096,
+    "x2": 1141,
+    "y1": 263,
+    "y2": 288
+   }
+  ],
+  "note": "Two large rocks lie on the paved road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 127,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 43
+  }
+ },
+ "seconds": 23.0
+}

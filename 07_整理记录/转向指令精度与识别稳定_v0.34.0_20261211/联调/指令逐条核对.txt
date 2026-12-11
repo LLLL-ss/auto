@@ -1,0 +1,3 @@
+['wall_time', 'source', 'command', 'meaning', 'state', 'problem']
+158 159
+vehicle[1:]==software: True | first vehicle cmd: AT+STA

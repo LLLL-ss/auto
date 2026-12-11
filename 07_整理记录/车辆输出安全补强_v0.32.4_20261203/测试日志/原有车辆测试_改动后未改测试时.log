@@ -1,0 +1,142 @@
+........F............................................................... [ 45%]
+.............................F.......................F...F.............. [ 90%]
+..F.............                                                         [100%]
+================================== FAILURES ===================================
+______________ test_unavailable_steering_keeps_the_last_command _______________
+
+    def test_unavailable_steering_keeps_the_last_command():
+        bench = Bench()
+        bench.controller.engage(0.)
+        bench.run(5., DriveTarget("cruise", 4., "正常"))
+        mark = len(bench.sent)
+        bench.run(2., DriveTarget("cruise", None, "正常"))
+>       assert bench.texts(mark) == [] and bench.controller.steer == 4
+E       AssertionError: assert (['AT+Y254', 'AT+X200'] == []
+E         Left contains 2 more items, first extra item: 'AT+Y254'
+E         Use -v to get more diff)
+
+tests\test_vehicle_controller.py:161: AssertionError
+______ test_advisory_states_map_to_drive_modes_and_unknown_states_brake _______
+
+    def test_advisory_states_map_to_drive_modes_and_unknown_states_brake():
+        vehicle = load_config()["vehicle"]
+        modes = {state: target_from_result(frame(0, 0., state), vehicle, 15.).mode
+                 for state in ("CRUISE", "SLOW", "PASS", "LOST", "WAIT", "STOP")}
+>       assert modes == {"CRUISE": "cruise", "SLOW": "slow", "PASS": "slow", "LOST": "coast", "WAIT": "hold",
+                         "STOP": "estop"}
+E       AssertionError: assert {'CRUISE': 'c...: 'slow', ...} == {'CRUISE': 'c...: 'slow', ...}
+E         Omitting 5 identical items, use -vv to show
+E         Differing items:
+E         {'PASS': 'hold'} != {'PASS': 'slow'}
+E         Use -v to get more diff
+
+tests\test_vehicle_link.py:165: AssertionError
+_ test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-435/test_a_vehicle_that_stops_answ0')
+
+    def test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers(tmp_path):
+        transport = Deaf()
+        link, t = cruising(transport, tmp_path)          # a status query every 0.2 s for the test
+        try:
+            assert link.snapshot()["connection"] == "online"
+            mark, gone = len(transport.sent), time.monotonic()
+            transport.deaf = True                        # nothing to send while cruising: only the queries can tell
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and .4 < time.monotonic() - gone < 1.6           # three unanswered queries
+            state = link.snapshot()
+            assert "车辆不再回传" in state["error"] and not state["usable"] and not state["engaged"]
+            assert state["motion"] == "unknown" and transport.texts()[mark:] == []
+            seen = set()
+            t, _ = keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=1.)
+            assert seen == {"lost"}                      # the queries still "go out": that does not count as connected
+            assert sum("车辆不再回传" in detail for *_, detail in link.snapshot()["events"]) == 1
+            link.connect()                               # the operator clicks 连接: one unanswered query is enough
+            assert link.snapshot()["connection"] == "checking"
+            t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
+            assert lost and "车辆不再回传" in link.snapshot()["error"]
+            transport.deaf = False
+            t, back = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "online")
+            state = link.snapshot()
+            assert back and state["error"] == "" and not state["engaged"]          # auto output stays off
+>           assert state["note"] == "链路已恢复；自动输出未开启，车辆状态未知"       # no longer "链路中断 ..."
+E           AssertionError: assert '链路已恢复：正在停车并挂空挡' == '链路已恢复；自动输出未开启，车辆状态未知'
+E             - 链路已恢复；自动输出未开启，车辆状态未知
+E             + 链路已恢复：正在停车并挂空挡
+
+tests\test_vehicle_link.py:794: AssertionError
+_ test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-435/test_a_udp_peer_that_never_ans0')
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="relies on Windows reporting ICMP port-unreachable on the socket")
+    def test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts(tmp_path):
+        """The operator's own set-up: commands go by UDP to a program that only displays them (yunweb's UDP port)."""
+    
+        def listen(port=0):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.bind(("127.0.0.1", port))
+            sock.settimeout(.05)
+            return sock
+    
+        def drain(sock):
+            got = []
+            while True:
+                try:
+                    got.append(sock.recvfrom(256)[0])
+                except (socket.timeout, OSError):
+                    return got
+    
+        receiver = listen()
+        port = receiver.getsockname()[1]
+        cfg = fast_config(status_interval_s=.2)
+        cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=port, dry_run=False)
+        link = VehicleLink(cfg, log_dir=tmp_path)
+        link.connect()
+        try:
+            assert link.snapshot()["connection"] == "checking"           # not "sent" before the check has passed
+            assert wait_for(lambda: link.snapshot()["connection"] == "sent")
+            link.set_auto(True)
+            t = feed(link, 3.)
+            assert link.snapshot()["motion"] == "rolling" and b"AT+C200\r" in drain(receiver)
+            receiver.close()                             # the program is shut while the vehicle cruises
+            gone = time.monotonic()
+            t, missed = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "unreachable")
+            assert missed and time.monotonic() - gone < 1.5
+            state = link.snapshot()
+            assert "端口" in state["error"] and not state["engaged"] and not state["usable"]
+            link.emergency_stop()                        # leaves this computer without an error; nobody receives it
+            seen = set()
+            t, _ = keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=1.)
+            assert seen == {"unreachable"}               # not shown as sent again between two checks
+>           assert sum("端口" in detail and kind == "ERR" for _, kind, _, _, detail in link.snapshot()["events"]) == 1
+E           assert 3 == 1
+E            +  where 3 = sum(<generator object test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts.<locals>.<genexpr> at 0x00000276581DDE00>)
+
+tests\test_vehicle_link.py:913: AssertionError
+___________ test_send_waits_the_gear_interval_and_rejects_bad_input ___________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x0000027658298F70>
+
+    def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys):
+        start = time.monotonic()
+        assert entry.main(["vehicle", "send", "B249", "D249", "--dry-run"]) == 0
+        assert time.monotonic() - start >= .6
+>       assert entry.main(["vehicle", "send", "Y300", "--dry-run"]) == 0      # unknown to the protocol: sent as typed
+E       AssertionError: assert 2 == 0
+E        +  where 2 = <function main at 0x000002765805BB50>(['vehicle', 'send', 'Y300', '--dry-run'])
+E        +    where <function main at 0x000002765805BB50> = entry.main
+
+tests\test_vehicle_cli.py:39: AssertionError
+---------------------------- Captured stdout call -----------------------------
+UDP 直连 192.168.1.9:8002 · 演练（只记录，不发送）
+00:31:00.552  AT+B249    挂空挡
+00:31:01.155  AT+D249    挂前进挡
+---------------------------- Captured stderr call -----------------------------
+错误：AT+Y300 的数值超出协议范围（0–254），没有发送
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_unavailable_steering_keeps_the_last_command
+FAILED tests/test_vehicle_link.py::test_advisory_states_map_to_drive_modes_and_unknown_states_brake
+FAILED tests/test_vehicle_link.py::test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_recovers_when_it_answers
+FAILED tests/test_vehicle_link.py::test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts
+FAILED tests/test_vehicle_cli.py::test_send_waits_the_gear_interval_and_rejects_bad_input

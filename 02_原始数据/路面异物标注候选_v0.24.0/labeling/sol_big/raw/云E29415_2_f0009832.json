@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0009832",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 364,
+    "x2": 418,
+    "y1": 260,
+    "y2": 294
+   },
+   {
+    "label": "debris",
+    "x1": 418,
+    "x2": 508,
+    "y1": 246,
+    "y2": 285
+   }
+  ],
+  "note": "Large rock and adjacent rockfall pile encroach onto the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 177,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 89
+  }
+ },
+ "seconds": 20.6
+}

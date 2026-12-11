@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0007248",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 765,
+    "x2": 786,
+    "y1": 285,
+    "y2": 299
+   },
+   {
+    "label": "rock",
+    "x1": 845,
+    "x2": 870,
+    "y1": 285,
+    "y2": 304
+   }
+  ],
+  "note": "Two large rocks protrude onto the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 223,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 141
+  }
+ },
+ "seconds": 28.9
+}

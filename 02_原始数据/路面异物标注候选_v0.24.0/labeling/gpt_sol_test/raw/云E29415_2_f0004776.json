@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0004776",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 973,
+    "x2": 1280,
+    "y1": 383,
+    "y2": 581
+   },
+   {
+    "label": "rock",
+    "x1": 1198,
+    "x2": 1221,
+    "y1": 546,
+    "y2": 566
+   }
+  ],
+  "note": "Small stones and rubble along the right shoulder, including one larger stone.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 275,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 188
+  }
+ },
+ "seconds": 16.8
+}

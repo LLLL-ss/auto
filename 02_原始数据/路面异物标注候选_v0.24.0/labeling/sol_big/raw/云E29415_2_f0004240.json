@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0004240",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 765,
+    "x2": 782,
+    "y1": 247,
+    "y2": 262
+   }
+  ],
+  "note": "A large rock protrudes onto the roadway near the crest.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 236,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 179
+  }
+ },
+ "seconds": 26.1
+}

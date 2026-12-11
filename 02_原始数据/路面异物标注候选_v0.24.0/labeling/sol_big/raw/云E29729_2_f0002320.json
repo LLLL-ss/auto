@@ -1,0 +1,23 @@
+{
+ "stem": "云E29729_2_f0002320",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Large gravel pile stays roadside; only thin scattered gravel reaches the pavement.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 140,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 106
+  }
+ },
+ "seconds": 17.4
+}

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018744",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 169,
+    "y1": 281,
+    "y2": 345
+   },
+   {
+    "label": "debris",
+    "x1": 169,
+    "x2": 266,
+    "y1": 260,
+    "y2": 289
+   },
+   {
+    "label": "debris",
+    "x1": 328,
+    "x2": 445,
+    "y1": 233,
+    "y2": 253
+   },
+   {
+    "label": "rock",
+    "x1": 419,
+    "x2": 440,
+    "y1": 235,
+    "y2": 250
+   }
+  ],
+  "note": "Rubble along the left shoulder and bend, including one larger fallen rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 385,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 250
+  }
+ },
+ "seconds": 19.7
+}

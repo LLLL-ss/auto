@@ -1,0 +1,143 @@
+{
+ "stem": "云E29415_2_f0019024",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 216,
+    "x2": 230,
+    "y1": 236,
+    "y2": 244
+   },
+   {
+    "label": "rock",
+    "x1": 322,
+    "x2": 339,
+    "y1": 238,
+    "y2": 248
+   },
+   {
+    "label": "rock",
+    "x1": 266,
+    "x2": 282,
+    "y1": 263,
+    "y2": 273
+   },
+   {
+    "label": "rock",
+    "x1": 322,
+    "x2": 341,
+    "y1": 267,
+    "y2": 279
+   },
+   {
+    "label": "rock",
+    "x1": 349,
+    "x2": 366,
+    "y1": 273,
+    "y2": 284
+   },
+   {
+    "label": "rock",
+    "x1": 374,
+    "x2": 389,
+    "y1": 279,
+    "y2": 289
+   },
+   {
+    "label": "rock",
+    "x1": 391,
+    "x2": 406,
+    "y1": 287,
+    "y2": 298
+   }
+  ],
+  "note": "Several sizable rocks are scattered across the wet road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1236,
+  "output_tokens_details": {
+   "reasoning_tokens": 1034
+  },
+  "total_tokens": 3159,
+  "attribution": {
+   "items": {
+    "msg_0d2bf504700e7f40016afb1b007f1487d08912f16393613f04": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0d2bf504700e7f40016afb1b2a0b2c87d089d3d1336f7dbed5": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 202,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 202
+      }
+     ]
+    },
+    "rs_0d2bf504700e7f40016afb1b1791dc87d0a0110b37e5a0c704": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_0d2bf504700e7f40016afb1b29806c87d0b11107f98681fb84": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 54.6
+}

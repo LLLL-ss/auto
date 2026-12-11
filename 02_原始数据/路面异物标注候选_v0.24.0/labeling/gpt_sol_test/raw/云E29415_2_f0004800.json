@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0004800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1085,
+    "x2": 1279,
+    "y1": 348,
+    "y2": 418
+   },
+   {
+    "label": "rock",
+    "x1": 1137,
+    "x2": 1198,
+    "y1": 382,
+    "y2": 405
+   },
+   {
+    "label": "rock",
+    "x1": 1200,
+    "x2": 1245,
+    "y1": 386,
+    "y2": 412
+   }
+  ],
+  "note": "Rubble and larger stones on the right shoulder beside the building.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 297,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 184
+  }
+ },
+ "seconds": 15.2
+}

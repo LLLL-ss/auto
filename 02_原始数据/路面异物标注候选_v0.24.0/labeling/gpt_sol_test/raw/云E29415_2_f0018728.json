@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018728",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 274,
+    "x2": 295,
+    "y1": 246,
+    "y2": 268
+   },
+   {
+    "label": "debris",
+    "x1": 294,
+    "x2": 346,
+    "y1": 247,
+    "y2": 262
+   },
+   {
+    "label": "debris",
+    "x1": 1,
+    "x2": 244,
+    "y1": 269,
+    "y2": 335
+   }
+  ],
+  "note": "A rock near the motorcycle and small rubble patches along the left road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 432,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 322
+  }
+ },
+ "seconds": 33.0
+}

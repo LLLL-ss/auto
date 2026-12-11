@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0016880",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 466,
+    "x2": 485,
+    "y1": 477,
+    "y2": 492
+   }
+  ],
+  "note": "One small rock on the faded center line.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 221,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 167
+  }
+ },
+ "seconds": 24.0
+}

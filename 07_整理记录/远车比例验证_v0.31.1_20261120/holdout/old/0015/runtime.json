@@ -1,0 +1,29 @@
+{
+  "version": "0.31.0",
+  "device": "cuda",
+  "K": [
+    [
+      721.5377,
+      0.0,
+      609.5593
+    ],
+    [
+      0.0,
+      721.5377,
+      172.854
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "height": 1.65,
+  "horizon": 176.72,
+  "auto_horizon": true,
+  "dynamic_horizon": true,
+  "reference_scale": 1.0,
+  "video_sha256": "a33b16f7273fd6bc19987d2d08a6058829e1216244d2f800e893fa751b6ded0d",
+  "fps": 10.0,
+  "frames": 48
+}

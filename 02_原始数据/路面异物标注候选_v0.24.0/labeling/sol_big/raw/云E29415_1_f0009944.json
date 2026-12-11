@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_1_f0009944",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 210,
+    "x2": 269,
+    "y1": 275,
+    "y2": 294
+   },
+   {
+    "label": "rock",
+    "x1": 269,
+    "x2": 291,
+    "y1": 280,
+    "y2": 297
+   },
+   {
+    "label": "rock",
+    "x1": 258,
+    "x2": 281,
+    "y1": 325,
+    "y2": 345
+   }
+  ],
+  "note": "Large rocks on the left side of the paved road amid smaller stones and mud.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 333,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 224
+  }
+ },
+ "seconds": 17.2
+}

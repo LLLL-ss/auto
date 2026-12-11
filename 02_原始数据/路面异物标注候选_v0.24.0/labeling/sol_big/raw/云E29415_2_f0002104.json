@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0002104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 578,
+    "x2": 625,
+    "y1": 537,
+    "y2": 566
+   },
+   {
+    "label": "rock",
+    "x1": 460,
+    "x2": 506,
+    "y1": 367,
+    "y2": 398
+   },
+   {
+    "label": "rock",
+    "x1": 198,
+    "x2": 223,
+    "y1": 337,
+    "y2": 367
+   },
+   {
+    "label": "rock",
+    "x1": 378,
+    "x2": 401,
+    "y1": 380,
+    "y2": 403
+   },
+   {
+    "label": "rock",
+    "x1": 289,
+    "x2": 327,
+    "y1": 422,
+    "y2": 444
+   },
+   {
+    "label": "rock",
+    "x1": 326,
+    "x2": 349,
+    "y1": 405,
+    "y2": 420
+   },
+   {
+    "label": "rock",
+    "x1": 47,
+    "x2": 73,
+    "y1": 398,
+    "y2": 424
+   }
+  ],
+  "note": "Several substantial rocks scattered across the paved road among smaller stones.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 355,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 154
+  }
+ },
+ "seconds": 19.9
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0003464",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 59,
+    "y1": 538,
+    "y2": 574
+   },
+   {
+    "label": "rock",
+    "x1": 101,
+    "x2": 146,
+    "y1": 534,
+    "y2": 563
+   }
+  ],
+  "note": "Two large rocks on the muddy left portion of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 214,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 131
+  }
+ },
+ "seconds": 19.2
+}

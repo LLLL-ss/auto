@@ -1,0 +1,102 @@
+[
+ {
+  "file": "ruralav/frontend_process.py",
+  "edits": [
+   {
+    "old": "wiper observation, tracked obstacles, road probability and the two semantic\ncontext maps read from the same forward pass.\n\"\"\"\n",
+    "new": "wiper observation, tracked obstacles, road probability and the two semantic\ncontext maps read from the same forward pass.\n\nVisual motion (optical flow) can be measured here as well. It reads the image,\nthe detector's boxes, the wiper mask and its own history, plus one value the\nrest of the pipeline changes: the camera pitch. The parent supplies the pitch\nfor each frame as soon as it is final, so the measurement is the one the parent\nwould make itself, made while the parent finishes the previous frame.\n\"\"\"\n"
+   },
+   {
+    "old": "        surface = segmenter.surface_context()\n    return prob, person, surface, (time.perf_counter()-started)*1e3\n",
+    "new": "        surface = segmenter.surface_context()\n    return prob, person, surface, (time.perf_counter()-started)*1e3\n\n\ndef front_motion(tracker, img, t, obstacles, occlusion_mask=None):\n    \"\"\"Visual motion from the previous frame to this one, and the time the measurement took (ms).\"\"\"\n    started = time.perf_counter()\n    result = (tracker.update(img, t, obstacles, occlusion_mask=occlusion_mask)\n              if occlusion_mask is not None else tracker.update(img, t, obstacles))\n    return result, (time.perf_counter()-started)*1e3\n\n\ndef measure_ahead(conn, tracker, img, t, obstacles, occlusion):\n    \"\"\"Front-end side of the look-ahead: wait for this frame's camera pitch, then measure the motion.\n\n    The parent sends (\"pitch\", value) once it has finished the horizon update of the frame before this\n    one. None means the parent is discarding this frame: nothing is measured, and the tracker keeps the\n    history it had (the reset that follows clears it).\n    \"\"\"\n    from .perception.traffic_light import split_lights\n    reply = conn.recv()\n    if reply[0] == \"stop\":\n        raise EOFError(\"front end stopped while waiting for the camera pitch\")\n    if reply[0] != \"pitch\":\n        raise RuntimeError(f\"front end expected the camera pitch, received {reply[0]!r}\")\n    if reply[1] is None:\n        return None\n    tracker.cam.pitch = reply[1]\n    # Light housings are not obstacles: the pipeline removes them before measuring motion.\n    return front_motion(tracker, img, t, split_lights(obstacles)[0], occlusion)\n"
+   },
+   {
+    "old": "        frame = np.ndarray((height, width, 3), np.uint8, buffer=shm.buf)\n        conn.send((\"ready\", None))\n",
+    "new": "        frame = np.ndarray((height, width, 3), np.uint8, buffer=shm.buf)\n        motion = None               # built when the parent sends its camera: FrontEndProcess.start_motion\n        conn.send((\"ready\", None))\n"
+   },
+   {
+    "old": "                if hazards:\n                    hazards.reset()\n                conn.send((\"reset\", None))\n                continue\n",
+    "new": "                if hazards:\n                    hazards.reset()\n                if motion is not None:\n                    motion.reset()\n                conn.send((\"reset\", None))\n                continue\n            if kind == \"motion\":\n                from .perception.motion import VisualMotionTracker\n                motion = VisualMotionTracker(message[1], message[2])\n                conn.send((\"motion\", None))\n                continue\n"
+   },
+   {
+    "old": "            segmented = front_segment(segmenter, img, obstacles, person_enabled, surface_enabled)\n            conn.send((\"frame\", ((occlusion, observation.coverage, observation.confidence, observation.active,\n                                  observation.note), obstacles, wiper_ms, detect_ms, segmented)))\n",
+    "new": "            segmented = front_segment(segmenter, img, obstacles, person_enabled, surface_enabled)\n            measured = measure_ahead(conn, motion, img, t, obstacles, occlusion) if motion is not None else None\n            conn.send((\"frame\", ((occlusion, observation.coverage, observation.confidence, observation.active,\n                                  observation.note), obstacles, wiper_ms, detect_ms, segmented, measured)))\n"
+   },
+   {
+    "old": "        self.owner, self.value, self.done = owner, None, False\n\n    def result(self):\n        if not self.done:\n            self.value, self.done = self.owner._receive(\"frame\"), True\n        return self.value\n",
+    "new": "        self.owner, self.value, self.done = owner, None, False\n        self.pitch = None\n        self.pitch_sent = not owner.motion\n\n    def provide(self, pitch):\n        \"\"\"Supply the camera pitch for this frame's motion measurement, once. None skips the measurement.\"\"\"\n        if not self.pitch_sent:\n            self.pitch_sent = True\n            self.pitch = None if pitch is None else float(pitch)\n            self.owner._send((\"pitch\", self.pitch))\n\n    def result(self):\n        if not self.done:\n            self.provide(None)      # nobody supplied the pitch: the frame is being discarded\n            self.value, self.done = self.owner._receive(\"frame\"), True\n        return self.value\n"
+   },
+   {
+    "old": "        self.ready = False\n        self.pending = None\n",
+    "new": "        self.ready = False\n        self.motion = False\n        self.pending = None\n"
+   },
+   {
+    "old": "        (occlusion, coverage, confidence, active, note), obstacles, wiper_ms, detect_ms, segmented = payload\n        observation = self._observation(occlusion if occlusion is not None else self._empty_mask,\n                                        coverage, confidence, active, note)\n        return (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented\n\n",
+    "new": "        (occlusion, coverage, confidence, active, note), obstacles, wiper_ms, detect_ms, segmented, measured = payload\n        observation = self._observation(occlusion if occlusion is not None else self._empty_mask,\n                                        coverage, confidence, active, note)\n        return (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented, measured\n\n    def _send(self, message):\n        try:\n            self.conn.send(message)\n        except (OSError, ValueError) as exc:\n            raise FrontEndError(f\"前端进程连接中断：{exc}\") from exc\n\n    def start_motion(self, cfg, camera):\n        \"\"\"Measure visual motion in this process as well, with a copy of the parent's camera.\n\n        Call before the first frame. From then on each frame needs its camera\n        pitch before its result can be read: see _Job.provide.\n        \"\"\"\n        self.wait_ready()\n        if self.pending is not None and not self.pending.done:\n            raise FrontEndError(\"上一帧尚未取回\")\n        self._send((\"motion\", cfg, camera))\n        self._receive(\"motion\")\n        self.motion = True\n\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/pipeline.py",
+  "edits": [
+   {
+    "old": "from .frontend_process import FrontEndError, FrontEndProcess, front_detect, front_segment\n",
+    "new": "from .frontend_process import FrontEndError, FrontEndProcess, front_detect, front_motion, front_segment\n"
+   },
+   {
+    "old": "def _timed_motion(tracker, image, timestamp, obstacles, occlusion_mask=None):\n    started = time.perf_counter()\n    result = (tracker.update(image, timestamp, obstacles, occlusion_mask=occlusion_mask)\n              if occlusion_mask is not None else tracker.update(image, timestamp, obstacles))\n    return result, (time.perf_counter() - started) * 1e3\n",
+    "new": "# One function, whether the measurement runs on this process's motion thread or in the front-end process.\n_timed_motion = front_motion\n"
+   },
+   {
+    "old": "                 np.degrees(self.cam.pitch), np.degrees(self.cam.yaw))\n",
+    "new": "                 np.degrees(self.cam.pitch), np.degrees(self.cam.yaw))\n        if self._remote is not None and self.motion_tracker and self.cfg.get(\"frontend_motion\", True):\n            # Optical flow joins the image-only work the front-end process does ahead: see _provide_pitch.\n            try:\n                self._remote.start_motion(self.cfg, self.cam)\n            except FrontEndError as exc:\n                self._remote_failed(exc)\n"
+   },
+   {
+    "old": "\"parallel_current_frame_motion\": self.cfg.get(\"parallel_motion\", True),\n",
+    "new": "\"parallel_current_frame_motion\": self.cfg.get(\"parallel_motion\", True),\n            \"motion_measured_ahead_in_front_process\": bool(getattr(getattr(self, \"_remote\", None), \"motion\", False)),\n"
+   },
+   {
+    "old": "        remote, self._remote = self._remote, None\n        self._front_jobs = {}\n        if remote is not None:\n            remote.close()\n        self.wiper.reset()\n",
+    "new": "        remote, self._remote = self._remote, None\n        self._front_jobs = {}\n        if remote is not None:\n            remote.close()\n            if getattr(remote, \"motion\", False) and getattr(self, \"motion_tracker\", None):\n                self.motion_tracker.reset()      # the motion history was kept by the front-end process\n        self.wiper.reset()\n"
+   },
+   {
+    "old": "                self._remote_failed(exc)\n        self._front_next = None\n\n",
+    "new": "                self._remote_failed(exc)\n        self._front_next = None\n\n    def _provide_pitch(self) -> None:\n        \"\"\"Give the front-end process the camera pitch for the frame it is working on ahead.\n\n        A motion measurement made in this process reads the pitch at the start\n        of its frame, which is the pitch left by the previous frame's horizon\n        update. That update has just run and nothing else changes the pitch\n        before the next frame, except a reset, which discards the work started\n        ahead. So the value is final here, and the front-end process can measure\n        the next frame's motion while this frame is still being finished.\n        \"\"\"\n        for job in list(self._front_jobs.values()):\n            try:\n                job.provide(self.cam.pitch)\n            except FrontEndError as exc:\n                self._remote_failed(exc)\n                break\n\n"
+   },
+   {
+    "old": "        if getattr(self, \"_remote\", None) is not None:\n            try:\n                front = (job if job is not None else self._remote.submit(img, t)).result()\n            except FrontEndError as exc:\n                self._remote_failed(exc)\n        if front is None:\n            wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)\n        else:\n            (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented = front\n",
+    "new": "        motion_ahead = None\n        if getattr(self, \"_remote\", None) is not None:\n            try:\n                if job is None:\n                    job = self._remote.submit(img, t)\n                # A frame started ahead already has its pitch: see _provide_pitch.\n                job.provide(self.cam.pitch)\n                if job.pitch is not None and job.pitch != self.cam.pitch:\n                    log.error(\"前端进程测量运动时使用的俯仰角与当前值不一致：%r / %r\", job.pitch, self.cam.pitch)\n                front = job.result()\n            except FrontEndError as exc:\n                self._remote_failed(exc)\n        if front is None:\n            wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)\n        else:\n            (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented, motion_ahead = front\n"
+   },
+   {
+    "old": "                         if motion_tracker and self.cfg.get(\"parallel_motion\", True) else None)\n",
+    "new": "                         if motion_tracker and motion_ahead is None and self.cfg.get(\"parallel_motion\", True)\n                         else None)\n"
+   },
+   {
+    "old": "        motion_start = time.perf_counter()\n        if motion_future is not None:\n            motion, motion_ms = motion_future.result()\n",
+    "new": "        motion_start = time.perf_counter()\n        tm[\"motion_ahead\"] = int(motion_ahead is not None)\n        if motion_ahead is not None:\n            motion, motion_ms = motion_ahead\n        elif motion_future is not None:\n            motion, motion_ms = motion_future.result()\n"
+   },
+   {
+    "old": "        if not wiper.active:\n            self._adapt_horizon(scan, t)\n        self.last_t = t\n",
+    "new": "        if not wiper.active:\n            self._adapt_horizon(scan, t)\n        self._provide_pitch()\n        self.last_t = t\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/config.py",
+  "edits": [
+   {
+    "old": "        raise ConfigError(\"parallel_motion 必须为布尔值\")\n",
+    "new": "        raise ConfigError(\"parallel_motion 必须为布尔值\")\n    if not isinstance(cfg.get(\"frontend_motion\", True), bool):\n        raise ConfigError(\"frontend_motion 必须为布尔值\")\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "；逐帧结果与单进程相同，false = 单进程\n",
+    "new": "；逐帧结果与单进程相同，false = 单进程\nfrontend_motion: true     # 独立前端进程同时提前测量下一帧的光流（所用俯仰角由主进程逐帧给出，结果与主进程内测量相同）；false = 光流在主进程内测量（原行为）\n"
+   }
+  ]
+ }
+]

@@ -1,0 +1,21 @@
+{
+ "stem": "云E29415_2_f0014624",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Only small scattered stones and thin roadside soil; no qualifying obstacles on the carriageway.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 71,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 34
+  }
+ },
+ "seconds": 34.8
+}

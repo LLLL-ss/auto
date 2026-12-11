@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0005120",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Only small scattered stones; no qualifying obstacles on the carriageway.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 86,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 53
+  }
+ },
+ "seconds": 15.4
+}

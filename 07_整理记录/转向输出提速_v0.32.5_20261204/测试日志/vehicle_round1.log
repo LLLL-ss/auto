@@ -1,0 +1,131 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+================================== FAILURES ===================================
+__ test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing ___
+tests\test_vehicle_controller.py:70: in test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing
+    assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_____ test_rounding_hysteresis_stops_chatter_between_neighbouring_values ______
+tests\test_vehicle_controller.py:144: in test_rounding_hysteresis_stops_chatter_between_neighbouring_values
+    assert [t for t in bench.texts(mark) if t.startswith("AT+T")] == []
+E   AssertionError: assert ['AT+TL1'] == []
+E     Left contains one more item: 'AT+TL1'
+E     Use -v to get more diff
+_ test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion _
+tests\test_vehicle_controller.py:195: in test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion
+    assert bench.texts()[2:5] == ["AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E     At index 1 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_______________ test_the_steering_time_out_can_be_switched_off ________________
+tests\test_vehicle_controller.py:236: in test_the_steering_time_out_can_be_switched_off
+    assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+__ test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging __
+tests\test_vehicle_controller.py:314: in test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging
+    assert bench.texts(mark)[1:4] == ["AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E     At index 1 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+__________ test_disengage_parks_releases_centres_and_selects_neutral __________
+tests\test_vehicle_controller.py:343: in test_disengage_parks_releases_centres_and_selects_neutral
+    assert bench.texts(mark)[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_ test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive _
+tests\test_vehicle_controller.py:401: in test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive
+    assert bench.texts()[:6] == ["AT+R249", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+R249', '...9', 'AT+D249'] == ['AT+R249', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+B249'
+E     Use -v to get more diff
+____________ test_failed_sends_do_not_change_state_and_are_retried ____________
+tests\test_vehicle_controller.py:445: in test_failed_sends_do_not_change_state_and_are_retried
+    assert bench.texts()[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_ test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over _
+tests\test_vehicle_controller.py:549: in test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over
+    assert bench.texts(mark)[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+____ test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again _____
+tests\test_vehicle_controller.py:590: in test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again
+    assert bench.texts(mark)[:4] == ["AT+B1", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+B1', 'AT...M', 'AT+D249'] == ['AT+B1', 'AT...9', 'AT+C200']
+E     At index 2 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+____ test_the_status_query_keeps_out_of_gear_changes_starting_and_parking _____
+tests\test_vehicle_controller.py:720: in test_the_status_query_keeps_out_of_gear_changes_starting_and_parking
+    assert bench.texts(mark) == ["AT+TM", "AT+B249"]
+E   AssertionError: assert ['AT+B249'] == ['AT+TM', 'AT+B249']
+E     At index 0 diff: 'AT+B249' != 'AT+TM'
+E     Right contains one more item: 'AT+B249'
+E     Use -v to get more diff
+____ test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record ____
+tests\test_vehicle_link.py:386: in test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record
+    assert transport.texts()[:6] == ["AT+STA", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+STA', 'A...TM', 'AT+TL2'] == ['AT+STA', 'A...9', 'AT+C200']
+E     At index 4 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_____ test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle ______
+tests\test_vehicle_link.py:430: in test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle
+    assert transport.texts()[3:6] == ["AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+B249', 'AT+TM', 'AT+TL2'] == ['AT+B249', '...9', 'AT+C200']
+E     At index 1 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+___________________ test_emergency_stop_latches_until_reset ___________________
+tests\test_vehicle_link.py:511: in test_emergency_stop_latches_until_reset
+    assert transport.texts()[mark:mark + 3] == ["AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+B249', '...M', 'AT+D249'] == ['AT+B249', '...9', 'AT+C200']
+E     At index 1 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+_ test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking _
+tests\test_vehicle_link.py:919: in test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking
+    assert transport.texts()[mark + 4:mark + 9] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...M', 'AT+D249'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+__________ test_connect_enable_drive_stop_and_disconnect_in_dry_run ___________
+tests\test_vehicle_gui.py:126: in test_connect_enable_drive_stop_and_disconnect_in_dry_run
+    assert sent[:6] == ["AT+STA", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+STA', 'A...TM', 'AT+TL2'] == ['AT+STA', 'A...9', 'AT+C200']
+E     At index 4 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+__________ test_demo_follows_the_protocol_and_reports_the_self_check __________
+tests\test_vehicle_cli.py:55: in test_demo_follows_the_protocol_and_reports_the_self_check
+    assert sent[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+E   AssertionError: assert ['AT+Y254', '...TM', 'AT+TL2'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff
+____________ test_demo_that_cannot_finish_sends_an_emergency_stop _____________
+tests\test_vehicle_cli.py:82: in test_demo_that_cannot_finish_sends_an_emergency_stop
+    assert link.sent[:5] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"] and len(link.sent) == 7
+E   AssertionError: assert (['AT+Y254', '...TM', 'AT+TL2'] == ['AT+Y254', '...9', 'AT+C200']
+E     At index 3 diff: 'AT+TM' != 'AT+D249'
+E     Use -v to get more diff)
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing
+FAILED tests/test_vehicle_controller.py::test_rounding_hysteresis_stops_chatter_between_neighbouring_values
+FAILED tests/test_vehicle_controller.py::test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggestion
+FAILED tests/test_vehicle_controller.py::test_the_steering_time_out_can_be_switched_off
+FAILED tests/test_vehicle_controller.py::test_manual_emergency_stop_bypasses_pacing_latches_and_blocks_re_engaging
+FAILED tests/test_vehicle_controller.py::test_disengage_parks_releases_centres_and_selects_neutral
+FAILED tests/test_vehicle_controller.py::test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_continue_that_drive
+FAILED tests/test_vehicle_controller.py::test_failed_sends_do_not_change_state_and_are_retried
+FAILED tests/test_vehicle_controller.py::test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_takes_over
+FAILED tests/test_vehicle_controller.py::test_no_repeat_of_the_stop_follows_once_auto_output_is_enabled_again
+FAILED tests/test_vehicle_controller.py::test_the_status_query_keeps_out_of_gear_changes_starting_and_parking
+FAILED tests/test_vehicle_link.py::test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record
+FAILED tests/test_vehicle_link.py::test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle
+FAILED tests/test_vehicle_link.py::test_emergency_stop_latches_until_reset - ...
+FAILED tests/test_vehicle_link.py::test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_anyone_clicking
+FAILED tests/test_vehicle_gui.py::test_connect_enable_drive_stop_and_disconnect_in_dry_run
+FAILED tests/test_vehicle_cli.py::test_demo_follows_the_protocol_and_reports_the_self_check
+FAILED tests/test_vehicle_cli.py::test_demo_that_cannot_finish_sends_an_emergency_stop
+18 failed in 41.34s

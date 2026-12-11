@@ -1,0 +1,102 @@
+{
+ "stem": "云E29415_2_f0017592",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 476,
+    "x2": 515,
+    "y1": 383,
+    "y2": 400
+   },
+   {
+    "label": "debris",
+    "x1": 568,
+    "x2": 910,
+    "y1": 278,
+    "y2": 307
+   }
+  ],
+  "note": "A fallen rock lies in the lane, with a scattered rubble patch across the far road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 345,
+  "output_tokens_details": {
+   "reasoning_tokens": 256
+  },
+  "total_tokens": 2183,
+  "attribution": {
+   "items": {
+    "msg_0f547c8aa3c142f1016afae358b70887d0bff9f4cb47e9d264": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0f547c8aa3c142f1016afae367893c87d09c42219b4ebe2321": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 89,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 89
+      }
+     ]
+    },
+    "rs_0f547c8aa3c142f1016afae366edcc87d08e491b0ccd1f1221": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 256
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 20.0
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0005184",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 254,
+    "y1": 345,
+    "y2": 403
+   },
+   {
+    "label": "debris",
+    "x1": 313,
+    "x2": 504,
+    "y1": 253,
+    "y2": 282
+   }
+  ],
+  "note": "Two patches of fallen stones spill onto the left road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 278,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 195
+  }
+ },
+ "seconds": 19.8
+}

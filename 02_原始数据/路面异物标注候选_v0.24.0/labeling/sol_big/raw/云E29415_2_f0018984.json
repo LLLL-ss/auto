@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018984",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 643,
+    "x2": 653,
+    "y1": 227,
+    "y2": 235
+   },
+   {
+    "label": "rock",
+    "x1": 830,
+    "x2": 859,
+    "y1": 253,
+    "y2": 267
+   }
+  ],
+  "note": "Two large rocks on the carriageway; remaining scattered stones appear small.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 465,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 382
+  }
+ },
+ "seconds": 28.6
+}

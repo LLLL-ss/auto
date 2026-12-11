@@ -1,0 +1,57 @@
+{
+ "stem": "云E29415_2_f0018264",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 134,
+    "x2": 239,
+    "y1": 303,
+    "y2": 375
+   },
+   {
+    "label": "rock",
+    "x1": 407,
+    "x2": 427,
+    "y1": 339,
+    "y2": 356
+   },
+   {
+    "label": "rock",
+    "x1": 62,
+    "x2": 88,
+    "y1": 381,
+    "y2": 400
+   },
+   {
+    "label": "rock",
+    "x1": 205,
+    "x2": 230,
+    "y1": 287,
+    "y2": 306
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 318,
+    "y1": 345,
+    "y2": 409
+   }
+  ],
+  "note": "Large fallen boulder and smaller rocks with rubble along the left road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 331,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 174
+  }
+ },
+ "seconds": 24.3
+}

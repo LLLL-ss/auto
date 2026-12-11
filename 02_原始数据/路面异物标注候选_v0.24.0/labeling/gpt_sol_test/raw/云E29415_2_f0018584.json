@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0018584",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 151,
+    "y1": 296,
+    "y2": 428
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 31,
+    "y1": 297,
+    "y2": 350
+   },
+   {
+    "label": "rock",
+    "x1": 30,
+    "x2": 69,
+    "y1": 319,
+    "y2": 357
+   },
+   {
+    "label": "rock",
+    "x1": 73,
+    "x2": 107,
+    "y1": 312,
+    "y2": 351
+   },
+   {
+    "label": "rock",
+    "x1": 162,
+    "x2": 196,
+    "y1": 346,
+    "y2": 367
+   }
+  ],
+  "note": "Rockfall debris along the left edge, with several large rocks and one isolated lane rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 355,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 195
+  }
+ },
+ "seconds": 18.3
+}

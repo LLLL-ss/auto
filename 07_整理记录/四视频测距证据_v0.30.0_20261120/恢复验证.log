@@ -1,0 +1,37 @@
+active == after ZIP (every member): {'version': '0.30.0', 'zip': 'v0.30.0_修改后.zip', 'count': 438, 'sha256': 'e36b118b2cb495c6a322d6c63e491c044b344e3caec26de64121c47c80b7b7bb'}
+替换 01_软件\rural_av_sim\README.md
+移除本版新增文件 01_软件\rural_av_sim\configs\kitti_20110926_cam02.yaml
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\export.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+替换 01_软件\rural_av_sim\ruralav\perception\range_tracking.py
+替换 01_软件\rural_av_sim\ruralav\perception\ranging.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+替换 01_软件\rural_av_sim\ruralav\viz\render.py
+移除本版新增文件 01_软件\rural_av_sim\tests\test_range_evidence.py
+替换 01_软件\rural_av_sim\tests\test_turn_geometry.py
+替换 01_软件\rural_av_sim\tools\annotate_turn_scenes.py
+替换 01_软件\rural_av_sim\tools\turn_scene_experiment.py
+替换 README_项目总览.md
+替换 01_软件\使用说明.md
+verified restored before 436
+替换 01_软件\rural_av_sim\README.md
+替换 01_软件\rural_av_sim\configs\kitti_20110926_cam02.yaml
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\export.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+替换 01_软件\rural_av_sim\ruralav\perception\range_tracking.py
+替换 01_软件\rural_av_sim\ruralav\perception\ranging.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+替换 01_软件\rural_av_sim\ruralav\viz\render.py
+替换 01_软件\rural_av_sim\tests\test_range_evidence.py
+替换 01_软件\rural_av_sim\tests\test_turn_geometry.py
+替换 01_软件\rural_av_sim\tools\annotate_turn_scenes.py
+替换 01_软件\rural_av_sim\tools\turn_scene_experiment.py
+替换 README_项目总览.md
+替换 01_软件\使用说明.md
+verified restored after 438
+........                                                                 [100%]
+8 passed in 1.73s
+unknown local changes protected
+external asset hashes: 32

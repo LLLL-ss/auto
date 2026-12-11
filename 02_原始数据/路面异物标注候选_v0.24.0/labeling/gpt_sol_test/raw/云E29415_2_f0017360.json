@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0017360",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "No qualifying hazards; visible edge specks are small and sparsely scattered.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 209,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 174
+  }
+ },
+ "seconds": 30.2
+}

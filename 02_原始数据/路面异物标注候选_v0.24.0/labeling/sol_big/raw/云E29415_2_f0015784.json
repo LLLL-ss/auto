@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0015784",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 211,
+    "x2": 353,
+    "y1": 248,
+    "y2": 275
+   },
+   {
+    "label": "rock",
+    "x1": 354,
+    "x2": 401,
+    "y1": 249,
+    "y2": 274
+   },
+   {
+    "label": "rock",
+    "x1": 414,
+    "x2": 439,
+    "y1": 255,
+    "y2": 270
+   }
+  ],
+  "note": "Rock debris and individual large rocks encroach onto the paved left edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 301,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 193
+  }
+ },
+ "seconds": 18.4
+}

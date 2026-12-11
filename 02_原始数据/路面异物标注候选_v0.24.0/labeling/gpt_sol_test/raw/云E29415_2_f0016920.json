@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0016920",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 563,
+    "x2": 772,
+    "y1": 282,
+    "y2": 311
+   }
+  ],
+  "note": "A patch of fallen stones extends from the left shoulder onto the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 135,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 75
+  }
+ },
+ "seconds": 24.8
+}

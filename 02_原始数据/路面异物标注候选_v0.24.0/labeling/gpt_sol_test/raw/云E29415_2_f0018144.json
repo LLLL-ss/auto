@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018144",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 27,
+    "x2": 274,
+    "y1": 388,
+    "y2": 466
+   },
+   {
+    "label": "rock",
+    "x1": 565,
+    "x2": 587,
+    "y1": 288,
+    "y2": 304
+   }
+  ],
+  "note": "Small stone debris across the left lane and one larger rock near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 255,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 170
+  }
+ },
+ "seconds": 20.9
+}

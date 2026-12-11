@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018152",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 462,
+    "x2": 487,
+    "y1": 313,
+    "y2": 334
+   },
+   {
+    "label": "rock",
+    "x1": 1011,
+    "x2": 1038,
+    "y1": 508,
+    "y2": 520
+   }
+  ],
+  "note": "Two rocks on the paved road, one near the left edge and one nearer right.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 356,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 268
+  }
+ },
+ "seconds": 18.0
+}

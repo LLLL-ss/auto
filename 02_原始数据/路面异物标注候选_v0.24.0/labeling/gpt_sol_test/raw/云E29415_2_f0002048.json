@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0002048",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 211,
+    "x2": 319,
+    "y1": 319,
+    "y2": 352
+   },
+   {
+    "label": "debris",
+    "x1": 278,
+    "x2": 451,
+    "y1": 285,
+    "y2": 317
+   }
+  ],
+  "note": "Two patches of small fallen stones along the left side of the wet road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 298,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 212
+  }
+ },
+ "seconds": 17.4
+}

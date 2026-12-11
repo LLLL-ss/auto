@@ -1,0 +1,33 @@
+[
+ {
+  "file": "ruralav/perception/passing.py",
+  "edits": [
+   {
+    "old": "        self.share = float(o.get(\"confirm_share\", .6))\n        self.reset()\n",
+    "new": "        self.share = float(o.get(\"confirm_share\", .6))\n        self.block_confirm = float(o.get(\"block_confirm_s\", .5))\n        self.reset()\n"
+   },
+   {
+    "old": "            elif sum(not item[1] and not item[2] for item in history) >= self.share*n:\n                ob.clear_kind = \"blocked\"\n",
+    "new": "            elif sum(not item[1] and not item[2] for item in history) >= self.share*n \\\n                    and t-history[0][0] >= self.block_confirm-1e-6:\n                # Advice to stop needs the finding to last: in a few consecutive frames it can come from\n                # passing gaps in the road mask. Until then the object stays \"pending\" (slow down).\n                ob.clear_kind = \"blocked\"\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    min_observations: 3           # 少于该次数：先减速接近，不下结论\n    confirm_share: 0.6\n",
+    "new": "    min_observations: 3           # 少于该次数：先减速接近，不下结论\n    confirm_share: 0.6\n    block_confirm_s: 0.5          # “两侧都过不去→建议停车”还要求窗口内的观测前后至少相隔该时间；不足时仍按“减速接近，正在判断能否通过”处理（连续两三帧的路面误分不足以建议停车）\n"
+   }
+  ]
+ },
+ {
+  "file": "tests/test_traffic_light.py",
+  "edits": [
+   {
+    "old": "    ob = assess(cam, make, road)\n    assert ob.clear_kind == \"blocked\"\n",
+    "new": "    ob = assess(cam, make, road, frames=9)          # seen for 0.5 s: advisory.hazard.block_confirm_s\n    assert ob.clear_kind == \"blocked\"\n"
+   }
+  ]
+ }
+]

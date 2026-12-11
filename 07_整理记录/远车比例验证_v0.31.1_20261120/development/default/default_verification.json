@@ -1,0 +1,34 @@
+{
+  "0009": {
+    "frames": 64,
+    "all_object_rows": 842,
+    "warnings": 166,
+    "changed_fields": {
+      "distance_note": 166
+    }
+  },
+  "0013": {
+    "frames": 64,
+    "all_object_rows": 224,
+    "warnings": 34,
+    "changed_fields": {
+      "distance_note": 34
+    }
+  },
+  "0018": {
+    "frames": 64,
+    "all_object_rows": 230,
+    "warnings": 1,
+    "changed_fields": {
+      "distance_note": 1
+    }
+  },
+  "0056": {
+    "frames": 64,
+    "all_object_rows": 131,
+    "warnings": 26,
+    "changed_fields": {
+      "distance_note": 26
+    }
+  }
+}

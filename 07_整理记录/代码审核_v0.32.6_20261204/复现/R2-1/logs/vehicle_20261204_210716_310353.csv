@@ -1,0 +1,25 @@
+﻿wall_time,elapsed_s,event,command,label,ok,detail,frame_idx,video_t_s,advisory,mode,steer_target_units,controller_note
+2026-12-04T21:07:16.310,0.000,INFO,,,1,连接：UDP 直连 127.0.0.1:65348 · 实际发送,,,,hold,,未开启自动输出
+2026-12-04T21:07:16.311,0.000,TX,AT+STA,读取状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:17.138,0.828,RX,,,1,STA OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:17.325,1.016,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:18.158,1.844,RX,,,1,STA OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:18.345,2.031,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:19.150,2.844,RX,,,1,STA OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:19.337,3.031,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:20.167,3.860,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:20.353,4.047,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:21.160,4.860,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:21.376,5.063,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:22.179,5.875,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:22.365,6.063,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:23.201,6.891,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:23.389,7.078,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:24.195,7.891,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:24.383,8.078,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:25.215,8.906,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:25.397,9.094,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:26.228,9.922,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:26.414,10.110,TX,AT+STA,定时查询状态,1,,,,,hold,,未开启自动输出
+2026-12-04T21:07:27.246,10.938,RX,,,1,SPOOFED STATUS OKSPOOFED STATUS OK,,,,hold,,未开启自动输出
+2026-12-04T21:07:27.338,11.031,INFO,,,1,断开,,,,hold,,未开启自动输出

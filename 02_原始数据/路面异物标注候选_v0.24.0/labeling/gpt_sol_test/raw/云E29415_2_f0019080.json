@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0019080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 216,
+    "x2": 254,
+    "y1": 365,
+    "y2": 389
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 174,
+    "y1": 371,
+    "y2": 432
+   }
+  ],
+  "note": "One large rock and a patch of small stones on the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 285,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 24.1
+}

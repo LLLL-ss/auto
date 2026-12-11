@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0018032",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "No qualifying obstacles on the carriageway; transverse road strips and roadside guardrail blocks are excluded.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 64,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 25
+  }
+ },
+ "seconds": 13.4
+}

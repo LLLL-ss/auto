@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0013832",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 248,
+    "x2": 420,
+    "y1": 475,
+    "y2": 556
+   }
+  ],
+  "note": "Large fallen branch or root clump on the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 123,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 65
+  }
+ },
+ "seconds": 22.2
+}

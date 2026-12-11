@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 403,
+    "x2": 450,
+    "y1": 306,
+    "y2": 336
+   },
+   {
+    "label": "rock",
+    "x1": 662,
+    "x2": 680,
+    "y1": 281,
+    "y2": 294
+   },
+   {
+    "label": "rock",
+    "x1": 699,
+    "x2": 713,
+    "y1": 280,
+    "y2": 292
+   }
+  ],
+  "note": "Three large rocks on the paved road near the cut slope.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 233,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 128
+  }
+ },
+ "seconds": 17.0
+}

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0006320",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 602,
+    "x2": 614,
+    "y1": 197,
+    "y2": 207
+   }
+  ],
+  "note": "One distant rock near the middle of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 147,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 91
+  }
+ },
+ "seconds": 15.8
+}

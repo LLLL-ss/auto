@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0013704",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 23,
+    "x2": 128,
+    "y1": 398,
+    "y2": 469
+   },
+   {
+    "label": "debris",
+    "x1": 109,
+    "x2": 286,
+    "y1": 349,
+    "y2": 431
+   },
+   {
+    "label": "rock",
+    "x1": 292,
+    "x2": 344,
+    "y1": 367,
+    "y2": 405
+   },
+   {
+    "label": "rock",
+    "x1": 571,
+    "x2": 614,
+    "y1": 291,
+    "y2": 324
+   },
+   {
+    "label": "rock",
+    "x1": 746,
+    "x2": 801,
+    "y1": 295,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 1094,
+    "x2": 1127,
+    "y1": 317,
+    "y2": 360
+   }
+  ],
+  "note": "Large fallen rocks encroach on the road, with a rock cluster along the left edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 373,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 187
+  }
+ },
+ "seconds": 30.0
+}

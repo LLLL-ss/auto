@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0002016",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 397,
+    "x2": 466,
+    "y1": 329,
+    "y2": 344
+   }
+  ],
+  "note": "Small patch of stones on the left side of the road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 228,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 167
+  }
+ },
+ "seconds": 16.1
+}

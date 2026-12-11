@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0010000",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 697,
+    "x2": 875,
+    "y1": 263,
+    "y2": 280
+   }
+  ],
+  "note": "Rockfall debris reaches the left edge of the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 288,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 227
+  }
+ },
+ "seconds": 21.2
+}

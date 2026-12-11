@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017816",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 424,
+    "x2": 462,
+    "y1": 613,
+    "y2": 657
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 57,
+    "y1": 325,
+    "y2": 351
+   }
+  ],
+  "note": "A small bracket-like object lies in the lane; loose rubble borders the left pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 227,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 139
+  }
+ },
+ "seconds": 16.6
+}

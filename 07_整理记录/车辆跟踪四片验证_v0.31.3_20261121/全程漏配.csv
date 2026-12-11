@@ -1,0 +1,11 @@
+﻿sequence,frame,track,height_px,best_assoc_iou,status,shift_px
+0029,119,2,120.04,0.915,returned,
+0029,120,2,108.97,0.929,returned,
+0032,303,24,35.82,0.964,pending_confirmation,
+0032,305,24,45.49,0.916,pending_confirmation,
+0032,375,26,15.87,0.604,pending_confirmation,
+0032,376,26,16.27,0.532,returned,
+0032,384,21,27.35,0.0,no_matching_vehicle_input,
+0032,385,27,26.88,0.805,pending_confirmation,
+0032,388,27,31.15,0.0,no_matching_vehicle_input,
+0032,389,21,27.2,0.0,no_matching_vehicle_input,

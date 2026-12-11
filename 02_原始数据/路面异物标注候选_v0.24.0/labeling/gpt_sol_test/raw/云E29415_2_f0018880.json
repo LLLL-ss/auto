@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018880",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 222,
+    "x2": 272,
+    "y1": 389,
+    "y2": 420
+   },
+   {
+    "label": "rock",
+    "x1": 43,
+    "x2": 65,
+    "y1": 418,
+    "y2": 437
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 211,
+    "y1": 351,
+    "y2": 432
+   },
+   {
+    "label": "object",
+    "x1": 107,
+    "x2": 154,
+    "y1": 584,
+    "y2": 595
+   }
+  ],
+  "note": "One prominent rock, a smaller stone, left-edge rubble, and a short branch on wet pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 324,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 186
+  }
+ },
+ "seconds": 23.4
+}

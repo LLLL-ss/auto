@@ -1,0 +1,204 @@
+{
+ "stem": "云E29415_2_f0007304",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 484,
+    "y1": 386,
+    "y2": 578
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 18,
+    "y1": 512,
+    "y2": 546
+   },
+   {
+    "label": "rock",
+    "x1": 270,
+    "x2": 311,
+    "y1": 376,
+    "y2": 413
+   },
+   {
+    "label": "rock",
+    "x1": 440,
+    "x2": 508,
+    "y1": 404,
+    "y2": 454
+   },
+   {
+    "label": "rock",
+    "x1": 394,
+    "x2": 434,
+    "y1": 457,
+    "y2": 481
+   },
+   {
+    "label": "rock",
+    "x1": 166,
+    "x2": 229,
+    "y1": 466,
+    "y2": 489
+   },
+   {
+    "label": "rock",
+    "x1": 224,
+    "x2": 290,
+    "y1": 489,
+    "y2": 524
+   },
+   {
+    "label": "rock",
+    "x1": 358,
+    "x2": 391,
+    "y1": 506,
+    "y2": 535
+   },
+   {
+    "label": "rock",
+    "x1": 120,
+    "x2": 158,
+    "y1": 606,
+    "y2": 651
+   },
+   {
+    "label": "rock",
+    "x1": 536,
+    "x2": 576,
+    "y1": 422,
+    "y2": 440
+   },
+   {
+    "label": "rock",
+    "x1": 986,
+    "x2": 1017,
+    "y1": 353,
+    "y2": 384
+   },
+   {
+    "label": "rock",
+    "x1": 1109,
+    "x2": 1152,
+    "y1": 423,
+    "y2": 460
+   },
+   {
+    "label": "rock",
+    "x1": 1035,
+    "x2": 1057,
+    "y1": 448,
+    "y2": 467
+   },
+   {
+    "label": "rock",
+    "x1": 1100,
+    "x2": 1129,
+    "y1": 568,
+    "y2": 596
+   }
+  ],
+  "note": "Numerous rocks and a dense rubble spill cover the left lane; additional rocks lie along the right edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 2079,
+  "output_tokens_details": {
+   "reasoning_tokens": 1693
+  },
+  "total_tokens": 3917,
+  "attribution": {
+   "items": {
+    "msg_07c15c99743f3269016afae327fdf087d0be2c2aee4abd0d4c": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_07c15c99743f3269016afae37258c887d0a68bc38a5750c260": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 386,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 386
+      }
+     ]
+    },
+    "rs_07c15c99743f3269016afae3433f8887d0987a24cba6c7dab4": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_07c15c99743f3269016afae357eec087d0b82d982e82297279": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    },
+    "rs_07c15c99743f3269016afae36b90c887d0ada541e59f2b6325": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    },
+    "rs_07c15c99743f3269016afae371dea087d09e4639af4f8b0a45": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 141
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 87.9
+}

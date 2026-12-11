@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0002072",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 77,
+    "x2": 354,
+    "y1": 309,
+    "y2": 359
+   },
+   {
+    "label": "rock",
+    "x1": 365,
+    "x2": 379,
+    "y1": 298,
+    "y2": 313
+   },
+   {
+    "label": "rock",
+    "x1": 506,
+    "x2": 525,
+    "y1": 306,
+    "y2": 319
+   }
+  ],
+  "note": "Dense rubble spills onto the left pavement; two larger isolated rocks lie farther across the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 416,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 304
+  }
+ },
+ "seconds": 19.5
+}

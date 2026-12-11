@@ -1,0 +1,4 @@
+exit code of run_gui: 2
+message box title: 软件无法启动
+message box text : 配置有误，软件无法启动： /  / 配置文件不存在：D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\configs\__audit_missing__.yaml /  / 改正配置文件后重新启动。
+top-level windows left: []

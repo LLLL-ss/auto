@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0019072",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 157,
+    "x2": 181,
+    "y1": 301,
+    "y2": 313
+   },
+   {
+    "label": "rock",
+    "x1": 263,
+    "x2": 296,
+    "y1": 327,
+    "y2": 346
+   },
+   {
+    "label": "rock",
+    "x1": 83,
+    "x2": 125,
+    "y1": 555,
+    "y2": 575
+   },
+   {
+    "label": "rock",
+    "x1": 847,
+    "x2": 880,
+    "y1": 411,
+    "y2": 422
+   }
+  ],
+  "note": "Several large rocks are scattered across the wet roadway and near its edges.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 566,
+  "output_tokens_details": {
+   "reasoning_tokens": 435
+  },
+  "total_tokens": 2489,
+  "attribution": {
+   "items": {
+    "msg_03ea55ac917a79eb016afb1b0249f487d0a54b556fab4a632d": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_03ea55ac917a79eb016afb1b0b22b487d0a352655a0925d854": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 131,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 131
+      }
+     ]
+    },
+    "rs_03ea55ac917a79eb016afb1b0af92087d084b5700d7e2bc2e0": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 435
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 20.7
+}

@@ -1,0 +1,102 @@
+{
+ "stem": "云E29415_2_f0017592",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 475,
+    "x2": 516,
+    "y1": 383,
+    "y2": 400
+   },
+   {
+    "label": "debris",
+    "x1": 543,
+    "x2": 695,
+    "y1": 277,
+    "y2": 316
+   }
+  ],
+  "note": "A large rock lies on the pavement, with a scattered debris cluster near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 317,
+  "output_tokens_details": {
+   "reasoning_tokens": 230
+  },
+  "total_tokens": 2240,
+  "attribution": {
+   "items": {
+    "msg_0903e74c8bc3fd21016afb1afdba2087d09ffb48dc4821c0e5": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0903e74c8bc3fd21016afb1b09850887d0bcc2b60ec33bbd01": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 87,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 87
+      }
+     ]
+    },
+    "rs_0903e74c8bc3fd21016afb1b090ee887d08da6cbe4dbaef79b": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 230
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 20.8
+}

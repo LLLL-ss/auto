@@ -1,0 +1,21 @@
+{
+ "stem": "云E29415_1_f0006744",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Only small scattered stones and flat litter; roadside soil piles remain off the carriageway.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 63,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 26
+  }
+ },
+ "seconds": 10.4
+}

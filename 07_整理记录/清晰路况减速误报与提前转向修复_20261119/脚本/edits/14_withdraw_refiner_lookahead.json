@@ -1,0 +1,32 @@
+[
+ {
+  "file": "ruralav/pipeline.py",
+  "edits": [
+   {
+    "old": "        t1 = time.perf_counter()\n        self._refined_frame = None\n        self._start_refiner(img)\n        tm[\"refiner_early\"] = int(self._refiner_pending is not None)\n",
+    "new": "        t1 = time.perf_counter()\n        self._refined_frame = None\n"
+   },
+   {
+    "old": "        if getattr(self, \"_refined_frame\", None) is None:\n            handle, self._refiner_pending = getattr(self, \"_refiner_pending\", None), None\n            self._refined_frame = self.refiner.collect(handle if handle is not None else self.refiner.submit(img))\n            self._refiner_idle = 0\n        return self._refined_frame[0].copy()\n\n    def _start_refiner(self, img):\n        \"\"\"Put the larger road model's pass for this frame on the GPU before it is known to be needed.\n\n        Its reads come in runs: a frame that needed it is usually followed by one\n        that needs it too. When it was read within the last ``lookahead_frames``\n        frames, the pass is enqueued now and runs while the CPU measures motion and\n        extracts the road; _refiner_predict then only reads it back. It is the same\n        computation on the same pixels whenever it is started, so results do not\n        change. A pass that turns out not to be needed is dropped unread.\n        \"\"\"\n        self._refiner_pending = None\n        idle = self._refiner_idle\n        if idle is None:\n            return\n        self._refiner_idle = idle+1\n        if self.refiner is None or idle >= self._refiner_lookahead:\n            return\n        try:\n            self._refiner_pending = self.refiner.submit(img)\n        except (RuntimeError, ValueError) as exc:\n            log.warning(\"精细复核模型提前推理失败，本帧改为需要时再推理：%s\", exc)\n",
+    "new": "        if getattr(self, \"_refined_frame\", None) is None:\n            self._refined_frame = self.refiner.collect(self.refiner.submit(img))\n        return self._refined_frame[0].copy()\n"
+   },
+   {
+    "old": "        self.person_review.reset()\n        self._refiner_pending = None\n        self._refiner_idle = None\n        self.last_idx = self.last_t = None\n",
+    "new": "        self.person_review.reset()\n        self.last_idx = self.last_t = None\n"
+   },
+   {
+    "old": "        self._refined_frame = None\n        # Larger-model look-ahead (see _start_refiner): its pending forward pass and the frames since it was last read.\n        self._refiner_pending = None\n        self._refiner_idle = None\n        self._refiner_lookahead = int(self.cfg[\"segmentation\"].get(\"refinement\", {}).get(\"lookahead_frames\", 0))\n        self._front_jobs: dict = {}\n",
+    "new": "        self._refined_frame = None\n        self._front_jobs: dict = {}\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    trigger_confidence: 0.65      # 中线中断、低置信度或置信度低于此值时复核\n    lookahead_frames: 1           # 最近这么多帧内用过 B2 时，本帧一开始就把 B2 推理放上 GPU，与 CPU 的光流和道路提取同时进行；计算内容不变、结果不变，用不上时丢弃。0 = 需要时才推理（原行为）\n",
+    "new": "    trigger_confidence: 0.65      # 中线中断、低置信度或置信度低于此值时复核\n"
+   }
+  ]
+ }
+]

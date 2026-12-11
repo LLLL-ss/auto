@@ -1,0 +1,64 @@
+{
+ "stem": "云E29415_2_f0017784",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 285,
+    "y1": 296,
+    "y2": 508
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 23,
+    "y1": 295,
+    "y2": 315
+   },
+   {
+    "label": "rock",
+    "x1": 94,
+    "x2": 116,
+    "y1": 325,
+    "y2": 338
+   },
+   {
+    "label": "rock",
+    "x1": 43,
+    "x2": 69,
+    "y1": 350,
+    "y2": 363
+   },
+   {
+    "label": "rock",
+    "x1": 176,
+    "x2": 203,
+    "y1": 378,
+    "y2": 393
+   },
+   {
+    "label": "rock",
+    "x1": 232,
+    "x2": 267,
+    "y1": 404,
+    "y2": 426
+   }
+  ],
+  "note": "Scattered rubble and several larger stones cover the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 378,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 196
+  }
+ },
+ "seconds": 15.5
+}

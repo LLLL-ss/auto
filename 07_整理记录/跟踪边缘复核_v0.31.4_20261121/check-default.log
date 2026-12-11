@@ -1,0 +1,46 @@
+{
+  "0035": {
+    "frames.csv": {
+      "rows": 131,
+      "differences_by_old_column": {}
+    },
+    "objects.csv": {
+      "rows": 1446,
+      "differences_by_old_column": {}
+    },
+    "identical_trace_frames_excluding_new_field": 131
+  },
+  "0039": {
+    "frames.csv": {
+      "rows": 395,
+      "differences_by_old_column": {}
+    },
+    "objects.csv": {
+      "rows": 2673,
+      "differences_by_old_column": {}
+    },
+    "identical_trace_frames_excluding_new_field": 395
+  },
+  "0046": {
+    "frames.csv": {
+      "rows": 125,
+      "differences_by_old_column": {}
+    },
+    "objects.csv": {
+      "rows": 275,
+      "differences_by_old_column": {}
+    },
+    "identical_trace_frames_excluding_new_field": 125
+  },
+  "0052": {
+    "frames.csv": {
+      "rows": 78,
+      "differences_by_old_column": {}
+    },
+    "objects.csv": {
+      "rows": 923,
+      "differences_by_old_column": {}
+    },
+    "identical_trace_frames_excluding_new_field": 78
+  }
+}

@@ -1,0 +1,94 @@
+{
+ "stem": "云E29415_2_f0018616",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 65,
+    "y1": 603,
+    "y2": 653
+   },
+   {
+    "label": "rock",
+    "x1": 818,
+    "x2": 855,
+    "y1": 457,
+    "y2": 483
+   },
+   {
+    "label": "rock",
+    "x1": 809,
+    "x2": 847,
+    "y1": 510,
+    "y2": 535
+   },
+   {
+    "label": "rock",
+    "x1": 818,
+    "x2": 853,
+    "y1": 529,
+    "y2": 551
+   },
+   {
+    "label": "rock",
+    "x1": 339,
+    "x2": 380,
+    "y1": 503,
+    "y2": 527
+   },
+   {
+    "label": "rock",
+    "x1": 319,
+    "x2": 364,
+    "y1": 580,
+    "y2": 618
+   },
+   {
+    "label": "debris",
+    "x1": 302,
+    "x2": 408,
+    "y1": 566,
+    "y2": 642
+   },
+   {
+    "label": "debris",
+    "x1": 333,
+    "x2": 404,
+    "y1": 492,
+    "y2": 532
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 35,
+    "y1": 364,
+    "y2": 379
+   },
+   {
+    "label": "rock",
+    "x1": 27,
+    "x2": 41,
+    "y1": 397,
+    "y2": 414
+   }
+  ],
+  "note": "Scattered rocks and small gravel patches on the road and right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 564,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 287
+  }
+ },
+ "seconds": 25.3
+}

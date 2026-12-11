@@ -1,0 +1,11 @@
+软件无法启动
+Traceback (most recent call last):
+  File "d:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\app.py", line 61, in run_gui
+    win = MainWindow(config)
+  File "d:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 43, in __init__
+    self.cfg_path, self.cfg = cfg_path, load_config(cfg_path)
+  File "d:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\config.py", line 163, in load_config
+    overlay = _load_yaml(src)
+  File "d:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\config.py", line 109, in _load_yaml
+    raise ConfigError(f"配置文件不存在：{path}")
+ruralav.config.ConfigError: 配置文件不存在：D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\configs\__audit_missing__.yaml

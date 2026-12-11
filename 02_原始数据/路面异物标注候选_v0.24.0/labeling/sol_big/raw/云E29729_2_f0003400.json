@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0003400",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 197,
+    "x2": 357,
+    "y1": 371,
+    "y2": 399
+   }
+  ],
+  "note": "A cluster of large rocks extends onto the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 175,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 114
+  }
+ },
+ "seconds": 31.6
+}

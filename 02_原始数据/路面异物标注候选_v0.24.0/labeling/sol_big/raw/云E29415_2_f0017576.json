@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017576",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 705,
+    "x2": 733,
+    "y1": 318,
+    "y2": 328
+   },
+   {
+    "label": "debris",
+    "x1": 870,
+    "x2": 953,
+    "y1": 266,
+    "y2": 286
+   }
+  ],
+  "note": "One isolated rock and a distant cluster of rocks on the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 217,
+  "input_tokens_details": {
+   "cached_tokens": 3610
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 133
+  }
+ },
+ "seconds": 22.0
+}

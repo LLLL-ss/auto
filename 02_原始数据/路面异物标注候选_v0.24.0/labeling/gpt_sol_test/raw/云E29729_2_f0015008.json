@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0015008",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 286,
+    "y1": 411,
+    "y2": 465
+   },
+   {
+    "label": "debris",
+    "x1": 303,
+    "x2": 465,
+    "y1": 390,
+    "y2": 425
+   }
+  ],
+  "note": "Small rubble patches along the left shoulder spill onto the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 274,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 191
+  }
+ },
+ "seconds": 26.7
+}

@@ -1,0 +1,8 @@
+# 与官方 Metric3D v2 推理尺寸一致，用于离线论文基线与高分辨率复核。
+# 速度需要单独实测，不能直接宣称满足 20 Hz。
+obstacles:
+  distance:
+    method: hybrid
+    metric_depth:
+      enabled: true
+      input_size: [616, 1064]

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0007352",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 646,
+    "x2": 800,
+    "y1": 176,
+    "y2": 268
+   }
+  ],
+  "note": "Large boulder intrudes onto the carriageway at the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 87,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 29
+  }
+ },
+ "seconds": 17.3
+}

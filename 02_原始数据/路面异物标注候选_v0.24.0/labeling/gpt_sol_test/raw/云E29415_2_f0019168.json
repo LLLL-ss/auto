@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0019168",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 229,
+    "x2": 273,
+    "y1": 322,
+    "y2": 351
+   },
+   {
+    "label": "rock",
+    "x1": 193,
+    "x2": 209,
+    "y1": 341,
+    "y2": 354
+   },
+   {
+    "label": "debris",
+    "x1": 165,
+    "x2": 305,
+    "y1": 337,
+    "y2": 359
+   }
+  ],
+  "note": "Two rocks and a narrow rubble patch in the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 259,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 153
+  }
+ },
+ "seconds": 18.5
+}

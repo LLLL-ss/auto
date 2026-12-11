@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0001680",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 501,
+    "x2": 649,
+    "y1": 259,
+    "y2": 294
+   }
+  ],
+  "note": "Small rubble patch on the left shoulder beside the roadside marker.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 142,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 84
+  }
+ },
+ "seconds": 9.7
+}

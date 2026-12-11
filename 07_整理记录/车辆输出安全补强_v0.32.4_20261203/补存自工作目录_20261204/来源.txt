@@ -1,0 +1,58 @@
+2026-12-04 补写 v0.32.4 记录时，从 v0.32.4 当时的工作目录原样复制过来的文件。
+工作目录在项目文件夹以外（D:\codex_paper\output\）。软件文档 docs/vehicle_safety_v0324.md 和本目录的说明引用了这些结果，当时没有放进记录目录。
+复制时保留了原来的修改时间，复制前后 SHA-256 相同，内容没有改。
+
+三个工作目录：
+  r3 = output\code-audit-20261202-r3：12-02 晚在 v0.32.3 的代码上做的审核（计时、剖析、启动检查）
+  r4 = output\code-audit-20261202-r4：v0.32.4 开始时（12-02 23:22–23:51）
+  r5 = output\code-audit-20261203-r5：v0.32.4 第二轮（12-03 07:48–08:55）
+
+各文件：
+  r3/startup_missing_config_stderr.txt           用不存在的配置文件启动界面，修改前（v0.32.3）：调用栈，没有窗口
+  r4/repro_udp_estop_after_rejection_before.txt  UDP 对端重新启动后按急停，修改前（v0.32.3）
+  r5/recorded_car_stops_*.txt、.json             四段录像 19 次停车，由本目录 脚本/repro_recorded_car_stops.py 生成。
+                                                 before = 第二轮开始时的代码（只有 1 秒的转向超时）；
+                                                 after_first_version = 第二轮中途（已有画面车速为 0 的规则，还没有“刹着的车要当前帧有转向建议才起步”）；
+                                                 after = 最终代码
+  r5/stops_table.py                              把 before、after 两份 JSON 排成逐次对照表
+  r5/probe_config_errors.py 和 _before、_after   写错的配置文件怎样报错，修改前后
+  r5/startup_missing_config_after.*              用不存在的配置文件启动界面，修改后（离屏方式，对话框的文字由程序读出后关闭）
+  r5/bench_render.*                              绘制每帧的耗时和剖析
+  r5/probe_reset_and_state.*                     流水线 reset() 之后有没有残留状态；长时间运行时哪些容器在变大
+  r5/run_after_chain.ps1、chain.log              12-03 08:47 起在最终代码上依次重跑的脚本和它的记录。本目录 复现输出/ 里 08:49–08:50 的修改后输出、
+                                                 测试日志/全量测试_修改后_v0.32.4.log 都是它生成的
+  r5/full_tests_baseline_v0.32.4_as_found.log    第二轮开始时（12-03 08:00）在第一轮结束的代码上跑的全量测试
+  stops_table_输出_20261204.txt                  2026-12-04 用 r5/stops_table.py 对复制过来的两份 JSON 重新生成的逐次对照表（当时没有存下）
+
+r4 的修改前输出由 r4 下的 repro_udp_estop_after_rejection.py 生成，那份脚本没有复制：它与本目录 脚本/ 里的同名脚本只差两处，
+一是软件路径写死为 d:\codex_paper\自动驾驶项目\01_软件\rural_av_sim，二是本目录那份多打印一行版本号。
+
+没有复制的：r5 下第二轮开始时的源码副本 tree_as_found.zip、tree_as_found/ 和它的清单，snapshot_as_found.py、osd_stops.py、profile_view.py、
+view_stops.py、view_one_stop.py、compare_stops.py、ultralytics 设置、as_found_record_outputs/（本目录第一轮输出的副本），
+以及其余 *.stderr.txt（内容为空，或只有 xFormers 和 h264 解码的提示）。
+
+文件	原路径	原修改时间	字节	SHA-256
+r3/startup_missing_config_stderr.txt	D:/codex_paper/output/code-audit-20261202-r3/startup_missing_config_stderr.txt	2026-12-02 23:28:02	1173	6510dd2c2c46485a076c81a18a870a12e3578e85abb91dfa1e22ffbceef1ee5d
+r4/repro_udp_estop_after_rejection_before.txt	D:/codex_paper/output/code-audit-20261202-r4/repro_udp_estop_after_rejection_before.txt	2026-12-02 23:50:40	1369	71812034c39c4f02e3d5f2d090c039b7c238dd109e87a31c803e78c087752159
+r5/recorded_car_stops_before.txt	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_before.txt	2026-12-03 08:13:50	4605	94d2930e70b30edb5ab705877c451d9bc81194b755ab7b878d4c848bf0b21019
+r5/recorded_car_stops_before.json	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_before.json	2026-12-03 08:13:50	899219	b5f514467c5bee5a7df26d5bfd8460983990372384f80fb0a0d2e494e523347b
+r5/recorded_car_stops_after_first_version.txt	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_after_first_version.txt	2026-12-03 08:23:43	4602	d948ebff401b4bd8d08ffbd04619530d4079cb47081e600447ce632f99402cac
+r5/recorded_car_stops_after_first_version.json	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_after_first_version.json	2026-12-03 08:23:43	949017	5b27fbab584dc4e9cf7488ee089c96988994196b0e14cab2cb4f809948c19677
+r5/recorded_car_stops_after.txt	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_after.txt	2026-12-03 08:37:38	4602	d948ebff401b4bd8d08ffbd04619530d4079cb47081e600447ce632f99402cac
+r5/recorded_car_stops_after.json	D:/codex_paper/output/code-audit-20261203-r5/recorded_car_stops_after.json	2026-12-03 08:37:38	949734	ed74b38ab033902951320bb87ccc5514ed44144e73bb135f1031530181ec2d94
+r5/stops_table.py	D:/codex_paper/output/code-audit-20261203-r5/stops_table.py	2026-12-03 08:38:07	3361	3d668eef96da6fe9954177c87c5dcff97c1571c54551d80138d23333e359d407
+r5/probe_config_errors.py	D:/codex_paper/output/code-audit-20261203-r5/probe_config_errors.py	2026-12-03 08:15:47	1691	e6cd8343fed883de78e04c81cd60820006c6eccbb1934b6e48fb7d0ba60085f3
+r5/probe_config_errors_before.txt	D:/codex_paper/output/code-audit-20261203-r5/probe_config_errors_before.txt	2026-12-03 08:15:48	1412	56b230ac8e4d45d0000637fa8edb4a92660af542240fc28d8db6907f0eb09ef8
+r5/probe_config_errors_after.txt	D:/codex_paper/output/code-audit-20261203-r5/probe_config_errors_after.txt	2026-12-03 08:17:01	1500	ef7f0225e8d63d5e18698c1ba936b988646aeefbce5f1ec6aaa7fe4122cef8d2
+r5/startup_missing_config_after.py	D:/codex_paper/output/code-audit-20261203-r5/startup_missing_config_after.py	2026-12-03 08:18:11	1331	453aec4681d764c1d28b484a7cf6737dad3157d2ad8dd50d72d5ee1be73f1426
+r5/startup_missing_config_after.txt	D:/codex_paper/output/code-audit-20261203-r5/startup_missing_config_after.txt	2026-12-03 08:18:14	308	72c350166e94019b4ae4dc1c5db8c0a2feabd524a1458610c30c5ee1389fb385
+r5/startup_missing_config_after.stderr.txt	D:/codex_paper/output/code-audit-20261203-r5/startup_missing_config_after.stderr.txt	2026-12-03 08:18:13	823	a2e8e1901fa5f4649514b172334beae7265481ba225cb8c3cbf4ec6026ee622f
+r5/bench_render.py	D:/codex_paper/output/code-audit-20261203-r5/bench_render.py	2026-12-03 08:35:30	4384	3e868db238db0e083257316cc5b421644de86cc66d38c04dfe39fcc8e3d0265e
+r5/bench_render.txt	D:/codex_paper/output/code-audit-20261203-r5/bench_render.txt	2026-12-03 08:48:39	2746	4f955d1ed87fefb12cda8a21dae1d28e829ab03da1ca28bbb39ba50790e23804
+r5/bench_render.json	D:/codex_paper/output/code-audit-20261203-r5/bench_render.json	2026-12-03 08:48:39	37281	bf71b1da812230b664d425cb3ec8f5f1787aac94e3be7f88e14546db5e3b3f82
+r5/probe_reset_and_state.py	D:/codex_paper/output/code-audit-20261203-r5/probe_reset_and_state.py	2026-12-03 08:24:05	7547	65d3cb49f98e07d7505a59ce53ed4ed8d69cb4d60bcaf3623fb36c589f0adc84
+r5/probe_reset_and_state.txt	D:/codex_paper/output/code-audit-20261203-r5/probe_reset_and_state.txt	2026-12-03 08:46:46	1679	20c4a1a7c0ffed64b86f54b38a54fba619bba3f6ab6e3650593eb01031037c9e
+r5/probe_reset_and_state.json	D:/codex_paper/output/code-audit-20261203-r5/probe_reset_and_state.json	2026-12-03 08:46:46	1982	afbfadfa0a2627265c48a7732e3d350d825293340c3a647933bab7aa330a1129
+r5/run_after_chain.ps1	D:/codex_paper/output/code-audit-20261203-r5/run_after_chain.ps1	2026-12-03 08:47:37	2281	a666618c3f13ef2c328ef8cd50e727b48cfb80b817a4e16fba8690c827b71c12
+r5/chain.log	D:/codex_paper/output/code-audit-20261203-r5/chain.log	2026-12-03 08:55:00	258	cabc9b8ade2ab63a6d295773760725fe13f24b9b0fc05aef378eb42fa46aa300
+r5/full_tests_baseline_v0.32.4_as_found.log	D:/codex_paper/output/code-audit-20261203-r5/full_tests_baseline_v0.32.4_as_found.log	2026-12-03 08:00:02	4155	1f87bb3d0276e8467d76e261dacfb7d7258826db96ea6cefa95553c229b10882

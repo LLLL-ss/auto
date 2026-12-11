@@ -1,0 +1,171 @@
+{
+ "stem": "云E29415_1_f0009960",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 146,
+    "x2": 170,
+    "y1": 436,
+    "y2": 461
+   },
+   {
+    "label": "rock",
+    "x1": 177,
+    "x2": 199,
+    "y1": 420,
+    "y2": 442
+   },
+   {
+    "label": "rock",
+    "x1": 328,
+    "x2": 363,
+    "y1": 540,
+    "y2": 559
+   },
+   {
+    "label": "rock",
+    "x1": 445,
+    "x2": 466,
+    "y1": 543,
+    "y2": 559
+   },
+   {
+    "label": "rock",
+    "x1": 294,
+    "x2": 319,
+    "y1": 301,
+    "y2": 316
+   },
+   {
+    "label": "rock",
+    "x1": 338,
+    "x2": 359,
+    "y1": 302,
+    "y2": 316
+   },
+   {
+    "label": "rock",
+    "x1": 375,
+    "x2": 390,
+    "y1": 307,
+    "y2": 320
+   },
+   {
+    "label": "rock",
+    "x1": 590,
+    "x2": 608,
+    "y1": 309,
+    "y2": 324
+   },
+   {
+    "label": "debris",
+    "x1": 91,
+    "x2": 218,
+    "y1": 398,
+    "y2": 469
+   },
+   {
+    "label": "debris",
+    "x1": 224,
+    "x2": 320,
+    "y1": 286,
+    "y2": 351
+   },
+   {
+    "label": "debris",
+    "x1": 565,
+    "x2": 686,
+    "y1": 302,
+    "y2": 354
+   }
+  ],
+  "note": "Scattered rocks and rubble patches lie across the wet paved road and both road edges.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1339,
+  "output_tokens_details": {
+   "reasoning_tokens": 1034
+  },
+  "total_tokens": 3177,
+  "attribution": {
+   "items": {
+    "msg_08c39838c3d4e9c1016afae1fbcbf887d1a4c409f9cdc8310c": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_08c39838c3d4e9c1016afae22d2f4487d1bb389457bceaf2fc": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 305,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 305
+      }
+     ]
+    },
+    "rs_08c39838c3d4e9c1016afae216cd0087d1a087474ca5a2ac84": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_08c39838c3d4e9c1016afae22c8dc487d1a05dbc92800ef131": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 61.1
+}

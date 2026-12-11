@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0007392",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 608,
+    "x2": 716,
+    "y1": 156,
+    "y2": 323
+   },
+   {
+    "label": "rock",
+    "x1": 691,
+    "x2": 823,
+    "y1": 151,
+    "y2": 246
+   },
+   {
+    "label": "rock",
+    "x1": 791,
+    "x2": 916,
+    "y1": 178,
+    "y2": 266
+   },
+   {
+    "label": "rock",
+    "x1": 694,
+    "x2": 922,
+    "y1": 218,
+    "y2": 343
+   }
+  ],
+  "note": "Several large boulders sit beside the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 318,
+  "output_tokens_details": {
+   "reasoning_tokens": 190
+  },
+  "total_tokens": 2241,
+  "attribution": {
+   "items": {
+    "msg_046d86f1778162bd016afb1a9bfa6487d2a4f69431e489fa38": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_046d86f1778162bd016afb1aa0413887d28c129cdaf832657c": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 128,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 128
+      }
+     ]
+    },
+    "rs_046d86f1778162bd016afb1aa018ac87d2869cf61337e7bfb1": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 190
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 12.6
+}

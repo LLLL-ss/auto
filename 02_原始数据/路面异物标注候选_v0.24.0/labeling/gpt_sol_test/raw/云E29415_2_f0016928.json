@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0016928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 329,
+    "x2": 704,
+    "y1": 301,
+    "y2": 348
+   }
+  ],
+  "note": "Rubble spills from the left slope onto the shoulder and paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 318,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 258
+  }
+ },
+ "seconds": 27.6
+}

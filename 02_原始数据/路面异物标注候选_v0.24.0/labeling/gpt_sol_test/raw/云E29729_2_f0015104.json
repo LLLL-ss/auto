@@ -1,0 +1,52 @@
+{
+ "stem": "云E29729_2_f0015104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 83,
+    "x2": 144,
+    "y1": 453,
+    "y2": 515
+   },
+   {
+    "label": "rock",
+    "x1": 165,
+    "x2": 190,
+    "y1": 502,
+    "y2": 520
+   },
+   {
+    "label": "rock",
+    "x1": 224,
+    "x2": 258,
+    "y1": 478,
+    "y2": 494
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 272,
+    "y1": 459,
+    "y2": 543
+   }
+  ],
+  "note": "Boulder and smaller rocks amid rubble on the left shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 319,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 189
+  }
+ },
+ "seconds": 24.3
+}

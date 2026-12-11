@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018824",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 390,
+    "x2": 432,
+    "y1": 312,
+    "y2": 336
+   },
+   {
+    "label": "rock",
+    "x1": 462,
+    "x2": 493,
+    "y1": 287,
+    "y2": 312
+   }
+  ],
+  "note": "Two large rocks protrude onto the paved road near the left edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 337,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 254
+  }
+ },
+ "seconds": 24.7
+}

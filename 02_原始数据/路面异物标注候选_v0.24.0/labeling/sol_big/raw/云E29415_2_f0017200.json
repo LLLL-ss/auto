@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017200",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 333,
+    "x2": 362,
+    "y1": 337,
+    "y2": 364
+   },
+   {
+    "label": "rock",
+    "x1": 339,
+    "x2": 382,
+    "y1": 323,
+    "y2": 344
+   }
+  ],
+  "note": "Two large rocks extend onto the paved road beside the cut slope.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 290,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 208
+  }
+ },
+ "seconds": 27.9
+}

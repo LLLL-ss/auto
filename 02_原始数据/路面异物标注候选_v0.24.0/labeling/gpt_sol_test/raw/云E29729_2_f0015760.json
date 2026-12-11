@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0015760",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 432,
+    "y1": 404,
+    "y2": 485
+   }
+  ],
+  "note": "Small rock rubble forms a continuous strip along the left road shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 294,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 235
+  }
+ },
+ "seconds": 29.6
+}

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018576",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 111,
+    "y1": 278,
+    "y2": 342
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 22,
+    "y1": 268,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 64,
+    "x2": 97,
+    "y1": 275,
+    "y2": 314
+   },
+   {
+    "label": "rock",
+    "x1": 150,
+    "x2": 181,
+    "y1": 302,
+    "y2": 321
+   }
+  ],
+  "note": "Rock pile encroaches onto the left carriageway, with several prominent rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 270,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 136
+  }
+ },
+ "seconds": 21.1
+}

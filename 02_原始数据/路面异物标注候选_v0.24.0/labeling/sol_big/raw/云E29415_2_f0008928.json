@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0008928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1167,
+    "x2": 1279,
+    "y1": 502,
+    "y2": 568
+   },
+   {
+    "label": "rock",
+    "x1": 1169,
+    "x2": 1222,
+    "y1": 434,
+    "y2": 473
+   },
+   {
+    "label": "rock",
+    "x1": 1066,
+    "x2": 1111,
+    "y1": 372,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 1087,
+    "x2": 1122,
+    "y1": 315,
+    "y2": 341
+   }
+  ],
+  "note": "Several large rocks encroach onto the paved road beside the right guardrail.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 308,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 168
+  }
+ },
+ "seconds": 27.1
+}

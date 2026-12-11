@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0008920",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1074,
+    "x2": 1145,
+    "y1": 407,
+    "y2": 450
+   },
+   {
+    "label": "rock",
+    "x1": 1120,
+    "x2": 1223,
+    "y1": 416,
+    "y2": 483
+   },
+   {
+    "label": "rock",
+    "x1": 1126,
+    "x2": 1208,
+    "y1": 468,
+    "y2": 522
+   }
+  ],
+  "note": "Three large rocks intrude onto the paved road beside the right guardrail.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 264,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 150
+  }
+ },
+ "seconds": 30.7
+}

@@ -1,0 +1,122 @@
+{
+ "stem": "云E29415_2_f0011128",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 289,
+    "x2": 550,
+    "y1": 316,
+    "y2": 408
+   },
+   {
+    "label": "rock",
+    "x1": 547,
+    "x2": 701,
+    "y1": 299,
+    "y2": 409
+   },
+   {
+    "label": "rock",
+    "x1": 741,
+    "x2": 782,
+    "y1": 283,
+    "y2": 322
+   },
+   {
+    "label": "rock",
+    "x1": 806,
+    "x2": 874,
+    "y1": 304,
+    "y2": 333
+   }
+  ],
+  "note": "Rockfall debris and several large rocks occupy the paved shoulder and road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1152,
+  "output_tokens_details": {
+   "reasoning_tokens": 1019
+  },
+  "total_tokens": 2990,
+  "attribution": {
+   "items": {
+    "msg_013d0e330b7841cb016afae3366a6887d2b3670367e1820f15": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_013d0e330b7841cb016afae36436a487d2ac28373d94fd6211": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 133,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 133
+      }
+     ]
+    },
+    "rs_013d0e330b7841cb016afae34f20c487d2913553d934f67b73": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_013d0e330b7841cb016afae363a6f887d2987c7bb915244b97": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 503
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 54.2
+}

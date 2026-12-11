@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0005200",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 267,
+    "x2": 427,
+    "y1": 291,
+    "y2": 325
+   },
+   {
+    "label": "rock",
+    "x1": 421,
+    "x2": 452,
+    "y1": 288,
+    "y2": 313
+   },
+   {
+    "label": "rock",
+    "x1": 513,
+    "x2": 532,
+    "y1": 303,
+    "y2": 316
+   }
+  ],
+  "note": "Rockfall debris extends into the left lane, with two distinct large rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 243,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 134
+  }
+ },
+ "seconds": 17.8
+}

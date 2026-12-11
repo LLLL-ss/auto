@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0005840",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 774,
+    "x2": 840,
+    "y1": 628,
+    "y2": 648
+   },
+   {
+    "label": "debris",
+    "x1": 697,
+    "x2": 757,
+    "y1": 669,
+    "y2": 694
+   }
+  ],
+  "note": "Pale foreign object and a small patch of stones on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 298,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 213
+  }
+ },
+ "seconds": 17.1
+}

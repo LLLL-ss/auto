@@ -1,0 +1,157 @@
+{
+ "stem": "云E29415_2_f0013704",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 58,
+    "y1": 400,
+    "y2": 447
+   },
+   {
+    "label": "rock",
+    "x1": 55,
+    "x2": 126,
+    "y1": 429,
+    "y2": 471
+   },
+   {
+    "label": "rock",
+    "x1": 160,
+    "x2": 221,
+    "y1": 377,
+    "y2": 419
+   },
+   {
+    "label": "rock",
+    "x1": 273,
+    "x2": 344,
+    "y1": 366,
+    "y2": 411
+   },
+   {
+    "label": "rock",
+    "x1": 397,
+    "x2": 442,
+    "y1": 326,
+    "y2": 363
+   },
+   {
+    "label": "rock",
+    "x1": 469,
+    "x2": 508,
+    "y1": 306,
+    "y2": 338
+   },
+   {
+    "label": "rock",
+    "x1": 552,
+    "x2": 615,
+    "y1": 294,
+    "y2": 326
+   },
+   {
+    "label": "rock",
+    "x1": 737,
+    "x2": 804,
+    "y1": 294,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 1092,
+    "x2": 1148,
+    "y1": 315,
+    "y2": 365
+   }
+  ],
+  "note": "Multiple large rocks from a landslide line the road edge and extend onto the wet pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1184,
+  "output_tokens_details": {
+   "reasoning_tokens": 927
+  },
+  "total_tokens": 3107,
+  "attribution": {
+   "items": {
+    "msg_08792f1de53129cf016afb1aa70dec87d09723e40cfe716864": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_08792f1de53129cf016afb1acf932487d0820bd48da48e1709": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 257,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 257
+      }
+     ]
+    },
+    "rs_08792f1de53129cf016afb1abe799887d0a1a25e61b0489376": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_08792f1de53129cf016afb1acf17cc87d094a18cc2855ebe92": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 411
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 57.2
+}

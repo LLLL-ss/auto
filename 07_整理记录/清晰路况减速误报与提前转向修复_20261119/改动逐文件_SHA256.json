@@ -1,0 +1,86 @@
+{
+ "README.md": {
+  "before": "d55f0a6b1df92814edf27146ea055f86be273522e327608b62d9d24e332290ae",
+  "after": "ac5f034f5d18a7e2ea0633729b4ccc231bca1b2359c617670af61ea66c19564c"
+ },
+ "configs/default.yaml": {
+  "before": "f465690ac48ea55f52b9ec0ee6a3cd4cc23553debeec5e5a59158bc575a3dcb7",
+  "after": "ed8292c5878f976179a2deab33b4252fcf4ac162b815f6091d0db03d07d0d47e"
+ },
+ "docs/clear_road_advice_v0280.md": {
+  "before": null,
+  "after": "f2073e7d5243628aca5878dd4f21fb120f3b9c3603986c61788a3b5c006a4e84"
+ },
+ "ruralav/__init__.py": {
+  "before": "4464c554d645c524fec4accffe56e28418a97d8b6ee2e318616aada4a4370704",
+  "after": "5443130649c9f330decccec1b6ec24ee70ec42b9bd26d2e002920c0ec071aff2"
+ },
+ "ruralav/config.py": {
+  "before": "224e981c0f4d3a098f712e8e8f70743638ccdd2afa4f0b8804f49221968f5fef",
+  "after": "0a0779ce15b0a93bf559b90a659fdac280de6e164ca520a08b3ee0f32acd2d22"
+ },
+ "ruralav/frontend_process.py": {
+  "before": "579fa57a700056c8d8cde0d6616364d5aa2d842beef054c4d0f37729ffc4e4f7",
+  "after": "0cb6fdf728354ad8cb8454d141853269622228d837d21fc6d4bd0ff6bc0b00e5"
+ },
+ "ruralav/perception/centerline.py": {
+  "before": "70cc3deceeed87e6126f8723cf414de7fbb594ec248f19e0db673a33c0969eb3",
+  "after": "aa38cd46ec9c62ba54ae69fce082fa4aff80a8bd09b5c8279cba90cff6aecff1"
+ },
+ "ruralav/perception/passing.py": {
+  "before": "3b1b04e221683b9134f433ec3fb13d86d3288d5c5083b2c216dfb5b147791ba8",
+  "after": "50da09eabbd850ae64170a5e8874e65a2723b13c8965966a698c00972fecd39c"
+ },
+ "ruralav/pipeline.py": {
+  "before": "9666f63610e5dbc7d51c946d42b404e6910a6c94d590568552799e96ad31ec36",
+  "after": "7c52e7096d318d8c8fcde4a2a0c5674973f4914a958c4b6a0c406885c94c22b5"
+ },
+ "ruralav/planning/advisory.py": {
+  "before": "e2b52b6a04d3c247f994b116322ed2a67fb31f5aa5055a0de1b0546b4931b4c0",
+  "after": "99e34d62f9502169aa04a3c7d840a15a56e2c15f42e854d9247f8f58b9815d75"
+ },
+ "ruralav/planning/corridor_steering.py": {
+  "before": "ade0328d4c895333f77f1df01249227189242fcebd69b0e2151732e15df1af9d",
+  "after": "31234580ac4f1b58e17ff394a96ad0205f800f21341bce2d025e2bcb61150863"
+ },
+ "ruralav/planning/verge_confidence.py": {
+  "before": "671a22549d775366f89250bedd94cc099f9f00654c109a1f746b5b9aa3b0e56e",
+  "after": "2049622eeaa1a346d779212479eb34efd3f8a175116184ca29daaa7bc47440aa"
+ },
+ "ruralav/types.py": {
+  "before": "0a7577ae128fb44f7e7f18faf39ced174cec874c2f5d3a5e244910d4bb81439b",
+  "after": "fd02fcdae55fc984a669c72a80ee76233be46f88f0132f84fa3239324f0cdfae"
+ },
+ "ruralav/viz/render.py": {
+  "before": "5dc05488589c6d91494d775916e3c555e3ef8ee6d0360c4b303c8a72bfc1eab5",
+  "after": "db2b13cbd1178f13e3e9ebb6979df4a5cf1d06eb2c7320d40fd72489377abe51"
+ },
+ "tests/test_centerline_layer.py": {
+  "before": null,
+  "after": "75fb67fce1b619923633b43bf250bf2374fe2f46259670866bd3fea8a41ac10b"
+ },
+ "tests/test_corridor_line_and_start_confirm.py": {
+  "before": null,
+  "after": "c6beafef7950d09a38de9e8bab4ac07d6179a4955cb3e315e3d6da8640e9e65c"
+ },
+ "tests/test_frontend_motion.py": {
+  "before": null,
+  "after": "10497f25bb243d372ec0edc3b20714c206a4cee92fdac33e7efb18a6e390a451"
+ },
+ "tests/test_hazard_block_confirm.py": {
+  "before": null,
+  "after": "f27acf78585d130d558854b21d8b2db91eddb74b223b92cfcccc930644c93a98"
+ },
+ "tests/test_road_evidence_advice.py": {
+  "before": null,
+  "after": "68deba2bd4d28fb402b5deeb824e340054d56e2b949591f301b8916bdaedbb12"
+ },
+ "tests/test_signal_distance_memory.py": {
+  "before": null,
+  "after": "ff30b26518fa3fd525c7a92a3548e7e49f0bb5af6bb3fbe691bd50ac07cecc29"
+ },
+ "tests/test_traffic_light.py": {
+  "before": "f07b0f8e33afd172eeb91a5f0139b54e824ec130e5b456247147bc037963e36c",
+  "after": "ef2565d3c2b1e4b4b9597071f5b10029b5ab8bd4f5ef7d3e4701eb96406f9354"
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0004760",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 885,
+    "x2": 1280,
+    "y1": 414,
+    "y2": 505
+   }
+  ],
+  "note": "Cut stalks scattered on the road beside the red vehicle.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 158,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 100
+  }
+ },
+ "seconds": 13.6
+}

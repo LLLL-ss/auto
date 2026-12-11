@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017680",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 128,
+    "x2": 158,
+    "y1": 399,
+    "y2": 424
+   },
+   {
+    "label": "debris",
+    "x1": 318,
+    "x2": 578,
+    "y1": 432,
+    "y2": 469
+   }
+  ],
+  "note": "One rock on the left shoulder and a narrow gravel patch extending onto the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 210,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 124
+  }
+ },
+ "seconds": 22.2
+}

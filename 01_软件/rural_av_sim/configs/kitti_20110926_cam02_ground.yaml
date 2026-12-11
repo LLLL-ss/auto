@@ -1,0 +1,9 @@
+# Opt in ONLY for KITTI 2011-09-26 rectified image_02 in its original pixel grid.
+# Rig layout: Geiger et al., IJRR 2013, Fig. 3. Platform height is NOT per-frame ground truth.
+calibration: {file: calib/kitti_20110926_cam02_rect.yaml}
+camera_profiles: []
+camera: {use_selfcal: false}
+obstacles:
+  distance:
+    reference_scale: 1.0
+    camera_height_m: 1.65  # Range-display branch only; does not calibrate steering/planning.

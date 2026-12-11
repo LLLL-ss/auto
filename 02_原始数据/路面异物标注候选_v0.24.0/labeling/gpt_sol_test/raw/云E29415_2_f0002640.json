@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0002640",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 271,
+    "x2": 380,
+    "y1": 498,
+    "y2": 511
+   }
+  ],
+  "note": "A thin branch lies on the left half of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 196,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 139
+  }
+ },
+ "seconds": 14.5
+}

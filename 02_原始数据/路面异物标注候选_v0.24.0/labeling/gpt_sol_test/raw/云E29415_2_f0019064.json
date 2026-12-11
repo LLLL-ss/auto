@@ -1,0 +1,78 @@
+{
+ "stem": "云E29415_2_f0019064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 289,
+    "x2": 314,
+    "y1": 295,
+    "y2": 310
+   },
+   {
+    "label": "rock",
+    "x1": 178,
+    "x2": 191,
+    "y1": 318,
+    "y2": 331
+   },
+   {
+    "label": "rock",
+    "x1": 92,
+    "x2": 135,
+    "y1": 449,
+    "y2": 479
+   },
+   {
+    "label": "rock",
+    "x1": 113,
+    "x2": 132,
+    "y1": 550,
+    "y2": 567
+   },
+   {
+    "label": "rock",
+    "x1": 23,
+    "x2": 45,
+    "y1": 433,
+    "y2": 447
+   },
+   {
+    "label": "debris",
+    "x1": 88,
+    "x2": 225,
+    "y1": 300,
+    "y2": 337
+   },
+   {
+    "label": "debris",
+    "x1": 1,
+    "x2": 67,
+    "y1": 418,
+    "y2": 449
+   },
+   {
+    "label": "debris",
+    "x1": 222,
+    "x2": 252,
+    "y1": 422,
+    "y2": 440
+   }
+  ],
+  "note": "Several fallen rocks and localized small-stone patches occupy the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 575,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 345
+  }
+ },
+ "seconds": 32.5
+}

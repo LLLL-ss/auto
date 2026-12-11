@@ -1,0 +1,157 @@
+{
+ "stem": "云E29415_2_f0007280",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 454,
+    "x2": 821,
+    "y1": 291,
+    "y2": 352
+   },
+   {
+    "label": "rock",
+    "x1": 602,
+    "x2": 626,
+    "y1": 293,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 672,
+    "x2": 700,
+    "y1": 301,
+    "y2": 324
+   },
+   {
+    "label": "rock",
+    "x1": 630,
+    "x2": 650,
+    "y1": 316,
+    "y2": 331
+   },
+   {
+    "label": "rock",
+    "x1": 589,
+    "x2": 608,
+    "y1": 324,
+    "y2": 337
+   },
+   {
+    "label": "rock",
+    "x1": 738,
+    "x2": 758,
+    "y1": 308,
+    "y2": 322
+   },
+   {
+    "label": "rock",
+    "x1": 769,
+    "x2": 790,
+    "y1": 326,
+    "y2": 340
+   },
+   {
+    "label": "rock",
+    "x1": 799,
+    "x2": 817,
+    "y1": 314,
+    "y2": 329
+   },
+   {
+    "label": "debris",
+    "x1": 1025,
+    "x2": 1060,
+    "y1": 286,
+    "y2": 321
+   }
+  ],
+  "note": "Rockfall debris and several larger rocks cover the road ahead, with additional rubble at the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1075,
+  "output_tokens_details": {
+   "reasoning_tokens": 814
+  },
+  "total_tokens": 2913,
+  "attribution": {
+   "items": {
+    "msg_036cb6c15674e747016afae327a64887d2a9a9f6836b4580e4": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_036cb6c15674e747016afae337177487d2a91743b896210630": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 261,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 261
+      }
+     ]
+    },
+    "rs_036cb6c15674e747016afae3318c4487d29ca61a34de4ce67b": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_036cb6c15674e747016afae336ee2087d2965bc5825d129dd6": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 298
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 22.7
+}

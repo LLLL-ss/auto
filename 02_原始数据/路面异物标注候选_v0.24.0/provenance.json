@@ -1,0 +1,92 @@
+{
+  "sources": [
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29415_1.mp4",
+      "sha256": "f6cccea50c0aec7079f4a72f7bb3b2e19b062afbd2469af598b71270a190b1a9",
+      "fps": 15.995431779267037,
+      "frames_reported": 19216,
+      "frames_decoded_up_to": 19201,
+      "wanted_but_not_decodable": []
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29415_2.mp4",
+      "sha256": "3a019e5fa38bd6dfd8571d18c05625bd5644cc594423064b13270b94a9d21f57",
+      "fps": 15.997043011200262,
+      "frames_reported": 19216,
+      "frames_decoded_up_to": 19201,
+      "wanted_but_not_decodable": []
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29729_1.mp4",
+      "sha256": "c7201374461e5b01ce8d5eb63be710db36737b8efd145c162236dbbaf46b2bac",
+      "fps": 15.994992408704686,
+      "frames_reported": 19216,
+      "frames_decoded_up_to": 19121,
+      "wanted_but_not_decodable": []
+    },
+    {
+      "video": "D:\\codex_paper\\自动驾驶项目\\02_原始数据\\行车录像\\云E29729_2.mp4",
+      "sha256": "cb7584aa9fe5e31a95e77d6028b6314876ce70aa72f9955e6954b3c6a6427d42",
+      "fps": 15.99337607674155,
+      "frames_reported": 19200,
+      "frames_decoded_up_to": 19121,
+      "wanted_but_not_decodable": []
+    }
+  ],
+  "candidate_frames": 1440,
+  "by_video": {
+    "云E29415_1": 318,
+    "云E29415_2": 703,
+    "云E29729_1": 187,
+    "云E29729_2": 232
+  },
+  "by_selection": {
+    "event_window": 1019,
+    "uniform_background": 421
+  },
+  "by_event_category": {
+    "(background)": 421,
+    "gravel": 13,
+    "mud": 181,
+    "object": 68,
+    "roadworks": 90,
+    "rock": 667
+  },
+  "by_route_group": {
+    "R1": 658,
+    "R2": 208,
+    "R3a": 299,
+    "R3b": 77,
+    "R3c": 198
+  },
+  "by_route_group_and_category": {
+    "R1|background": 293,
+    "R1|gravel": 13,
+    "R1|mud": 44,
+    "R1|object": 62,
+    "R1|roadworks": 90,
+    "R1|rock": 156,
+    "R2|background": 75,
+    "R2|mud": 72,
+    "R2|object": 6,
+    "R2|rock": 55,
+    "R3a|background": 41,
+    "R3a|mud": 21,
+    "R3a|rock": 237,
+    "R3b|background": 3,
+    "R3b|mud": 44,
+    "R3b|rock": 30,
+    "R3c|background": 9,
+    "R3c|rock": 189
+  },
+  "events": 46,
+  "labeled_frames": 0,
+  "training_run": false,
+  "event_window_padding_frames": 32,
+  "dense_step": 8,
+  "sparse_step": 16,
+  "uniform_step": 160,
+  "decode": "sequential from frame 0; frame index equals ruralav.video.VideoSource index",
+  "split_status": "not assigned; route_group gives road sections that must not be split across train/val/test",
+  "selection": "event windows found by visual review of 2-second contact sheets plus a uniform background sample; a targeted selection, not a random evaluation sample"
+}

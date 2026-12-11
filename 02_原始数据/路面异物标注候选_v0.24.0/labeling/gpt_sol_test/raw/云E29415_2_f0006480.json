@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0006480",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet, patched road with no qualifying rocks, debris, or objects on the roadway or shoulder.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 138,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 99
+  }
+ },
+ "seconds": 23.0
+}

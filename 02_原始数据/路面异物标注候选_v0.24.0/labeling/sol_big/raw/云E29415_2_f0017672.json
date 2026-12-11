@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017672",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 332,
+    "x2": 362,
+    "y1": 316,
+    "y2": 339
+   }
+  ],
+  "note": "One sizable rock at the left pavement edge; other scattered stones are small.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 230,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 170
+  }
+ },
+ "seconds": 20.6
+}

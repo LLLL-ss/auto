@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0003448",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 309,
+    "y1": 395,
+    "y2": 456
+   },
+   {
+    "label": "rock",
+    "x1": 72,
+    "x2": 104,
+    "y1": 569,
+    "y2": 595
+   }
+  ],
+  "note": "Large broken slabs encroach from the left; one sizable rock lies nearer the camera.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 340,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 253
+  }
+ },
+ "seconds": 30.2
+}

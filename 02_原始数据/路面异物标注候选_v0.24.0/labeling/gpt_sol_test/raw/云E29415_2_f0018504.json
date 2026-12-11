@@ -1,0 +1,94 @@
+{
+ "stem": "云E29415_2_f0018504",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 92,
+    "y1": 253,
+    "y2": 292
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 169,
+    "y1": 307,
+    "y2": 412
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 32,
+    "y1": 255,
+    "y2": 283
+   },
+   {
+    "label": "rock",
+    "x1": 39,
+    "x2": 61,
+    "y1": 259,
+    "y2": 283
+   },
+   {
+    "label": "rock",
+    "x1": 68,
+    "x2": 93,
+    "y1": 308,
+    "y2": 329
+   },
+   {
+    "label": "rock",
+    "x1": 33,
+    "x2": 56,
+    "y1": 316,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 32,
+    "x2": 58,
+    "y1": 335,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 30,
+    "y1": 333,
+    "y2": 358
+   },
+   {
+    "label": "rock",
+    "x1": 124,
+    "x2": 155,
+    "y1": 315,
+    "y2": 329
+   },
+   {
+    "label": "rock",
+    "x1": 32,
+    "x2": 53,
+    "y1": 389,
+    "y2": 409
+   }
+  ],
+  "note": "Two rubble patches and several larger rocks lie along the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 589,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 310
+  }
+ },
+ "seconds": 30.0
+}

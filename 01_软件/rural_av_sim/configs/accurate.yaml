@@ -1,0 +1,7 @@
+# 全程 B2 分割（较慢）；默认配置使用 B0 + 困难帧 B2 复核。
+segmentation:
+  refinement:
+    enabled: false
+  segformer:
+    model_dir: models/segformer-b2-finetuned-cityscapes-1024-1024
+    input_size: [1024, 576]

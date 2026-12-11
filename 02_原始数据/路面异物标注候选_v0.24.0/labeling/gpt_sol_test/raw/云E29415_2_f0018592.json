@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0018592",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 151,
+    "y1": 305,
+    "y2": 468
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 40,
+    "y1": 310,
+    "y2": 367
+   },
+   {
+    "label": "rock",
+    "x1": 73,
+    "x2": 113,
+    "y1": 329,
+    "y2": 369
+   },
+   {
+    "label": "rock",
+    "x1": 165,
+    "x2": 206,
+    "y1": 372,
+    "y2": 394
+   },
+   {
+    "label": "rock",
+    "x1": 548,
+    "x2": 569,
+    "y1": 346,
+    "y2": 364
+   }
+  ],
+  "note": "Rubble spills onto the left pavement; isolated rocks lie on both road edges.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 423,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 265
+  }
+ },
+ "seconds": 27.9
+}

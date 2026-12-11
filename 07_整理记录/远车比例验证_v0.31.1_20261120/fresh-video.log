@@ -1,0 +1,56 @@
+2011_09_26_drive_0051 chunks 52 MB 45.5
+2011_09_26_drive_0059 chunks 46 MB 52.4
+2011_09_26_drive_0014 chunks 45 MB 53.7
+2011_09_26_drive_0017 chunks 28 MB 54.5
+Traceback (most recent call last):
+  File "E:\Python\lib\site-packages\urllib3\response.py", line 441, in _error_catcher
+    yield
+  File "E:\Python\lib\site-packages\urllib3\response.py", line 522, in read
+    data = self._fp.read(amt) if not fp_closed else b""
+  File "E:\Python\lib\http\client.py", line 465, in read
+    s = self.fp.read(amt)
+  File "E:\Python\lib\socket.py", line 705, in readinto
+    return self._sock.recv_into(b)
+  File "E:\Python\lib\ssl.py", line 1274, in recv_into
+    return self.read(nbytes, buffer)
+  File "E:\Python\lib\ssl.py", line 1130, in read
+    return self._sslobj.read(len, buffer)
+TimeoutError: The read operation timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "E:\Python\lib\site-packages\requests\models.py", line 937, in generate
+    yield from self.raw.stream(chunk_size, decode_content=True)
+  File "E:\Python\lib\site-packages\urllib3\response.py", line 579, in stream
+    data = self.read(amt=amt, decode_content=decode_content)
+  File "E:\Python\lib\site-packages\urllib3\response.py", line 515, in read
+    with self._error_catcher():
+  File "E:\Python\lib\contextlib.py", line 153, in __exit__
+    self.gen.throw(typ, value, traceback)
+  File "E:\Python\lib\site-packages\urllib3\response.py", line 446, in _error_catcher
+    raise ReadTimeoutError(self._pool, None, "Read timed out.")
+urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='s3.eu-central-1.amazonaws.com', port=443): Read timed out.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远车比例验证_v0.31.1_20261120\fresh_data\get_clips.py", line 48, in <module>
+    with cf.ThreadPoolExecutor(4) as pool:list(pool.map(make,DRIVES))
+  File "E:\Python\lib\concurrent\futures\_base.py", line 609, in result_iterator
+    yield fs.pop().result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 446, in result
+    return self.__get_result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 391, in __get_result
+    raise self._exception
+  File "E:\Python\lib\concurrent\futures\thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远车比例验证_v0.31.1_20261120\fresh_data\get_clips.py", line 27, in make
+    block,marker=fetch(f'{a}-{b-1}');assert marker==f'bytes {a}-{b-1}/{total}'
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远车比例验证_v0.31.1_20261120\fresh_data\get_clips.py", line 15, in fetch
+    res.raise_for_status(); assert res.status_code==206;return res.content,res.headers['Content-Range']
+  File "E:\Python\lib\site-packages\requests\models.py", line 1042, in content
+    self._content = b"".join(self.iter_content(CONTENT_CHUNK_SIZE)) or b""
+  File "E:\Python\lib\site-packages\requests\models.py", line 943, in generate
+    raise ConnectionError(e)
+requests.exceptions.ConnectionError: HTTPSConnectionPool(host='s3.eu-central-1.amazonaws.com', port=443): Read timed out.

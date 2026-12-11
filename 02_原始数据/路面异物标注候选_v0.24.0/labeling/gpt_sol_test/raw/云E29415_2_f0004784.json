@@ -1,0 +1,64 @@
+{
+ "stem": "云E29415_2_f0004784",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 847,
+    "x2": 867,
+    "y1": 334,
+    "y2": 352
+   },
+   {
+    "label": "rock",
+    "x1": 1044,
+    "x2": 1065,
+    "y1": 264,
+    "y2": 278
+   },
+   {
+    "label": "debris",
+    "x1": 1062,
+    "x2": 1279,
+    "y1": 439,
+    "y2": 653
+   },
+   {
+    "label": "object",
+    "x1": 993,
+    "x2": 1055,
+    "y1": 488,
+    "y2": 501
+   },
+   {
+    "label": "object",
+    "x1": 1023,
+    "x2": 1058,
+    "y1": 518,
+    "y2": 530
+   },
+   {
+    "label": "object",
+    "x1": 1096,
+    "x2": 1139,
+    "y1": 558,
+    "y2": 571
+   }
+  ],
+  "note": "Rocks, scattered sticks, and dense gravel on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 486,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 297
+  }
+ },
+ "seconds": 21.6
+}

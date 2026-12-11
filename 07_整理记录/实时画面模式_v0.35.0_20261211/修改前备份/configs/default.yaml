@@ -1,0 +1,769 @@
+# 乡村物流车辆行车视频：道路中线识别与转向参考角 —— 默认配置
+# 约定：路径相对项目根目录 rural_av_sim/；角度单位为度；左转 / 向左为正。
+# 未标定时主几何单位仍为 h；独立测距显示分支可用自标定高度输出明确标“约”的参考米数。
+
+device: auto              # auto | cuda | cpu
+torch_threads: 4          # 避免小算子线程调度过量；0 = 由 PyTorch 决定
+opencv_threads: 4         # 光流/图像处理线程上限；-1 = 保留 OpenCV 当前设置
+parallel_motion: true     # 同一当前帧的CPU光流与GPU分割重叠，不跳帧、不复用旧观测
+frontend_process: true    # 界面播放与导出时，雨刷/检测跟踪/分割在独立进程中提前处理下一帧（仅CUDA）；逐帧结果与单进程相同，false = 单进程
+frontend_motion: true     # 独立前端进程同时提前测量下一帧的光流（所用俯仰角由主进程逐帧给出，结果与主进程内测量相同）；false = 光流在主进程内测量（原行为）
+
+segmentation:
+  backend: segformer      # segformer（默认，Cityscapes road 类）| twinlitenet（MIT，BDD100K 可行驶区域）
+  work_width: 640         # 后处理工作分辨率宽度，高度按视频宽高比计算
+  prob_threshold: 0.5
+  segformer:
+    model_dir: models/segformer-b0-finetuned-cityscapes-1024-1024
+    cpu_model_dir: models/segformer-b0-finetuned-cityscapes-1024-1024
+    cpu_input_size: [640, 360]     # 自动降级到 CPU 时使用轻量模型与较小输入
+    input_size: [1024, 576]       # 网络输入（宽, 高）
+    road_classes: [road]          # 视为路面的 Cityscapes 类别名
+    fp16: true                    # 仅 CUDA 生效
+    cuda_graph: true              # 固定输入复用 GPU 调度；不支持时自动回退
+  twinlitenet:
+    repo_dir: third_party/TwinLiteNet-main
+    weights: third_party/TwinLiteNet-main/pretrained/best.pth
+    input_size: [640, 360]
+  refinement:
+    enabled: true                # CUDA 困难帧使用较大的 B2 复核；CPU 自动关闭
+    model_dir: models/segformer-b2-finetuned-cityscapes-1024-1024
+    trigger_confidence: 0.65      # 中线中断、低置信度或置信度低于此值时复核
+
+camera:
+  hfov_deg: 100.0         # 名义水平视场角（无标定、无自标定时使用）。角度数值的大小与它有关，正负方向不受影响
+  focal_px: null          # 手动指定等效焦距（px），优先于自标定和名义视场角；null = 不指定
+  use_selfcal: true       # 若 selfcalib.dir 下有本车辆档案的自标定结果（tools/self_calibrate.py 生成），使用其焦距
+  use_selfcal_foe: true   # 同时使用自标定的行驶方向消失点（FOE）确定俯仰和偏航
+  selfcal_file: null      # 直接指定自标定文件（交叉验证用）；null = 按车辆档案名查找
+  horizon_ratio: 0.47     # 名义地平线所在行（占图像高度比例），无自动估计、无标定时使用
+  vp_u_ratio: 0.5         # 名义消失点所在列（比例），用于相机偏航
+  auto_horizon: true      # 打开视频时，若无缓存，则从视频中抽帧估计道路消失点（地平线和偏航）
+  auto_horizon_samples: 300
+  auto_horizon_dir: calib/auto
+  dynamic_horizon: true           # 未标定时按每帧路宽零点在线修正俯仰（上下坡、车身俯仰）
+  dynamic_horizon_tau_s: 1.0      # 修正的时间常数（秒）
+  dynamic_horizon_max_ratio: 0.06 # 修正量上限（占图像高度比例）
+  dynamic_horizon_straight_deg: 5.0  # 只在上一帧道路方向角与近处方向都小于该值（直道）时更新
+
+calibration:
+  file: null              # 标定文件（格式见 configs/calibration_example.yaml）；null = 未标定，只输出参考方向角
+
+selfcalib:                # 焦距/FOE 自标定，仍属未标定；距离显示为估计值，不启用标定模式的转向或距离决策
+  dir: calib/selfcal      # 结果目录：<车辆档案名>.json（合并结果，程序使用）、videos/<视频名>.json（逐段结果）
+  cache_dir: outputs/selfcal_cache   # 光流缓存
+  work_scale: 0.5         # 光流计算分辨率（相对原图）
+  max_features: 200       # 每帧角点数上限
+  quality: 0.01
+  min_distance: 7
+  fb_max_px: 0.5          # 前后向跟踪误差上限（工作分辨率像素）
+  rows_above_horizon_ratio: 0.25   # 取角点的最高行 = 初始地平线 − 该比例 × 图像高度
+  row_min_ratio: 0.09
+  row_max_ratio: 0.86
+  static_frames: 60       # 检测静止像素（叠加文字、车身）用的抽样帧数
+  static_std: 6.0
+  exclude_regions:        # 叠加文字区域 [x0, y0, x1, y1]（比例）：车牌/时间/车速、ADAS、转向文字、GPS
+    - [0.0, 0.0, 1.0, 0.09]
+    - [0.82, 0.10, 0.93, 0.19]
+    - [0.0, 0.38, 0.22, 0.47]
+    - [0.0, 0.88, 0.42, 0.97]
+
+road:
+  turn_guard:
+    enabled: true              # 缺边界急弯的大幅折返约束；推算路径始终保留低置信度
+    max_reversal_width_ratio: 0.04
+  morph_kernel: 5
+  roi_bottom_ratio: 0.97          # 扫描的最低行（比例）
+  horizon_margin_ratio: 0.04      # 扫描的最高行 = 地平线 + 该比例 × 图像高度
+  scan_rows: 48
+  seed_band_ratio: 0.10           # 底部“种子带”高度，用于选出本车所在路面连通域
+  edge_margin_px: 3               # 边界距画面左右边缘小于该值（工作分辨率）时，视为被画面截断
+  merge_gap_ratio: 0.15           # 同一行相邻路面段的最大合并间隙（相对路宽）
+  width_tolerance: 0.35           # 实测路宽与路宽模型的相对偏差超过该值时视为异常行（路口、分叉、遮挡）
+  fill_vehicle_boxes: true        # 用检测到的车辆框下部填补被遮挡的路面
+  width_fit_max_rel_rms: 0.12     # 路宽拟合残差过大时不更新历史模型
+  seed_search_top_ratio: 0.65     # 前车挡住底部时，种子带最多向上搜索到此处
+  history_reset_frames: 8        # 连续提取失败后丢弃旧路宽和边界
+  loss_review:                  # 最近0.5秒内还是路面、本帧被快速模型丢掉的大块区域（土路、施工路面），交给较大的B2复核
+    enabled: true               # 只恢复最近已识别为路面且B2本帧也认为是路面的像素；不新增、不删除路面
+    memory_s: 0.5               # 路面记忆时长（随实测地面运动移动；无运动观测时清空）
+    min_area_ratio: 0.008       # 触发：丢失面积不少于画面的该比例
+    min_road_share: 0.05        # 且不少于记忆路面面积的该比例
+    min_breadth_ratio: 0.033    # 只恢复宽度不小于画面宽度该比例的成片区域；沿路缘的细条是两个模型对边界的分歧，不恢复
+    keep_factor: 0.5            # 已在恢复时，上面两个面积门限乘以该系数（避免在门限附近来回切换）
+    model_road_probability: 0.70
+    min_interval_s: 0.18        # B2 最短复核间隔；其间沿用上一次结果（有效期 license_valid_s）
+    license_valid_s: 0.20
+    idle_interval_s: 1.0        # B2 未确认（真实的路面消失）后，暂停复核的时间
+  paved_surface:
+    enabled: true               # 宽幅纹理铺装路面误分复核：当前语义、颜色与道路连通性共同约束
+  ignore_regions:                 # 视频叠加文字（OSD）区域 [x0, y0, x1, y1]（比例）；边界点落入时视为不可靠
+    - [0.0, 0.88, 0.42, 0.97]     # 左下角 GPS
+    - [0.0, 0.38, 0.22, 0.47]     # 左侧 Rollover / 转向灯文字
+  fit:
+    degree: 3                     # 中线多项式阶数：2 或 3（三次能表示“先直后弯”的道路）
+    c3_prior_sigma: 2.0e-3        # 三次项先验标准差（h⁻²），可见距离短时防止三次项乱摆
+    px_noise: 4.0                 # 中点列的像素噪声（原图像素）：分割边界量化、工作分辨率缩放
+    rel_noise: 0.03               # 与路宽成比例的中点噪声（比例）：边界模糊、路肩、阴影
+    huber_k: 2.5                  # Huber 鲁棒加权阈值（标准化残差）
+    inlier_z: 4.0                 # 标准化残差 ≤ 该值的行算内点；内点比例进入置信度
+    min_span_h: 2.0               # 内点覆盖的最短纵向范围（h），更短时不更新
+    x_min_h: 0.5                  # 参与中线拟合的最近距离（h）
+    x_max_h: 22.0                 # 参与中线拟合的最远距离（h）
+    min_points: 8
+  smoothing:                      # 中线系数的卡尔曼平滑。噪声在“物理量空间”给出，再换算到多项式系数：
+                                  # [横向位置@近端, 横向位置@中点, 道路方向@中点, 道路方向@远端]，
+                                  # 近端/远端取本帧内点的可见范围
+    anchors_h: [2.0, 10.0, 18.0]  # 第一帧之前使用的初始锚点（近端、—、远端，单位 h）
+    q_sigma: [0.06, 0.10, 0.035, 0.045]     # 每帧过程噪声标准差（横向单位 h，方向单位 rad）；方向 0.035 rad ≈ 2°，
+                                            # 对应 40 km/h 过半径约 15 m 的急弯时每帧约 2–3° 的航向变化
+    r_floor_sigma: [0.05, 0.08, 0.025, 0.035]   # 测量噪声标准差下限（同上）；由本数据逐帧原始测量抖动估计（≈1.5°）
+    reject_inflate: 4.0           # 拒绝一帧后先验协方差放大的倍数，避免状态冻结后连续拒绝
+    gate_chi2: 16.27              # 门限（3 个检查量的 99.9% 分位数）：近端横向、重叠段远端横向和方向
+    reset_after: 5                # 连续拒绝达到该帧数后重新初始化
+    hold_s: 0.6                   # 识别失败时用预测值保持的最长时间（秒）
+    realign_rel_error: 0.25       # 高质量观测与平滑曲线偏差超过路宽此比例时重新对齐
+    path_tau_s: 0.10             # 最终中线/参考路径同步平滑；先用实测地面运动补偿，且不跨越失效或跳转
+    path_max_heading_rate_deg_s: 80.0 # 当前路面支持允许时，限制单帧曲线突跳；按视频时间换算
+    motion_comp_min_rate_deg_s: 2.0 # 明显转向时补偿几何，直行微小运动不反复叠加单应噪声
+  confidence:
+    low: 0.45                     # 低于该值：低置信度提示
+    fail: 0.20                    # 低于该值：视为识别失败
+    fit_z_scale: 2.0              # 拟合残差置信度 exp(-(rms_z / 该值)²)，rms_z 为内点标准化残差的 RMS
+
+wiper:
+  enabled: true
+  work_width: 640
+  dark_threshold: 55.0
+  min_dark_drop: 24.0
+  min_span_ratio: 0.65
+  min_temporal_fraction: 0.35
+  max_band_height_ratio: 0.44
+  dilation_px: 5
+  max_gap_s: 0.50
+  max_coverage: 0.52
+  max_slope: 0.50
+  min_changed_area_ratio: 0.012
+  reference_max_age_s: 0.20 # 遮挡下冻结的明亮参考不得自续，避免树荫长期误报
+  road_prior_max_age_s: 0.20  # 仅由时间对齐的实测单应输运补短时遮挡，不冒充当前可见路面
+
+steering_wheel:
+  enabled: true
+  mode: corridor               # corridor按预测走廊给建议；kinematic保留旧运动学估计
+  wheelbase_m: 2.7              # 用户授权采用普通家用车参考值，非该车实测参数
+  steering_ratio: 15.0          # 方向盘角/等效前轮角
+  parameters_estimated: true    # 改为该车实测参数后可关闭参考参数提示
+  sensor_csv: null              # 优先接入实测：t_s,steering_wheel_deg；支持{video_stem}
+  sensor_video_stem: null       # GUI导入时绑定录像，避免不同录像误用同一日志
+  sensor_sign: 1                # 输入左正用1，右正用-1
+  sensor_time_offset_s: 0.0     # video_t = sensor_t + offset
+  sensor_max_age_s: 0.10        # 只取当前或过去的传感器样本，过期不冒充实测
+  sensor_std_deg: 1.0
+  min_speed_mps: 2.0            # <=7.2km/h不输出运动学角，低速噪声会被反演放大
+  min_motion_confidence: 0.45
+  straight_deg: 8.0             # 旧通道也放宽小幅修正范围，不把5度标成转弯
+  max_gap_s: 0.35
+  aggregation_window_s: 0.24    # 加强短时聚合，抑制60/30度等高低交替
+  filter_derivative_tau_s: 0.20 # 从聚合趋势估计导数，不把高频抖动当作快速打方向
+  filter_min_cutoff_hz: 0.8
+  filter_max_cutoff_hz: 2.0
+  filter_beta: 0.008
+  outlier_sigma: 5.0
+  model_speed_tau_s: 0.25      # 仅模型通道：稳定OCR车速，原始车速另存
+  model_max_speed_accel_mps2: 4.0 # 超出此变化率的车速须连续确认，非车辆物理保证
+  model_speed_jump_mps: 1.5    # 单帧车速突变门限
+  model_speed_confirm_s: 0.25  # 持续的新车速仍会接纳，不长期锁定旧值
+  filter_quality_floor: 0.35  # 低质量观测降低模型自适应滤波带宽
+  model_rate_limit_deg_s: 45.0  # 平稳显示，16fps时每帧最多约2.8度；未按执行器标定
+  model_acceleration_limit_deg_s2: 180.0 # 平缓起动/减速，非车辆横向jerk
+  model_startup_window_s: 0.18 # 首次/长断流/跳转后先聚合观测，不把单帧大值直接定初值
+  corridor_control:
+    single_verge_evidence_score: true # 仅改变离线建议角证据分；false 恢复旧的走廊来源分
+    lookahead_time_s: 1.0
+    min_lookahead_m: 3.0
+    max_lookahead_m: 12.0
+    tracking_tau_s: 0.40        # v0.33.0 与0.3秒中值窗口联合扫描选定（原0.30）：弯道内不追逐单帧目标
+    return_tau_s: 0.06          # 出弯回正的时间常数；仅在实测转向正在回落时使用（见 return_requires_release）
+    return_requires_release: true  # 弯道内目标的短时下探按普通变化处理，不走快速回正
+    return_median_window_s: 0.2 # 实测转向回落时目标中值窗口缩短，回正不被0.5秒窗口拖住
+    target_median_window_s: 0.3 # 目标先取0.3秒中值（v0.33.0，原0.5）：一两帧来源切换或异常值不带动方向盘，弯道误差更小
+    confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧
+    motion_support:             # 每帧证据分取“道路证据分”与“实测转向印证分”中较高者：弯道出画、走廊近段和运动来源的走廊上，显示角取的是车辆实测转向，道路证据分说明不了它
+      enabled: true             # false：证据分只看道路目标观测得怎样（v0.32.0 及以前的行为）
+      window_s: 0.3             # 显示角与近0.3秒实测转向的中值比较；窗口内至少3个各帧自己的运动观测且本帧有观测（模型桥接、沿用值不算观测）
+      agree_deg: 3.0            # 相差不超过3度或角度的10%（取大者）记0.75
+      agree_share: 0.10
+      disagree_deg: 12.0        # 相差达到12度或角度的40%（取大者）记0.30，其间线性；0.50的提示线对应相差约8度或27%
+      disagree_share: 0.40
+      noise_sigmas: 2.0         # 实测转向的噪声（偏航角速度标准差和车速读数量化，折算成方向盘角）按2倍计入相差
+      guarded_max: 0.60         # 雨刷经过及其恢复期内测到的运动也是当帧观测（显示角并不取用它），计入印证，但窗口内只要有这样的观测，印证分不超过0.60；0 = 这类观测不计
+    corridor_line:              # 转向目标取在所画走廊的同一条融合线上：近处按实测行驶圆弧、远处按道路几何，权重即 road_guidance.vehicle_anchor 的 motion_weight / motion_full_until_m / motion_zero_at_m
+      enabled: true             # false：目标只取道路参考线（原行为）
+    start_confirm: true         # 起步、跳转进度或观测中断后，道路目标也要连续三帧同向且超过±10度才显示转向，确认前不显示角度；false：首帧超过即显示（原行为）。运动预测来源本身已经过多帧确认，不受此项影响
+    bend_fusion:                # 弯道超出相机视野时，道路预瞄必然偏小，并入实测转向曲率
+      enabled: true
+      band_deg: 4.0             # 距视野边界4度内线性过渡
+      motion_hold_s: 0.4        # 单帧运动失测时沿用最近实测值的最长时间
+      motion_median_window_s: 1.0 # 实测转向曲率取近1秒中值；逐帧偏航估计在稳定弯道内也会跳几度每秒
+      release_window_s: 0.25    # 近0.25秒实测转向低于近1秒中值的85%（或已反向）即判定转向在回落：改用短窗口并取消下限
+      release_ratio: 0.85
+      release_guard_s: 0.5      # 运动观测缺失后的0.5秒内不判定回落：偏航估计掉线不等于车已回正
+      turn_floor: 0.8           # 车辆正在转弯（实测角超过直行阈值）时，同向的道路预瞄不得低于实测转向的80%；反向（S弯）和更大的预瞄不受限
+      min_speed_mps: 2.0
+      band_half_width_m: 1.15   # 走廊半宽（车宽1.8米+余量）
+    entry:                      # 入弯加快：出弯回落判据的对称形式（四视频联合回放选定）
+      enabled: true
+      window_s: 0.2             # 近0.2秒内至少3个实测转向观测全部同向、最弱一个超过直行退出阈值、中值超过进入阈值且高于近1秒中值，即判定车辆已在入弯
+      guard_s: 0.1              # 上一帧运动观测缺失时不判定；雨刷保护期内的观测不计
+      floor: 0.8                # 入弯期间同向的道路目标不低于实测转向（近0.2秒中值）的80%；建议角追上后即退出
+      median_window_s: 0.2      # 入弯期间目标中值窗口缩短（平时0.5秒）
+      tau_s: 0.12               # 入弯期间跟随时间常数（平时0.30秒）
+      rate_limit_deg_s: 75.0    # 入弯期间每秒最多75度（平时45度/秒）
+      acceleration_limit_deg_s2: 360.0
+    turn_rate_limit_deg_s: 45.0
+    turn_acceleration_limit_deg_s2: 180.0
+    return_rate_limit_deg_s: 120.0  # 出弯回正每秒最多120度（16fps单帧约7.5度）；进弯仍为45度/秒
+    return_acceleration_limit_deg_s2: 960.0
+    wiper_release_s: 0.25       # 运动恢复保护结束后继续平稳收敛，避免切回快速回正时抖动
+    straight_enter_deg: 10.0    # 超过±10度进入转弯
+    straight_exit_deg: 8.0      # 回到±8度进入直行零位，保留原始建议角供审计
+    straight_zero_enabled: true
+    corroborated_bend: true      # 正常车速下用连续、新鲜运动观测区分轻弯与直行抖动，同时辨认已确认的出弯
+    straight_zero_confirm_s: 0.12 # 三帧同向且超过±10度才离开直行零位
+    min_confidence: 0.45
+    min_speed_mps: 2.0
+    low_speed:
+      enabled: true
+      min_speed_mps: 0.8       # 低速独立质量门控；停车和极低速仍不输出
+      min_confidence: 0.65
+      max_uncertainty_deg: 20.0 # 当前yaw噪声和OSD量化传播上限，非实测精度保证
+      confirm_s: 0.12          # 至少3个当前可靠运动观测
+      window_s: 0.30
+      tracking_tau_s: 0.25
+      speed_std_mps: 0.14      # 约半格km/h量化噪声
+    max_gap_s: 0.35
+    max_abs_angle_deg: 540.0
+  wording:                      # v0.33.0 转向提示分级：只改界面和标注视频的文字与颜色，不改显示角、车辆指令和导出的 direction
+    enabled: true               # false：恢复 v0.32.6 的“左转 / 右转 / 轻微左转”
+    thresholds_deg: [5.0, 15.0, 45.0, 120.0]  # 方向盘角：<5 保持直行，5–15 微调，15–45 缓转，45–120 转弯，≥120 急转（按常见说法取，未用录像调参）
+    release_ratio: 0.8          # 降级须低于门限的80%……
+    hold_s: 0.5                 # ……并持续0.5秒
+    up_hold_s: 0.3              # 升级：超过门限的 up_margin 倍立即升级，刚过门限要持续0.3秒（压住门限附近的来回跳）
+    up_margin: 1.3
+
+motion_tracking:
+  local_turn_horizon_s: 1.0      # 历史近1秒车头偏转保留在CSV；主显示方向盘转角估计
+  enabled: true
+  work_width: 640
+  max_features: 400
+  min_inliers: 25
+  turn_enter_deg_s: 2.0
+  turn_exit_deg_s: 0.8
+  smoothing_tau_s: 0.18
+  turn_confirm_s: 0.10           # 普通转向约 0.1 秒确认；方向判断直接用当前观测，不等待平滑
+  strong_turn_deg_s: 4.0         # 高质量明显转向可在当前帧确认
+  straight_confirm_s: 0.35       # 防止急弯中的重复帧/瞬间停顿被判作转弯结束
+  turn_release_deg_s: 1.6        # 明显转弯衰减后的直行窗口平均绝对转速上限
+  turn_release_peak_fraction: 0.05 # 同时须低于本次峰值的5%；小幅持续转弯沿用0.8阈值
+  turn_release_fast_s: 0.18      # 至少3个可靠区间；近零快速回正，大弯允许受限的尾部微修正
+  turn_release_fast_min_peak_deg_s: 8.0
+  turn_release_fast_peak_fraction: 0.08 # 大弯时间加权(abs(raw)+2σ)上限；每个区间仍须低于进入阈值
+  recovery_gap_s: 0.35           # 在此时间内尝试跨帧实测恢复；缺失期间不外推角度
+  recovery_features: 600         # 低纹理时按区域补充角点，使用更大的光流窗口
+
+reference_path:
+  mode: keep_right        # center = 沿道路中线；keep_right = 沿右半幅中线（靠右行驶）
+  offset_ratio: 0.25      # keep_right 时向右偏移的路宽比例
+
+steering:
+  road_preview:
+    horizon_s: 3.0              # 以当前/历史车速选择当前可见道路上的预瞄位置
+    min_distance_h: 6.0
+    max_distance_h: 25.0
+    fallback_distance_h: 16.0   # 车速或米制尺度缺失时使用尺度无关的预瞄范围
+    tangent_window_h: 2.0       # 沿路径弧长拟合局部切线，不把点方位角当航向角
+    min_confidence: 0.25
+  preview_distance_h: 10.0        # 道路方向角的预瞄距离（h）；h≈1.4 m 时约 14 m
+  direction_signal: road_heading  # 左转/直行/右转判别所用角度：road_heading | preview_bearing
+  straight_enter_deg: 6.0         # |角度| 超过该值判为转弯
+  straight_exit_deg: 4.0          # |角度| 低于该值回到直行
+  sharp_deg: 20.0                 # |角度| 超过该值标记为急弯
+  debounce_frames: 3
+  command_rate_limit_deg_s: 45.0 # 仅限制建议值变化率；真实执行器限值需按车辆实测
+  command_acceleration_limit_deg_s2: 180.0 # 离线建议角加速度限值，尚未按车型标定
+  command_min_confidence: 0.65    # 低置信道路不输出前轮角建议，不冻结旧值
+  reference_min_bilateral: 0.5  # 两侧边界证据不足时拒绝参考输出
+  reference_max_inferred_fraction: 0.25
+  reference_filter:
+    min_cutoff_hz: 1.0          # 1 Euro：慢变化抑抖，快速变化提高截止频率
+    beta: 0.12                 # 单位 Hz/(deg/s)；合成开发集选取，未用实车真值调参
+    derivative_cutoff_hz: 1.0
+    max_cutoff_hz: 8.0
+    max_gap_s: 0.25
+    deadband_deg: 0.15          # 仅抑制零点附近的小幅抖动，保留横向纠偏
+    path_rate_limit_deg_s: 60.0 # 无标定时的预瞄方位角参考，不能当作前轮角
+    path_acceleration_limit_deg_s2: 240.0
+  pure_pursuit:                   # 仅标定模式使用
+    k_lookahead_s: 1.0            # 预瞄距离 = k × 车速，再截断到 [ld_min, ld_max]
+    ld_min_m: 3.0
+    ld_max_m: 12.0
+
+road_guidance:
+  enabled: true
+  min_speed_mps: 0.2            # 车速读数为整数km/h：1km/h起即保留走廊（原0.8，2km/h蠕行时走廊消失）
+  crawl:
+    enabled: true
+    stop_hold_s: 5.0            # 行驶中短暂停住（发卡弯、掉头）不超过该时间仍按本帧路面画走廊；更久的停车（等灯）照旧不画
+  min_confidence: 0.30         # 低置信可见路缘仍需当前完整路面支持，并保留黄色提示
+  confirm_s: 0.12
+  min_length_m: 3.0
+  preview_distance_m: 8.0       # 从最近可见段继续预瞄，避免低速目标落在镜头下方
+  lookahead_time_s: 2.0
+  max_distance_m: 25.0         # 可见道路空间范围，独立于3秒运动位移
+  width_m: 1.8
+  margin_m: 0.25
+  max_lateral_adjustment_m: 1.8 # 靠右参考过近路缘时，在当前路面内平移完整带宽
+  min_visible_height_ratio: 0.04
+  geometry_tau_s: 0.16         # 对齐可见空间范围后平滑，必须重验当前路面
+  geometry_turn_curvature_1pm: 0.007 # 明显弯道保留当前几何，不让旧路径滤波拖延
+  source_max_start_gap_m: 8.0 # 明显弯曲时避免从当前近段突然跳到远段
+  endpoint_tau_s: 0.25         # 统一端点滤波仅一次；新范围平稳展开，失去支持立即收缩
+  confirmation_recovery_s: 0.20 # 短失测后仅复用确认资格，仍要求本帧完整路面
+  lateral_continuity_weight: 1.5
+  ego_anchor_weight: 2.0       # 道路与运动预览采用相同近车原点，抑制宽路参考线左右漂移
+  topology_reasoning: false   # 实验：先完整路面校验，再按可行长度和端点几何关系排序；不是TopoMLP++模型复现
+  near_connection_max_gap_m: 50.0 # 路口远路缘的近段候选仍须逐段通过当前完整车宽和内部路面检查
+  allow_side_clipping: true   # 弯道侧缘出画时裁绘可见部分，保留世界车宽并降低置信度；不越过画内路缘或障碍
+  wiper_bridge_max_age_s: 0.18 # 仅可靠运动补偿的短时雨刷桥接，不自行续期
+  wiper_bridge_min_visible_fraction: 0.55
+  vehicle_anchor:                # 显示走廊底边固定在车头中线（画面底部固定像素），远端保留道路形状
+    enabled: true
+    low_speed_trim_mps: 2.0      # 不高于该车速（蠕行、发卡弯）时，近段走廊两侧收到本帧路面边缘内，不画到路缘石和边沟上；0=关闭
+    lock_base: true              # 底边两角为固定像素（按稳定相机计算一次），不随道路拟合、来源切换或动态俯仰移动
+    extend_with_previous: true   # 本帧道路带变短时沿上一帧已显示路径续接，续接部分须通过本帧路面复核
+    length_median_frames: 3      # 显示长度取3帧中值，单帧路面缺失不使走廊骤短
+    length_grow_mps: 20.0        # 显示长度增长速率上限（米/秒）
+    length_shrink_mps: 40.0      # 显示长度缩短速率上限（米/秒）；遇到障碍物立即截断，不受此限
+    coast_s: 0.6                 # 本帧既无道路也无可靠运动观测（雨刷扫过）时，保持上一条经路面复核的走廊的最长时间，标“路面未确认”
+    object_gap_m: 0.5            # 走廊在检测到的障碍物前留出的距离
+    object_min_length_m: 1.0     # 障碍物很近时允许显示的最短走廊；更近则走廊暂停
+    near_min_support: 0.97       # 运动趋势带的近段车身宽度落在本帧路面上的最低比例
+    blend_m: 8.0                 # 近端到原道路走廊的三次平滑过渡长度
+    tau_s: 0.30                  # 显示中心线时域平滑（四视频联合扫描选定），底边不参与平滑
+    bottom_row_ratio: 0.995      # 近端所在图像行（相对图像高度）
+    station_m: 0.25
+    motion_fallback: true        # 道路引导失效时用本帧实测偏航+车速指引；中心线须落在本帧路面上
+    motion_weight: 1.0           # 走廊近段向实测行驶圆弧靠拢的权重（四视频联合扫描选定）；0 恢复只按道路参考线
+    motion_full_until_m: 12.0    # 该距离内按上面的权重，之后线性减小
+    motion_zero_at_m: 30.0       # 到该距离权重为0，远处只按道路几何
+    motion_median_window_s: 0.3  # 并入道路路径的实测偏航取近0.3秒中值
+    fallback_min_speed_mps: 2.0
+    fallback_max_confidence: 0.45
+    off_road_run: 3              # 中心线连续离开路面的采样数，超过即截断
+    turn_hold: true              # 道路出画或本帧路面未识别时按当前实测运动趋势续显，标“路面未确认”
+    hold_max_s: 6.0              # 连续“路面未确认”的最长时间，之后须重新获得经路面复核的走廊
+    hold_min_yaw_deg_s: 6.0      # “路面未确认”带的条件之一：明显转弯（道路转出视野）
+    hold_min_near_pavement: 0.5  # 条件之二：车头近段车身宽度至少一半落在本帧路面上；两者都不满足则不画
+    hold_distance_m: 12.0        # 续显带长度（短于正常走廊）
+    hold_max_confidence: 0.30
+  display_filter:                # v0.33.0 只改界面/标注视频：来源文字与“路面未确认”琥珀色须保持0.25秒才切换；逐帧来源仍在导出中
+    enabled: true
+    confirm_s: 0.25
+    max_gap_s: 0.35
+
+prediction:
+  enabled: true
+  low_speed_preview:
+    enabled: true
+    min_speed_mps: 0.8
+    max_speed_mps: 2.0
+    min_confidence: 0.65
+    max_yaw_std_deg_s: 0.35
+    max_distance_m: 10.0       # 空间曲率预览，不改未来3秒位移
+    max_equivalent_horizon_s: 8.0
+    max_heading_change_deg: 35.0
+    min_visible_height_ratio: 0.08
+  wiper_bridge_max_age_s: 0.18 # 雨刷及恢复期短时失测/异常：固定年龄截止，不续期
+  wiper_recovery_s: 0.25      # 雨刷离开后仍检查残留模糊/光流恢复异常
+  horizon_s: 3.0             # 恒车速、恒偏航预测；侧栏显示实际使用的时域
+  max_heading_change_deg: 80.0 # 急弯缩短预测，避免画出回环
+  max_distance_m: 25.0
+  width_m: 1.8               # 无实测车型参数时的显式假设，不是完整车身扫掠
+  margin_m: 0.25
+  min_motion_confidence: 0.45
+  speed_source: osd_csv      # 仅用当前/历史OSD；无有效车速时不画旧路径
+  speed_max_age_s: 3.0         # 车速读数最长沿用时间（原1.5秒）；恢复误读行后四段最长间隔为3.0秒
+  recover_osd_speed: true      # 单位文字被误读（如29RM/H）而被丢弃的车速行，按原始读数文本重新解析
+  recover_max_jump_kmh: 12.0   # 重新解析的读数相对上一读数每秒允许的最大变化
+  osd_csv: null              # 默认按录像名找outputs/osd/<录像名>_osd.csv
+  response:
+    enabled: true
+    aggregation_window_s: 0.12
+    turn_tau_s: 0.06
+    return_tau_s: 0.04
+    straight_rate_deg_s: 0.25 # 连续近零当前偏航确认走廊回正，仍保留持续小弯
+    straight_confirm_s: 0.10
+    innovation_gate_deg_s: 8.0
+    innovation_confirm_s: 0.06
+    wiper_innovation_gate_deg_s: 0.65
+    wiper_innovation_confirm_s: 0.10
+    wiper_aggregation_window_s: 0.24
+    wiper_tau_s: 0.16
+    wiper_consensus_span_s: 0.10 # 至少3帧当前有效光流确认急弯恢复，不延长旧运动有效期
+    wiper_consensus_window_s: 0.30 # 连续新观测窗口，缺测间隔不能用于凑确认时长
+    wiper_consensus_relative_spread: 0.75 # 允许同向急弯光流交替；单帧尖峰仍拒绝
+    max_gap_s: 0.35
+
+speed:
+  source: constant        # constant | osd_csv（tools/extract_osd.py 生成）；仅标定模式的 Pure Pursuit 使用
+  constant_kmh: 30.0
+  osd_csv: null
+
+obstacles:
+  enabled: true
+  weights: models/yolo/yolo26m.pt
+  imgsz: 832                    # 多类别与原录像对照后选定；提高远处目标的可见细节
+  conf: 0.45                    # 明确观测的单帧门槛；0.10弱观测仍可关联，稳定弱目标仍多帧确认
+  fp16: true                     # CUDA 半精度；CPU 保持 float32
+  cuda_graph: true               # 复用固定输入调度，不复用上一帧检测结果
+  tracker: configs/bytetrack_occlusion.yaml
+  observed_vehicle_width: false   # 离线实验：仅用无歧义的当帧车身边缘纠正过窄的已确认框
+  background_shift: false          # 离线实验：背景一致平移辅助当前轨迹关联；不生成检测框
+  classification:
+    enabled: true
+    window_s: 0.4              # 同类族内短时类别证据，跳转或空间不连续即清空
+    decisive_conf: 0.75        # 强新观测立即更新；不让历史类别压住当前明确证据
+    consensus_ratio: 1.4
+    hold_frames: 3             # v0.34.0 轨迹类别保持：同类族内（汽车/货车/客车等）改类须连续这么多次检测都是新类别，单帧跳变不改显示和测距用的类别；跨类族立即改。0 = v0.33.0（强证据立即改）
+    hold_gap_s: 0.5            # 轨迹中断超过该时间或框不连续（IoU<0.3）时重新开始，不继承旧类别
+  occlusion:
+    low_conf: 0.10               # 保留弱检测供 ByteTrack 二次匹配
+    new_conf: 0.18               # 新弱目标在5帧窗口至少确认3次，原始分数不抬高显示
+    confirm_frames: 3
+    hold_s: 0.25                 # 短暂漏检仅在当前光流支持时补跟，不延长至最后补跟时刻
+    near_hold_s: 0.60            # 近处/大目标（框底在画面下方40%或框高≥15%）漏检时补跟更久，仍须每帧光流支持
+    reacquire_s: 1.5             # 已确认目标丢失后，同类弱检测（≥low_conf）落在其预测位置即可接回原轨迹
+    work_width: 640
+    max_tracks: 8                # 每帧最多补跟8个目标，不额外运行检测网络
+  classes: [person, bicycle, car, motorcycle, bus, truck, dog, horse, sheep, cow]
+  hazards:                       # 落石/大件障碍物：第二个检测模型，结果并入障碍物列表（通用检测器不认识石头）
+    enabled: true
+    weights: models/yolo/hazard_yolo26s_terrabig3ft_20261117.pt   # 用模型标注（gpt-6.1-terra，未经人工核对）在本项目录像上训练；标影响通行的大障碍物，含路缘/路肩巨石
+    imgsz: 1280
+    classes: [rock, debris, object]
+    conf: 0.25                   # 新目标门槛；留出路段（门槛0.20）rock 召回 49%、精确率 63%（对照同一模型的标注，非人工真值）
+    low_conf: 0.10               # 已有目标的延续门槛
+    instant_conf: 0.50           # 不低于该值当帧显示
+    confirm_frames: 3            # 其余目标在最近 window_frames 帧内至少检出该帧数才显示
+    window_frames: 5
+    max_gap_s: 0.40
+    min_side_px: 8
+    fp16: true
+    cuda_only: true              # CPU 上不运行（每帧多一次 1280 输入的检测）
+  traffic_lights:                # 信号灯：灯箱框取自通用检测器同一次前向（traffic light 类），不另跑网络；不是障碍物
+    enabled: true
+    min_conf: 0.20               # 灯箱检测门槛；另需框内有明确的红/黄/绿发光区域
+    lateral_ratio: 0.30          # 灯箱中心距画面中线不超过该比例×画面宽度才作为本车方向的信号
+    max_bottom_ratio: 0.60       # 灯箱须在画面上部
+    window_s: 0.75               # 多帧确认窗口
+    confirm_frames: 4            # 窗口内同一灯色至少出现的帧数
+    confirm_share: 0.60          # 且占有灯色帧的比例
+    hold_s: 1.5                  # 灯被遮挡/闪烁漏检时保持上次确认结果的最长时间
+    turning_yaw_rate_deg_s: 10.0 # 车头偏航超过该值视为路口转弯中：画面内的灯多属于其他方向，不计入（缓弯约 4–7°/s 不受影响）
+    turning_heading_deg: 12.0    # 或最近 turning_window_s 内累计转向超过该角度（实测进路口前的缓弯累计约 10–11°）
+    turning_window_s: 2.5
+    arrow_memory_s: 6.0          # 见到“箭头灯与直行灯颜色不同”后，该时间内箭头灯不参与直行判断
+    lamp_diameter_m: 0.30        # 仅用于估算信号灯距离（假设值，未实测）
+    round_fill: 0.70             # 发光区域占其外接框的比例 ≥ 该值且凸度 ≥ round_solidity 判为圆灯，否则为箭头
+    round_solidity: 0.90
+    board_span: 0.60             # 长条灯箱（长边 ≥ 1.6×短边且 ≥ board_min_px）内，同色区域沿长边超过该比例：是整块色板（黄色警示牌），不是灯
+    board_min_px: 24
+    right_turn_vote_window_s: 2.0 # 红灯右转：逐个红灯跟踪，按该时间内各帧读到的灯形投票（单帧灯形不可靠）
+    right_turn_min_votes: 6      # 一个灯至少读到这么多帧才下结论
+    right_turn_keep_s: 0.75      # 已得出的右转结论在短暂判不清时保持的时间
+    stop_position:
+      markings: true             # 在正前方车道带内找横向白线（停止线）和斑马线近端
+      lane_half_width_m: 1.75
+      max_distance_m: 45.0
+      min_rows_per_m: 3.0        # 远处每米路面不足这么多图像行时不找标线（分不清图案和噪声）
+      stripe_min_m: 0.25         # 斑马线条纹宽度范围（标准 0.40–0.45 m）；车道线、导向箭头杆（约 0.15 m）不计
+      stripe_max_m: 0.90
+      stripe_count: 3            # 车道带内至少这么多条
+      reached_hold_s: 4.0        # 标线到达车头后保持“已到”的时间：其后更远处找到的是路口对面的标线
+      line_fraction: 0.72        # 横截面白色比例 ≥ 该值视为横向实线
+      clear_fraction: 0.30       # 停止线近侧 1.5 m 内的平均白色比例须低于该值
+      after_fraction: 0.50       # 停止线远侧 1 m 内仍大面积发白的是反光/亮路面，不是线
+      repeat_within_m: 2.5       # 该距离内还有别的横向线：是减速标线，不作停止线
+      white_contrast: 40.0       # 白色标线须比附近路面（前后 1.5 m 内）亮这么多；阴影与日照路面分别比较
+      road_share: 0.70           # 车道带内路面（道路分割）占比低于该值的位置不找标线
+      off_road_end_m: 1.5        # 车道带连续离开路面超过该长度后不再往远处找（弯道、丁字路口对面）
+      stripe_switches: 4         # 斑马线：沿行车方向的条纹，车道带内白/暗交替次数
+      crossing_min_m: 1.5        # 条纹须沿行车方向持续这么长
+      agree_m: 3.0               # 连续两帧位置相差不超过该值才采用
+      lead_max_m: 25.0           # 没有识别到标线时，只把这个距离内的前车作为停车位置依据
+      lead_gap_m: 2.0            # 前车后方的停车间距
+      ahead_half_width_m: 1.3    # 正前方目标的横向范围
+      band_half_width_m: 0.95    # 显示的停车带半宽
+      hold_s: 0.6
+  instant_near:                  # 近处高置信目标当帧即显示（无跟踪编号），不等跟踪器第二帧确认；下一帧由跟踪器接管
+    enabled: true
+    min_conf: 0.60
+    bottom_ratio: 0.60           # 框底在画面下方40%以内，或
+    height_ratio: 0.15           # 框高不小于画面高度的15%
+  vehicle_classes: [car, motorcycle, bus, truck]
+  person_review:
+    enabled: true               # 复用当前道路分割结果，复核行人与杆体/标牌混淆
+    fixture_probability: 0.28   # 必须有明确设施证据，不能仅因人体分割不足而改类
+    human_probability_max: 0.22
+    fixture_human_ratio: 1.6
+    fixture_fraction: 0.45
+    history_s: 0.25             # 普通证据连续两次；强证据当帧复核
+    striped_posts: true         # 红白杆体形态需同时有设施语义；不按颜色单独过滤
+    short_height_ratio: 0.55    # 目标高度/相机高度低于该值（顶端远低于地平线）且连续两帧：不足站立行人，按路桩/立柱处理
+    short_decisive_ratio: 0.45  # 低于该值（约0.66米）当帧即处理，不等第二帧
+    short_min_aspect: 1.5       # 仅对瘦高目标做高度复核；蹲姿、被遮挡的宽框不复核
+    short_min_drop_px: 40.0     # 框底须在地平线下至少该像素，远处目标不复核
+    animal_short_height_ratio: 0.55  # 牛、马同样做高度复核（路桩/路缘石常被检成牛）；须连续两帧。卧着的牛也会低于该值，改标后仍作为障碍物框显示
+    animal_classes: [cow, horse]
+  ttc_window_s: 1.0               # 尺度变化法 TTC 的拟合窗口
+  ttc_min_samples: 8
+  ttc_min_rate: 0.05              # 框高对数增长率低于该值（1/s）时认为不在接近
+  zone_mid: 0.30                  # 框底位置 (v - 地平线)/(H - 地平线) ≥ 该值：中区
+  zone_near: 0.55                 # ≥ 该值：近区（图像位置划分，不是米制距离）
+  corridor_width_ratio: 0.5       # 未标定时行驶走廊宽度 = 路宽 × 该比例
+  corridor_smoothing_samples: 5  # 仅向走廊内部平滑锯齿边缘，不向路外扩张
+  corridor_width_slope_limit: 1.0 # 半宽随图像行的变化上限，向内收紧突增，避免急弯锯齿/张口
+  corridor_margin_m: 0.3          # 标定时走廊宽度 = 车宽 + 2 × 余量
+  default_width_h: 4.0            # 道路识别失败时直线走廊所用的名义路宽（h）
+  distance:
+    enabled: true
+    method: hybrid               # ground 保留 v0.4.0 基线；hybrid 为可信度融合
+    reference_scale: 0.55        # 用户指定参考比例：7.8 m → 约4.3 m；人工调整，未经实测校准
+    use_selfcal_height: true      # 现有录像用自标定高度换算参考米数，始终标“约”
+    camera_height_m: null         # 其他相机可填镜头离地高度（米）；不自动假定高度
+    camera_to_front_m: null       # 已知相机到车头的纵向距离时填写；否则起点为相机地面投影点
+    min_m: 0.5                    # 常规下限；hybrid 保留更近的有效观测并降低可靠度
+    max_m: 100.0                  # 显示范围，不代表该范围内精度经过验证
+    horizon_margin_px: 8.0
+    min_box_height_px: 12.0
+    smoothing_tau_s: 0.20         # 同目标距离/相对速度估计；兼容来源切换连续，失测/跳转清空
+    contact_sigma_px: 2.0         # 接地点像素噪声假设，需独立验证集校准
+    relative_sigma_floor: 0.08
+    max_track_gap_s: 0.35
+    track_consistency:            # 同一目标的三种测距统一到接地点尺度，逐帧随检测框尺度变化；false 恢复逐帧融合
+      enabled: true
+      taper_borrowed_depth: false  # 实验开关：超出近处学习距离时逐渐减少外借深度比例。默认只提示外推，不改距离。
+      depth_ratio_prior: 1.0      # 尚无统计时不做方法间换算；各段录像的比例不同（实测中位0.93–1.5），由该目标和近期目标的同帧观测学习
+      ratio_min_samples: 4        # 目标自身比例至少需要的同帧样本数
+      level_tau_s: 1.0            # 检测框尺度可用时，绝对距离水平的校正时间常数
+      free_tau_s: 0.35            # 尺度不可用（截断、遮挡）时的校正时间常数
+      level_clip: 0.10            # 单帧水平校正的对数上限（约10%）；连续同向5帧后放宽到3倍
+      persist_frames: 5
+      max_scale_step: 0.12        # 相邻帧检测框高度对数变化超过该值视为检测框跳变，不当作距离变化
+      scale_tau_s: 0.15           # 检测框高度先做短时平滑再用于尺度预测，去掉逐帧几个百分点的框高抖动（四视频联合选定）
+      coast_s: 0.0                # 默认不沿用：本帧无测距观测即不显示距离（四视频对比沿用0.3秒只多出1–4个百分点的近处帧，且跳变略多）
+      flow_coast_s: 0.6           # 仅光流补跟的帧（检测短暂漏检）：按该目标此前的距离与检测框尺度推算，标“跟踪推算”，最长0.6秒；0 = 显示距离未知
+      range_hysteresis: 0.06      # 显示范围上限的滞回，避免在上限附近闪烁
+    height_fallback: true
+    near_vehicle:
+      enabled: true
+      edge_margin_ratio: 0.01     # 侧边附近也可能有检测框内缩，不要求精确贴边
+      min_height_ratio: 0.25      # 大目标且靠近底部时，保留可见部分距离并标记截断状态
+      bottom_ratio: 0.78
+    height_priors_m:              # [类别高度均值, 标准差]；不是当前个体的实测尺寸
+      person: [1.65, 0.30]
+      car: [1.50, 0.35]
+      bus: [3.10, 0.60]
+      truck: [3.00, 0.90]
+      motorcycle: [1.20, 0.40]
+      bicycle: [1.20, 0.40]
+    metric_depth:
+      enabled: true
+      cuda_only: true             # CPU 自动使用几何与高度先验，不运行深度网络
+      repository: third_party/Metric3D
+      weights: models/metric3d/metric_depth_vit_small_800k.pth
+      input_size: [392, 700]      # 28 的倍数；论文教师评测使用 [616, 1064]
+      half: true
+      attention: sdpa           # PyTorch 融合注意力；eager 可复现旧实现
+      depth_only: true          # 四轮迭代完整保留，仅省去未使用的中间输出
+      cuda_graph: true          # 固定输入复用 GPU 调度，每帧写入当前画面
+
+advisory:
+  slow_ttc_s: 3.0
+  stop_ttc_s: 1.5
+  slow_dist_m: 12.0               # 仅标定模式
+  stop_dist_m: 5.0                # 仅标定模式
+  lost_stop_s: 0.5                # 道路识别失败且没有经路面核对的走廊，连续超过该时间：提示“道路依据不足”（静止不计时）
+  release_frames: 8               # 降级（解除减速/停车）需连续保持的帧数
+  tip:                            # v0.33.0 一句话行驶提示：只改界面/标注视频文字，不改状态机与车辆映射
+    enabled: true
+    enter_mps2: 2.5               # 按建议角与车速估算的横向加速度持续 enter_s 不低于该值：提示“弯道偏快，请减速”（四段录像约0.6%行驶帧）
+    release_mps2: 2.0
+    enter_s: 0.4
+    release_s: 1.0
+    min_speed_mps: 3.0
+  road_evidence:                  # 何时因道路本身提示“减速（道路几何置信度低）”和“道路依据不足”
+    enabled: true                 # false：恢复为按单帧 low / hold / fail 状态直接提示
+    window_s: 1.0                 # 统计窗口
+    weak_share: 0.75              # 窗口内没有道路依据的帧占到该比例才提示减速；有道路依据 = 本帧实测几何质量
+                                  # 不低于 road.confidence.low，或行驶走廊经本帧路面核对
+  signal:                         # 信号灯建议（按直行判断）
+    enabled: true
+    moving_speed_mps: 0.8         # 车速不高于该值视为已停住
+    stop_within_m: 25.0           # 行驶中：停车位置在该距离或制动距离以内显示“停车等待”，更远显示“减速”
+    light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近；灯暂时量不到时沿用此前的估算值并扣除已行驶距离，从未估算过距离的灯按“已到路口”处理
+    reaction_s: 1.0
+    comfort_decel_mps2: 2.5
+    right_turn:                   # 红灯右转（实施条例第三十八条第三款；右转箭头红灯禁止右转，第四十、四十一条）
+      enabled: true
+      yaw_rate_deg_s: 3.0         # 本车向右偏航不低于该值，且最近 window_s 内累计右偏达到下面的角度：视为已在右转
+      heading_deg: 5.0            # 停车位置（停止线/人行横道）已到或在 near_stop_m 内时的累计角度
+      heading_unlocated_deg: 8.0  # 停车位置未识别或还远时用更大的角度（向右变道也会右偏）
+      window_s: 2.0
+      near_stop_m: 10.0
+      unlocated_light_m: 40.0     # 停车位置未识别时，信号灯（按灯径估算）在该距离内才算路口处的右转；更远处的右偏是道路走向
+  bypass:                         # 正前方静止目标旁有空闲路面：不必等它让出（可绕行）
+    enabled: true
+    need_width_m: 2.4             # 绕行所需的连续空闲路面宽度（车宽 1.8 m + 两侧各 0.3 m，假设值）
+    clearance_m: 0.3              # 与目标侧面的间距
+    scan_max_m: 6.0               # 向外最多量这么宽
+    cell_m: 0.25
+    station_m: 0.5                # 沿前向每隔这么远取一个横截面
+    ahead_m: 6.0                  # 量到目标后沿之外这么远（约一个车长）
+    max_hidden_m: 1.0             # 横截面起始处被目标自身挡住超过该宽度：这个截面不判断
+    min_stations: 4               # 至少这么多个可判断的截面，其中 min_full_stations 个看得到完整的所需宽度
+    min_full_stations: 3          # （目标很近时它旁边的路面伸出画面，只能靠稍远处的截面）
+    oncoming_within_m: 40.0       # 该侧这个距离内有正在接近的目标（TTC < oncoming_ttc_s）：不算空闲
+    oncoming_ttc_s: 8.0
+    window_s: 1.5                 # 多帧确认：窗口内持续 confirm_s 且该侧空闲的帧占 confirm_share
+    confirm_s: 1.0
+    confirm_share: 0.7
+    blocker_still_s: 1.0          # 目标在正前方停留超过该时间且横向未移动才提示绕行
+    allow_right: false            # 只从目标左侧绕行（超车从左侧，实施条例第四十七条）
+  hazard:                         # 走廊内近处的落石/石土堆/路面异物：能过就不停车
+    enabled: true
+    assess_within_m: 20.0         # 该距离内的才量大小和两侧空间
+    low_height_m: 0.12            # 高度上限不超过该值：低矮，减速通过（假设的可跨越高度，未按车型核对）
+    small_width_m: 0.6            # 占路宽度和高度都不超过这两个值算“小障碍物”：减速、稍作避让，不停车；更大的看两侧能否绕行
+    small_height_m: 0.4
+    window_s: 1.5                 # 按同一目标该时间内的各次观测表决（检测框逐帧抖动、时有时无）
+    min_observations: 3           # 少于该次数：先减速接近，不下结论
+    confirm_share: 0.6
+    block_confirm_s: 0.5          # “两侧都过不去→建议停车”还要求窗口内的观测前后至少相隔该时间；不足时仍按“减速接近，正在判断能否通过”处理（连续两三帧的路面误分不足以建议停车）
+    side:                         # 两侧空闲路面的量法沿用 advisory.bypass，下面的项单独覆盖
+      ahead_m: 2.0                # 只量到障碍物后沿之外这么远：石头本身很短，更远处的另一块石头到跟前再单独判断
+  emergency:                      # 紧急情况触发停车建议
+    enabled: true
+    lost_stop_s: 3.0              # 行驶中道路识别连续失败且无可用走廊超过该时间：建议停车
+    ahead_stop_m: 6.0             # 无可用走廊时，正前方该距离内有目标：停车等待；正在接近（TTC < slow_ttc_s）时建议停车
+    ahead_half_width_m: 1.3
+    ahead_steady_s: 0.5           # “正在接近”只对在正前方停留超过该时间、且横向移动不超过 ahead_max_drift_m 的目标成立（横穿车辆不算）
+    ahead_max_drift_m: 0.6
+    ahead_still_s: 1.5            # 本车已静止超过该时间：前方目标只提示停车等待，不报“正在接近”
+    blocked_within_m: 10.0        # 走廊内落石/石土堆/异物在近区或该距离内：按 advisory.hazard 判断压过/绕行；都不行才建议停车
+
+render:
+  fonts: [C:/Windows/Fonts/msyh.ttc, C:/Windows/Fonts/simhei.ttf, C:/Windows/Fonts/simsun.ttc]
+  mask_alpha: 0.30
+  mask_stability:               # 仅作用于显示的路面掩码；几何与引导仍用逐帧掩码
+    enabled: true
+    tau_s: 0.08                 # 逐像素短时记忆的时间常数（约1帧）
+    on_level: 0.6               # 连续约两帧观测为路面才显示；单帧多出的一块不闪
+    off_level: 0.35             # 连续约两帧观测为非路面才消失；单帧缺失不闪
+    wiper_hold_s: 0.5           # 雨刷遮住的像素沿用上一显示状态的最长时间
+
+export:
+  out_dir: outputs
+  video: true
+  fourcc: mp4v
+  centerline_points: 12           # CSV 中记录的中线采样点数
+
+gui:
+  seek_warmup_frames: 8           # 跳转/后退后先静默处理的帧数，用于恢复时域平滑
+  jump_seconds: 2.0               # “上2秒/下2秒”按钮和左右方向键的跳转时长；Shift+方向键逐帧
+  plot_window_s: 30
+
+vehicle:                          # 实验车 / 模拟车的 AT 指令输出（《自动驾驶实验车控制协议》）
+  enabled: false                  # true：启动时显示“车辆接入”面板。任何情况下都要在面板里手动连接并开启自动输出才会发指令
+  transport:
+    kind: udp                     # udp | tcp（直接发到车载电脑）| http_relay（经 yunweb 中继：/AutoID:编号/at指令）
+    host: 192.168.1.9             # 协议文档给出的车载电脑局域网地址
+    port: 8002
+    auto_id: 255                  # 仅 http_relay：车辆在中继里注册的编号
+    line_ending: cr               # cr = 0x0D（协议规定）| crlf
+    timeout_s: 1.0
+    return_delay_s: 0.8           # 发出 AT+STA 后隔这么久读取回传
+    dry_run: true                 # true：只演练并记录指令，不向网络发送
+  timing:
+    gear_interval_s: 0.6          # 换挡指令的间隔；协议要求不小于 0.5 s，这里留 0.1 s 余量
+    start_delay_s: 0.6            # 挂入前进挡后隔这么久再发起步指令
+    command_interval_s: 0.1       # 任意两条指令的最小间隔（急停除外）
+    watchdog_s: 1.0               # 自动输出时超过该时间没有新的画面结果（暂停、卡顿、播放结束）：松油门并刹车
+    steer_timeout_s: 1.0          # 行驶建议为“正常”“减速”却超过该时间没有可用的转向建议（原车停着、车速读不到、道路依据不够）：松油门并刹车，建议回来后重新起步；短于它的缺失保持上一条转向指令。0 = 不检查（v0.32.3 及以前的行为：一直保持上一条转向指令行驶）
+    park_on_link_restore: true    # 链路中断时车辆正按本软件的指令行驶：链路恢复后先发停车序列（松油门、刹车、回正、挂空挡）。false = 恢复后什么都不发（v0.32.3 及以前的行为）
+    estop_repeat: 3               # 仅 UDP 直连（没有送达确认）：每次急刹 AT+B1 连发这么多条，间隔 command_interval_s；TCP、中继只发一条。1 = 不重复
+    video_gap_s: 1.0              # 相邻两帧的视频时间倒退或相差超过该值（跳转）：刹车等待这么久再继续
+    retry_s: 0.5                  # 发送失败后的重试间隔；连续 3 次失败按链路中断处理并停止自动输出
+    status_interval_s: 1.0        # 没有其他指令要发时按该间隔发 AT+STA，用来发现链路中断（巡航稳定后软件不发别的指令）；0 = 不查询
+    resume_delay_s: 2.0           # “停车”建议触发急刹后，建议解除并持续这么久才重新起步
+  throttle:                       # AT+Yn：数值越小油门越大。以下数值未经实车标定
+    cruise: 185                   # 行驶建议“正常”
+    slow: 215                     # “减速”
+    released: 254                 # 松开油门
+    floor: 150                    # 自动输出允许的最小数值（最大油门）；协议要求起步时大于 140
+    step: 5                       # 加油门时每条指令的变化量；起步值 200 以上的区间直接回到 200。收油门不受限
+    interval_s: 0.3               # 加油门指令的间隔
+    tap_brake_on_slow: false      # true：进入“减速”时先发一次点刹 AT+B250，随后重发油门值（点刹后的油门状态协议未说明）
+  brake:
+    hold: 200                     # AT+Xb：“停车等待”、看门狗和关闭自动输出时使用的刹车数值，未经实车标定
+  steering:
+    units_per_front_wheel_deg: 1.0  # 协议转向数值 t 与前轮转角的换算；假设 1 个单位约等于 1°，未经实车标定
+    max_units: 15                 # 自动输出的转向上限；协议上限 30，建议通常不超过 15
+    step_units: 2                 # 每条转向指令的最大变化量
+    interval_s: 0.2               # 转向指令的间隔
+    hysteresis_units: 0.25        # 取整回差：数值反向变化时多等这么多，避免在相邻两个数值之间来回切换
+    hysteresis_reversal_only: true  # 回差只用在反向变化上：入弯加深、出弯回落按 0.5 的边界换值（建议 0.6 即发 TL1）。false = v0.32.4 及以前：两个方向都带回差，建议要到 0.75 才发出第一条 1、回落到 0.25 才回正
+    set_before_start: true        # 起步前先把方向打到当前建议值再发 AT+C200（利用换挡、挂挡的等待时间）。false = v0.32.4 及以前：先起步，再打方向
+    angle: filtered               # 转向指令跟哪个角：filtered = 建议角的滤波目标（显示角“平稳显示”的转角速度、加速度限制之前那一级，中值、直行零位、入弯出弯的判断不变；四段录像上对原车的滞后比显示角少 0–0.5 秒）；shown = 界面显示的建议角（v0.32.5 及以前）
+    center_band_units: [0.45, 0.25]  # 回中带：已回正时建议超过0.45（约6.8°方向盘）即发TL1/TR1，打着1时低于0.25（约3.8°）才回正，不看上一次换值的方向；null = v0.32.5 及以前（回正后同一侧的轻弯要到0.75才发）
+    accept: [suggested]           # 用于控制的转角来源：suggested（道路走廊建议）；measured / estimated 是录像原车的转角
+    invert: false                 # true：左右取反
+  hold_at_zero_speed: true        # 画面车速（录像原车）读数为 0 时，“正常”“减速”“松油门”一律按刹车等待，原车再走时重新起步；读不到车速时不适用（由 steer_timeout_s 处理）。false = 只靠 steer_timeout_s：原车停下后还会带着油门走将近 1 秒
+  advisory_map:                   # 行驶建议 → 行驶方式：cruise 巡航 | slow 减速 | coast 松油门 | hold 刹车等待 | estop 急刹 AT+B1
+    CRUISE: cruise
+    SLOW: slow
+    PASS: hold                    # “可绕行”是给驾驶人的提示：要先确认后方无来车，绕行路线也不在转向建议里，自动输出不照着走（v0.32.3 及以前为 slow）
+    LOST: coast
+    WAIT: hold
+    STOP: estop
+  log:
+    enabled: true                 # 连接后把每条指令和回传写入 CSV
+    dir: outputs/vehicle_logs
+    precision_columns: true       # v0.34.0：原有各列之后加 8 列——车辆跟的方向盘角、转向比、连续期望值（未取整）、限幅后、取整后的目标、已发出的数值、取整差、与已发出之差。false：列与 v0.33.0 相同
+    frame_rows: true              # v0.34.0：每个新画面写一行 FRAME（只进文件，不进窗口记录），逐帧核对连续期望与实际发出。false：只记指令和回传（v0.33.0）
+
+camera_profiles:                  # 按视频文件名匹配的分车辆参数（覆盖上面的同名字段）
+  # 下列数值来自 tools/estimate_horizon.py 对本车两段视频的自动估计（calib/auto/*.json），
+  # 作为单段视频自动估计不可靠时的回退值；不是人工标定结果。
+  - name: 云E29415
+    match: ["*E29415*"]
+    camera: {horizon_ratio: 0.28, vp_u_ratio: 0.50}
+  - name: 云E29729
+    match: ["*E29729_2*"]
+    camera: {horizon_ratio: 0.48, vp_u_ratio: 0.50}
+    road:
+      paved_surface:
+        near_consensus: true     # 本录像弯道：近处误分人行道须得到当前专项模型与路面外观共同支持
+      visible_verge:
+        enabled: true
+        connect_approach: true    # 近车连接须有当前路面及两侧余量支持；低置信推算，不补造中线观测
+        minimum_distant_length_ratio: 0.04 # 仅远处片段须有足够可视长度，避免极短闪线
+        width_history: calib/road_width/云E29729_2.json
+        width_max_age_s: 30.0
+    segmentation:
+      turn_specialist:
+        enabled: true
+        model_dir: models/segformer-b0-turn-scenes-20261108
+  - name: 云E29729
+    match: ["*E29729*"]
+    camera: {horizon_ratio: 0.48, vp_u_ratio: 0.50}

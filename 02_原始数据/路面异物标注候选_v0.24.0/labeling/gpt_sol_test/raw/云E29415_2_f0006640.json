@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0006640",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 976,
+    "x2": 1279,
+    "y1": 455,
+    "y2": 719
+   }
+  ],
+  "note": "Long branch or cable lies along the right edge of the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 374,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 315
+  }
+ },
+ "seconds": 27.5
+}

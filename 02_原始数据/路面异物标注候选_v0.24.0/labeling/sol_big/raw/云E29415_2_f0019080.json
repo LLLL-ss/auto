@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0019080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 217,
+    "x2": 254,
+    "y1": 365,
+    "y2": 388
+   },
+   {
+    "label": "rock",
+    "x1": 125,
+    "x2": 151,
+    "y1": 325,
+    "y2": 337
+   },
+   {
+    "label": "rock",
+    "x1": 127,
+    "x2": 140,
+    "y1": 269,
+    "y2": 279
+   }
+  ],
+  "note": "Three large rocks on the carriageway among scattered small stones.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 234,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 129
+  }
+ },
+ "seconds": 14.5
+}

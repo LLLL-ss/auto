@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0013680",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 327,
+    "y1": 450,
+    "y2": 512
+   }
+  ],
+  "note": "Small rubble patch along the left road edge near the concrete driveway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 215,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 156
+  }
+ },
+ "seconds": 24.9
+}

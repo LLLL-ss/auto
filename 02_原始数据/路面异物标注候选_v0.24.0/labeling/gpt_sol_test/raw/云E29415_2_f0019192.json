@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0019192",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 593,
+    "x2": 612,
+    "y1": 247,
+    "y2": 265
+   }
+  ],
+  "note": "One rock on the right shoulder near the bend; other scattered stones are below threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 230,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 168
+  }
+ },
+ "seconds": 23.6
+}

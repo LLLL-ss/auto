@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0013824",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Rocks remain on roadside shoulders; only small scattered stones reach the pavement.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 77,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 42
+  }
+ },
+ "seconds": 37.2
+}

@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017776",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 249,
+    "x2": 274,
+    "y1": 374,
+    "y2": 391
+   },
+   {
+    "label": "rock",
+    "x1": 192,
+    "x2": 212,
+    "y1": 352,
+    "y2": 372
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 16,
+    "y1": 309,
+    "y2": 343
+   }
+  ],
+  "note": "Three larger rocks on the paved road among scattered small stones.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 307,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 202
+  }
+ },
+ "seconds": 21.3
+}

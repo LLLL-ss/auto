@@ -1,0 +1,127 @@
+[
+  {
+    "doi": "10.1109/tpami.2026.3754004",
+    "title": "Efficient and Scalable Dense 3D Tracking",
+    "author": {
+      "given": "Tuan Duc",
+      "family": "Ngo",
+      "sequence": "first",
+      "affiliation": [
+        {
+          "name": "University of Massachusetts Amherst"
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    "created": "2026-11-16T20:09:29Z",
+    "abstract": "",
+    "IEEE": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11797689/"
+      }
+    },
+    "pmid": null
+  },
+  {
+    "doi": "10.1109/tpami.2026.3745142",
+    "title": "Referring Multi-Object Tracking with Diverse Dynamic Expressions",
+    "author": {
+      "given": "Yani",
+      "family": "Zhang",
+      "sequence": "first",
+      "affiliation": [
+        {
+          "name": "Wuhan University",
+          "place": [
+            "Wuhan, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    "created": "2026-10-19T19:08:42Z",
+    "abstract": "",
+    "IEEE": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11741324/"
+      }
+    },
+    "pmid": null
+  },
+  {
+    "doi": "10.1109/tip.2026.3738352",
+    "title": "Satellite-Borne Vehicles Tracking: A Motion Position Graph Approach and Dataset",
+    "author": {
+      "ORCID": "https://orcid.org/0009-0007-4752-816X",
+      "authenticated-orcid": false,
+      "given": "Jia",
+      "family": "Shao",
+      "sequence": "first",
+      "affiliation": [
+        {
+          "name": "Huazhong Agricultural University",
+          "place": [
+            "Wuhan, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    "created": "2026-10-06T19:16:45Z",
+    "abstract": "Video satellites have opened a new era for city-scale traffic monitoring. However, in the broad and aerial field-of-view of satellite video, vehicles appear extremely dim and dense, often comprising only several pixels. Even worse, the noise signals, illumination fluctuations, and cloud interferences are ubiquitous in the video frames. Considering the limited spatial information of vehicles in satellite videos, this paper fully exploits the inter-frame \"spatio-temporal consistency\" inherent in videos for multi-object tracking in dim and dense environments. Our contributions are as follows: 1) We build a Velocity-labeled Dim and Dense Vehicles (VDD-VEH) dataset. This dataset comprises 70,665 images and 15,461 instances, and provides velocity annotations for accurate motion flow estimation. 2) We propose a Motion Position Graph (MPG) that jointly represents both temporal and spatial position information of all vehicles across the entire satellite video. Specifically, we map object detection positions and motion flows into a graph, and then use Integer Linear Programming (ILP) and our proposed Trajectory Refinement Module (TRM) to conduct global optimization and association within this graph. Experimental results demonstrate that our MPG tracker achieves state-of-the-art accuracy, with a MOTA of 71.4% and an IDF1 of 70.5%. Besides, our dataset and method are fully available at: https://github.com/yinz-creator/MPGTracker.",
+    "IEEE": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11720219/"
+      }
+    },
+    "pmid": "42837252"
+  },
+  {
+    "doi": "10.1109/tip.2026.3749869",
+    "title": "Dynamic Computational Load Adjustment Based on Scene Adaptation for Efficient Object Tracking",
+    "author": {
+      "ORCID": "https://orcid.org/0000-0002-0507-7256",
+      "authenticated-orcid": false,
+      "given": "Shilei",
+      "family": "Wang",
+      "sequence": "first",
+      "affiliation": [
+        {
+          "name": "Northwestern Polytechnical University",
+          "place": [
+            "Xi’an, China"
+          ]
+        }
+      ],
+      "role": [
+        {
+          "vocabulary": "crossref",
+          "role": "author"
+        }
+      ]
+    },
+    "created": "2026-11-09T20:11:00Z",
+    "abstract": "",
+    "IEEE": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11783286/"
+      }
+    },
+    "pmid": null
+  }
+]

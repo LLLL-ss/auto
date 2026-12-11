@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0017040",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Wet pavement and muddy shoulders; no qualifying rocks, debris patches, or foreign objects visible.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 95,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 57
+  }
+ },
+ "seconds": 14.8
+}

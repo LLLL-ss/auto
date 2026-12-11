@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0019032",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 317,
+    "x2": 336,
+    "y1": 292,
+    "y2": 308
+   },
+   {
+    "label": "rock",
+    "x1": 214,
+    "x2": 234,
+    "y1": 298,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 302,
+    "x2": 319,
+    "y1": 253,
+    "y2": 266
+   }
+  ],
+  "note": "Three larger rocks lie among scattered small stones on the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 323,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 213
+  }
+ },
+ "seconds": 23.9
+}

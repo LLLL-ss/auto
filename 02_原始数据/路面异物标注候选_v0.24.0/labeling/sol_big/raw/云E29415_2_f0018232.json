@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018232",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 180,
+    "x2": 250,
+    "y1": 363,
+    "y2": 405
+   },
+   {
+    "label": "rock",
+    "x1": 34,
+    "x2": 84,
+    "y1": 396,
+    "y2": 433
+   },
+   {
+    "label": "rock",
+    "x1": 260,
+    "x2": 313,
+    "y1": 284,
+    "y2": 315
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 179,
+    "y1": 313,
+    "y2": 410
+   }
+  ],
+  "note": "Three large rocks and a roadside rock pile encroach on the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 315,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 181
+  }
+ },
+ "seconds": 23.9
+}

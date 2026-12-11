@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0002080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 24,
+    "x2": 253,
+    "y1": 352,
+    "y2": 410
+   },
+   {
+    "label": "rock",
+    "x1": 148,
+    "x2": 169,
+    "y1": 353,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 325,
+    "x2": 338,
+    "y1": 337,
+    "y2": 353
+   },
+   {
+    "label": "rock",
+    "x1": 413,
+    "x2": 433,
+    "y1": 357,
+    "y2": 371
+   },
+   {
+    "label": "rock",
+    "x1": 441,
+    "x2": 454,
+    "y1": 350,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 485,
+    "x2": 506,
+    "y1": 344,
+    "y2": 359
+   },
+   {
+    "label": "rock",
+    "x1": 556,
+    "x2": 574,
+    "y1": 380,
+    "y2": 392
+   }
+  ],
+  "note": "Dense small stones along the left road edge, with individual rocks scattered across the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 445,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 238
+  }
+ },
+ "seconds": 19.5
+}

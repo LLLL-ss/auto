@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018584",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 126,
+    "y1": 295,
+    "y2": 382
+   },
+   {
+    "label": "rock",
+    "x1": 162,
+    "x2": 196,
+    "y1": 347,
+    "y2": 367
+   }
+  ],
+  "note": "Rock debris intrudes onto the left carriageway, with a separate rock farther into the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 241,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 152
+  }
+ },
+ "seconds": 21.7
+}

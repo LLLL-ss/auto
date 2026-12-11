@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0005176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 379,
+    "x2": 478,
+    "y1": 267,
+    "y2": 285
+   },
+   {
+    "label": "rock",
+    "x1": 478,
+    "x2": 499,
+    "y1": 262,
+    "y2": 279
+   },
+   {
+    "label": "rock",
+    "x1": 505,
+    "x2": 522,
+    "y1": 270,
+    "y2": 279
+   },
+   {
+    "label": "rock",
+    "x1": 543,
+    "x2": 555,
+    "y1": 268,
+    "y2": 278
+   }
+  ],
+  "note": "Rockfall extends into the left lane, with several separate rocks farther across the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 323,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 188
+  }
+ },
+ "seconds": 21.3
+}

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0012160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 359,
+    "x2": 453,
+    "y1": 258,
+    "y2": 325
+   }
+  ],
+  "note": "One large boulder obstructs the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 116,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 57
+  }
+ },
+ "seconds": 21.6
+}

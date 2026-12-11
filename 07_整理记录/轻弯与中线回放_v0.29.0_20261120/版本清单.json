@@ -1,0 +1,66 @@
+{
+  "archives": {
+    "before": {
+      "version": "v0.28.0",
+      "zip": "v0.28.0_修改前.zip",
+      "sha256": "ca476bfe4ee82bfbc2e34acae12163b017d0dfc8d2145544b0fbfa8ddb7e8ed2",
+      "count": 434
+    },
+    "after": {
+      "version": "v0.29.0",
+      "zip": "v0.29.0_修改后.zip",
+      "sha256": "beb79a41dfa9ce382dcca608ff5a82099e246b34aad7c4e5a7c23d384cbc8a53",
+      "count": 436
+    }
+  },
+  "changes": {
+    "README.md": {
+      "before": "ac5f034f5d18a7e2ea0633729b4ccc231bca1b2359c617670af61ea66c19564c",
+      "after": "1cddc23ee86ceb1c1b9bdcc5e41687d689bfc102973445526cc66bd2e8af51a3"
+    },
+    "configs/default.yaml": {
+      "before": "ed8292c5878f976179a2deab33b4252fcf4ac162b815f6091d0db03d07d0d47e",
+      "after": "e72afaa37c726d6c9aef93f363f83f5d8b114270b4cae6d117ae18d937e4ca19"
+    },
+    "ruralav/__init__.py": {
+      "before": "5443130649c9f330decccec1b6ec24ee70ec42b9bd26d2e002920c0ec071aff2",
+      "after": "fe319256dfce0cf37f46b112d38b98041854baf0640efde428cedef1a31b3bb4"
+    },
+    "ruralav/config.py": {
+      "before": "0a0779ce15b0a93bf559b90a659fdac280de6e164ca520a08b3ee0f32acd2d22",
+      "after": "2458aa8453a7042c919d130eab9826d673ec1f3751fdaec946b8fde9ece02a10"
+    },
+    "ruralav/gui/panel.py": {
+      "before": "101104e48b3e2079768b67fd586a18b2fe50ba5d8ac7d50105da7e12cfb94e9a",
+      "after": "9014b2442292bbd04eb7efe918821af6e2c76144799a78e97aeec2ab482ab2bb"
+    },
+    "ruralav/perception/display_centerline.py": {
+      "before": null,
+      "after": "e18964f4f12694478bb212b2faccdb88209c3bb8bbc3f9919fb68ec0359adb42"
+    },
+    "ruralav/pipeline.py": {
+      "before": "7c52e7096d318d8c8fcde4a2a0c5674973f4914a958c4b6a0c406885c94c22b5",
+      "after": "c79573501c991a51b674a13a370089fc830333ad37d07dbe99f615062c991a7b"
+    },
+    "ruralav/planning/corridor_steering.py": {
+      "before": "31234580ac4f1b58e17ff394a96ad0205f800f21341bce2d025e2bcb61150863",
+      "after": "afeaf59f111f969f563ba7bf8f6547d13336cb6acb0eb1fa0c57f4d4339a36b9"
+    },
+    "ruralav/types.py": {
+      "before": "fd02fcdae55fc984a669c72a80ee76233be46f88f0132f84fa3239324f0cdfae",
+      "after": "b8915fff9555068d8ece816bfe6f6acb7bf13bfc58e106bed3629c271367f3ab"
+    },
+    "ruralav/viz/render.py": {
+      "before": "db2b13cbd1178f13e3e9ebb6979df4a5cf1d06eb2c7320d40fd72489377abe51",
+      "after": "330ef9d80f5af96dc92d6ab8f07f250fda3b6639b1199610bc46ba89226567ae"
+    },
+    "tests/test_gentle_bend_display.py": {
+      "before": null,
+      "after": "b9ac87018500f5c35393bf1f1ccc3055733b426884404fe78c6d151c846a81fe"
+    }
+  },
+  "overview": {
+    "before": "b48159c65ff4b0b989ffdf6f63ee16e6218d42ea10483108f428758c6ddcb7b3",
+    "after": "21263a0f1bb648fb6b30fad4379955f56907de78ffd12e8bb536b3e36cbeb832"
+  }
+}

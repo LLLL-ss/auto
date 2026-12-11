@@ -1,0 +1,57 @@
+13:53:40 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+13:53:41 INFO ruralav.perception.segmentation: 道路分割后端：SegFormer(segformer-b2-finetuned-cityscapes-1024-1024)，设备 cuda，工作分辨率 640x360
+13:53:41 WARNING dinov2: xFormers not available
+13:53:41 WARNING dinov2: xFormers not available
+13:53:41 INFO dinov2: using MLP layer as FFN
+13:53:41 INFO ruralav.perception.metric_depth: 测距深度模型：Metric3D v2 Small，cuda，输入 (392, 700)
+13:53:42 INFO ruralav.pipeline: 相机：未标定：焦距 2259 px（自标定（光流 + OSD GPS 航向，未经实测验证），95% 区间 2207–2311）；消失点取自标定 FOE；地平线 v=202.3 px；俯仰 3.99°，偏航 0.01°
+yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送
+13:53:42.325  INFO  连接：yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送
+13:53:42.338  TX    AT+STA  读取状态
+13:53:42.403  INFO  开启自动输出
+13:53:42.472  TX    AT+Y254  油门 254  STA G=N Y=254 X=254 T=M V=0.0
+13:53:42.599  TX    AT+X200  刹车 200
+          视频  900.01 s  正常 → 巡航  等待画面结果
+13:54:04.347  TX    AT+B249  挂空挡
+13:54:04.993  TX    AT+D249  挂前进挡
+13:54:06.257  TX    AT+C200  起步：松刹车，油门 200
+13:54:06.385  TX    AT+TM  方向回正
+13:54:06.592  TX    AT+Y195  油门 195
+13:54:06.930  TX    AT+Y190  油门 190
+13:54:07.247  TX    AT+Y185  油门 185
+13:54:07.773  TX    AT+TL1  向左打方向 1
+          视频  901.01 s  正常 → 巡航  巡航：正常
+          视频  902.01 s  正常 → 巡航  巡航：正常
+          视频  903.01 s  正常 → 巡航  巡航：正常
+          视频  904.01 s  正常 → 巡航  巡航：正常
+          视频  905.01 s  正常 → 巡航  巡航：正常
+13:54:20.256  TX    AT+TM  方向回正
+          视频  906.01 s  正常 → 巡航  巡航：正常
+          视频  907.01 s  正常 → 巡航  巡航：正常
+          视频  908.01 s  正常 → 巡航  巡航：正常
+          视频  909.01 s  正常 → 巡航  巡航：正常
+          视频  910.01 s  正常 → 巡航  巡航：正常
+13:54:31.369  TX    AT+TR1  向右打方向 1
+          视频  911.01 s  正常 → 巡航  巡航：正常
+          视频  912.01 s  正常 → 巡航  巡航：正常
+          视频  913.01 s  正常 → 巡航  巡航：正常
+          视频  914.01 s  正常 → 巡航  巡航：正常
+          视频  915.01 s  正常 → 巡航  巡航：正常
+          视频  916.01 s  正常 → 巡航  巡航：正常
+13:54:45.022  TX    AT+TM  方向回正
+          视频  917.01 s  正常 → 巡航  巡航：正常
+          视频  918.01 s  正常 → 巡航  巡航：正常
+          视频  919.01 s  正常 → 巡航  巡航：正常
+          视频  920.01 s  正常 → 巡航  巡航：正常
+          视频  921.01 s  正常 → 巡航  巡航：正常
+          视频  922.01 s  正常 → 巡航  巡航：正常
+          视频  923.01 s  正常 → 巡航  巡航：正常
+          视频  924.01 s  正常 → 巡航  巡航：正常
+          视频  925.01 s  正常 → 巡航  巡航：正常
+          视频  926.01 s  正常 → 巡航  巡航：正常
+          视频  927.01 s  正常 → 巡航  巡航：正常
+          视频  928.01 s  正常 → 巡航  巡航：正常
+          视频  929.02 s  正常 → 巡航  巡航：正常
+已发 17 条，失败 0 条；记录：D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\outputs\vehicle_logs\vehicle_20261202_135342_325226.csv
+[h264 @ 000001eafc459e40] Overread VUI by 8 bits
+[h264 @ 000001eafc52eac0] Overread VUI by 8 bits

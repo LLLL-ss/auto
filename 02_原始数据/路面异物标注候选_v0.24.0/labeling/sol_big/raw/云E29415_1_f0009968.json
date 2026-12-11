@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_1_f0009968",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 178,
+    "x2": 286,
+    "y1": 330,
+    "y2": 360
+   },
+   {
+    "label": "rock",
+    "x1": 286,
+    "x2": 332,
+    "y1": 336,
+    "y2": 358
+   },
+   {
+    "label": "rock",
+    "x1": 333,
+    "x2": 378,
+    "y1": 330,
+    "y2": 353
+   },
+   {
+    "label": "rock",
+    "x1": 378,
+    "x2": 399,
+    "y1": 317,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 53,
+    "y1": 555,
+    "y2": 590
+   }
+  ],
+  "note": "Several large rocks and slabs lie on the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 403,
+  "input_tokens_details": {
+   "cached_tokens": 3610
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 247
+  }
+ },
+ "seconds": 34.1
+}

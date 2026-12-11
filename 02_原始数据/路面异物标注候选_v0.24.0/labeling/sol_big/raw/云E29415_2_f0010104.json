@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0010104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 319,
+    "x2": 384,
+    "y1": 419,
+    "y2": 462
+   },
+   {
+    "label": "rock",
+    "x1": 412,
+    "x2": 453,
+    "y1": 354,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 328,
+    "x2": 358,
+    "y1": 347,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 284,
+    "x2": 318,
+    "y1": 368,
+    "y2": 394
+   }
+  ],
+  "note": "Four large rocks on the carriageway amid scattered small stones.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 344,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 34.8
+}

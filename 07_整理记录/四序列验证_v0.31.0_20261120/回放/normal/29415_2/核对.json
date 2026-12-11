@@ -1,0 +1,28 @@
+{
+  "version": "0.31.0",
+  "video": "29415_2",
+  "mode": "normal",
+  "start": 11586,
+  "end": 11646,
+  "frames": 61,
+  "objects": 122,
+  "has_diagnostic": 54,
+  "paired": 122,
+  "only_old": 0,
+  "only_new": 0,
+  "paired_radial_changes_csv_precision": 0,
+  "last_frame": [
+    {
+      "frame": "11646",
+      "cls": "car",
+      "distance_m": "19.44",
+      "distance_caveat": ""
+    },
+    {
+      "frame": "11646",
+      "cls": "person",
+      "distance_m": "22.91",
+      "distance_caveat": "方法分歧"
+    }
+  ]
+}

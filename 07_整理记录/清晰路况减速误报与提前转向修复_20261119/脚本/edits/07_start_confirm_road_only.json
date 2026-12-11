@@ -1,0 +1,24 @@
+[
+ {
+  "file": "ruralav/planning/corridor_steering.py",
+  "edits": [
+   {
+    "old": "        With ``start_confirm`` the same holds after a start, a jump in the video\n        or an interruption: until the observations agree the result is None and\n        no angle is shown, instead of taking the first frame at its word.\n",
+    "new": "        With ``start_confirm`` the same holds for a road target after a start, a\n        jump in the video or an interruption: until the observations agree the\n        result is None and no angle is shown, instead of taking the first frame\n        at its word. A road target is the estimate of one frame; a motion\n        prediction is only valid after several agreeing observations of its own\n        and keeps the first-observation rule.\n"
+   },
+   {
+    "old": "        if self.turn_target_active is None and self.start_confirm:\n",
+    "new": "        if (self.turn_target_active is None and self.start_confirm\n                and self.input_source in (\"visible_road_guidance\", \"wiper_road_guidance\")):\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    start_confirm: true         # 起步、跳转进度或观测中断后，也要连续三帧同向且超过±10度才显示转向，确认前不显示角度；false：首帧超过即显示（原行为）\n",
+    "new": "    start_confirm: true         # 起步、跳转进度或观测中断后，道路目标也要连续三帧同向且超过±10度才显示转向，确认前不显示角度；false：首帧超过即显示（原行为）。运动预测来源本身已经过多帧确认，不受此项影响\n"
+   }
+  ]
+ }
+]

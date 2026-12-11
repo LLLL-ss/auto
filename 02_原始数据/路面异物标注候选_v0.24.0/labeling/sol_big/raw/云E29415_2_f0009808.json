@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0009808",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 219,
+    "y1": 361,
+    "y2": 460
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 63,
+    "y1": 345,
+    "y2": 420
+   }
+  ],
+  "note": "Two large rocks obstruct the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 228,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 147
+  }
+ },
+ "seconds": 27.2
+}

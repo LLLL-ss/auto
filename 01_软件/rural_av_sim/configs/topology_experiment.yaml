@@ -1,0 +1,3 @@
+# Experimental geometry-only adaptation. The learned TopoMLP++ model is not loaded.
+road_guidance:
+  topology_reasoning: true

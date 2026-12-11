@@ -1,0 +1,11 @@
+ruralav 0.32.6; steering module: D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\planning\corridor_steering.py
+29415_1: 19215 frames (0 without steering-stage input, 0 resets), 19183 with a suggestion; primary_lost relabelled 132 (12 s)
+29415_2: 19215 frames (0 without steering-stage input, 0 resets), 18732 with a suggestion; primary_lost relabelled 163 (25 s)
+29729_1: 19215 frames (0 without steering-stage input, 0 resets), 13319 with a suggestion; primary_lost relabelled 222 (37 s)
+29729_2: 19199 frames (0 without steering-stage input, 0 resets), 17045 with a suggestion; primary_lost relabelled 401 (52 s)
+saved ..\输出\full.pkl
+29415_1: 19 direction-change pause frames with a vehicle target
+29415_2: 0 direction-change pause frames with a vehicle target
+29729_1: 6 direction-change pause frames with a vehicle target
+29729_2: 0 direction-change pause frames with a vehicle target
+vt added to ..\输出\full.pkl

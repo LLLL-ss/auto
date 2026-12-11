@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018440",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 5,
+    "x2": 479,
+    "y1": 267,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 146,
+    "x2": 194,
+    "y1": 438,
+    "y2": 458
+   },
+   {
+    "label": "rock",
+    "x1": 393,
+    "x2": 417,
+    "y1": 269,
+    "y2": 290
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder and lane, with an isolated rock farther forward.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 352,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 241
+  }
+ },
+ "seconds": 27.3
+}

@@ -1,0 +1,28 @@
+活动软件与修改后 ZIP 全部逐文件一致
+替换 01_软件\rural_av_sim\README.md
+替换 01_软件\rural_av_sim\configs\default.yaml
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\config.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+移除本版新增文件 01_软件\rural_av_sim\ruralav\perception\display_centerline.py
+替换 01_软件\rural_av_sim\ruralav\pipeline.py
+替换 01_软件\rural_av_sim\ruralav\planning\corridor_steering.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+替换 01_软件\rural_av_sim\ruralav\viz\render.py
+移除本版新增文件 01_软件\rural_av_sim\tests\test_gentle_bend_display.py
+替换 README_项目总览.md
+v0.28.0 434 文件清单和 SHA-256 匹配 ca476bfe4ee82bfbc2e34acae12163b017d0dfc8d2145544b0fbfa8ddb7e8ed2
+替换 01_软件\rural_av_sim\README.md
+替换 01_软件\rural_av_sim\configs\default.yaml
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\config.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+替换 01_软件\rural_av_sim\ruralav\perception\display_centerline.py
+替换 01_软件\rural_av_sim\ruralav\pipeline.py
+替换 01_软件\rural_av_sim\ruralav\planning\corridor_steering.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+替换 01_软件\rural_av_sim\ruralav\viz\render.py
+替换 01_软件\rural_av_sim\tests\test_gentle_bend_display.py
+替换 README_项目总览.md
+v0.29.0 436 文件清单和 SHA-256 匹配 beb79a41dfa9ce382dcca608ff5a82099e246b34aad7c4e5a7c23d384cbc8a53
+存在未知修改时：写入前拒绝切换

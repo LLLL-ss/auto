@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0016968",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 258,
+    "y1": 405,
+    "y2": 581
+   },
+   {
+    "label": "rock",
+    "x1": 150,
+    "x2": 183,
+    "y1": 471,
+    "y2": 503
+   },
+   {
+    "label": "rock",
+    "x1": 455,
+    "x2": 477,
+    "y1": 585,
+    "y2": 605
+   },
+   {
+    "label": "rock",
+    "x1": 79,
+    "x2": 93,
+    "y1": 628,
+    "y2": 643
+   }
+  ],
+  "note": "Gravel patch along the left road edge, with larger and isolated stones on pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 371,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 236
+  }
+ },
+ "seconds": 22.1
+}

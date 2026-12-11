@@ -1,0 +1,45 @@
+[
+ {
+  "file": "ruralav/types.py",
+  "edits": [
+   {
+    "old": "    confidence_reason: str = \"\"              # 限制建议角证据分的主要因素\n",
+    "new": "    confidence_reason: str = \"\"              # 限制建议角证据分的主要因素\n    evidence_score: float = math.nan          # 本帧目标的证据分；confidence 是显示角所用近几帧证据分的中位数\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/planning/corridor_steering.py",
+  "edits": [
+   {
+    "old": "        self.median_window = float(o.get(\"target_median_window_s\", 0.))\n",
+    "new": "        self.median_window = float(o.get(\"target_median_window_s\", 0.))\n        self.confidence_window = float(o.get(\"confidence_window_s\", 0.))\n"
+   },
+   {
+    "old": "        self.targets = deque()\n        self.motions = deque()\n",
+    "new": "        self.targets = deque()\n        self.scores = deque()\n        self.motions = deque()\n"
+   },
+   {
+    "old": "    def _empty(self, reason):\n",
+    "new": "    def _confidence(self, score, t_s):\n        \"\"\"Confidence of the displayed angle: the evidence of the frames it was built from.\n\n        The angle follows the median of the last targets through a filter. One frame with weak evidence\n        neither moves it nor makes it unreliable, and one good frame does not make a poorly supported\n        angle reliable: the middle evidence score of the same span is reported.\n        \"\"\"\n        if self.confidence_window <= 0.:\n            return score\n        if self.scores and not 0. < t_s-self.scores[-1][0] <= self.max_gap:\n            self.scores.clear()\n        self.scores.append((t_s, score))\n        while self.scores[0][0] < t_s-self.confidence_window-1e-9:\n            self.scores.popleft()\n        return float(np.median([value for _, value in self.scores]))\n\n    def _empty(self, reason):\n"
+   },
+   {
+    "old": "            self.last_valid_t = None\n            self.low_observations.clear()\n            self.turn_target_active = None\n",
+    "new": "            self.last_valid_t = None\n            self.low_observations.clear()\n            self.scores.clear()\n            self.turn_target_active = None\n"
+   },
+   {
+    "old": "            note += f\"；单侧路缘证据分 {confidence:.2f}（非概率），限制项：{confidence_reason}；{details}\"\n        self.last_result = VehicleTurn(\n            valid=True, angle_deg=angle, direction=self._direction(angle),\n            confidence=float(np.clip(confidence, 0., 1.)), confidence_reason=confidence_reason, source=self.SOURCE,\n",
+    "new": "            note += f\"；单侧路缘证据分 {confidence:.2f}（非概率），限制项：{confidence_reason}；{details}\"\n        evidence = float(np.clip(confidence, 0., 1.))\n        self.last_result = VehicleTurn(\n            valid=True, angle_deg=angle, direction=self._direction(angle),\n            confidence=self._confidence(evidence, t_s), confidence_reason=confidence_reason,\n            evidence_score=evidence, source=self.SOURCE,\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    target_median_window_s: 0.5 # 目标先取0.5秒中值，一两帧来源切换或异常值不带动方向盘\n",
+    "new": "    target_median_window_s: 0.5 # 目标先取0.5秒中值，一两帧来源切换或异常值不带动方向盘\n    confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧\n"
+   }
+  ]
+ }
+]

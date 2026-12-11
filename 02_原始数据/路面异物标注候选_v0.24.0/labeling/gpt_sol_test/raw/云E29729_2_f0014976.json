@@ -1,0 +1,21 @@
+{
+ "stem": "云E29729_2_f0014976",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Road surface is clear; visible rocks remain off-road at the slope toe.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 210,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 175
+  }
+ },
+ "seconds": 27.5
+}

@@ -1,0 +1,122 @@
+{
+ "stem": "云E29415_2_f0007304",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 251,
+    "y1": 355,
+    "y2": 459
+   },
+   {
+    "label": "rock",
+    "x1": 255,
+    "x2": 309,
+    "y1": 369,
+    "y2": 416
+   },
+   {
+    "label": "rock",
+    "x1": 440,
+    "x2": 507,
+    "y1": 405,
+    "y2": 455
+   },
+   {
+    "label": "rock",
+    "x1": 396,
+    "x2": 432,
+    "y1": 403,
+    "y2": 430
+   },
+   {
+    "label": "rock",
+    "x1": 453,
+    "x2": 481,
+    "y1": 388,
+    "y2": 406
+   },
+   {
+    "label": "debris",
+    "x1": 518,
+    "x2": 587,
+    "y1": 392,
+    "y2": 418
+   },
+   {
+    "label": "rock",
+    "x1": 132,
+    "x2": 242,
+    "y1": 484,
+    "y2": 525
+   },
+   {
+    "label": "rock",
+    "x1": 248,
+    "x2": 287,
+    "y1": 491,
+    "y2": 516
+   },
+   {
+    "label": "rock",
+    "x1": 118,
+    "x2": 162,
+    "y1": 602,
+    "y2": 650
+   },
+   {
+    "label": "rock",
+    "x1": 982,
+    "x2": 1017,
+    "y1": 353,
+    "y2": 383
+   },
+   {
+    "label": "rock",
+    "x1": 971,
+    "x2": 1013,
+    "y1": 383,
+    "y2": 411
+   },
+   {
+    "label": "rock",
+    "x1": 1100,
+    "x2": 1158,
+    "y1": 410,
+    "y2": 461
+   },
+   {
+    "label": "rock",
+    "x1": 1035,
+    "x2": 1081,
+    "y1": 446,
+    "y2": 469
+   },
+   {
+    "label": "rock",
+    "x1": 1097,
+    "x2": 1130,
+    "y1": 570,
+    "y2": 594
+   }
+  ],
+  "note": "Scattered large rocks and roadside rockfall extend onto the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 678,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 296
+  }
+ },
+ "seconds": 30.0
+}

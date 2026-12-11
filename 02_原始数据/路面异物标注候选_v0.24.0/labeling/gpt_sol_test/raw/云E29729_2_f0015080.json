@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0015080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 652,
+    "x2": 695,
+    "y1": 429,
+    "y2": 453
+   },
+   {
+    "label": "rock",
+    "x1": 1171,
+    "x2": 1196,
+    "y1": 517,
+    "y2": 535
+   }
+  ],
+  "note": "Two rocks on the shoulders beside the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 274,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 194
+  }
+ },
+ "seconds": 22.0
+}

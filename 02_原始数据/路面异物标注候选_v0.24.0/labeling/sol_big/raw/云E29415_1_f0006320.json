@@ -1,0 +1,21 @@
+{
+ "stem": "云E29415_1_f0006320",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Large rocks remain behind the kerb; only small stones scatter along the road edge.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 35,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {}
+ },
+ "seconds": 5.9
+}

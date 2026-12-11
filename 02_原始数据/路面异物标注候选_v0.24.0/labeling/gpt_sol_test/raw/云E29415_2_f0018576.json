@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0018576",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 135,
+    "y1": 282,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 22,
+    "y1": 267,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 66,
+    "x2": 97,
+    "y1": 275,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 151,
+    "x2": 181,
+    "y1": 302,
+    "y2": 321
+   },
+   {
+    "label": "rock",
+    "x1": 964,
+    "x2": 989,
+    "y1": 574,
+    "y2": 591
+   },
+   {
+    "label": "rock",
+    "x1": 1018,
+    "x2": 1048,
+    "y1": 531,
+    "y2": 551
+   }
+  ],
+  "note": "Rockfall rubble along the left bend, an isolated lane stone, and stones on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 434,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 246
+  }
+ },
+ "seconds": 33.6
+}

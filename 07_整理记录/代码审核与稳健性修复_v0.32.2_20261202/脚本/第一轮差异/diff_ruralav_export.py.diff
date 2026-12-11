@@ -1,0 +1,87 @@
+--- v0.32.1/ruralav/export.py
++++ now/ruralav/export.py
+@@ -1,7 +1,8 @@
+ """导出：逐帧 CSV、障碍物 CSV、标注视频、运行信息 meta.json 和统计 summary.json。"""
+ from __future__ import annotations
+ 
++import contextlib
+ import csv
+ import json
+ import logging
+ import math
+@@ -458,27 +459,37 @@
+ 
+ def export_session(cfg: dict, video_path: str | Path, out_dir: str | Path | None = None, start_s: float = 0.0,
+                    end_s: float | None = None, write_video: bool | None = None, layers: dict | None = None,
+                    progress=None, should_stop=None) -> tuple[Path, dict]:
+-    src = VideoSource(video_path)
+-    pipe = Pipeline(cfg, video_path, src.width, src.height, front_process=True)
+-    rend = Renderer(pipe.cfg, pipe.cam)
+-    e = pipe.cfg["export"]
+-    write_video = bool(e["video"]) if write_video is None else write_video
+-    i0 = int(round(start_s * src.fps))
+-    i1 = src.frame_count if end_s is None else min(src.frame_count, int(round(end_s * src.fps)))
+-    base = resolve_path(out_dir or e["out_dir"])
+-    folder = base / f"{Path(video_path).stem}_{time.strftime('%Y%m%d_%H%M%S')}_{i0}-{i1}"
+-    folder.mkdir(parents=True, exist_ok=False)
+-    fcsv, ocsv = FrameCSV(folder / "frames.csv", int(e["centerline_points"])), ObstacleCSV(folder / "obstacles.csv")
+-    steering_csv = SteeringCSV(folder / "steering.csv")
+-    reference_csv = ReferenceCSV(folder / "steering_reference.csv")
+-    prediction_csv = PredictionCSV(folder / "prediction.csv")
+-    vout = VideoOut(folder / "annotated.mp4", src.fps, (src.width, src.height), e["fourcc"]) if write_video else None
+-    summ = Summary()
+-    src.seek(i0)
+-    t_start = time.perf_counter()
++    # Everything opened so far is closed when a later step fails (output folder exists, video file cannot be
++    # created, ...): the pipeline's front-end process keeps its models on the GPU until it is closed.
++    opened = contextlib.ExitStack()
++
++    def keep(resource):
++        opened.callback(resource.close)
++        return resource
++
+     try:
++        src = keep(VideoSource(video_path))
++        pipe = keep(Pipeline(cfg, video_path, src.width, src.height, front_process=True))
++        rend = Renderer(pipe.cfg, pipe.cam)
++        e = pipe.cfg["export"]
++        write_video = bool(e["video"]) if write_video is None else write_video
++        i0 = int(round(start_s * src.fps))
++        i1 = src.frame_count if end_s is None else min(src.frame_count, int(round(end_s * src.fps)))
++        base = resolve_path(out_dir or e["out_dir"])
++        folder = base / f"{Path(video_path).stem}_{time.strftime('%Y%m%d_%H%M%S')}_{i0}-{i1}"
++        folder.mkdir(parents=True, exist_ok=False)
++        fcsv = keep(FrameCSV(folder / "frames.csv", int(e["centerline_points"])))
++        ocsv = keep(ObstacleCSV(folder / "obstacles.csv"))
++        steering_csv = keep(SteeringCSV(folder / "steering.csv"))
++        reference_csv = keep(ReferenceCSV(folder / "steering_reference.csv"))
++        prediction_csv = keep(PredictionCSV(folder / "prediction.csv"))
++        vout = (keep(VideoOut(folder / "annotated.mp4", src.fps, (src.width, src.height), e["fourcc"]))
++                if write_video else None)
++        summ = Summary()
++        src.seek(i0)
++        t_start = time.perf_counter()
+         ahead = None
+         while True:
+             if should_stop and should_stop():
+                 log.info("导出被中止")
+@@ -513,18 +524,9 @@
+             summ.add(r, tm)
+             if progress and (summ.n % 16 == 0 or idx + 1 >= i1):
+                 progress(idx + 1 - i0, i1 - i0, summ.n / max(time.perf_counter() - t_start, 1e-6))
+     finally:
+-        fcsv.close()
+-        steering_csv.close()
+-        reference_csv.close()
+-        prediction_csv.close()
+-        ocsv.close()
+-        if vout:
+-            vout.close()
+-        src.close()
+-        if hasattr(pipe, "close"):
+-            pipe.close()
++        opened.close()
+     wall = time.perf_counter() - t_start
+     meta = _meta(pipe, src, video_path, i0, i0 + summ.n, wall, write_video)
+     with open(folder / "meta.json", "w", encoding="utf-8") as f:
+         json.dump(meta, f, ensure_ascii=False, indent=2, default=str)

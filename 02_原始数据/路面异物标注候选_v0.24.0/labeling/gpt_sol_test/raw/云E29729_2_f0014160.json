@@ -1,0 +1,23 @@
+{
+ "stem": "云E29729_2_f0014160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "No qualifying hazards on the paved surface or adjacent shoulders.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 71,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 40
+  }
+ },
+ "seconds": 18.6
+}

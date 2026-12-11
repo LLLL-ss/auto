@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0004400",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1080,
+    "x2": 1233,
+    "y1": 231,
+    "y2": 269
+   }
+  ],
+  "note": "Large soil pile reaches the carriageway at the bend ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 236,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 176
+  }
+ },
+ "seconds": 17.1
+}

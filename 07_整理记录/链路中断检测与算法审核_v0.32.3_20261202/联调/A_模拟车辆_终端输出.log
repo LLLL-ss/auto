@@ -1,0 +1,34 @@
+21:09:37  已在中继 127.0.0.1:8080 注册为 AutoID:255，等待指令
+21:09:38  relay AT+STA     读取状态           | STA G=N Y=254 X=254 T=M V=0.0
+21:09:49  relay AT+Y254    油门 254         | STA G=N Y=254 X=254 T=M V=0.0（此前另有 1 条状态相同的 AT+STA 未显示）
+21:09:50  relay AT+X200    刹车 200         | STA G=N Y=254 X=200 T=M V=0.0
+21:09:50  relay AT+STA     读取状态           | STA G=N Y=254 X=200 T=M V=0.0
+21:09:58  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0（此前另有 7 条状态相同的 AT+STA 未显示）
+21:09:58  relay AT+D249    挂前进挡           | STA G=D Y=254 X=200 T=M V=0.0
+21:09:59  relay AT+STA     读取状态           | STA G=D Y=254 X=200 T=M V=0.0
+21:10:01  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0（此前另有 2 条状态相同的 AT+STA 未显示）
+21:10:01  relay AT+TM      方向回正           | STA G=D Y=200 X=0 T=M V=0.1
+21:10:01  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=M V=0.3
+21:10:02  relay AT+Y190    油门 190         | STA G=D Y=190 X=0 T=M V=0.6
+21:10:02  relay AT+TL1     向左打方向 1        | STA G=D Y=190 X=0 T=L1 V=0.7
+21:10:02  relay AT+STA     读取状态           | STA G=D Y=190 X=0 T=L1 V=0.8
+21:10:02  relay AT+Y185    油门 185         | STA G=D Y=185 X=0 T=L1 V=0.9
+21:10:03  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=L1 V=1.7
+21:10:10  relay AT+TM      方向回正           | STA G=D Y=185 X=0 T=M V=3.8（此前另有 7 条状态相同的 AT+STA 未显示）
+21:10:11  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=M V=3.8
+21:10:18  relay AT+TR1     向右打方向 1        | STA G=D Y=185 X=0 T=R1 V=4.0（此前另有 6 条状态相同的 AT+STA 未显示）
+21:10:18  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=R1 V=4.0
+21:10:25  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=R1 V=4.0（此前另有 6 条状态相同的 AT+STA 未显示）
+21:10:25  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=R1 V=3.9
+21:10:25  relay AT+STA     读取状态           | STA G=D Y=254 X=200 T=R1 V=3.1
+21:10:25  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=R1 V=2.4
+21:10:26  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=R1 V=2.4
+21:10:26  relay AT+Y190    油门 190         | STA G=D Y=190 X=0 T=R1 V=2.5
+21:10:26  relay AT+STA     读取状态           | STA G=D Y=190 X=0 T=R1 V=2.6
+21:10:26  relay AT+Y185    油门 185         | STA G=D Y=185 X=0 T=R1 V=2.7
+21:10:27  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=R1 V=3.0
+21:10:29  relay AT+TM      方向回正           | STA G=D Y=185 X=0 T=M V=3.4（此前另有 1 条状态相同的 AT+STA 未显示）
+21:10:29  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=M V=3.5
+21:10:46  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=M V=4.0（此前另有 15 条状态相同的 AT+STA 未显示）
+21:10:46  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=M V=3.9
+21:10:46  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=3.1

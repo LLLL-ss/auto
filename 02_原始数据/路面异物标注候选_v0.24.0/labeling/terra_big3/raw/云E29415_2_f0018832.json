@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0018832",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 244,
+    "x2": 493,
+    "y1": 263,
+    "y2": 331
+   },
+   {
+    "label": "rock",
+    "x1": 341,
+    "x2": 391,
+    "y1": 302,
+    "y2": 327
+   },
+   {
+    "label": "rock",
+    "x1": 580,
+    "x2": 603,
+    "y1": 254,
+    "y2": 265
+   },
+   {
+    "label": "rock",
+    "x1": 814,
+    "x2": 836,
+    "y1": 313,
+    "y2": 328
+   }
+  ],
+  "note": "Landslide debris and several sizable rocks are scattered along the wet mountain road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 549,
+  "output_tokens_details": {
+   "reasoning_tokens": 415
+  },
+  "total_tokens": 2472,
+  "attribution": {
+   "items": {
+    "msg_0ebaea6525e9e0a6016afb1aff8dd887d0b0543bab3544b4a6": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0ebaea6525e9e0a6016afb1b07bc6487d0a99929773bf682b9": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 134,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 134
+      }
+     ]
+    },
+    "rs_0ebaea6525e9e0a6016afb1b078e3087d0801b40bded793b0f": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 415
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 17.6
+}

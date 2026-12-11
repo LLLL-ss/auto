@@ -1,0 +1,21 @@
+﻿mode,tag,target,hit,iou,cls,source,distance
+normal,29415_1_3292,rider,1,0.8442533182938987,person,detector,18.8
+normal,29415_1_3292,bike,1,0.8062461943525043,motorcycle,detector,18.8
+normal,29415_1_3305,rider,1,0.7516485643996133,person,detector,12.6
+normal,29415_1_3305,bike,1,0.8809463881198092,motorcycle,detector,12.6
+normal,29415_2_405,passing car,1,0.7825428601745825,car,detector,5.2
+normal,29729_1_1818,lead taxi,1,0.8991503492994807,car,detector,5.9
+normal,29729_1_1818,parked white van,1,0.9169352034310886,car,detector,34.2
+normal,29729_1_1847,lead taxi,1,0.7699348341232226,car,detector,4.0
+normal,29729_1_1847,parked white van,1,0.94495581892039,car,detector,25.0
+normal,29729_2_4724,red truck,1,0.7952101697814401,truck,detector,20.6
+fast,29415_1_3292,rider,1,0.9147519147519148,person,detector,19.0
+fast,29415_1_3292,bike,1,0.8718834878196633,motorcycle,detector,19.0
+fast,29415_1_3305,rider,1,0.791587646668825,person,detector,12.6
+fast,29415_1_3305,bike,1,0.8886663358719555,motorcycle,detector,12.6
+fast,29415_2_405,passing car,1,0.784688846880349,car,detector,3.6
+fast,29729_1_1818,lead taxi,1,0.8881092675947031,car,detector,6.2
+fast,29729_1_1818,parked white van,1,0.9021277361751148,car,detector,34.7
+fast,29729_1_1847,lead taxi,1,0.7612228855267955,car,detector,5.1
+fast,29729_1_1847,parked white van,1,0.9358610597836656,car,detector,31.0
+fast,29729_2_4724,red truck,1,0.8131263127426022,truck,detector,52.6

@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0005160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 345,
+    "x2": 540,
+    "y1": 249,
+    "y2": 281
+   }
+  ],
+  "note": "Rockfall rubble spills from the left slope onto the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 299,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 241
+  }
+ },
+ "seconds": 17.6
+}

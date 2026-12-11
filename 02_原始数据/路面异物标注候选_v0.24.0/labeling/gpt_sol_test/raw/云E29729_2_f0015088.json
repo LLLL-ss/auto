@@ -1,0 +1,52 @@
+{
+ "stem": "云E29729_2_f0015088",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1,
+    "x2": 192,
+    "y1": 456,
+    "y2": 497
+   },
+   {
+    "label": "debris",
+    "x1": 183,
+    "x2": 611,
+    "y1": 430,
+    "y2": 473
+   },
+   {
+    "label": "rock",
+    "x1": 506,
+    "x2": 536,
+    "y1": 415,
+    "y2": 442
+   },
+   {
+    "label": "rock",
+    "x1": 551,
+    "x2": 580,
+    "y1": 432,
+    "y2": 450
+   }
+  ],
+  "note": "Loose rubble and two larger rocks along the left shoulder at the slope toe.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 338,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 204
+  }
+ },
+ "seconds": 27.1
+}

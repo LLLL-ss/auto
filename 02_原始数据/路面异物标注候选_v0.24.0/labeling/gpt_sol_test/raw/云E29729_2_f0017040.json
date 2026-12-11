@@ -1,0 +1,23 @@
+{
+ "stem": "云E29729_2_f0017040",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Road surface is clear; visible rocks lie off-road beyond the drainage ditch.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 132,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 97
+  }
+ },
+ "seconds": 17.6
+}

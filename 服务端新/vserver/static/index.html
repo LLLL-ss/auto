@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>车载服务端</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#11161d;color:#e6edf3;font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;font-size:15px}
+html{overflow-y:scroll;color-scheme:dark}
+a{color:#7cc4ff}
+/* 不用 flex 的 gap：Win10 企业版 LTSC 只有 IE11，旧版 Edge 也不支持，间距一律用 margin */
+/* 急停固定在最右边；状态标签放在中间一块里自己换行（标签都是固定宽度，换不换行只取决于窗口宽度，刷新时不会变） */
+.top{display:flex;align-items:center;padding:6px 11px;background:#171d26;border-bottom:1px solid #2a3340}
+.top>*{margin:4px 7px}
+.pills{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center}
+.top .pills{margin:0}
+.pills>*{margin:4px 7px}
+.top h1{font-size:19px;margin:0 8px 0 0;font-weight:600;letter-spacing:1px;white-space:nowrap;flex:none}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;background:#2a3340;color:#c9d1d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
+#pSerial{width:240px}#pPeer{width:220px}#pCtrl{width:140px}#pNet{width:170px}
+.ok{background:#11351f;color:#56d364}.warn{background:#3b2e05;color:#e3b341}.bad{background:#3d1214;color:#ff7b72}.info{background:#0c2d4a;color:#79c0ff}
+.spacer{flex:1}
+.estop{flex:none;background:#da3633;color:#fff;border:0;border-radius:10px;font-size:20px;font-weight:700;padding:12px 26px;cursor:pointer;box-shadow:0 0 0 3px #5a1214}
+.estop:hover{background:#f04a47}.estop:active{transform:translateY(1px)}
+.wrap{display:flex;padding:8px 10px;flex-wrap:wrap;align-items:flex-start}
+.col{flex:1 1 380px;min-width:340px;margin:8px;display:flex;flex-direction:column}
+.col>.card{margin-bottom:16px}.col>.card:last-child{margin-bottom:0}
+.card{background:#171d26;border:1px solid #2a3340;border-radius:12px;padding:14px 16px}
+.card h2{font-size:14px;margin:0 0 12px;color:#8b949e;font-weight:600;letter-spacing:1px}
+.grid{display:flex;flex-wrap:wrap;margin:-5px}
+.stat{flex:1 1 25%;min-width:96px;margin:5px;background:#0f141b;border:1px solid #222b36;border-radius:10px;padding:10px 12px}
+.stat .k{font-size:12px;color:#8b949e}
+.stat .v{font-size:26px;font-weight:700;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:36px;line-height:36px;font-variant-numeric:tabular-nums}
+.stat .s{font-size:12px;color:#8b949e;margin-top:2px;height:16px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{display:flex;align-items:center;flex-wrap:wrap}
+.ctrl>*{margin-right:12px}.ctrl>*:last-child{margin-right:0}
+.ctrl .who{font-size:22px;font-weight:700}
+.btn{background:#21262d;color:#e6edf3;border:1px solid #363f4b;border-radius:9px;padding:12px 6px;font-size:16px;font-weight:600;cursor:pointer;min-width:0;flex:1 1 0%}
+.btn:hover{background:#2d333b;border-color:#4d5866}.btn:active{background:#373e47}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.g{border-color:#2f6f3e}.btn.y{border-color:#7a5c12}.btn.r{border-color:#7d2c2a}.btn.b{border-color:#245a8a}
+.row{display:flex;margin-bottom:8px}
+.row>.btn{margin-right:8px}.row>.btn:last-child{margin-right:0}
+.handback{background:#0c2d4a;border:1px solid #245a8a;color:#79c0ff;border-radius:9px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
+.handback:disabled{opacity:.4;cursor:not-allowed}
+.hint{font-size:12px;color:#8b949e;line-height:1.6;margin-top:6px}
+.log{height:420px;overflow-y:auto;background:#0b0f14;border:1px solid #222b36;border-radius:8px;font-family:Consolas,"Courier New",monospace;font-size:12.5px;padding:0 8px;overflow-anchor:none}
+.log div{padding:2px 0;border-bottom:1px solid #141a22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log .t{color:#6e7681;margin-right:6px}
+.k-RX{color:#79c0ff}.k-TX{color:#56d364}.k-REJ{color:#ff7b72}.k-VEH{color:#d2a8ff}.k-WARN{color:#e3b341}.k-INFO{color:#8b949e}
+.tag{display:inline-block;width:40px;font-weight:700}
+.src{color:#8b949e;margin-right:6px}
+input,select{background:#0f141b;color:#e6edf3;border:1px solid #363f4b;border-radius:7px;padding:7px 9px;font-size:14px}
+.form{display:flex;align-items:center;flex-wrap:wrap}
+.form>*{margin:0 8px 8px 0}.form>*:last-child{margin-right:0}
+.form label{color:#8b949e;font-size:13px}
+.small{background:#21262d;color:#e6edf3;border:1px solid #363f4b;border-radius:7px;padding:7px 12px;cursor:pointer;font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3d1214;color:#ffb3ad;border:1px solid #7d2c2a;padding:10px 18px;border-radius:9px;display:none;max-width:80%;font-size:14px}
+.banner{display:block;margin:12px 18px 0;padding:0 14px;height:40px;line-height:40px;border-radius:9px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#2a3340;color:#c9d1d9}
+.banner.ok{background:#11351f;color:#56d364}.banner.bad{background:#3d1214;color:#ff7b72}
+.filters label{margin-right:10px;font-size:12px;color:#8b949e;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>车载服务端</h1>
+  <div class="pills">
+    <span id="pSerial" class="pill">串口 —</span>
+    <span id="pPeer" class="pill">上位机 —</span>
+    <span id="pCtrl" class="pill">控制权 —</span>
+    <span id="pNet" class="pill">—</span>
+  </div>
+  <button class="estop" onclick="act('estop')" title="急刹并停车 AT+B1（空格键）">急 停</button>
+</div>
+<div id="banner" class="banner">正在连接服务端…</div>
+<div class="wrap">
+  <div class="col">
+    <div class="card">
+      <h2>车辆状态（按已发出的指令推算，不是实测）</h2>
+      <div class="grid">
+        <div class="stat"><div class="k">挡位</div><div class="v" id="vGear">—</div><div class="s" id="vMotion"></div></div>
+        <div class="stat"><div class="k">油门 Y（越小越大）</div><div class="v" id="vThrottle">—</div><div class="s" id="vThrottleBar"></div></div>
+        <div class="stat"><div class="k">刹车 X</div><div class="v" id="vBrake">—</div><div class="s"></div></div>
+        <div class="stat"><div class="k">转向</div><div class="v" id="vSteer">—</div><div class="s" id="vSteerNote"></div></div>
+        <div class="stat"><div class="k">车辆回传</div><div class="v" style="font-size:14px" id="vReply">—</div><div class="s" id="vReplyAge"></div></div>
+        <div class="stat"><div class="k">计数</div><div class="v" style="font-size:14px" id="vCount">—</div><div class="s" id="vQueue"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>遥控（点任一按钮即由本机接管，上位机的行驶指令暂停执行）</h2>
+      <div class="ctrl" style="margin-bottom:12px">
+        <span class="who" id="who">—</span><span class="spacer"></span>
+        <button class="handback" id="handback" onclick="act('handback')">交还上位机</button>
+      </div>
+      <div class="row">
+        <button class="btn g" onclick="act('drive')">前进挡 D</button>
+        <button class="btn" onclick="act('neutral')">空挡 N</button>
+        <button class="btn y" onclick="act('reverse')">倒挡 R</button>
+        <button class="btn g" onclick="act('start')">起步</button>
+      </div>
+      <div class="row">
+        <button class="btn g" onclick="act('faster')" title="油门数值 −10">加油 ▲</button>
+        <button class="btn" onclick="act('slower')" title="油门数值 +10">减油 ▼</button>
+        <button class="btn" onclick="act('release')">松油门</button>
+        <button class="btn r" onclick="act('brake')">刹车</button>
+        <button class="btn r" onclick="act('tap')">点刹</button>
+      </div>
+      <div class="row">
+        <button class="btn b" onclick="act('left')" title="每次 2">◀ 向左</button>
+        <button class="btn" onclick="act('center')">回正</button>
+        <button class="btn b" onclick="act('right')" title="每次 2">向右 ▶</button>
+        <button class="btn y" onclick="act('park')" title="松油门、刹车、回正、挂空挡">停车挂空挡</button>
+      </div>
+      <div class="form" style="margin-top:10px">
+        <input id="manual" placeholder="手工指令，如 TL5、Y200、STA" title="可省略 AT+，回车发送" style="flex:1 1 0%;min-width:0" onkeydown="if(event.keyCode==13)sendText()">
+        <button class="small" onclick="sendText()">发送</button>
+        <button class="small" onclick="act('status')">查询状态</button>
+      </div>
+      <div class="hint">换挡会自动先回空挡并间隔 0.5 秒；油门不低于下限；急停（红色按钮或空格键）任何时候都立即执行。
+        本机接管期间网页要一直开着：网页关掉超过看门狗时间且车在走，会自动停车。</div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>收发记录</h2>
+      <div class="filters" style="margin-bottom:6px">
+        <label><input type="checkbox" id="fSta"> 显示状态查询</label>
+        <label><input type="checkbox" id="fPause"> 暂停滚动</label>
+        <a href="javascript:clearLog()" style="font-size:12px">清屏</a>
+      </div>
+      <div class="log" id="log"></div>
+      <div class="hint" id="logPath"></div>
+    </div>
+    <div class="card">
+      <h2>串口与设置</h2>
+      <div class="form">
+        <label>串口</label><select id="port"></select>
+        <label>波特率</label><select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select>
+        <button class="small" onclick="applySerial()">连接</button>
+        <button class="small" onclick="loadPorts()">刷新列表</button>
+      </div>
+      <div class="form">
+        <label>看门狗（秒，0 = 关闭）</label><input id="wd" style="width:70px">
+        <label><input type="checkbox" id="enforce"> 拦截违规指令</label>
+        <button class="small" onclick="applySettings()">保存</button>
+      </div>
+      <div class="hint" id="netHint"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+// ES5 + XMLHttpRequest：Win10 企业版 LTSC 自带的 IE11、旧版 Edge、新版 Edge / Chrome 都能运行
+var since = 0, failures = 0, toastTimer = null;
+function $(id){ return document.getElementById(id); }
+function req(method, url, body, done){
+  var x = new XMLHttpRequest();
+  x.open(method, url, true);
+  x.timeout = 3000;
+  x.setRequestHeader('Content-Type', 'application/json');
+  x.onreadystatechange = function(){
+    if (x.readyState !== 4) return;
+    var data = null;
+    try { data = JSON.parse(x.responseText); } catch (e) {}
+    done(x.status, data);
+  };
+  x.ontimeout = function(){ done(0, null); };
+  x.send(body ? JSON.stringify(body) : null);
+}
+function toast(text){
+  var t = $('toast'); t.innerHTML = ''; t.appendChild(document.createTextNode(text)); t.style.display = 'block';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.style.display = 'none'; }, 4500);
+}
+function act(action){
+  req('POST', '/api/remote', {action: action}, function(code, data){
+    if (code !== 200) toast(data && data.error ? data.error : '没有送达服务端');
+    poll();
+  });
+}
+function sendText(){
+  var v = $('manual').value;
+  if (!v) return;
+  req('POST', '/api/send', {text: v}, function(code, data){
+    if (code === 200) $('manual').value = ''; else toast(data && data.error ? data.error : '没有送达服务端');
+    poll();
+  });
+}
+// 内容没变就不碰 DOM：避免每 0.5 秒一次的无谓重排
+function pill(id, text, cls){ var e = $(id), c = 'pill ' + cls; if (e.className !== c) e.className = c; if (e.getAttribute('data-t') !== text){ e.setAttribute('data-t', text); e.title = text; e.innerHTML = ''; e.appendChild(document.createTextNode(text)); } }
+function setText(id, text){ var e = $(id), t = text === null || text === undefined ? '—' : String(text); if (e.getAttribute('data-t') === t) return; e.setAttribute('data-t', t); e.title = t; e.innerHTML = ''; e.appendChild(document.createTextNode(t)); }
+function steerText(v){ if (v === null || v === undefined) return '—'; if (v === 0) return '回正'; return (v > 0 ? '左 ' : '右 ') + Math.abs(v); }
+function render(s){
+  var ser = s.serial;
+  if (ser.simulated) pill('pSerial', '模拟车辆（没有接串口）', 'warn');
+  else if (ser.connected) pill('pSerial', '串口 ' + ser.port + ' @ ' + ser.baud, 'ok');
+  else pill('pSerial', '串口未连接：' + ser.message, 'bad');
+  var p = s.peer;
+  if (p.online) pill('pPeer', '上位机在线 ' + p.source.replace(/^(UDP|TCP) /, '$1 ').replace(/:\d+$/, ''), 'ok');   // 去掉临时端口号，不然标签放不下
+  else if (p.age_s !== null) pill('pPeer', '上位机 ' + Math.floor(p.age_s) + ' 秒没有动静', 'warn');
+  else pill('pPeer', '上位机未连接', '');
+  pill('pCtrl', '控制权：' + s.control_text, s.control === 'local' ? 'info' : 'ok');
+  var n = s.network;
+  pill('pNet', 'UDP ' + n.udp_port + ' · TCP ' + n.tcp_port, n.errors.length ? 'bad' : '');
+  var v = s.vehicle;
+  setText('vGear', v.gear_text); setText('vMotion', v.motion_text);
+  setText('vThrottle', v.throttle); setText('vBrake', v.brake); setText('vSteer', steerText(v.steer));
+  setText('vSteerNote', v.steer !== null && Math.abs(v.steer) > 15 ? '超过建议的 15' : '');
+  setText('vReply', v.reply || '—'); setText('vReplyAge', v.reply_age_s === null ? '' : v.reply_age_s + ' 秒前');
+  // 拒绝数单独放在第二行：放在一行里，数字一多就被省略号截掉了
+  setText('vCount', '收 ' + s.counters.rx + ' · 发 ' + s.counters.tx);
+  setText('vQueue', '拒 ' + s.counters.rejected + (s.queued ? ' · 待发 ' + s.queued + ' 条' : ''));
+  $('vQueue').style.color = s.counters.rejected ? '#ff7b72' : '';
+  if ($('vReply').title !== (v.reply || '')) $('vReply').title = v.reply || '';
+  setText('who', s.control === 'local' ? '本机遥控中' : '上位机控制中');
+  $('who').style.color = s.control === 'local' ? '#79c0ff' : '#56d364';
+  $('handback').disabled = s.control !== 'local';
+  var b = $('banner'), msgs = [];
+  if (!ser.connected && !ser.simulated) msgs.push('串口没有连上：指令到不了车辆。检查 USB 转串口线和下面的串口选择。');
+  if (n.errors.length) msgs.push('网络端口打不开：' + n.errors.join('；'));
+  if (s.watchdog_fired) msgs.push('看门狗已触发：控制方长时间没有动静，已自动停车。');
+  // 提示条始终占一行固定高度：出现/消失不会把下面的遥控面板顶上顶下
+  if (msgs.length){ if (b.className !== 'banner bad') b.className = 'banner bad'; setText('banner', msgs[0] + (msgs.length > 1 ? '  （还有 ' + (msgs.length - 1) + ' 条，鼠标停在这里查看）' : '')); b.title = msgs.join('\n'); }
+  else { if (b.className !== 'banner ok') b.className = 'banner ok'; setText('banner', '运行正常'); }
+  var log = $('log'), showSta = $('fSta').checked, i, e, row, added = 0;
+  for (i = 0; i < s.events.length; i++){
+    e = s.events[i];
+    if (!showSta && e.command === 'AT+STA') continue;
+    if (!showSta && e.kind === 'VEH' && /^STA/.test(e.detail)) continue;
+    row = document.createElement('div');
+    row.className = 'k-' + e.kind;
+    row.title = e.t + ' ' + e.kind + ' ' + e.source + ' ' + e.command + ' ' + e.detail;
+    row.innerHTML = '<span class="t"></span><span class="tag"></span><span class="src"></span><b></b> <span></span>';
+    row.childNodes[0].appendChild(document.createTextNode(e.t));
+    row.childNodes[1].appendChild(document.createTextNode(e.kind));
+    row.childNodes[2].appendChild(document.createTextNode(e.source));
+    row.childNodes[3].appendChild(document.createTextNode(e.command));
+    row.childNodes[5].appendChild(document.createTextNode(e.detail));
+    log.appendChild(row); added++;
+  }
+  while (log.childNodes.length > 300) log.removeChild(log.firstChild);
+  if (added && !$('fPause').checked) log.scrollTop = log.scrollHeight;
+  since = s.event_seq;
+  setText('logPath', '日志文件：' + s.log_path);
+  if (document.activeElement !== $('wd')) $('wd').value = s.watchdog_s;
+  if (document.activeElement !== $('enforce')) $('enforce').checked = s.enforce;
+  var addr = n.addresses.length ? n.addresses.join('、') : '本机 IP';
+  setText('netHint', '上位机（行车画面分析软件 → 车辆接入面板 → 设置）选“TCP 直连”或“UDP 直连”，主机填 ' + addr + '，端口 ' + n.tcp_port + '。');
+}
+function poll(){
+  req('GET', '/api/state?since=' + since, null, function(code, data){
+    if (code === 200 && data){ failures = 0; render(data); }
+    else if (++failures >= 2){ pill('pSerial', '网页连不上服务端（服务端已关闭？）', 'bad'); $('banner').className = 'banner bad'; setText('banner', '网页连不上服务端（服务端已关闭？），遥控按钮暂时无效'); }
+  });
+}
+function clearLog(){ $('log').innerHTML = ''; }
+function loadPorts(){
+  req('GET', '/api/ports', null, function(code, data){
+    if (code !== 200 || !data) return;
+    var sel = $('port'), i, o, found = false;
+    sel.innerHTML = '';
+    for (i = 0; i < data.ports.length; i++){
+      o = document.createElement('option'); o.value = data.ports[i].device;
+      o.appendChild(document.createTextNode(data.ports[i].device + '  ' + data.ports[i].description));
+      if (data.ports[i].device === data.current){ o.selected = true; found = true; }
+      sel.appendChild(o);
+    }
+    if (!found){ o = document.createElement('option'); o.value = data.current; o.selected = true;
+      o.appendChild(document.createTextNode(data.current + '（当前设置，未检测到）')); sel.appendChild(o); }
+    $('baud').value = String(data.baud);
+  });
+}
+function applySerial(){
+  req('POST', '/api/serial', {port: $('port').value, baud: $('baud').value}, function(code, data){
+    if (code !== 200) toast(data && data.error ? data.error : '切换失败'); else if (data.warning) toast(data.warning);
+    poll();
+  });
+}
+function applySettings(){
+  req('POST', '/api/settings', {watchdog_s: $('wd').value, enforce: $('enforce').checked}, function(code, data){
+    if (code !== 200) toast(data && data.error ? data.error : '保存失败'); else toast('已保存');
+    poll();
+  });
+}
+document.onkeydown = function(ev){
+  ev = ev || window.event;
+  var tag = (ev.target || ev.srcElement).tagName;
+  if (ev.keyCode === 32 && tag !== 'INPUT' && tag !== 'SELECT'){ act('estop'); if (ev.preventDefault) ev.preventDefault(); return false; }
+};
+loadPorts(); poll(); setInterval(poll, 500);
+</script>
+</body>
+</html>

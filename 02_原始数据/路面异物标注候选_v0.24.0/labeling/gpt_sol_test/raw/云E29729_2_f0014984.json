@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0014984",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 476,
+    "x2": 643,
+    "y1": 375,
+    "y2": 403
+   }
+  ],
+  "note": "Small rubble spills onto the left shoulder at the slope toe.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 351,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 293
+  }
+ },
+ "seconds": 32.2
+}

@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0007272",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 425,
+    "x2": 846,
+    "y1": 294,
+    "y2": 340
+   },
+   {
+    "label": "rock",
+    "x1": 672,
+    "x2": 704,
+    "y1": 287,
+    "y2": 310
+   },
+   {
+    "label": "rock",
+    "x1": 766,
+    "x2": 796,
+    "y1": 292,
+    "y2": 319
+   }
+  ],
+  "note": "Rockfall pile extends onto the carriageway, with two prominent large rocks.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 264,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 155
+  }
+ },
+ "seconds": 26.1
+}

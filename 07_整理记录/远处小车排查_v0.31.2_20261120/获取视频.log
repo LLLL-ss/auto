@@ -1,0 +1,24 @@
+2011_09_26_drive_0022 chunks 57 MB 57.0
+2011_09_26_drive_0019 chunks 54 MB 58.1
+2011_09_26_drive_0023 chunks 54 MB 59.4
+verified KITTI_0022.mp4
+verified KITTI_0023.mp4
+verified KITTI_0019.mp4
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远处小车排查_v0.31.2_20261120\四段新视频\get_clips.py", line 61, in <module>
+    with cf.ThreadPoolExecutor(4) as pool:list(pool.map(make,DRIVES))
+  File "E:\Python\lib\concurrent\futures\_base.py", line 609, in result_iterator
+    yield fs.pop().result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 439, in result
+    return self.__get_result()
+  File "E:\Python\lib\concurrent\futures\_base.py", line 391, in __get_result
+    raise self._exception
+  File "E:\Python\lib\concurrent\futures\thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远处小车排查_v0.31.2_20261120\四段新视频\get_clips.py", line 29, in make
+    members=[z.getinfo(f'2011_09_26/{drive}_sync/image_02/data/{i:010d}.png') for i in range(FIRST,FIRST+N)]
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\远处小车排查_v0.31.2_20261120\四段新视频\get_clips.py", line 29, in <listcomp>
+    members=[z.getinfo(f'2011_09_26/{drive}_sync/image_02/data/{i:010d}.png') for i in range(FIRST,FIRST+N)]
+  File "E:\Python\lib\zipfile.py", line 1441, in getinfo
+    raise KeyError(
+KeyError: "There is no item named '2011_09_26/2011_09_26_drive_0020_sync/image_02/data/0000000086.png' in the archive"

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018752",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 224,
+    "y1": 282,
+    "y2": 357
+   },
+   {
+    "label": "debris",
+    "x1": 317,
+    "x2": 489,
+    "y1": 229,
+    "y2": 266
+   },
+   {
+    "label": "rock",
+    "x1": 456,
+    "x2": 470,
+    "y1": 234,
+    "y2": 248
+   },
+   {
+    "label": "object",
+    "x1": 50,
+    "x2": 138,
+    "y1": 454,
+    "y2": 474
+   }
+  ],
+  "note": "Rubble along the left shoulder, a small rock ahead, and a branch in the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 336,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 198
+  }
+ },
+ "seconds": 22.2
+}

@@ -1,0 +1,164 @@
+{
+ "stem": "云E29415_2_f0019112",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 185,
+    "x2": 201,
+    "y1": 264,
+    "y2": 277
+   },
+   {
+    "label": "rock",
+    "x1": 604,
+    "x2": 646,
+    "y1": 280,
+    "y2": 309
+   },
+   {
+    "label": "rock",
+    "x1": 665,
+    "x2": 707,
+    "y1": 287,
+    "y2": 322
+   },
+   {
+    "label": "rock",
+    "x1": 716,
+    "x2": 767,
+    "y1": 294,
+    "y2": 338
+   },
+   {
+    "label": "rock",
+    "x1": 778,
+    "x2": 830,
+    "y1": 306,
+    "y2": 354
+   },
+   {
+    "label": "rock",
+    "x1": 840,
+    "x2": 890,
+    "y1": 318,
+    "y2": 370
+   },
+   {
+    "label": "rock",
+    "x1": 884,
+    "x2": 933,
+    "y1": 339,
+    "y2": 415
+   },
+   {
+    "label": "rock",
+    "x1": 968,
+    "x2": 1050,
+    "y1": 349,
+    "y2": 420
+   },
+   {
+    "label": "rock",
+    "x1": 1044,
+    "x2": 1155,
+    "y1": 338,
+    "y2": 421
+   },
+   {
+    "label": "rock",
+    "x1": 1173,
+    "x2": 1279,
+    "y1": 361,
+    "y2": 483
+   }
+  ],
+  "note": "Large rocks line the right road edge, with one additional rock on the distant roadway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1304,
+  "output_tokens_details": {
+   "reasoning_tokens": 1021
+  },
+  "total_tokens": 3227,
+  "attribution": {
+   "items": {
+    "msg_0d4a7244496a8bbe016afb1b042c2c87d0916270232fa831d4": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0d4a7244496a8bbe016afb1b30de0c87d0b483ee288a956a6a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 283,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 283
+      }
+     ]
+    },
+    "rs_0d4a7244496a8bbe016afb1b1ba92087d09a1080b85f7de650": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_0d4a7244496a8bbe016afb1b30608487d08e78e154482e9b36": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 505
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 63.3
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018280",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 272,
+    "x2": 311,
+    "y1": 507,
+    "y2": 540
+   },
+   {
+    "label": "debris",
+    "x1": 672,
+    "x2": 749,
+    "y1": 228,
+    "y2": 244
+   }
+  ],
+  "note": "One large foreground rock and a distant rock cluster encroach on the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 214,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 128
+  }
+ },
+ "seconds": 18.2
+}

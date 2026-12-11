@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0013696",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 285,
+    "x2": 347,
+    "y1": 328,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 325,
+    "x2": 391,
+    "y1": 282,
+    "y2": 341
+   },
+   {
+    "label": "rock",
+    "x1": 386,
+    "x2": 440,
+    "y1": 285,
+    "y2": 324
+   },
+   {
+    "label": "rock",
+    "x1": 440,
+    "x2": 495,
+    "y1": 299,
+    "y2": 331
+   },
+   {
+    "label": "rock",
+    "x1": 649,
+    "x2": 700,
+    "y1": 245,
+    "y2": 276
+   },
+   {
+    "label": "rock",
+    "x1": 815,
+    "x2": 841,
+    "y1": 254,
+    "y2": 281
+   },
+   {
+    "label": "rock",
+    "x1": 837,
+    "x2": 864,
+    "y1": 265,
+    "y2": 285
+   }
+  ],
+  "note": "Several large fallen rocks intrude onto the pavement along the left side and bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 449,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 244
+  }
+ },
+ "seconds": 33.8
+}

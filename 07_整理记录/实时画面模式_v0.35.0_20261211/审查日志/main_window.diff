@@ -1,0 +1,236 @@
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/ruralav/gui/main_window.py"	2026-12-11 15:45:19.316719900 +0800
++++ ruralav/gui/main_window.py	2026-12-11 15:48:53.643125200 +0800
+@@ -11,10 +11,13 @@
+                              QMainWindow, QMessageBox, QProgressDialog, QPushButton, QScrollArea, QSizePolicy,
+                              QSplitter, QTabWidget, QVBoxLayout, QWidget)
+ 
+-from ..config import load_config, save_reference_scale, save_steering_wheel_settings, save_vehicle_settings
++from ..config import (load_config, save_live_settings, save_reference_scale, save_steering_wheel_settings,
++                      save_vehicle_settings)
++from ..live import describe_source, is_live, live_path, parse_source
+ from ..types import turn_label
+ from ..viz.render import DEFAULT_LAYERS, LAYERS
+ from .export_dialog import ExportDialog, ExportWorker
++from .live_dialog import LiveDialog
+ from . import theme
+ from .panel import InfoPanel
+ from .seek import SeekPreviewWorker, SeekSlider
+@@ -57,6 +60,7 @@
+         self._preview_timer.setSingleShot(True)
+         self._preview_timer.setInterval(40)
+         self._preview_timer.timeout.connect(self._dispatch_preview)
++        self._live_options = {k: v for k, v in (self.cfg.get("live") or {}).items() if k != "active"}
+         self._build_menu()
+         self._build_ui()
+         # Not owned by this window, so it can sit beside or behind the video instead of always covering it.
+@@ -73,7 +77,9 @@
+ 
+     def _build_menu(self) -> None:
+         m = self.menuBar().addMenu("文件")
+-        for text, key, fn in (("打开视频…", "Ctrl+O", self.choose_video), ("加载配置…", None, self.choose_config),
++        for text, key, fn in (("打开视频…", "Ctrl+O", self.choose_video),
++                              ("打开实时画面（摄像头 / 视频流）…", "Ctrl+K", self.choose_live),
++                              ("加载配置…", None, self.choose_config),
+                               ("导出…", "Ctrl+E", self.export), ("退出", "Ctrl+Q", self.close)):
+             a = QAction(text, self)
+             if key:
+@@ -185,10 +191,23 @@
+         self.speed.currentIndexChanged.connect(lambda i: self._send("speed", SPEEDS[i][1]))
+         b_exp = QPushButton("导出…")
+         b_exp.clicked.connect(self.export)
++        self.btn_export = b_exp
++        # 实时模式：没有录像的 OSD 车速，由操作员按仪表设定，途中随时可改（0 = 停车等待）。
++        self.live_speed_label = QLabel("设定车速")
++        self.live_speed = QDoubleSpinBox()
++        self.live_speed.setRange(0., 60.)
++        self.live_speed.setDecimals(0)
++        self.live_speed.setSuffix(" km/h")
++        self.live_speed.setKeyboardTracking(False)
++        self.live_speed.setToolTip("实时画面没有 OSD 车速：按车辆仪表填当前车速。0 = 停车等待；"
++                                   "低于约 3 km/h 不给转向建议")
++        self.live_speed.valueChanged.connect(self._live_speed_changed)
++        self.live_speed_label.hide()
++        self.live_speed.hide()
+         for w in (self.btn_play, b_prev, b_next):
+             ctl.addWidget(w)
+         ctl.addStretch(1)
+-        for w in (QLabel("倍速"), self.speed, b_exp):
++        for w in (self.live_speed_label, self.live_speed, QLabel("倍速"), self.speed, b_exp):
+             ctl.addWidget(w)
+         controls_layout.addLayout(ctl)
+         self.layer_controls = QWidget()
+@@ -248,6 +267,47 @@
+         if p:
+             self.open_video(p)
+ 
++    def choose_live(self) -> None:
++        dlg = LiveDialog(self._live_options, self)
++        if dlg.exec_() != QDialog.Accepted:
++            return
++        self._live_options = dlg.values()
++        try:
++            save_live_settings(self._live_options)
++        except OSError as exc:
++            self.statusBar().showMessage(f"实时画面设置未能保存：{exc}")
++        self.open_video(live_path(self._live_options["source"]))
++
++    def _is_live(self) -> bool:
++        return bool(self.meta and self.meta.get("live"))
++
++    @staticmethod
++    def _display_name(path: str) -> str:
++        if is_live(path):
++            try:
++                return f"实时画面 · {describe_source(parse_source(path))}"
++            except ValueError:
++                return "实时画面"
++        return Path(path).name
++
++    def _live_speed_changed(self, value: float) -> None:
++        self._live_options["speed_kmh"] = float(value)
++        if self._is_live():
++            self._send("live_speed", float(value))
++
++    def _apply_mode(self, live: bool) -> None:
++        """录像 / 实时两种模式下可用的控件不同：实时画面不能拖进度、跳转、倍速和导出。"""
++        for w in (self.slider, self.btn_prev, self.btn_next, self.speed, self.btn_export):
++            w.setEnabled(not live)
++        self.export_action.setEnabled(not live and not self._loading)
++        self.live_speed_label.setVisible(live)
++        self.live_speed.setVisible(live)
++        if live:
++            speed = self._live_options.get("speed_kmh")
++            self.live_speed.blockSignals(True)
++            self.live_speed.setValue(float(speed) if isinstance(speed, (int, float)) and speed == speed else 10.)
++            self.live_speed.blockSignals(False)
++
+     def choose_config(self) -> None:
+         p, _ = QFileDialog.getOpenFileName(self, "加载配置", "", "YAML (*.yaml *.yml)")
+         if not p:
+@@ -405,16 +465,16 @@
+         self._loading = True
+         self.controls.setEnabled(False)
+         self.export_action.setEnabled(False)
+-        self.view.show_loading(path)
+-        self.statusBar().showMessage("正在准备打开视频…")
++        self.view.show_loading(self._display_name(path))
++        self.statusBar().showMessage("正在准备打开实时画面…" if is_live(path) else "正在准备打开视频…")
+         self.plot.clear()
+         self.panel.reset_for_loading()
+         self.meta = None
+         self.user_seeking = False
+         self.slider.setRange(0, 0)
+         self.time_label.setText("正在加载…")
+-        self.btn_play.setText("播放 (空格)")
+-        self.setWindowTitle(f"{Path(path).name} · 正在加载视频…")
++        self.btn_play.setText("开始 (空格)" if is_live(path) else "播放 (空格)")
++        self.setWindowTitle(f"{self._display_name(path)} · 正在加载…")
+         if self.worker:
+             # Never wait on the GUI thread: show and animate the loading state
+             # while the preceding decoder/model finishes its current operation.
+@@ -431,7 +491,7 @@
+         if self.worker or not self._pending_path or self._closing:
+             return
+         path, self._pending_path = self._pending_path, None
+-        self.worker = PlaybackWorker(self.cfg, path, self)
++        self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})
+         self.worker.opened.connect(self._on_opened)
+         self.worker.frame_ready.connect(self._on_frame)
+@@ -451,7 +511,16 @@
+             self.view.set_loading_status(message)
+ 
+     def _on_ended(self) -> None:
+-        if self._active_signal() and not self.user_seeking and self._seek_target is None:
++        if not self._active_signal():
++            return
++        if self._is_live():
++            # 画面断了：车辆立即刹车等待，不等看门狗。重新按“开始”会接着取画面（摄像头恢复的话）。
++            self.vehicle.hold("实时画面中断")
++            error = getattr(getattr(self.worker, "src", None), "error", "") or "没有新画面"
++            self.statusBar().showMessage(f"实时画面中断：{error}。检查摄像头后按“开始”重试，或重新打开实时画面")
++            self.btn_play.setText("开始 (空格)")
++            return
++        if not self.user_seeking and self._seek_target is None:
+             self.statusBar().showMessage("播放结束")
+ 
+     def _on_failed(self, tb: str) -> None:
+@@ -493,10 +562,12 @@
+         if not self._active_signal():
+             return
+         self.meta = meta
++        self._apply_mode(bool(meta.get("live")))
+         duration = meta["frames"] / meta["fps"]
+         # Reserve the longest preview label before dragging. A growing label
+         # would shrink the slider under the pointer and change its target.
+-        longest = f"预览 {_mmss_precise(duration)} / {_mmss(duration)}  帧 {max(0, meta['frames']-1)}"
++        longest = ("实时 00:00:00  帧 0000000  延迟 0000 ms  丢帧 000000  相机 00 帧/秒" if meta.get("live") else
++                   f"预览 {_mmss_precise(duration)} / {_mmss(duration)}  帧 {max(0, meta['frames']-1)}")
+         self.time_label.setFixedWidth(self.time_label.fontMetrics().horizontalAdvance(longest) + 12)
+         self.slider.setRange(0, max(0, meta["frames"] - 1))
+         self.plot.fps = meta["fps"]
+@@ -525,8 +596,15 @@
+         if self._loading:
+             self._loading = False
+             self.controls.setEnabled(True)
+-            self.export_action.setEnabled(True)
+-            self.setWindowTitle(f"{Path(self.worker.path).name} · 车辆转向角度（离线分析）")
++            live = bool(d.get("live"))
++            self.export_action.setEnabled(not live)
++            self.setWindowTitle(f"{self._display_name(self.worker.path)} · 车辆转向角度"
++                                f"{'（实时画面）' if live else '（离线分析）'}")
++            if live and self.meta:
++                if self.meta.get("record_path"):
++                    self.statusBar().showMessage(f"正在录制原始画面：{self.meta['record_path']}")
++                elif self.meta.get("record_error"):
++                    self.statusBar().showMessage(f"原始画面没有录制：{self.meta['record_error']}")
+         self.panel.update_result(d)
+         self.plot.add(r)
+         self.angle_tabs.setTabText(0, turn_label(r))
+@@ -534,13 +612,20 @@
+             self.slider.blockSignals(True)
+             self.slider.setValue(r.frame_idx)
+             self.slider.blockSignals(False)
+-        if self.meta:
++        if self.meta and d.get("live"):
++            latency = d.get("live_latency_ms", math.nan)
++            latency_text = "—" if not math.isfinite(latency) else f"{latency:.0f}"
++            self.time_label.setText(f"实时 {_hhmmss(r.t_s)}  帧 {r.frame_idx}  延迟 {latency_text} ms  "
++                                    f"丢帧 {d.get('live_dropped', 0)}  相机 {d.get('live_capture_fps', 0.):.0f} 帧/秒")
++        elif self.meta:
+             dur = self.meta["frames"] / self.meta["fps"]
+             self.time_label.setText(f"{_mmss(r.t_s)} / {_mmss(dur)}  帧 {r.frame_idx}")
+-        self.btn_play.setText("暂停 (空格)" if self.worker and self.worker.playing else "播放 (空格)")
++        playing = bool(self.worker and self.worker.playing)
++        idle = "开始 (空格)" if d.get("live") else "播放 (空格)"
++        self.btn_play.setText("暂停 (空格)" if playing else idle)
+ 
+     def _seek_started(self) -> None:
+-        if not self.meta or self._loading or self._closing:
++        if not self.meta or self._loading or self._closing or self._is_live():
+             return
+         self._hover_position = None
+         if self._seek_target is None:
+@@ -667,6 +752,10 @@
+         if not self.meta or self._loading:
+             QMessageBox.information(self, "导出", "请先打开视频")
+             return
++        if self._is_live():
++            QMessageBox.information(self, "导出", "实时画面不能导出。勾选了“录下原始画面”的话，"
++                                              "录像在 outputs/live_records，可用“打开视频…”离线分析并导出。")
++            return
+         self._send("pause")
+         dur = self.meta["frames"] / self.meta["fps"]
+         cur = self.slider.value() / self.meta["fps"]
+@@ -734,6 +823,11 @@
+     return f"{int(t // 60):02d}:{int(t % 60):02d}"
+ 
+ 
++def _hhmmss(t: float) -> str:
++    t = max(0, int(t))
++    return f"{t // 3600:02d}:{t // 60 % 60:02d}:{t % 60:02d}"
++
++
+ def _mmss_precise(t: float) -> str:
+     milliseconds = max(0, int(round(t*1000)))
+     return f"{milliseconds//60000:02d}:{milliseconds//1000%60:02d}.{milliseconds%1000:03d}"

@@ -1,0 +1,10 @@
+missing file                                     -> ConfigError: 配置文件不存在：C:\Users\l\AppData\Local\Temp\tmp96v__la3\absent.yaml
+yaml syntax error (a tab / unbalanced bracket)   -> ParserError (not a ConfigError) at parser.py:549: while parsing a flow mapping
+top level is a list                              -> ConfigError: 配置文件顶层必须是字典：C:\Users\l\AppData\Local\Temp\tmp96v__la3\case.yaml
+a section given as a number                      -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+vehicle.timing given as a number                 -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+advisory_map given as a list                     -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+gui given as text                                -> ConfigError: 配置缺少字段：gui.seek_warmup_frames
+not utf-8 (gbk bytes)                            -> UnicodeDecodeError (not a ConfigError) at codecs.py:322: 'utf-8' codec can't decode byte 0xca in position 25: invalid continuation byte
+empty file                                       -> accepted
+a wrong value type                               -> ConfigError: vehicle.timing.steer_timeout_s 必须在0.0–60.0之间

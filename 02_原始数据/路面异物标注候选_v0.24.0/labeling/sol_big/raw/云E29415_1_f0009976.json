@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_1_f0009976",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 24,
+    "x2": 127,
+    "y1": 331,
+    "y2": 386
+   },
+   {
+    "label": "rock",
+    "x1": 143,
+    "x2": 291,
+    "y1": 352,
+    "y2": 405
+   },
+   {
+    "label": "rock",
+    "x1": 275,
+    "x2": 338,
+    "y1": 373,
+    "y2": 400
+   },
+   {
+    "label": "rock",
+    "x1": 350,
+    "x2": 400,
+    "y1": 365,
+    "y2": 392
+   },
+   {
+    "label": "rock",
+    "x1": 409,
+    "x2": 435,
+    "y1": 340,
+    "y2": 362
+   }
+  ],
+  "note": "Large rocks and slabs obstruct the left side of the muddy paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 339,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 184
+  }
+ },
+ "seconds": 35.8
+}

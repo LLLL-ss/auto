@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0007928",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1120,
+    "x2": 1144,
+    "y1": 319,
+    "y2": 347
+   },
+   {
+    "label": "rock",
+    "x1": 759,
+    "x2": 800,
+    "y1": 315,
+    "y2": 341
+   },
+   {
+    "label": "debris",
+    "x1": 604,
+    "x2": 951,
+    "y1": 328,
+    "y2": 356
+   }
+  ],
+  "note": "Rockfall debris reaches the pavement; large rocks near the slope and right road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 383,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 270
+  }
+ },
+ "seconds": 37.2
+}

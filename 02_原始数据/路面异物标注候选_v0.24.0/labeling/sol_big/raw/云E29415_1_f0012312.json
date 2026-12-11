@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0012312",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 542,
+    "x2": 587,
+    "y1": 221,
+    "y2": 255
+   }
+  ],
+  "note": "Large rock protrudes onto the left edge of the carriageway ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 213,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 154
+  }
+ },
+ "seconds": 21.6
+}

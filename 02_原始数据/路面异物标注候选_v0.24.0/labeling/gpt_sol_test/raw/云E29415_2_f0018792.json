@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018792",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 497,
+    "x2": 522,
+    "y1": 248,
+    "y2": 264
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 493,
+    "y1": 249,
+    "y2": 375
+   },
+   {
+    "label": "debris",
+    "x1": 429,
+    "x2": 774,
+    "y1": 238,
+    "y2": 261
+   }
+  ],
+  "note": "Rock and scattered rubble near the left shoulder and across the road ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 444,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 335
+  }
+ },
+ "seconds": 34.1
+}

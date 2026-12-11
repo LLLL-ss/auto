@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_1_f0012352",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Large rocks remain on the unpaved roadside; no qualifying obstacles on the carriageway.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 212,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 174
+  }
+ },
+ "seconds": 15.8
+}

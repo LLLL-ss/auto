@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0015584",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 151,
+    "x2": 225,
+    "y1": 194,
+    "y2": 226
+   },
+   {
+    "label": "rock",
+    "x1": 235,
+    "x2": 250,
+    "y1": 211,
+    "y2": 224
+   }
+  ],
+  "note": "Large rock cluster and a separate rock obstruct the road ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 193,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 111
+  }
+ },
+ "seconds": 14.0
+}

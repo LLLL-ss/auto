@@ -1,0 +1,52 @@
+.........FF............................................................. [ 34%]
+........................................................................ [ 69%]
+...............................................................          [100%]
+================================== FAILURES ===================================
+_____ test_rounding_hysteresis_stops_chatter_between_neighbouring_values ______
+
+    def test_rounding_hysteresis_stops_chatter_between_neighbouring_values():
+        bench = started()
+        mark = len(bench.sent)
+        for units in (.45, .55, .45, .6, .7, .52, .74):
+            bench.run(.4, DriveTarget("cruise", units, "正常"))
+        # 0.55 rounds to 1 and goes out as it arrives; back to 0 would take less than 0.25: one command for all of it.
+        assert [t for t in bench.texts(mark) if t.startswith("AT+T")] == ["AT+TL1"]
+        assert bench.time_of("AT+TL1") <= 5.4 + .1 + STEP       # 0.55 arrived at 5.4 s; a status query at most before it
+        mark = len(bench.sent)
+        for units in (.6, .4, .3, .55):
+            bench.run(.4, DriveTarget("cruise", units, "正常"))
+        assert bench.texts(mark) == []
+        bench.run(.5, DriveTarget("cruise", .2, "正常"))
+        assert bench.texts(mark) == ["AT+TM"]
+        old = started(steering__hysteresis_reversal_only=False)      # v0.32.4: the hysteresis in both directions
+        mark = len(old.sent)
+        for units in (.45, .55, .45, .6, .7, .52, .74):
+            old.run(.4, DriveTarget("cruise", units, "正常"))
+>       assert [t for t in old.texts(mark) if t.startswith("AT+T")] == []
+E       AssertionError: assert ['AT+TL1'] == []
+E         Left contains one more item: 'AT+TL1'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:192: AssertionError
+________________ test_the_hysteresis_holds_back_reversals_only ________________
+
+    def test_the_hysteresis_holds_back_reversals_only():
+        """Into a bend each further unit goes out at the rounding boundary (0.5), and so does each unit on the way back
+        once the suggestion has turned; only the first step against the last change waits for the hysteresis."""
+        steering = {}
+        for name, bench in (("new", started()), ("old", started(steering__hysteresis_reversal_only=False))):
+            mark = len(bench.sent)
+            for units in (.55, 1.55, 2.55, 2.3, 2.2, 1.45, .45):
+                bench.run(.4, DriveTarget("cruise", units, "正常"))
+            steering[name] = [t for t in bench.texts(mark) if t.startswith("AT+T")]
+            assert bench.vehicle.violations == []
+>       assert steering["new"] == ["AT+TL1", "AT+TL2", "AT+TL3", "AT+TL2", "AT+TL1", "AT+TM"]
+E       AssertionError: assert ['AT+TL1', 'A...L2', 'AT+TL1'] == ['AT+TL1', 'A...TL1', 'AT+TM']
+E         Right contains one more item: 'AT+TM'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:207: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_rounding_hysteresis_stops_chatter_between_neighbouring_values
+FAILED tests/test_vehicle_controller.py::test_the_hysteresis_holds_back_reversals_only
+2 failed, 205 passed in 187.17s (0:03:07)

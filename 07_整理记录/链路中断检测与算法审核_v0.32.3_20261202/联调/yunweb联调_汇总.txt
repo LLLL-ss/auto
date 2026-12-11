@@ -1,0 +1,34 @@
+21:09:36  ==== A. relay, uninterrupted
+21:09:37  yunweb.exe started (pid 25680); TCP 8080 accepting: True
+21:09:38  simulated vehicle registered on the relay: True
+21:09:39  vehicle check: exit code 0; yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送 / 21:09:38.397  AT+STA     读取状态 / 车辆回传：STA G=N Y=254 X=254 T=M V=0.0
+21:10:48  vehicle run 900–925 s: exit code 0; ['已发 77 条，失败 0 条；记录：D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\outputs\\vehicle_logs\\vehicle_20261202_210949_765049.csv']
+21:10:48      lines mentioning a lost link or an error: []
+21:10:48  simulated vehicle: 78 commands received, of which AT+STA 56; protocol violations 0, warnings 0; final STA G=N Y=254 X=200 T=M V=3.1
+
+21:10:48  ==== B. relay, the simulated vehicle is closed while cruising
+21:10:48  simulated vehicle registered on the relay: True
+21:11:17  simulated vehicle closed (vehicle had started: True; run still going: True)
+21:11:22  the run ended 5.2 s later with exit code 2
+21:11:22      software: 21:11:18.679  ERR   AT+STA  定时查询状态  中继答复“未连接”：编号 255 的车辆没有在中继注册
+21:11:22      software: 21:11:19.698  ERR   AT+TM  方向回正  中继答复“未连接”：编号 255 的车辆没有在中继注册
+21:11:22      software: 链路中断：中继答复“未连接”：编号 255 的车辆没有在中继注册
+21:11:22  simulated vehicle: 28 commands received, of which AT+STA 18; protocol violations 0, warnings 0; final STA G=D Y=185 X=0 T=L1 V=3.4
+
+21:11:22  ==== C1. UDP to yunweb's port 8080, link alone: yunweb killed, then started again
+21:11:22      [connecting]  +0.0 s  正在检查链路… | 自动输出关
+21:11:23      [connecting]  +0.9 s  已发送（UDP 无送达确认） | 自动输出关
+21:11:24      [cruising]  +1.5 s  已发送（UDP 无送达确认） | 自动输出开
+21:11:29  yunweb.exe killed (0.0 s)
+21:11:30      [yunweb gone]  +1.6 s  链路不通：目标端口没有程序在接收（端口不可达）：请核对主机和端口 | 自动输出关
+21:11:35  yunweb.exe started (pid 22812); TCP 8080 accepting: True
+21:11:36      [yunweb back]  +1.1 s  已发送（UDP 无送达确认） | 自动输出关
+21:11:40      in the end: 已发送（UDP 无送达确认） | usable True | last reply '' | sent 26, failed 0
+
+21:11:40  ==== C2. UDP to yunweb's port 8080, `vehicle run`: yunweb killed while cruising
+21:12:10  yunweb.exe killed (vehicle had started: True; run still going: True)
+21:12:15  the run ended 4.6 s later with exit code 2
+21:12:15      software: 21:12:12.366  ERR   目标端口没有程序在接收（端口不可达）：请核对主机和端口
+21:12:15      software: 链路中断：目标端口没有程序在接收（端口不可达）：请核对主机和端口
+
+21:12:15  yunweb.exe ran for 148 s in total and is stopped: True

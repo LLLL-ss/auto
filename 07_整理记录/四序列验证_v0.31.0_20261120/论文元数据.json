@@ -1,0 +1,136 @@
+[
+  {
+    "DOI": "10.1109/tpami.2026.3741591",
+    "title": [
+      "A Depth Complementary Framework for Monocular 3D Object Detection in Autonomous Driving"
+    ],
+    "container-title": [
+      "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+    ],
+    "published": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "created": {
+      "date-parts": [
+        [
+          2026,
+          10,
+          8
+        ]
+      ],
+      "date-time": "2026-10-08T19:08:45Z",
+      "timestamp": 1791486525000
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11727081/"
+      }
+    },
+    "pmid": "42848544",
+    "first_publication": "2026-10-08"
+  },
+  {
+    "DOI": "10.1109/tpami.2026.3732069",
+    "title": [
+      "Discriminately Treating Motion Components Evolves Joint Depth and Ego-Motion Learning"
+    ],
+    "container-title": [
+      "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+    ],
+    "published": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "created": {
+      "date-parts": [
+        [
+          2026,
+          9,
+          8
+        ]
+      ],
+      "date-time": "2026-09-08T19:02:18Z",
+      "timestamp": 1788894138000
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/11683703/"
+      }
+    }
+  },
+  {
+    "DOI": "10.1109/tpami.2025.3529084",
+    "title": [
+      "Exploiting Ground Depth Estimation for Mobile Monocular 3D Object Detection"
+    ],
+    "container-title": [
+      "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+    ],
+    "published": {
+      "date-parts": [
+        [
+          2025,
+          4
+        ]
+      ]
+    },
+    "created": {
+      "date-parts": [
+        [
+          2025,
+          1,
+          15
+        ]
+      ],
+      "date-time": "2025-01-15T14:52:51Z",
+      "timestamp": 1736952771000
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/10842472/"
+      }
+    },
+    "pmid": "40031002",
+    "first_publication": "2025-03-06"
+  },
+  {
+    "DOI": "10.1109/tpami.2025.3541964",
+    "title": [
+      "Revisiting Gradient-Based Uncertainty for Monocular Depth Estimation"
+    ],
+    "container-title": [
+      "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+    ],
+    "published": {
+      "date-parts": [
+        [
+          2025,
+          6
+        ]
+      ]
+    },
+    "created": {
+      "date-parts": [
+        [
+          2025,
+          2,
+          13
+        ]
+      ],
+      "date-time": "2025-02-13T18:40:04Z",
+      "timestamp": 1739472004000
+    },
+    "resource": {
+      "primary": {
+        "URL": "https://ieeexplore.ieee.org/document/10884813/"
+      }
+    }
+  }
+]

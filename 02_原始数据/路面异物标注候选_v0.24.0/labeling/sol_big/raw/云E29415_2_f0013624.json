@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0013624",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 323,
+    "y1": 485,
+    "y2": 604
+   },
+   {
+    "label": "rock",
+    "x1": 969,
+    "x2": 990,
+    "y1": 235,
+    "y2": 249
+   }
+  ],
+  "note": "Thick debris pile extends onto left carriageway; a large rock lies near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 304,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 216
+  }
+ },
+ "seconds": 28.8
+}

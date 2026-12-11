@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018912",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1080,
+    "x2": 1280,
+    "y1": 397,
+    "y2": 584
+   }
+  ],
+  "note": "Small stones form a narrow debris patch along the right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 218,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 157
+  }
+ },
+ "seconds": 28.7
+}

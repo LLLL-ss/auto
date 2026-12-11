@@ -1,0 +1,558 @@
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+............................FFFF........................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 42%]
+.........x.............................................................. [ 45%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+......EEEEEEEEE...E..................................................... [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 70%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+..................FFFFF................................................. [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 98%]
+....................................                                     [100%]
+=================================== ERRORS ====================================
+_ ERROR at setup of test_drag_time_and_image_follow_target_without_old_frame_overwrite[False] _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F3F9150>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_drag_time_and_image_follow_target_without_old_frame_overwrite[True] _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298EE01C00>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_rapid_requests_and_video_switch_ignore_stale_previews _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F434DC0>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_______ ERROR at setup of test_keyboard_home_end_commits_exact_position _______
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F434850>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_hover_shows_pointer_time_above_timeline_without_seeking[0.0] _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F436560>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_hover_shows_pointer_time_above_timeline_without_seeking[0.5] _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F233C10>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_hover_shows_pointer_time_above_timeline_without_seeking[1.0] _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F231390>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+__ ERROR at setup of test_hover_during_pending_seek_survives_target_analysis __
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F232590>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_preview_label_does_not_resize_timeline_under_pointer _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F232BC0>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+_ ERROR at setup of test_closing_stops_preview_without_waiting_in_gui_thread __
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F3E9090>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F231660>
+
+    @pytest.fixture
+    def window(app, monkeypatch):
+        monkeypatch.setattr(main_window, 'PlaybackWorker', RecordingWorker)
+        monkeypatch.setattr(main_window, 'SeekPreviewWorker', ControlledPreview)
+        window = main_window.MainWindow()
+        window.open_video('test.mp4')
+        window.show()
+        app.processEvents()
+>       window.worker.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_seek_interaction.py:88: AttributeError
+---------------------------- Captured stderr setup ----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: RecordingWorker.__init__() got an unexpected keyword argument 'live_options'
+================================== FAILURES ===================================
+_____________ test_loading_immediate_and_not_finished_at_metadata _____________
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000022757099000>
+window = <ruralav.gui.main_window.MainWindow object at 0x00000227570997E0>
+
+    def test_loading_immediate_and_not_finished_at_metadata(app, window):
+        window.open_video("test.mp4")
+        assert window.worker is None  # the busy state precedes asynchronous startup
+        assert window.view.loading and window.view.loading_overlay.isVisible()
+        assert not window.controls.isEnabled() and not window.export_action.isEnabled()
+        app.processEvents()
+        current = window.worker
+>       current.opened.emit(metadata())
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_gui_loading.py:88: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+________ test_switch_waits_asynchronously_and_ignores_previous_signals ________
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000022757099000>
+window = <ruralav.gui.main_window.MainWindow object at 0x0000022756876B90>
+
+    def test_switch_waits_asynchronously_and_ignores_previous_signals(app, window):
+        window.open_video("first.mp4")
+        app.processEvents()
+        old = window.worker
+>       old.opened.emit(metadata("first.mp4"))
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_gui_loading.py:103: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+_________________ test_failure_stops_loading_and_allows_retry _________________
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000022757099000>
+window = <ruralav.gui.main_window.MainWindow object at 0x00000227569193F0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000227546A47C0>
+
+    def test_failure_stops_loading_and_allows_retry(app, window, monkeypatch):
+        messages = []
+        monkeypatch.setattr(main_window.QMessageBox, "critical", lambda *args: messages.append(args))
+        window.open_video("broken.mp4")
+        app.processEvents()
+        current = window.worker
+>       current.failed.emit("RuntimeError: 视频文件损坏")
+E       AttributeError: 'NoneType' object has no attribute 'failed'
+
+tests\test_gui_loading.py:130: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+____ test_closing_during_initialization_keeps_worker_alive_until_finished _____
+
+app = <PyQt5.QtWidgets.QApplication object at 0x0000022757099000>
+window = <ruralav.gui.main_window.MainWindow object at 0x000002275685A290>
+
+    def test_closing_during_initialization_keeps_worker_alive_until_finished(app, window):
+        window.open_video("test.mp4")
+        app.processEvents()
+        current = window.worker
+        window.close()
+>       assert current.stopped and window.isVisible()
+E       AttributeError: 'NoneType' object has no attribute 'stopped'
+
+tests\test_gui_loading.py:147: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+_______ test_main_window_forwards_frames_and_parks_the_vehicle_on_close _______
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_main_window_forwards_fram0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F033D90>
+capfd = <_pytest.capture.CaptureFixture object at 0x000002298F0312A0>
+
+    def test_main_window_forwards_frames_and_parks_the_vehicle_on_close(app, tmp_path, monkeypatch, capfd):
+>       win, emit = opened_main_window(app, tmp_path, monkeypatch)
+
+tests\test_vehicle_gui.py:378: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_main_window_forwards_fram0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F033D90>
+
+    def opened_main_window(app, tmp_path, monkeypatch):
+        """The real main window on a worker the test drives; emit(index, playing=...) delivers one frame."""
+        monkeypatch.setattr(main_window, "PlaybackWorker", ControlledWorker)
+        monkeypatch.setattr(main_window, "load_config", lambda path=None: quick_config(tmp_path))
+        win = main_window.MainWindow()
+        win.show()
+        app.processEvents()
+        win.open_video("test.mp4")
+        app.processEvents()
+        worker = win.worker
+>       worker.opened.emit({"fps": 20, "frames": 2000, "path": "test.mp4", "info": {
+            "calibrated": False, "camera_note": "参考值", "horizon_v_px": 200, "pitch_deg": 4, "yaw_deg": 0,
+            "segmenter": "SegFormer", "device": "cpu", "profile": "测试"}})
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_vehicle_gui.py:362: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+_____ test_main_window_hands_each_frame_to_the_vehicle_before_drawing_it ______
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_main_window_hands_each_fr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F0330D0>
+
+    def test_main_window_hands_each_frame_to_the_vehicle_before_drawing_it(app, tmp_path, monkeypatch):
+        """The steering command does not wait for the picture, the panel and the plot to be drawn (v0.32.5)."""
+>       win, emit = opened_main_window(app, tmp_path, monkeypatch)
+
+tests\test_vehicle_gui.py:416: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_main_window_hands_each_fr0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F0330D0>
+
+    def opened_main_window(app, tmp_path, monkeypatch):
+        """The real main window on a worker the test drives; emit(index, playing=...) delivers one frame."""
+        monkeypatch.setattr(main_window, "PlaybackWorker", ControlledWorker)
+        monkeypatch.setattr(main_window, "load_config", lambda path=None: quick_config(tmp_path))
+        win = main_window.MainWindow()
+        win.show()
+        app.processEvents()
+        win.open_video("test.mp4")
+        app.processEvents()
+        worker = win.worker
+>       worker.opened.emit({"fps": 20, "frames": 2000, "path": "test.mp4", "info": {
+            "calibrated": False, "camera_note": "参考值", "horizon_v_px": 200, "pitch_deg": 4, "yaw_deg": 0,
+            "segmenter": "SegFormer", "device": "cpu", "profile": "测试"}})
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_vehicle_gui.py:362: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+_____ test_an_unhandled_error_switches_auto_output_off_and_is_shown_once ______
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_an_unhandled_error_switch0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F0337C0>
+
+    def test_an_unhandled_error_switches_auto_output_off_and_is_shown_once(app, tmp_path, monkeypatch):
+        from ruralav.gui.errors import ErrorReporter
+    
+>       win, emit = opened_main_window(app, tmp_path, monkeypatch)
+
+tests\test_vehicle_gui.py:442: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_an_unhandled_error_switch0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298F0337C0>
+
+    def opened_main_window(app, tmp_path, monkeypatch):
+        """The real main window on a worker the test drives; emit(index, playing=...) delivers one frame."""
+        monkeypatch.setattr(main_window, "PlaybackWorker", ControlledWorker)
+        monkeypatch.setattr(main_window, "load_config", lambda path=None: quick_config(tmp_path))
+        win = main_window.MainWindow()
+        win.show()
+        app.processEvents()
+        win.open_video("test.mp4")
+        app.processEvents()
+        worker = win.worker
+>       worker.opened.emit({"fps": 20, "frames": 2000, "path": "test.mp4", "info": {
+            "calibrated": False, "camera_note": "参考值", "horizon_v_px": 200, "pitch_deg": 4, "yaw_deg": 0,
+            "segmenter": "SegFormer", "device": "cpu", "profile": "测试"}})
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_vehicle_gui.py:362: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+_ test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked _
+
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_an_error_in_a_slot_no_lon0')
+
+    def test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked(tmp_path):
+        """The real entry point (run_gui) in its own process: without the reporter PyQt5 aborts the process."""
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONUTF8="1", PYTHONIOENCODING="utf-8",
+                   PYTHONDONTWRITEBYTECODE="1")
+        session = Path(__file__).with_name("slot_error_session.py")
+>       done = subprocess.run([sys.executable, str(session), str(tmp_path)], env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=180)
+
+tests\test_vehicle_gui.py:497: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+E:\Python\lib\subprocess.py:503: in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+E:\Python\lib\subprocess.py:1152: in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Popen: returncode: 1 args: ['E:\\Python\\python.exe', 'D:\\codex_paper\\自动驾...>
+input = None, endtime = 16075.921, orig_timeout = 180
+
+    def _communicate(self, input, endtime, orig_timeout):
+        # Start reader threads feeding into a list hanging off of this
+        # object, unless they've already been started.
+        if self.stdout and not hasattr(self, "_stdout_buff"):
+            self._stdout_buff = []
+            self.stdout_thread = \
+                    threading.Thread(target=self._readerthread,
+                                     args=(self.stdout, self._stdout_buff))
+            self.stdout_thread.daemon = True
+            self.stdout_thread.start()
+        if self.stderr and not hasattr(self, "_stderr_buff"):
+            self._stderr_buff = []
+            self.stderr_thread = \
+                    threading.Thread(target=self._readerthread,
+                                     args=(self.stderr, self._stderr_buff))
+            self.stderr_thread.daemon = True
+            self.stderr_thread.start()
+    
+        if self.stdin:
+            self._stdin_write(input)
+    
+        # Wait for the reader threads, or time out.  If we time out, the
+        # threads remain reading and the fds left open in case the user
+        # calls communicate again.
+        if self.stdout is not None:
+            self.stdout_thread.join(self._remaining_time(endtime))
+            if self.stdout_thread.is_alive():
+>               raise TimeoutExpired(self.args, orig_timeout)
+E               subprocess.TimeoutExpired: Command '['E:\\Python\\python.exe', 'D:\\codex_paper\\自动驾驶项目\\01_软件\\rural_av_sim\\tests\\slot_error_session.py', 'C:\\Users\\l\\AppData\\Local\\Temp\\pytest-of-l\\pytest-500\\test_an_error_in_a_slot_no_lon0']' timed out after 180 seconds
+
+E:\Python\lib\subprocess.py:1528: TimeoutExpired
+_____ test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle _____
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_frames_shown_while_playba0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298EEDC730>
+
+    def test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle(app, tmp_path, monkeypatch):
+>       win, emit = opened_main_window(app, tmp_path, monkeypatch)
+
+tests\test_vehicle_gui.py:510: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+app = <PyQt5.QtWidgets.QApplication object at 0x000002298F2B8670>
+tmp_path = WindowsPath('C:/Users/l/AppData/Local/Temp/pytest-of-l/pytest-500/test_frames_shown_while_playba0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002298EEDC730>
+
+    def opened_main_window(app, tmp_path, monkeypatch):
+        """The real main window on a worker the test drives; emit(index, playing=...) delivers one frame."""
+        monkeypatch.setattr(main_window, "PlaybackWorker", ControlledWorker)
+        monkeypatch.setattr(main_window, "load_config", lambda path=None: quick_config(tmp_path))
+        win = main_window.MainWindow()
+        win.show()
+        app.processEvents()
+        win.open_video("test.mp4")
+        app.processEvents()
+        worker = win.worker
+>       worker.opened.emit({"fps": 20, "frames": 2000, "path": "test.mp4", "info": {
+            "calibrated": False, "camera_note": "参考值", "horizon_v_px": 200, "pitch_deg": 4, "yaw_deg": 0,
+            "segmenter": "SegFormer", "device": "cpu", "profile": "测试"}})
+E       AttributeError: 'NoneType' object has no attribute 'opened'
+
+tests\test_vehicle_gui.py:362: AttributeError
+---------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\01_软件\rural_av_sim\ruralav\gui\main_window.py", line 494, in _start_pending_video
+    self.worker = PlaybackWorker(self.cfg, path, self, live_options=self._live_options if is_live(path) else None)
+TypeError: ControlledWorker.__init__() got an unexpected keyword argument 'live_options'
+=========================== short test summary info ===========================
+FAILED tests/test_gui_loading.py::test_loading_immediate_and_not_finished_at_metadata
+FAILED tests/test_gui_loading.py::test_switch_waits_asynchronously_and_ignores_previous_signals
+FAILED tests/test_gui_loading.py::test_failure_stops_loading_and_allows_retry
+FAILED tests/test_gui_loading.py::test_closing_during_initialization_keeps_worker_alive_until_finished
+FAILED tests/test_vehicle_gui.py::test_main_window_forwards_frames_and_parks_the_vehicle_on_close
+FAILED tests/test_vehicle_gui.py::test_main_window_hands_each_frame_to_the_vehicle_before_drawing_it
+FAILED tests/test_vehicle_gui.py::test_an_unhandled_error_switches_auto_output_off_and_is_shown_once
+FAILED tests/test_vehicle_gui.py::test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked
+FAILED tests/test_vehicle_gui.py::test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle
+ERROR tests/test_seek_interaction.py::test_drag_time_and_image_follow_target_without_old_frame_overwrite[False]
+ERROR tests/test_seek_interaction.py::test_drag_time_and_image_follow_target_without_old_frame_overwrite[True]
+ERROR tests/test_seek_interaction.py::test_rapid_requests_and_video_switch_ignore_stale_previews
+ERROR tests/test_seek_interaction.py::test_keyboard_home_end_commits_exact_position
+ERROR tests/test_seek_interaction.py::test_hover_shows_pointer_time_above_timeline_without_seeking[0.0]
+ERROR tests/test_seek_interaction.py::test_hover_shows_pointer_time_above_timeline_without_seeking[0.5]
+ERROR tests/test_seek_interaction.py::test_hover_shows_pointer_time_above_timeline_without_seeking[1.0]
+ERROR tests/test_seek_interaction.py::test_hover_during_pending_seek_survives_target_analysis
+ERROR tests/test_seek_interaction.py::test_preview_label_does_not_resize_timeline_under_pointer
+ERROR tests/test_seek_interaction.py::test_closing_stops_preview_without_waiting_in_gui_thread
+9 failed, 2032 passed, 1 xfailed, 10 errors in 465.69s (0:07:45)
+EXIT=1 ELAPSED=468s

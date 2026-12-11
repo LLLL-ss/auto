@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0005192",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 346,
+    "x2": 481,
+    "y1": 264,
+    "y2": 292
+   },
+   {
+    "label": "rock",
+    "x1": 538,
+    "x2": 553,
+    "y1": 272,
+    "y2": 284
+   }
+  ],
+  "note": "Rockfall pile extends onto the left carriageway; one separate large rock lies farther across.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 280,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 192
+  }
+ },
+ "seconds": 26.4
+}

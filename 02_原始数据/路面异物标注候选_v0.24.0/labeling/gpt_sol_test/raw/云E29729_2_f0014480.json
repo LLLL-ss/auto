@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0014480",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 411,
+    "x2": 1020,
+    "y1": 461,
+    "y2": 719
+   }
+  ],
+  "note": "A narrow patch of loose stones follows the right pavement edge and shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 237,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 176
+  }
+ },
+ "seconds": 26.8
+}

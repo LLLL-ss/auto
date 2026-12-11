@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0007816",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 550,
+    "x2": 687,
+    "y1": 337,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 73,
+    "x2": 91,
+    "y1": 295,
+    "y2": 308
+   }
+  ],
+  "note": "Rock cluster encroaches onto the right carriageway; one isolated rock lies farther left.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 351,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 263
+  }
+ },
+ "seconds": 31.8
+}

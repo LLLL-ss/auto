@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017600",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 270,
+    "x2": 328,
+    "y1": 514,
+    "y2": 539
+   },
+   {
+    "label": "rock",
+    "x1": 688,
+    "x2": 703,
+    "y1": 345,
+    "y2": 359
+   }
+  ],
+  "note": "Two sizeable rocks on the carriageway; remaining scatter appears small or roadside.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 319,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 235
+  }
+ },
+ "seconds": 21.1
+}

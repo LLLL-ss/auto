@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0007952",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 360,
+    "x2": 712,
+    "y1": 343,
+    "y2": 394
+   },
+   {
+    "label": "rock",
+    "x1": 461,
+    "x2": 527,
+    "y1": 344,
+    "y2": 376
+   },
+   {
+    "label": "rock",
+    "x1": 553,
+    "x2": 629,
+    "y1": 342,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 733,
+    "x2": 755,
+    "y1": 359,
+    "y2": 381
+   },
+   {
+    "label": "rock",
+    "x1": 781,
+    "x2": 798,
+    "y1": 350,
+    "y2": 365
+   },
+   {
+    "label": "rock",
+    "x1": 1073,
+    "x2": 1110,
+    "y1": 364,
+    "y2": 404
+   },
+   {
+    "label": "rock",
+    "x1": 126,
+    "x2": 206,
+    "y1": 676,
+    "y2": 705
+   }
+  ],
+  "note": "Rockfall reaches the left carriageway, with several separate rocks scattered across the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 376,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 167
+  }
+ },
+ "seconds": 33.4
+}

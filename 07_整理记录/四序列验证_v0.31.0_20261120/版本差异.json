@@ -1,0 +1,23 @@
+{
+  "from_version": "0.30.0+r1",
+  "to_version": "0.31.0",
+  "changes": {
+    "01_软件/rural_av_sim/README.md": "modified",
+    "01_软件/rural_av_sim/calib/auto/云E29415_1.04d8a6a3fcb48be2f9ee7c0e.json": "new",
+    "01_软件/rural_av_sim/calib/auto/云E29415_2.0689c70bd0e94dab4af4551f.json": "new",
+    "01_软件/rural_av_sim/calib/auto/云E29729_1.aff5ca3d25693c368183fa1e.json": "new",
+    "01_软件/rural_av_sim/calib/auto/云E29729_2.50be0fdabffa854fcac5b0a6.json": "new",
+    "01_软件/rural_av_sim/calib/auto/云E29729_2.c4ac4c26e7dca3daa8324634.json": "new",
+    "01_软件/rural_av_sim/calib/kitti_20110926_cam02_rect.yaml": "new",
+    "01_软件/rural_av_sim/configs/kitti_20110926_cam02_ground.yaml": "new",
+    "01_软件/rural_av_sim/docs/external_camera_v0310.md": "new",
+    "01_软件/rural_av_sim/ruralav/__init__.py": "modified",
+    "01_软件/rural_av_sim/ruralav/config.py": "modified",
+    "01_软件/rural_av_sim/ruralav/geometry/calibration.py": "modified",
+    "01_软件/rural_av_sim/ruralav/geometry/horizon.py": "modified",
+    "01_软件/rural_av_sim/tests/test_external_camera_release.py": "new",
+    "01_软件/rural_av_sim/tools/estimate_horizon.py": "modified",
+    "01_软件/使用说明.md": "modified",
+    "README_项目总览.md": "modified"
+  }
+}

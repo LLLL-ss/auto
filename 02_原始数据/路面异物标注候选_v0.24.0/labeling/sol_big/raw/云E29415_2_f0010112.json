@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0010112",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 140,
+    "x2": 185,
+    "y1": 446,
+    "y2": 474
+   },
+   {
+    "label": "rock",
+    "x1": 188,
+    "x2": 222,
+    "y1": 481,
+    "y2": 510
+   },
+   {
+    "label": "rock",
+    "x1": 266,
+    "x2": 319,
+    "y1": 465,
+    "y2": 497
+   },
+   {
+    "label": "rock",
+    "x1": 239,
+    "x2": 305,
+    "y1": 479,
+    "y2": 517
+   },
+   {
+    "label": "rock",
+    "x1": 13,
+    "x2": 59,
+    "y1": 514,
+    "y2": 561
+   },
+   {
+    "label": "rock",
+    "x1": 107,
+    "x2": 158,
+    "y1": 559,
+    "y2": 601
+   },
+   {
+    "label": "rock",
+    "x1": 894,
+    "x2": 1013,
+    "y1": 394,
+    "y2": 483
+   }
+  ],
+  "note": "Several large rocks obstruct the left lane; a boulder encroaches from the right roadside.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 459,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 250
+  }
+ },
+ "seconds": 34.2
+}

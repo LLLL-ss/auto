@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "D:\\codex_paper\\\u81ea\u52a8\u9a7e\u9a76\u9879\u76ee\\01_\u8f6f\u4ef6\\rural_av_sim\\datasets",
+  "weights_dir": "weights",
+  "runs_dir": "runs",
+  "uuid": "ff5a8d3e716806f249eb7ef1ec8a12983ab2bf4f9f538b43341fcee98aedda71",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

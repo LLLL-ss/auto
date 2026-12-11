@@ -1,0 +1,45 @@
+--- v0.32.1/ruralav/frontend_process.py
++++ now/ruralav/frontend_process.py
+@@ -212,14 +212,15 @@
+             self.ready = True
+ 
+     def _receive(self, expected, timeout=60.):
+         deadline = time.monotonic()+timeout
+-        while not self.conn.poll(.2):
+-            if not self.process.is_alive():
+-                raise FrontEndError("前端进程已退出")
+-            if time.monotonic() > deadline:
+-                raise FrontEndError("前端进程无响应")
+-        try:
++        try:
++            # On Windows poll() itself raises BrokenPipeError once the process is gone.
++            while not self.conn.poll(.2):
++                if not self.process.is_alive():
++                    raise FrontEndError("前端进程已退出")
++                if time.monotonic() > deadline:
++                    raise FrontEndError("前端进程无响应")
+             kind, payload = self.conn.recv()
+         except (EOFError, OSError) as exc:
+             raise FrontEndError(f"前端进程连接中断：{exc}") from exc
+         if kind == "error":
+@@ -257,18 +258,18 @@
+         self.wait_ready()
+         if self.pending is not None and not self.pending.done:
+             raise FrontEndError("上一帧尚未取回")
+         np.copyto(self.frame, img)
+-        self.conn.send(("frame", float(t)))
++        self._send(("frame", float(t)))
+         self.pending = _Job(self)
+         return self.pending
+ 
+     def reset(self):
+         self.wait_ready()
+         if self.pending is not None and not self.pending.done:
+             self.pending.result()
+         self.pending = None
+-        self.conn.send(("reset",))
++        self._send(("reset",))
+         self._receive("reset")
+ 
+     def close(self):
+         try:

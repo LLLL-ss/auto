@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0004792",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1001,
+    "x2": 1080,
+    "y1": 307,
+    "y2": 345
+   },
+   {
+    "label": "rock",
+    "x1": 1030,
+    "x2": 1069,
+    "y1": 307,
+    "y2": 325
+   }
+  ],
+  "note": "Small rubble pile with a larger stone on the right shoulder near the building.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 343,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 254
+  }
+ },
+ "seconds": 17.7
+}

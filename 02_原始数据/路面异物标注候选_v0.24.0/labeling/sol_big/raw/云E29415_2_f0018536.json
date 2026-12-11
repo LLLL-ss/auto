@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018536",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 35,
+    "y1": 259,
+    "y2": 291
+   },
+   {
+    "label": "rock",
+    "x1": 60,
+    "x2": 80,
+    "y1": 275,
+    "y2": 285
+   }
+  ],
+  "note": "Rock pile at the left edge and one separate rock on the pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 388,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 304
+  }
+ },
+ "seconds": 30.0
+}

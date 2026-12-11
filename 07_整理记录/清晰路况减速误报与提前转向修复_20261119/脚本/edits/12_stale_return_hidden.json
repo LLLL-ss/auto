@@ -1,0 +1,27 @@
+[
+  {
+    "file": "ruralav/planning/corridor_steering.py",
+    "edits": [
+      {
+        "old": "        self.targets = deque()\n        self.scores = deque()\n",
+        "new": "        self.targets = deque()\n        self.road_targets = deque()\n        self.scores = deque()\n"
+      },
+      {
+        "old": "        return share*measured[0]+(1.-share)*raw, 1.-share\n\n    def _median(self, value, t_s):\n",
+        "new": "        return share*measured[0]+(1.-share)*raw, 1.-share\n\n    def _road_only(self, value, t_s):\n        \"\"\"Median of the road target before the measured turn is blended in (None without the corridor line).\n\n        Used for the pause after a change of direction: see the end of ``update``.\n        \"\"\"\n        if self.line_weight <= 0.:\n            return None\n        if self.road_targets and t_s-self.road_targets[-1][0] > self.max_gap:\n            self.road_targets.clear()\n        self.road_targets.append((t_s, value))\n        while self.road_targets and self.road_targets[0][0] < t_s-self.median_window-1e-9:\n            self.road_targets.popleft()\n        return float(np.median([v for _, v in self.road_targets]))\n\n    def _median(self, value, t_s):\n"
+      },
+      {
+        "old": "        self.input_source = source\n        if road_guided:\n",
+        "new": "        self.input_source = source\n        road_only = None\n        if road_guided:\n"
+      },
+      {
+        "old": "            raw = self.ratio*math.degrees(math.atan(self.wheelbase*curvature))\n            measured = self._measured(prediction, t_s)\n",
+        "new": "            raw = self.ratio*math.degrees(math.atan(self.wheelbase*curvature))\n            road_only = self._road_only(raw, t_s)\n            measured = self._measured(prediction, t_s)\n"
+      },
+      {
+        "old": "        if road_guided and raw*angle < 0 and abs(raw) > self.straight_enter and abs(angle) > self.straight_exit:\n            return self._empty(\"当前道路已换向，旧方向建议暂停，等待平稳收敛\")\n",
+        "new": "        if road_guided and raw*angle < 0 and abs(raw) > self.straight_enter and abs(angle) > self.straight_exit:\n            return self._empty(\"当前道路已换向，旧方向建议暂停，等待平稳收敛\")\n        # On the corridor line the target leans on the turn being driven and changes side later than the\n        # road ahead does. An angle still coming down from the old turn (well above its target) is not\n        # shown either once the road itself asks for the other side, as before the corridor line.\n        if (road_only is not None and road_only*angle < 0 and abs(road_only) > self.straight_enter\n                and abs(angle) > self.straight_exit and abs(angle)-abs(raw) > self.straight_enter):\n            return self._empty(\"当前道路已换向，旧方向建议暂停，等待平稳收敛\")\n"
+      }
+    ]
+  }
+]

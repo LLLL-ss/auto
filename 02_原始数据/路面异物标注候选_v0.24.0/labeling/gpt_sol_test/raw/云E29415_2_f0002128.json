@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0002128",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 395,
+    "x2": 411,
+    "y1": 602,
+    "y2": 621
+   },
+   {
+    "label": "debris",
+    "x1": 506,
+    "x2": 1009,
+    "y1": 416,
+    "y2": 719
+   }
+  ],
+  "note": "One isolated rock in the lane and a gravel patch along the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 224,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 138
+  }
+ },
+ "seconds": 15.5
+}

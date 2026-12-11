@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0011176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 749,
+    "x2": 788,
+    "y1": 293,
+    "y2": 321
+   }
+  ],
+  "note": "One large rock at the paved road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 52,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {}
+ },
+ "seconds": 19.4
+}

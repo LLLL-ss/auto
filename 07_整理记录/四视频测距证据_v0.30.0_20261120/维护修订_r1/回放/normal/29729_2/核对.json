@@ -1,0 +1,22 @@
+{
+  "version": "0.30.0+r1",
+  "video": "29729_2",
+  "mode": "normal",
+  "start": 4664,
+  "end": 4724,
+  "frames": 61,
+  "objects": 62,
+  "has_diagnostic": 45,
+  "paired": 59,
+  "only_old": 3,
+  "only_new": 3,
+  "paired_radial_changes_csv_precision": 0,
+  "last_frame": [
+    {
+      "frame": "4724",
+      "cls": "truck",
+      "distance_m": "20.63",
+      "distance_caveat": "方法分歧"
+    }
+  ]
+}

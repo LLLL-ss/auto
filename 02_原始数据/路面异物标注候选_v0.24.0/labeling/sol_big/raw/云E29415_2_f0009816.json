@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0009816",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Small scattered stones; larger rocks remain along the unpaved roadside.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 130,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 96
+  }
+ },
+ "seconds": 16.6
+}

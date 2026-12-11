@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0015616",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 215,
+    "x2": 265,
+    "y1": 227,
+    "y2": 255
+   },
+   {
+    "label": "rock",
+    "x1": 264,
+    "x2": 332,
+    "y1": 214,
+    "y2": 255
+   },
+   {
+    "label": "rock",
+    "x1": 359,
+    "x2": 380,
+    "y1": 231,
+    "y2": 248
+   }
+  ],
+  "note": "Large boulder, adjacent rock debris, and a separate rock obstruct the left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 229,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 115
+  }
+ },
+ "seconds": 16.7
+}

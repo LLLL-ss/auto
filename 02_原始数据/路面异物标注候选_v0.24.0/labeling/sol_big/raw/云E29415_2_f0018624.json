@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018624",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 946,
+    "x2": 995,
+    "y1": 530,
+    "y2": 566
+   },
+   {
+    "label": "rock",
+    "x1": 955,
+    "x2": 1009,
+    "y1": 629,
+    "y2": 662
+   },
+   {
+    "label": "rock",
+    "x1": 974,
+    "x2": 1026,
+    "y1": 660,
+    "y2": 693
+   }
+  ],
+  "note": "Three sizeable rocks lie along the right edge of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 265,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 156
+  }
+ },
+ "seconds": 21.5
+}

@@ -1,0 +1,14 @@
+--- v0.32.1/ruralav/gui/main_window.py
++++ now/ruralav/gui/main_window.py
+@@ -516,9 +516,10 @@
+             self.export_action.setEnabled(True)
+             self.setWindowTitle(f"{Path(self.worker.path).name} · 车辆转向角度（离线分析）")
+         self.panel.update_result(d)
+         self.plot.add(r)
+-        self.vehicle.on_frame(r)
++        # Without the flag the frame counts as shown while paused: the vehicle brakes and waits.
++        self.vehicle.on_frame(r, live=bool(d.get("playing", False)))
+         self.angle_tabs.setTabText(0, turn_label(r))
+         if not self.user_seeking:
+             self.slider.blockSignals(True)
+             self.slider.setValue(r.frame_idx)

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0015592",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 168,
+    "x2": 253,
+    "y1": 200,
+    "y2": 237
+   },
+   {
+    "label": "rock",
+    "x1": 261,
+    "x2": 279,
+    "y1": 218,
+    "y2": 234
+   }
+  ],
+  "note": "Rock pile extends onto the left carriageway, with a separate large rock beside it.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 167,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 80
+  }
+ },
+ "seconds": 13.1
+}

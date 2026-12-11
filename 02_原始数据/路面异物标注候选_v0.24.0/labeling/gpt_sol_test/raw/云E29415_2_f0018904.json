@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018904",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 145,
+    "x2": 271,
+    "y1": 332,
+    "y2": 358
+   }
+  ],
+  "note": "Small rubble patch along the left shoulder at the slope toe.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 322,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 264
+  }
+ },
+ "seconds": 32.0
+}

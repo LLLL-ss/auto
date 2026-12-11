@@ -1,0 +1,23 @@
+{
+ "stem": "云E29415_2_f0009744",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Only small stones on the pavement; larger rocks remain at the roadside.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 200,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 166
+  }
+ },
+ "seconds": 22.0
+}

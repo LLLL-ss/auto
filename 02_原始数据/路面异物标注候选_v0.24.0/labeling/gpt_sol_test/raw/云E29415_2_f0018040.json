@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0018040",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 979,
+    "x2": 1020,
+    "y1": 214,
+    "y2": 225
+   }
+  ],
+  "note": "Small rubble patch on the outer shoulder near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 283,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 225
+  }
+ },
+ "seconds": 17.9
+}

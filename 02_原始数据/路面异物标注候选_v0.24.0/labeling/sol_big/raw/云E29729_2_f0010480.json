@@ -1,0 +1,21 @@
+{
+ "stem": "云E29729_2_f0010480",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Clear paved road; gravel and vegetation remain along the shoulder.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 30,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {}
+ },
+ "seconds": 8.8
+}

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018336",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 389,
+    "x2": 558,
+    "y1": 238,
+    "y2": 277
+   }
+  ],
+  "note": "A patch of fallen stones spills onto the left lane from the slope.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 261,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 26.0
+}

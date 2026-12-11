@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0018056",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1002,
+    "x2": 1043,
+    "y1": 243,
+    "y2": 260
+   }
+  ],
+  "note": "Small rubble patch at the slope toe beside the distant bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 183,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 123
+  }
+ },
+ "seconds": 12.3
+}

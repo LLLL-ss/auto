@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018768",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 448,
+    "x2": 561,
+    "y1": 228,
+    "y2": 247
+   },
+   {
+    "label": "rock",
+    "x1": 510,
+    "x2": 531,
+    "y1": 230,
+    "y2": 244
+   }
+  ],
+  "note": "Small rubble patch and one larger rock at the left road edge near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 236,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 150
+  }
+ },
+ "seconds": 18.9
+}

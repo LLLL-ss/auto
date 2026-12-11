@@ -1,0 +1,705 @@
+"""Vehicle-anchored display corridor with a fixed base.
+
+The validated road guidance starts wherever this frame's reference line
+crosses the camera's near ground limit. That start point moves with the
+fitted reference and with every change of estimator, so the drawn band used
+to slide at the image bottom.
+
+This stage draws one continuous band whose base never moves:
+
+* **Fixed base.** The bottom edge is the vehicle width on the vehicle's own
+  heading line at the lowest visible ground row. Its two corners are fixed
+  image pixels (computed once from the stable camera), so neither the fitted
+  road, the estimator in use, nor the dynamic pitch can move it. The band
+  leaves the base straight ahead and joins the guidance path with a cubic
+  Hermite blend over ``blend_m``. The base is a display convention, not a
+  measured lateral position; the removed offset is exported.
+* **One path, several sources, in this order:** (1) validated road guidance,
+  (2) the observed motion trend whose band lies on this frame's pavement,
+  (3) the observed motion trend without pavement confirmation (road out of
+  the narrow view), limited to ``hold_max_s`` and flagged
+  ``pavement_unverified``, (4) the last drawn path, kept for at most
+  ``coast_s`` when no current observation exists (wiper sweep), flagged and
+  aged. Nothing is drawn beyond those limits.
+* **Continuity.** The centre line is low-pass filtered per station and the
+  drawn length is filtered (3-frame median, bounded grow/shrink rate), so a
+  one-frame pavement dropout or a source switch does not make the band jump.
+
+Beyond the blend, the band of a road source is re-checked against this
+frame's pavement mask and cut where it is not supported. Inside the blend the
+band is the vehicle's own immediate path; its pavement fraction is reported
+(``near_pavement_fraction``) instead of being used to move the base.
+The timed 3 s motion forecast stays independent.
+"""
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import replace
+
+import numpy as np
+
+from ..types import RoadGuidanceOutput
+from .prediction import constant_turn
+
+SOURCE = "motion_trend_guidance"
+
+
+class VehicleAnchoredGuidance:
+    def __init__(self, cfg, cameras, selfcal=None, vehicle=None):
+        self.road_options = cfg.get("road_guidance", {})
+        self.options = self.road_options.get("vehicle_anchor", {}) or {}
+        self.cameras = [camera for camera in cameras if camera is not None]
+        self.height_m = (selfcal or {}).get("cam_height_m", math.nan)
+        self.vehicle = vehicle or {}
+        self.body = .5*float(self.vehicle.get("width_m", self.road_options.get("width_m", 1.8)))
+        self.half = self.body+float(self.road_options.get("margin_m", .25))
+        self.base_u = None            # fixed pixel columns of the base corners (left, right)
+        self.boxes = []               # this frame's detected objects (image pixels)
+        self.reset()
+
+    @property
+    def enabled(self):
+        return bool(self.options.get("enabled", True))
+
+    def reset(self):
+        self.previous = None          # (x stations, y) of the last displayed centre
+        self.previous_t = None
+        self.extent = None            # displayed length along x beyond the base
+        self.extents = deque(maxlen=max(1, int(self.options.get("length_median_frames", 3))))
+        self.unverified_start = None  # start of the current pavement-unverified stretch
+        self.yaws = deque()           # recent observed yaw rates (t, deg/s) for the measured arc
+        self.last = None              # last drawn band from a current observation
+
+    # ------------------------------------------------------------------ utils
+    def _scale(self, camera):
+        try:
+            value = 1. if camera.calibrated else float(self.height_m)/camera.height_m
+        except (TypeError, ValueError, ZeroDivisionError):
+            return math.nan
+        return value if math.isfinite(value) and value > 0 else math.nan
+
+    def _project(self, camera, scale, points):
+        return np.column_stack(camera.ground_to_image(*(np.asarray(points, float)/scale).T))
+
+    def _camera_for(self, guidance):
+        """Pick the projection that reproduces the source polygon (cameras differ by dynamic pitch)."""
+        polygon = None if guidance.polygon_ground is None else np.asarray(guidance.polygon_ground, float)
+        pixels = None if guidance.polygon_px is None else np.asarray(guidance.polygon_px, float)
+        best, error = None, math.inf
+        for camera in self.cameras:
+            scale = self._scale(camera)
+            if not math.isfinite(scale):
+                continue
+            if polygon is None or pixels is None or polygon.shape != pixels.shape:
+                return camera, scale
+            uv = self._project(camera, scale, polygon)
+            ok = np.isfinite(uv).all(axis=1) & np.isfinite(pixels).all(axis=1)
+            if not ok.any():
+                continue
+            value = float(np.median(np.linalg.norm(uv[ok]-pixels[ok], axis=1)))
+            if value < error:
+                best, error = (camera, scale), value
+        return best if best is not None else (None, math.nan)
+
+    def _base(self, camera, scale):
+        """Ground position of the fixed base corners (left, right) for this frame's camera."""
+        row = float(self.options.get("bottom_row_ratio", .995))*camera.height
+        if not self.options.get("lock_base", True):
+            x, _ = camera.image_to_ground(camera.cx, row)
+            x = float(np.asarray(x).ravel()[0])*scale
+            if not math.isfinite(x) or x <= 0:
+                return None
+            return np.array([[x, self.half], [x, -self.half]])
+        if self.base_u is None:
+            # The last camera is the stable one (no dynamic pitch) when two are given.
+            for reference in reversed(self.cameras):
+                s = self._scale(reference)
+                if not math.isfinite(s):
+                    continue
+                x, _ = reference.image_to_ground(reference.cx, row)
+                x = float(np.asarray(x).ravel()[0])*s
+                if not math.isfinite(x) or x <= 0:
+                    continue
+                uv = self._project(reference, s, [[x, self.half], [x, -self.half]])
+                if np.isfinite(uv).all():
+                    self.base_u = (float(uv[0, 0]), float(uv[1, 0]))
+                    break
+        if self.base_u is None:
+            return None
+        gx, gy = camera.image_to_ground(np.array(self.base_u), np.array([row, row]))
+        corners = np.column_stack((gx, gy))*scale
+        if not np.isfinite(corners).all() or np.any(corners[:, 0] <= 0):
+            return None
+        return corners
+
+    @staticmethod
+    def _monotonic(points, max_heading_deg=70.):
+        points = np.asarray(points, float)
+        if points.ndim != 2 or points.shape[1:] != (2,) or len(points) < 2 or not np.isfinite(points).all():
+            return None
+        step = np.diff(points, axis=0)
+        norm = np.linalg.norm(step, axis=1)
+        forward = step[:, 0] > math.cos(math.radians(max_heading_deg))*np.maximum(norm, 1e-9)
+        bad = np.flatnonzero(~forward)
+        stop = int(bad[0])+1 if len(bad) else len(points)
+        points = points[:stop]
+        return points if len(points) >= 2 else None
+
+    # ----------------------------------------------------------- core shaping
+    def _pin(self, source_points, x0, maximum, start_y=0.):
+        """Return centre samples (x stations, y) leaving the base straight ahead, and the removed offset."""
+        points = self._monotonic(source_points)
+        if points is None:
+            return None, math.nan
+        far = min(float(points[-1, 0]), x0+maximum)
+        if far-x0 < float(self.road_options.get("min_length_m", 3.)):
+            return None, math.nan
+        stations = np.arange(x0, far+1e-9, float(self.options.get("station_m", .25)))
+        if len(stations) < 3:
+            return None, math.nan
+        if points[0, 0] > x0:
+            # Source starts beyond the camera's near limit: extend it back along its first tangent.
+            end = min(len(points)-1, max(1, int(np.searchsorted(points[:, 0], points[0, 0]+2.))))
+            slope = (points[end, 1]-points[0, 1])/max(points[end, 0]-points[0, 0], 1e-6)
+            slope = float(np.clip(slope, -1., 1.))
+            y = np.where(stations < points[0, 0], points[0, 1]+slope*(stations-points[0, 0]),
+                         np.interp(stations, points[:, 0], points[:, 1]))
+        else:
+            y = np.interp(stations, points[:, 0], points[:, 1])
+        offset = float(y[0])-start_y
+        blend = float(self.options.get("blend_m", 8.))
+        i1 = int(np.searchsorted(stations, min(x0+blend, float(stations[-1]))-1e-9))
+        i1 = min(max(i1, 2), len(stations)-1)
+        x1 = float(stations[i1])
+        lo, hi = max(0, i1-2), min(len(stations)-1, i1+2)
+        m1 = float((y[hi]-y[lo])/max(stations[hi]-stations[lo], 1e-6))
+        p1 = float(y[i1])
+        h = x1-x0
+        t = (stations[:i1+1]-x0)/h
+        # Zero slope at the base: the bottom edge stays square to the vehicle axis.
+        h00, h01, h11 = 2*t**3-3*t**2+1, -2*t**3+3*t**2, t**3-t**2
+        y = y.copy()
+        y[:i1+1] = h00*start_y+h01*p1+h11*h*m1
+        return np.column_stack((stations, y)), offset
+
+    def _smooth(self, centre, t_s):
+        tau = float(self.options.get("tau_s", .2))
+        previous, previous_t = self.previous, self.previous_t
+        smoothed = False
+        if (previous is not None and previous_t is not None and tau > 0.
+                and 0. < t_s-previous_t <= .35):
+            xs, ys = previous
+            inside = (centre[:, 0] >= xs[0]) & (centre[:, 0] <= xs[-1])
+            if inside.sum() >= 3:
+                alpha = 1.-math.exp(-(t_s-previous_t)/tau)
+                old = np.interp(centre[inside, 0], xs, ys)
+                delta = np.zeros(len(centre))
+                delta[inside] = (1.-alpha)*(old-centre[inside, 1])
+                # Newly visible range beyond the previous one keeps the last
+                # correction instead of stepping back to the raw source.
+                ids = np.flatnonzero(inside)
+                delta[:ids[0]] = delta[ids[0]]
+                delta[ids[-1]+1:] = delta[ids[-1]]
+                start = centre[0, 1]
+                centre = centre.copy()
+                centre[:, 1] += delta
+                centre[0, 1] = start      # the base itself is never filtered away
+                smoothed = True
+        return centre, smoothed
+
+    def _extend(self, centre, t_s, speed_mps, far_limit):
+        """Continue a road band that ends earlier than the last drawn one along that last path.
+
+        The source band is often cut for a single frame (a wiper, a passing
+        object, a weak far edge). The continuation is only a candidate: the
+        caller re-checks it against this frame's pavement and drops what is
+        not supported, so the length changes gradually instead of jumping.
+        """
+        if (not self.options.get("extend_with_previous", True) or self.previous is None
+                or self.previous_t is None or not 0. < t_s-self.previous_t <= .35):
+            return centre
+        xs, ys = self.previous
+        if math.isfinite(speed_mps):
+            xs = xs-max(speed_mps, 0.)*(t_s-self.previous_t)      # the vehicle has moved forward
+        end = float(centre[-1, 0])
+        step = float(self.options.get("station_m", .25))
+        stations = np.arange(end+step, min(float(xs[-1]), far_limit)+1e-9, step)
+        if len(stations) < 2 or end < xs[0]:
+            return centre
+        shift = float(centre[-1, 1]-np.interp(end, xs, ys))
+        return np.vstack((centre, np.column_stack((stations, np.interp(stations, xs, ys)+shift))))
+
+    def _sides(self, centre, corners):
+        """Left/right edges; the first cross-section is exactly the fixed base."""
+        tangent = np.gradient(centre, axis=0)
+        tangent[0] = (1., 0.)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
+        normal = np.column_stack((-tangent[:, 1], tangent[:, 0]))
+        # The base width in metres follows the fixed pixels; fade to the nominal width.
+        blend = max(float(self.options.get("blend_m", 8.)), 1e-6)
+        t = np.clip((centre[:, 0]-centre[0, 0])/blend, 0., 1.)
+        half0 = .5*float(np.linalg.norm(corners[0]-corners[1]))
+        fade = 2.*t**3-3.*t**2+1.
+        half = self.half+(half0-self.half)*fade
+        left, right = centre+half[:, None]*normal, centre-half[:, None]*normal
+        left[0], right[0] = corners[0], corners[1]
+        return left, right, normal
+
+    def _blocked(self, left, right, camera, scale):
+        """Index of the first cross-section that touches a detected object box (len if none)."""
+        if not self.boxes:
+            return len(left)
+        # Vehicle body width, without the safety margin: an object beside the
+        # path (a parked car) must not shorten the band.
+        inset = .5*(1.-self.body/self.half)
+        weights = np.linspace(inset, 1.-inset, 7)[None, :, None]
+        ground = left[:, None, :]*(1.-weights)+right[:, None, :]*weights
+        uv = self._project(camera, scale, ground.reshape(-1, 2)).reshape(len(left), -1, 2)
+        hit = np.zeros(len(left), bool)
+        for x1, y1, x2, y2 in self.boxes:
+            inside = (uv[..., 0] >= x1) & (uv[..., 0] <= x2) & (uv[..., 1] >= y1) & (uv[..., 1] <= y2)
+            hit |= inside.any(axis=1)
+        ids = np.flatnonzero(hit)
+        return int(ids[0]) if len(ids) else len(left)
+
+    def _fraction(self, pixels, camera, mask):
+        import cv2
+        h, w = mask.shape
+        raster = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(raster, [np.rint(pixels*[w/camera.width, h/camera.height]).astype(np.int32)], 1)
+        covered = raster > 0
+        return (float(np.mean(mask[covered] >= .5)) if covered.any() else math.nan), raster
+
+    def _covered(self, pixels, camera, mask):
+        """Same rule as the source band: visible pixels on this frame's pavement, interior fully."""
+        import cv2
+        fraction, raster = self._fraction(pixels, camera, mask)
+        if not math.isfinite(fraction) or fraction < .99:
+            return False
+        interior = cv2.erode(raster, np.ones((3, 3), np.uint8)) > 0
+        return not np.any(mask[interior] < .5)
+
+    def _support(self, centre, corners, camera, scale, mask, mode):
+        """Number of leading stations supported by this frame, and the near pavement fraction.
+
+        mode "source": the path is a validated road band; the blend zone is the
+        vehicle's own immediate path and is not gated, the part beyond it must
+        be on pavement (longest supported prefix, never shorter than the blend).
+        mode "motion": the whole band must be on pavement (the blend zone may
+        graze a verge with its safety margin); otherwise 0.
+        mode "free": no pavement check.
+        Always cut where the centre leaves the image.
+        """
+        uv = self._project(camera, scale, centre)
+        inside = (np.isfinite(uv).all(axis=1) & (uv[:, 0] >= 0.) & (uv[:, 0] < camera.width-.5)
+                  & (uv[:, 1] >= 0.) & (uv[:, 1] < camera.height+.5))
+        out = np.flatnonzero(~inside)
+        stop = int(out[0]) if len(out) else len(centre)
+        minimum = float(self.road_options.get("min_length_m", 3.))
+        first = int(np.searchsorted(centre[:, 0]-centre[0, 0], minimum))+1
+        if stop < 3:
+            return 0, math.nan
+        left, right, _ = self._sides(centre[:stop], corners)
+        blocked = self._blocked(left, right, camera, scale)
+        if blocked < stop:
+            # An object stands in the band: draw only up to it, also when that is
+            # shorter than the usual minimum (a vehicle close ahead), never onto it.
+            gap = int(round(float(self.options.get("object_gap_m", .5))/float(self.options.get("station_m", .25))))
+            stop = blocked-gap
+            short = int(np.searchsorted(centre[:, 0]-centre[0, 0], float(self.options.get("object_min_length_m", 1.))))+1
+            if stop < max(short, 3):
+                return 0, math.nan
+            first = min(first, stop)
+            left, right = left[:stop], right[:stop]
+        elif stop < max(first, 3):
+            return 0, math.nan
+        k = int(np.searchsorted(centre[:stop, 0], centre[0, 0]+float(self.options.get("blend_m", 8.)), side="right"))
+        k = max(3, min(k, stop))
+        near = math.nan
+        if mask is not None:
+            body = self.body/self.half
+            mid = .5*(left[:k]+right[:k])
+            px = self._project(camera, scale, np.vstack((mid+body*(left[:k]-mid), (mid+body*(right[:k]-mid))[::-1])))
+            if np.isfinite(px).all():
+                near, _ = self._fraction(px, camera, mask)
+        if mode == "free" or mask is None:
+            return stop, near
+
+        def far_ok(n, start):
+            if n-start < 2:
+                return True
+            px = self._project(camera, scale, np.vstack((left[start:n], right[start:n][::-1])))
+            return bool(np.isfinite(px).all()) and self._covered(px, camera, mask)
+
+        if mode == "motion":
+            h, w = mask.shape
+            ij = np.rint(uv[:stop]*[w/camera.width, h/camera.height]).astype(np.int64)
+            ij[:, 0] = np.clip(ij[:, 0], 0, w-1)
+            ij[:, 1] = np.clip(ij[:, 1], 0, h-1)
+            off = mask[ij[:, 1], ij[:, 0]] < .5
+            run = int(self.options.get("off_road_run", 3))
+            if off.any():
+                hits = np.flatnonzero(np.convolve(off.astype(int), np.ones(run, int), "valid") >= run)
+                if len(hits):
+                    stop = min(stop, int(hits[0]))
+            if stop < max(first, 3) or off[:max(1, min(stop, 4))].any():
+                return 0, near
+            near_min = float(self.options.get("near_min_support", .97))
+
+            def ok(n):
+                whole = self._project(camera, scale, np.vstack((left[:n], right[:n][::-1])))
+                if not np.isfinite(whole).all():
+                    return False
+                if self._covered(whole, camera, mask):
+                    return True
+                kk = min(k, n)
+                c = .5*(left[:kk]+right[:kk])
+                px = self._project(camera, scale, np.vstack((c+body*(left[:kk]-c), (c+body*(right[:kk]-c))[::-1])))
+                if not np.isfinite(px).all():
+                    return False
+                fraction, _ = self._fraction(px, camera, mask)
+                return math.isfinite(fraction) and fraction >= near_min and far_ok(n, kk-1)
+            low = first
+        else:
+            def ok(n):
+                return far_ok(n, k-1)
+            low = min(k, stop)
+        k = min(k, stop)
+        if ok(stop):
+            return stop, near
+        if mode == "motion" and not ok(low):
+            return 0, near
+        lo, hi = low, stop
+        while hi-lo > 1:
+            middle = (lo+hi)//2
+            if ok(middle):
+                lo = middle
+            else:
+                hi = middle
+        return lo, near
+
+    def _length(self, supported_m, available_m, t_s):
+        """Displayed length: 3-frame median of the supported length with bounded grow/shrink rates."""
+        self.extents.append(supported_m)
+        target = float(np.median(self.extents)) if len(self.extents) == self.extents.maxlen else supported_m
+        value = target
+        if self.extent is not None and self.previous_t is not None and 0. < t_s-self.previous_t <= .35:
+            dt = t_s-self.previous_t
+            grow = float(self.options.get("length_grow_mps", 20.))*dt
+            shrink = float(self.options.get("length_shrink_mps", 40.))*dt
+            value = float(np.clip(target, self.extent-shrink, self.extent+grow))
+        return min(value, available_m)
+
+    def _polygon(self, centre, corners, camera, scale):
+        left, right, _ = self._sides(centre, corners)
+        polygon = np.vstack((left, right[::-1]))
+        pixels = self._project(camera, scale, polygon)
+        if not np.isfinite(pixels).all():
+            return None
+        if np.ptp(pixels[:, 1]) < camera.height*float(self.road_options.get("min_visible_height_ratio", .04)):
+            return None
+        partial = bool(np.any(pixels[:, 0] < 0.) or np.any(pixels[:, 0] >= camera.width-.5))
+        length = float(np.sum(np.linalg.norm(np.diff(centre, axis=0), axis=1)))
+        return polygon, pixels, length, partial
+
+    def _trim(self, built, centre, corners, camera, scale, mask):
+        """Crawling: pull the sides of the near band in to this frame's pavement edge.
+
+        The first metres of the band are the fixed base and are not checked against the
+        pavement, because at speed the vehicle really passes there. In a hairpin driven at
+        walking pace it does not: the road leaves the view sideways and the fixed base
+        covers the kerb and the ditch beside it. Each near cross-section then keeps only
+        the part that is pavement, counted outwards from its centre; a section whose
+        centre is off the pavement keeps a narrow strip, so the band stays in one piece.
+        Sections outside the image and beyond the blend zone are left as they are.
+        """
+        if mask is None or built is None:
+            return built
+        left, right, _ = self._sides(centre, corners)
+        near = centre[:, 0]-centre[0, 0] <= float(self.options.get("blend_m", 8.))+1e-9
+        steps = np.linspace(0., 1., 9)
+        h, w = mask.shape
+        changed = False
+        for side in (left, right):
+            points = centre[:, None, :]+steps[None, :, None]*(side-centre)[:, None, :]
+            uv = self._project(camera, scale, points.reshape(-1, 2)).reshape(len(centre), len(steps), 2)
+            seen = (np.isfinite(uv).all(axis=2) & (uv[..., 0] >= 0.) & (uv[..., 0] < camera.width-.5)
+                    & (uv[..., 1] >= 0.) & (uv[..., 1] < camera.height-.5))
+            ij = np.rint(np.nan_to_num(uv)*[w/camera.width, h/camera.height]).astype(np.int64)
+            paved = mask[np.clip(ij[..., 1], 0, h-1), np.clip(ij[..., 0], 0, w-1)] >= .5
+            ok = np.minimum.accumulate(paved | ~seen, axis=1)
+            keep = np.maximum(steps[np.maximum(ok.sum(axis=1)-1, 0)], steps[2])
+            keep[~near] = 1.
+            if np.any(keep < 1.):
+                changed = True
+                side[:] = centre+keep[:, None]*(side-centre)
+        if not changed:
+            return built
+        polygon = np.vstack((left, right[::-1]))
+        pixels = self._project(camera, scale, polygon)
+        if not np.isfinite(pixels).all():
+            return built
+        return polygon, pixels, built[2], True
+
+    @staticmethod
+    def _target(centre, speed_mps, options):
+        lengths = np.r_[0., np.cumsum(np.linalg.norm(np.diff(centre, axis=0), axis=1))]
+        lookahead = min(float(lengths[-1]), max(float(options.get("preview_distance_m", 8.)),
+                        speed_mps*float(options.get("lookahead_time_s", 2.))-float(np.linalg.norm(centre[0]))))
+        return np.array([np.interp(lookahead, lengths, centre[:, k]) for k in range(2)])
+
+    # ------------------------------------------------------------- fallback
+    def _with_motion(self, road, arc):
+        """Lean the near part of a road path on the arc the vehicle is measurably driving.
+
+        Over the next 15-20 m the measured arc tells where the vehicle goes far
+        better than the fitted road reference (on the development videos the
+        median distance to the path actually driven, 15 m ahead in bends, is
+        0.14 m for the arc and 0.36 m for the road reference). Farther ahead
+        only the road geometry knows what comes. The weight of the arc is
+        ``motion_weight`` up to ``motion_full_until_m`` and falls linearly to
+        zero at ``motion_zero_at_m``. The result is still checked against this
+        frame's pavement like any road band.
+        """
+        o = self.options
+        weight = float(o.get("motion_weight", 0.))
+        if weight <= 0. or arc is None:
+            return road
+        path, curve = self._monotonic(road), self._monotonic(arc)
+        if path is None or curve is None:
+            return road
+        full, zero = float(o.get("motion_full_until_m", 12.)), float(o.get("motion_zero_at_m", 30.))
+        x = path[:, 0]
+        share = weight*np.clip((zero-x)/max(zero-full, 1e-6), 0., 1.)*(x <= curve[-1, 0])
+        fused = path.copy()
+        fused[:, 1] += share*(np.interp(x, curve[:, 0], curve[:, 1])-path[:, 1])
+        return fused
+
+    def _motion_points(self, prediction, speed_mps, t_s=math.nan, smooth=False):
+        o = self.options
+        if not o.get("motion_fallback", True) or prediction is None:
+            return None
+        speeds = (speed_mps, getattr(prediction, "speed_mps", math.nan), getattr(prediction, "raw_speed_mps", math.nan))
+        minimum = float(o.get("fallback_min_speed_mps", 2.))
+        if not all(math.isfinite(v) and v > minimum for v in speeds):
+            return None
+        if (not prediction.valid or prediction.source != "constant_speed_yaw"
+                or prediction.motion_observation_status != "observed"
+                or prediction.wiper_guard_active
+                or not math.isfinite(prediction.motion_observation_age_s)
+                or prediction.motion_observation_age_s > 1e-9
+                or not math.isfinite(prediction.yaw_rate_deg_s)
+                or not math.isfinite(prediction.confidence)
+                or prediction.confidence < float(self.road_options.get("min_confidence", .45))):
+            return None
+        speed = float(prediction.speed_mps)
+        yaw = float(prediction.yaw_rate_deg_s)
+        # The frame-to-frame yaw estimate alternates by several deg/s; at 15 m that
+        # is more than half a metre of sideways swing. Use the recent median.
+        window = float(o.get("motion_median_window_s", 0.))
+        if window > 0. and math.isfinite(t_s):
+            if self.yaws and not 0. <= t_s-self.yaws[-1][0] <= .35:
+                self.yaws.clear()
+            if not self.yaws or self.yaws[-1][0] != t_s:
+                self.yaws.append((t_s, yaw))
+            while self.yaws and self.yaws[0][0] < t_s-window-1e-9:
+                self.yaws.popleft()
+            if smooth:
+                yaw = float(np.median([value for _, value in self.yaws]))
+        maximum = min(40., float(self.road_options.get("max_distance_m", 25.))+15.)
+        if abs(yaw) > 1e-9:
+            maximum = min(maximum, speed*80./abs(yaw))
+        points, _ = constant_turn(speed, yaw, np.linspace(0., maximum/speed, 200))
+        return points
+
+    def _direction_points(self, points, x0):
+        """Tight turn: the measured arc turns away before the nearest visible ground (x0).
+
+        Nothing of the real path is inside this narrow view, so the same arc is
+        drawn starting at the base: it shows the measured turn direction and
+        curvature, not a position. Only used when the true arc cannot be shown.
+        """
+        return np.asarray(points, float)+[x0, 0.]
+
+    def _unverified_allowed(self, t_s):
+        """Motion-only band without pavement confirmation, for at most hold_max_s in a row."""
+        if not self.options.get("turn_hold", True):
+            return False
+        if self.unverified_start is None:
+            self.unverified_start = t_s
+        return t_s-self.unverified_start <= float(self.options.get("hold_max_s", 6.))
+
+    def _coast(self, guidance, t_s, speed_mps):
+        """No current observation (e.g. wiper sweep): keep the last drawn path briefly, flagged and aged."""
+        last = self.last
+        limit = float(self.options.get("coast_s", .6))
+        if last is None or limit <= 0. or not 0. < t_s-last["t"] <= limit:
+            return guidance
+        if last["unverified"] and (self.unverified_start is None or t_s-self.unverified_start
+                                   > float(self.options.get("hold_max_s", 6.))):
+            # Keeping an unconfirmed band counts against the same time limit;
+            # it can never be prolonged past it.
+            return guidance
+        if not math.isfinite(speed_mps) or speed_mps <= float(self.road_options.get("min_speed_mps", .8)):
+            return guidance
+        camera, scale = last["camera"], last["scale"]
+        corners = self._base(camera, scale)
+        if corners is None:
+            return guidance
+        centre = last["centre"].copy()
+        centre[0] = corners.mean(axis=0)
+        left, right, _ = self._sides(centre, corners)
+        blocked = self._blocked(left, right, camera, scale)
+        if blocked < len(centre):       # an object entered the kept band: never draw onto it
+            gap = int(round(float(self.options.get("object_gap_m", .5))/float(self.options.get("station_m", .25))))
+            centre = centre[:max(0, blocked-gap)]
+            if len(centre) < 3 or centre[-1, 0]-centre[0, 0] < float(self.options.get("object_min_length_m", 1.)):
+                return guidance
+        built = self._polygon(centre, corners, camera, scale)
+        if built is None:
+            return guidance
+        polygon, pixels, length, partial = built
+        age = t_s-last["t"]
+        self.previous_t = t_s           # keeps the filters continuous across the gap
+        return RoadGuidanceOutput(
+            enabled=True, valid=True, source=last["source"],
+            reason=f"本帧无可靠道路与运动观测，短时保持{age:.2f}秒前的走廊；路面未经本帧确认，非3秒位移",
+            confidence=float(min(last["confidence"], float(self.options.get("hold_max_confidence", .30)))),
+            speed_mps=float(speed_mps), center_ground=centre, polygon_ground=polygon, polygon_px=pixels,
+            target_x_m=last["target"][0], target_y_m=last["target"][1], lookahead_m=last["lookahead"],
+            distance_m=length, width_m=2.*self.half, observation_age_s=float(age), temporally_smoothed=True,
+            partially_visible=partial, near_connected=False, vehicle_anchored=True,
+            anchor_offset_m=last["offset"], pavement_unverified=True)
+
+    # ---------------------------------------------------------------- update
+    def update(self, guidance, prediction, t_s, mask, speed_mps, boxes=None):
+        self.boxes = [box for box in (boxes or []) if all(math.isfinite(v) for v in box)]
+        if not self.enabled or guidance is None or not guidance.enabled:
+            return guidance
+        if not math.isfinite(t_s):
+            self.reset()
+            return guidance
+        if self.previous_t is not None and (t_s < self.previous_t or t_s-self.previous_t > .35):
+            started = self.unverified_start
+            backwards = t_s < self.previous_t
+            self.reset()
+            # A blank stretch after an expired unconfirmed band must not restart its
+            # time limit; only a pavement-checked band (or a seek) clears it.
+            if not backwards:
+                self.unverified_start = started
+        return self._update(guidance, prediction, t_s, mask, speed_mps)
+
+    def _update(self, guidance, prediction, t_s, mask, speed_mps):
+        maximum = float(self.road_options.get("max_distance_m", 25.))
+        hold = min(maximum, float(self.options.get("hold_distance_m", 12.)))
+        attempts = []
+        # The band drawn when no road guidance exists follows this frame's own
+        # motion (a lagging median arc leaves the pavement in quick junction
+        # turns); the arc mixed into a road path is the steadier recent median.
+        points = self._motion_points(prediction, speed_mps, t_s)
+        if guidance.valid:
+            camera, scale = self._camera_for(guidance)
+            steady = self._motion_points(prediction, speed_mps, t_s, smooth=True)
+            attempts.append(("source", self._with_motion(guidance.center_ground, steady), camera, scale, maximum))
+        if points is not None and self.cameras:
+            camera = self.cameras[0]
+            attempts.append(("motion", points, camera, self._scale(camera), maximum))
+            attempts.append(("free", points, camera, self._scale(camera), hold))
+        for mode, source_points, camera, scale, limit in attempts:
+            if camera is None or not math.isfinite(scale):
+                continue
+            corners = self._base(camera, scale)
+            if corners is None:
+                continue
+            start = corners.mean(axis=0)
+            centre, offset = self._pin(source_points, float(start[0]), limit, float(start[1]))
+            indication = False
+            if centre is None and mode != "source":
+                centre, offset = self._pin(self._direction_points(source_points, float(start[0])),
+                                           float(start[0]), limit, float(start[1]))
+                indication = centre is not None
+            if centre is None:
+                continue
+            centre, smoothed = self._smooth(centre, t_s)
+            if mode == "source":
+                centre = self._extend(centre, t_s, speed_mps, float(start[0])+limit)
+            count, near = self._support(centre, corners, camera, scale, mask, mode)
+            if count < 3:
+                continue
+            if mode == "free":
+                # Without pavement confirmation the band needs one of two reasons:
+                # a real turn (the road is leaving this narrow view), or recognised
+                # pavement under the vehicle's own immediate path. Driving nearly
+                # straight at something that is not pavement (a fence, a wall)
+                # draws nothing.
+                yaw = abs(float(getattr(prediction, "yaw_rate_deg_s", math.nan)))
+                turning = math.isfinite(yaw) and yaw >= float(self.options.get("hold_min_yaw_deg_s", 6.))
+                on_road = math.isfinite(near) and near >= float(self.options.get("hold_min_near_pavement", .5))
+                if not (turning or on_road) or not self._unverified_allowed(t_s):
+                    continue
+            available = float(centre[-1, 0]-centre[0, 0])
+            extent = self._length(float(centre[count-1, 0]-centre[0, 0]), available, t_s)
+            supported = float(centre[count-1, 0]-centre[0, 0])
+            extent = max(extent, min(supported, float(self.road_options.get("min_length_m", 3.))))
+            if self.boxes:
+                extent = min(extent, supported)       # an object limit applies at once
+            shown = int(np.searchsorted(centre[:, 0]-centre[0, 0], extent+1e-9, side="right"))
+            shown = max(3, min(shown, len(centre)))
+            built = self._polygon(centre[:shown], corners, camera, scale)
+            if built is None:
+                continue
+            if (mode == "source" and math.isfinite(speed_mps)
+                    and speed_mps <= float(self.options.get("low_speed_trim_mps", 2.))):
+                built = self._trim(built, centre[:shown], corners, camera, scale, mask)
+            polygon, pixels, length, partial = built
+            drawn = centre[:shown]
+            self.previous, self.previous_t = (drawn[:, 0].copy(), drawn[:, 1].copy()), t_s
+            self.extent = float(drawn[-1, 0]-drawn[0, 0])
+            if mode != "free":
+                self.unverified_start = None
+            if mode == "source":
+                result = replace(guidance, center_ground=drawn, polygon_ground=polygon, polygon_px=pixels,
+                                 distance_m=length, temporally_smoothed=guidance.temporally_smoothed or smoothed,
+                                 partially_visible=guidance.partially_visible or partial,
+                                 vehicle_anchored=True, anchor_offset_m=offset, near_pavement_fraction=near)
+            else:
+                # Pure pursuit on the measured arc returns exactly its curvature; the
+                # drawn band starts at the display base and would understate it.
+                arc = self._monotonic(source_points)
+                target = self._target(arc if arc is not None else drawn, speed_mps, self.road_options)
+                if target[0] <= .2:
+                    continue
+                unverified = mode == "free"
+                if unverified:
+                    reason = "道路出画或路面未识别，按当前实测运动趋势指引；带内路面未经本帧确认，车头锚定显示，非3秒位移"
+                    cap = float(self.options.get("hold_max_confidence", .30))
+                else:
+                    reason = "道路引导暂不可用，按当前实测运动趋势指引；经本帧路面复核，车头锚定显示，非3秒位移"
+                    cap = float(self.options.get("fallback_max_confidence", .45))
+                if indication:
+                    reason += "；急弯实际轨迹在视野外，走廊仅示意转向方向与曲率"
+                if partial:
+                    reason += "；侧缘出画，仅显示可见部分"
+                result = RoadGuidanceOutput(
+                    enabled=True, valid=True, source=SOURCE, reason=reason,
+                    confidence=float(min(prediction.confidence, cap)),
+                    speed_mps=float(speed_mps), center_ground=drawn, polygon_ground=polygon, polygon_px=pixels,
+                    target_x_m=float(target[0]), target_y_m=float(target[1]),
+                    lookahead_m=float(np.linalg.norm(target)), distance_m=length, width_m=2.*self.half,
+                    observation_age_s=0., temporally_smoothed=smoothed, partially_visible=partial,
+                    near_connected=False, vehicle_anchored=True, anchor_offset_m=offset,
+                    pavement_unverified=unverified, near_pavement_fraction=near)
+            self.last = dict(t=t_s, unverified=bool(result.pavement_unverified), centre=drawn.copy(), camera=camera, scale=scale, source=result.source,
+                             confidence=float(result.confidence), offset=offset,
+                             target=(float(result.target_x_m), float(result.target_y_m)),
+                             lookahead=float(result.lookahead_m))
+            return result
+        result = self._coast(guidance, t_s, speed_mps)
+        if result is guidance and guidance.valid:
+            # The fixed-base band cannot be drawn (typically an object directly in
+            # front of the vehicle). The unpinned source band is not shown instead:
+            # it would start somewhere else and slide.
+            return replace(guidance, valid=False, reason="车头前方紧邻障碍物或近处无可显示路面，走廊暂停",
+                           center_ground=None, polygon_ground=None, polygon_px=None)
+        return result

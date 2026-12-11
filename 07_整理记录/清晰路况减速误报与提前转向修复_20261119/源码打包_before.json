@@ -1,0 +1,12 @@
+{
+ "stage": "before",
+ "zip": "修复前源码与配置.zip",
+ "files": 427,
+ "zip_bytes": 3333446,
+ "zip_sha256": "b870c8d9285c3270f02a16290e45e6cfd247e5662077f54c7aa1aab60f18af6c",
+ "compared_with": "07_整理记录/直行误报复核_20261118/修复后源码与配置.zip",
+ "changed_since_previous_record": [],
+ "not_in_previous_record": [],
+ "missing_now": [],
+ "large": []
+}

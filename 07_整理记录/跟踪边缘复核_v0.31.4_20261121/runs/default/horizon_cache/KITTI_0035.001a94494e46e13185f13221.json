@@ -1,0 +1,15 @@
+{
+  "video": "KITTI_0035.mp4",
+  "n_width_frames": 0,
+  "n_straight_frames": 1,
+  "n_sampled": 127,
+  "n_requested": 300,
+  "n_unique_selected": 127,
+  "image_size": [
+    1242,
+    376
+  ],
+  "created": "2026-11-21 23:12:55",
+  "failed": true,
+  "reason": "直道帧过少，使用配置中的地平线和消失点列"
+}

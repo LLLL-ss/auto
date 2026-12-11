@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0010064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 535,
+    "y1": 284,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 625,
+    "x2": 641,
+    "y1": 279,
+    "y2": 291
+   },
+   {
+    "label": "rock",
+    "x1": 653,
+    "x2": 670,
+    "y1": 283,
+    "y2": 295
+   },
+   {
+    "label": "rock",
+    "x1": 669,
+    "x2": 683,
+    "y1": 279,
+    "y2": 291
+   }
+  ],
+  "note": "Rockfall pile encroaches onto the left carriageway; several larger rocks lie farther ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 373,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 236
+  }
+ },
+ "seconds": 17.5
+}

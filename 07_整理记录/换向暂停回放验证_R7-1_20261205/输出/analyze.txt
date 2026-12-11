@@ -1,0 +1,43 @@
+ruralav 0.32.6; units_per_front_wheel_deg=1.0 (unit = protocol steering value; wheel angle = units/1.0*ratio)
+
+== 29415_1: 1 pauses, 19 frames; command on the old side during pauses off 1.25 s / on 0.56 s
+   ticks where the commands differ: 489 (4.89 s); outside the pause windows: 410, first at t=95.47
+   protocol check off: 0 violations, 0 warnings; on: 0 violations, 0 warnings
+   AT+C200: off 4, on 3
+   AT+STA: off 1198, on 1199
+   AT+TL: off 149, on 150
+   AT+TM: off 101, on 102
+   AT+X: off 4, on 3
+   AT+Y: off 88, on 82
+
+== 29415_2: 0 pauses, 0 frames; command on the old side during pauses off 0.00 s / on 0.00 s
+   ticks where the commands differ: 0 (0.00 s); outside the pause windows: 0
+   protocol check off: 0 violations, 0 warnings; on: 0 violations, 0 warnings
+
+== 29729_1: 4 pauses, 6 frames; command on the old side during pauses off 0.00 s / on 0.00 s
+   ticks where the commands differ: 61 (0.61 s); outside the pause windows: 0
+   protocol check off: 0 violations, 0 warnings; on: 0 violations, 0 warnings
+   AT+TR: off 176, on 177
+
+== 29729_2: 0 pauses, 0 frames; command on the old side during pauses off 0.00 s / on 0.00 s
+   ticks where the commands differ: 0 (0.00 s); outside the pause windows: 0
+   protocol check off: 0 violations, 0 warnings; on: 0 violations, 0 warnings
+
+== all four: {'pauses': 5, 'held_b': 1.25, 'held_n': 0.56, 'out': 410, 'viol_b': 0, 'viol_n': 0, 'warn_b': 0, 'warn_n': 0, 'b1_b': 3, 'b1_n': 3, 'c200_b': 33, 'c200_n': 32}
+pauses where the commands differ: 3 of 5; 'on' moving further to the old side (> 0.5 unit) after the pause start: 4
+old-side time saved per pause: median 0.00 s, max 0.69 s, min 0.00 s; pauses with more old-side time in 'on': 0
+pause length: median 0.06 s, max 1.25 s; longer than 1 s: 1
+
+largest differences (top 15):
+video     t0(s)    len  frames side  vt_med  shown_before cmd0  old_off old_on reach_off reach_on back maxdiff
+29415_1     65.58  1.25    19  -1    -0.3    165.5        1   1.25   0.56     1.26     0.88  -0.0    2.0
+29729_1    316.35  0.06     1  -1    -7.5    -32.0       -2   0.00   0.00     0.00     0.00   1.0    1.0
+29729_1    321.60  0.06     1  -1    -6.2    -23.7       -1   0.00   0.00     0.01     0.01   4.0    0.0
+29729_1    326.23  0.06     1  +1    17.1     29.8        2   0.00   0.00     0.00     0.00   8.0    0.0
+29729_1    533.92  0.19     3  -1    -8.3    -40.5       -3   0.00   0.00     0.00     0.00   4.0    1.0
+
+'on' moving further to the old side:
+  29729_1 t0=316.35 back=1.0 vt_med=-7.5 cmd0=-2
+  29729_1 t0=321.60 back=4.0 vt_med=-6.2 cmd0=-1
+  29729_1 t0=326.23 back=8.0 vt_med=17.1 cmd0=2
+  29729_1 t0=533.92 back=4.0 vt_med=-8.3 cmd0=-3

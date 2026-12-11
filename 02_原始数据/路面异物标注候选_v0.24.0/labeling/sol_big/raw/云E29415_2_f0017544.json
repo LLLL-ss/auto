@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017544",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1051,
+    "x2": 1066,
+    "y1": 240,
+    "y2": 248
+   }
+  ],
+  "note": "One isolated rock on the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 129,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 71
+  }
+ },
+ "seconds": 12.6
+}

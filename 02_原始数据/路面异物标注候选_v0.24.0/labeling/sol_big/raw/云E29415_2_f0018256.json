@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018256",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 201,
+    "x2": 285,
+    "y1": 269,
+    "y2": 328
+   },
+   {
+    "label": "rock",
+    "x1": 409,
+    "x2": 425,
+    "y1": 305,
+    "y2": 319
+   }
+  ],
+  "note": "Large boulder and a smaller isolated rock on the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 311,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 229
+  }
+ },
+ "seconds": 27.0
+}

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0007256",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1,
+    "x2": 224,
+    "y1": 385,
+    "y2": 413
+   },
+   {
+    "label": "rock",
+    "x1": 133,
+    "x2": 163,
+    "y1": 378,
+    "y2": 402
+   },
+   {
+    "label": "debris",
+    "x1": 674,
+    "x2": 834,
+    "y1": 286,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 862,
+    "x2": 888,
+    "y1": 282,
+    "y2": 301
+   }
+  ],
+  "note": "Rockfall debris intrudes onto the left carriageway, with larger rocks near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 314,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 177
+  }
+ },
+ "seconds": 35.5
+}

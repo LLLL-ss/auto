@@ -1,0 +1,157 @@
+{
+ "stem": "云E29415_2_f0010112",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 352,
+    "y1": 476,
+    "y2": 613
+   },
+   {
+    "label": "rock",
+    "x1": 16,
+    "x2": 52,
+    "y1": 519,
+    "y2": 558
+   },
+   {
+    "label": "rock",
+    "x1": 142,
+    "x2": 182,
+    "y1": 448,
+    "y2": 478
+   },
+   {
+    "label": "rock",
+    "x1": 190,
+    "x2": 221,
+    "y1": 480,
+    "y2": 506
+   },
+   {
+    "label": "rock",
+    "x1": 241,
+    "x2": 294,
+    "y1": 477,
+    "y2": 511
+   },
+   {
+    "label": "rock",
+    "x1": 273,
+    "x2": 319,
+    "y1": 467,
+    "y2": 502
+   },
+   {
+    "label": "debris",
+    "x1": 335,
+    "x2": 867,
+    "y1": 430,
+    "y2": 665
+   },
+   {
+    "label": "debris",
+    "x1": 733,
+    "x2": 1013,
+    "y1": 405,
+    "y2": 596
+   },
+   {
+    "label": "rock",
+    "x1": 896,
+    "x2": 973,
+    "y1": 420,
+    "y2": 478
+   }
+  ],
+  "note": "Multiple rocks and widespread stone debris cover the wet roadway and right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1742,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 905,
+  "output_tokens_details": {
+   "reasoning_tokens": 650
+  },
+  "total_tokens": 2647,
+  "attribution": {
+   "items": {
+    "msg_0872e44f140b8f7e016afae0f59ad887d085755c8fc91101b1": {
+     "input_tokens": 1603,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 497,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0872e44f140b8f7e016afae114e30c87d0827bb3e62ed0e026": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 255,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 255
+      }
+     ]
+    },
+    "rs_0872e44f140b8f7e016afae10f202087d0b5db07ac7e4fcc9c": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_0872e44f140b8f7e016afae11469ec87d09fca3201d004b349": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 134
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 42.2
+}

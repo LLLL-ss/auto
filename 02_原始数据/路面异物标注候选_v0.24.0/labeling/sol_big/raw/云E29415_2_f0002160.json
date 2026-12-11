@@ -1,0 +1,19 @@
+{
+ "stem": "云E29415_2_f0002160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "empty",
+ "reply": {
+  "boxes": [],
+  "note": "Road has surface marks, roadside gravel, and a thin twig; no qualifying obstacles.",
+  "status": "empty"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 35,
+  "input_tokens_details": {},
+  "output_tokens_details": {}
+ },
+ "seconds": 9.4
+}

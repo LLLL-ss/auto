@@ -1,0 +1,21 @@
+{
+  "video": "KITTI_0028.mp4",
+  "n_width_frames": 45,
+  "n_straight_frames": 53,
+  "n_sampled": 300,
+  "n_requested": 300,
+  "n_unique_selected": 300,
+  "image_size": [
+    1242,
+    376
+  ],
+  "created": "2026-11-21 22:36:24",
+  "vp_u": 604.5055799169975,
+  "vp_v": 182.00892123020017,
+  "vp_u_ratio": 0.4867194685322041,
+  "horizon_ratio": 0.48406627986755363,
+  "mad_u_px": 16.127724011764467,
+  "mad_v_px": 4.203052035010533,
+  "vp_v_from_line_intersection": 183.4363261101277,
+  "method": "消失线：直道帧路宽线性模型零点的中位数；消失点列：直道帧左右边界直线交点的中位数"
+}

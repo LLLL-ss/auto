@@ -1,0 +1,45 @@
+{
+ "stem": "云E29729_2_f0015000",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1238,
+    "x2": 1279,
+    "y1": 642,
+    "y2": 661
+   },
+   {
+    "label": "debris",
+    "x1": 456,
+    "x2": 581,
+    "y1": 341,
+    "y2": 373
+   },
+   {
+    "label": "debris",
+    "x1": 991,
+    "x2": 1101,
+    "y1": 421,
+    "y2": 470
+   }
+  ],
+  "note": "One rock near the lower right edge; small gravel patches along both shoulders.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 362,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 249
+  }
+ },
+ "seconds": 28.5
+}

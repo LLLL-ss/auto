@@ -1,0 +1,38 @@
+A_录像联调: 136 rows; periodic queries sent 54; other commands sent 23; answers read 55; errors 0
+   other commands: AT+STA AT+Y254 AT+X200 AT+B249 AT+D249 AT+C200 AT+TM AT+Y195 AT+Y190 AT+TL1 AT+Y185 AT+TM AT+TR1 AT+Y254 AT+X200 AT+C200 AT+Y195 AT+Y190 AT+Y185 AT+TM AT+Y254 AT+X200 AT+B249
+   answers handed back with a command instead of read afterwards: 9 [('AT+Y254', 'STA G=N Y=254 X=254 T=M V=0.0'), ('AT+B249', 'STA G=N Y=254 X=200 T=M V=0.0'), ('AT+C200', 'STA G=D Y=254 X=200 T=M V=0.0')]
+   distinct answers, speed left out: [('STA G=D Y=185 X=0 T=L1', 8), ('STA G=D Y=185 X=0 T=M', 23), ('STA G=D Y=185 X=0 T=R1', 9), ('STA G=D Y=190 X=0 T=L1', 1), ('STA G=D Y=190 X=0 T=R1', 1), ('STA G=D Y=254 X=200 T=M', 3)]
+   INFO / ERR: ['连接：yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送', '开启自动输出', '断开前停车并挂空挡', '断开']
+B_录像联调_车辆消失: 51 rows; periodic queries sent 17; other commands sent 11; answers read 17; errors 3
+   other commands: AT+STA AT+Y254 AT+X200 AT+B249 AT+D249 AT+C200 AT+TM AT+Y195 AT+Y190 AT+TL1 AT+Y185
+   answers handed back with a command instead of read afterwards: 4 [('AT+Y254', 'STA G=N Y=254 X=254 T=M V=0.0'), ('AT+B249', 'STA G=N Y=254 X=200 T=M V=0.0'), ('AT+C200', 'STA G=D Y=254 X=200 T=M V=0.0')]
+   distinct answers, speed left out: [('STA G=D Y=185 X=0 T=L1', 5), ('STA G=D Y=200 X=0 T=M', 1), ('STA G=D Y=254 X=200 T=M', 2), ('STA G=N Y=254 X=200 T=M', 8), ('STA G=N Y=254 X=254 T=M', 1)]
+   INFO / ERR: ['连接：yunweb 中继 http://127.0.0.1:8080/AutoID:255 · 实际发送', '开启自动输出', '中继答复“未连接”：编号 255 的车辆没有在中继注册', '中继答复“未连接”：编号 255 的车辆没有在中继注册', '中继答复“未连接”：编号 255 的车辆没有在中继注册', '断开']
+C1: 35 rows; periodic queries sent 16; other commands sent 10; answers read 0; errors 6
+   other commands: AT+STA AT+Y254 AT+X200 AT+B249 AT+D249 AT+C200 AT+TM AT+Y195 AT+Y190 AT+Y185
+   answers handed back with a command instead of read afterwards: 0 []
+   distinct answers, speed left out: []
+   INFO / ERR: ['连接：UDP 直连 127.0.0.1:8080 · 实际发送', '开启自动输出', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '链路恢复：已发送（UDP 无送达确认）']
+C2_录像联调_yunweb关闭: 34 rows; periodic queries sent 19; other commands sent 11; answers read 0; errors 1
+   other commands: AT+STA AT+Y254 AT+X200 AT+B249 AT+D249 AT+C200 AT+TM AT+Y195 AT+Y190 AT+Y185 AT+TL1
+   answers handed back with a command instead of read afterwards: 0 []
+   distinct answers, speed left out: []
+   INFO / ERR: ['连接：UDP 直连 127.0.0.1:8080 · 实际发送', '开启自动输出', '目标端口没有程序在接收（端口不可达）：请核对主机和端口', '断开']
+
+simulated vehicle, session A, first lines of its terminal:
+21:09:37  已在中继 127.0.0.1:8080 注册为 AutoID:255，等待指令
+21:09:38  relay AT+STA     读取状态           | STA G=N Y=254 X=254 T=M V=0.0
+21:09:49  relay AT+Y254    油门 254         | STA G=N Y=254 X=254 T=M V=0.0（此前另有 1 条状态相同的 AT+STA 未显示）
+21:09:50  relay AT+X200    刹车 200         | STA G=N Y=254 X=200 T=M V=0.0
+21:09:50  relay AT+STA     读取状态           | STA G=N Y=254 X=200 T=M V=0.0
+21:09:58  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0（此前另有 7 条状态相同的 AT+STA 未显示）
+21:09:58  relay AT+D249    挂前进挡           | STA G=D Y=254 X=200 T=M V=0.0
+21:09:59  relay AT+STA     读取状态           | STA G=D Y=254 X=200 T=M V=0.0
+21:10:01  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0（此前另有 2 条状态相同的 AT+STA 未显示）
+21:10:01  relay AT+TM      方向回正           | STA G=D Y=200 X=0 T=M V=0.1
+21:10:01  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=M V=0.3
+21:10:02  relay AT+Y190    油门 190         | STA G=D Y=190 X=0 T=M V=0.6
+21:10:02  relay AT+TL1     向左打方向 1        | STA G=D Y=190 X=0 T=L1 V=0.7
+21:10:02  relay AT+STA     读取状态           | STA G=D Y=190 X=0 T=L1 V=0.8
+21:10:02  relay AT+Y185    油门 185         | STA G=D Y=185 X=0 T=L1 V=0.9
+21:10:03  relay AT+STA     读取状态           | STA G=D Y=185 X=0 T=L1 V=1.7

@@ -1,0 +1,342 @@
+{
+  "windows": {
+    "29415_1": [
+      [
+        668,
+        779
+      ],
+      [
+        15970,
+        16097
+      ]
+    ],
+    "29415_2": [
+      [
+        11586,
+        11713
+      ],
+      [
+        11868,
+        11979
+      ]
+    ],
+    "29729_1": [
+      [
+        5930,
+        6057
+      ],
+      [
+        6620,
+        6731
+      ]
+    ],
+    "29729_2": [
+      [
+        13762,
+        13889
+      ],
+      [
+        4664,
+        4759
+      ]
+    ]
+  },
+  "videos": {
+    "29415_1": {
+      "normal": {
+        "frames": 208,
+        "objects": 264,
+        "valid": 261,
+        "badge": 180,
+        "badges": {
+          "方法分歧": 105,
+          "跟踪限幅": 68,
+          "历史推算": 2,
+          "可见表面": 5
+        },
+        "conflict": 105,
+        "limited": 116,
+        "false_missing_old": 37,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 32
+      },
+      "fast": {
+        "frames": 208,
+        "objects": 258,
+        "valid": 253,
+        "badge": 101,
+        "badges": {
+          "跟踪限幅": 94,
+          "历史推算": 4,
+          "借用骑乘车辆": 3
+        },
+        "conflict": 0,
+        "limited": 94,
+        "false_missing_old": 0,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 0
+      },
+      "both_modes": {
+        "pairs": 210,
+        "median_abs_diff_m": 1.19,
+        "diff_ge10m": 9
+      }
+    },
+    "29415_2": {
+      "normal": {
+        "frames": 208,
+        "objects": 527,
+        "valid": 485,
+        "badge": 147,
+        "badges": {
+          "跟踪限幅": 81,
+          "方法分歧": 45,
+          "可见表面": 18,
+          "历史推算": 3
+        },
+        "conflict": 45,
+        "limited": 101,
+        "false_missing_old": 34,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 36
+      },
+      "fast": {
+        "frames": 208,
+        "objects": 521,
+        "valid": 475,
+        "badge": 106,
+        "badges": {
+          "跟踪限幅": 100,
+          "历史推算": 6
+        },
+        "conflict": 0,
+        "limited": 100,
+        "false_missing_old": 0,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 0
+      },
+      "both_modes": {
+        "pairs": 439,
+        "median_abs_diff_m": 0.47,
+        "diff_ge10m": 7
+      }
+    },
+    "29729_1": {
+      "normal": {
+        "frames": 208,
+        "objects": 402,
+        "valid": 394,
+        "badge": 212,
+        "badges": {
+          "方法分歧": 149,
+          "可见表面": 8,
+          "跟踪限幅": 55
+        },
+        "conflict": 149,
+        "limited": 105,
+        "false_missing_old": 2,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 124
+      },
+      "fast": {
+        "frames": 208,
+        "objects": 489,
+        "valid": 324,
+        "badge": 30,
+        "badges": {
+          "跟踪限幅": 27,
+          "历史推算": 3
+        },
+        "conflict": 0,
+        "limited": 27,
+        "false_missing_old": 0,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 0
+      },
+      "both_modes": {
+        "pairs": 300,
+        "median_abs_diff_m": 0.465,
+        "diff_ge10m": 3
+      }
+    },
+    "29729_2": {
+      "normal": {
+        "frames": 192,
+        "objects": 192,
+        "valid": 192,
+        "badge": 159,
+        "badges": {
+          "方法分歧": 75,
+          "跟踪限幅": 42,
+          "可见表面": 40,
+          "历史推算": 2
+        },
+        "conflict": 75,
+        "limited": 73,
+        "false_missing_old": 52,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 77
+      },
+      "fast": {
+        "frames": 192,
+        "objects": 194,
+        "valid": 163,
+        "badge": 58,
+        "badges": {
+          "跟踪限幅": 56,
+          "历史推算": 2
+        },
+        "conflict": 0,
+        "limited": 56,
+        "false_missing_old": 0,
+        "false_missing_new": 0,
+        "advisory_changed": 0,
+        "direction_changed": 0,
+        "road_changed": 0,
+        "radial_changed_001m": 0,
+        "xy_changed_001m": 0
+      },
+      "both_modes": {
+        "pairs": 154,
+        "median_abs_diff_m": 0.575,
+        "diff_ge10m": 43
+      }
+    }
+  },
+  "truck_4724": {
+    "normal": {
+      "frame": "4724",
+      "t_s": "295.3723",
+      "track_id": "1",
+      "cls": "truck",
+      "score": "0.814",
+      "x1": "434.2",
+      "y1": "261.5",
+      "x2": "632.9",
+      "y2": "386.1",
+      "in_corridor": "0",
+      "zone": "far",
+      "ttc_s": "3.52",
+      "x_m": "",
+      "y_m": "",
+      "distance_m": "20.63",
+      "distance_forward_m": "20.62",
+      "distance_lateral_m": "0.71",
+      "distance_valid": "1",
+      "distance_estimated": "1",
+      "distance_source": "metric3d",
+      "distance_origin": "camera_ground",
+      "distance_note": "本帧采纳：度量深度；按同一目标的跟踪历史滤波；本帧接地点有读数但未采纳，深度按默认比例换算；测距方法存在分歧，未平均冲突读数；人工校正比例 55.00%，原始估算 37.52 m，未经实测校准",
+      "distance_status": "conflict",
+      "distance_confidence": "0.157",
+      "distance_std_m": "4.09",
+      "distance_lower_m": "12.01",
+      "distance_upper_m": "49.38",
+      "distance_ground_m": "74.56",
+      "distance_depth_m": "40.88",
+      "distance_height_m": "55.81",
+      "distance_target": "ground_contact",
+      "distance_unadjusted_m": "37.5172",
+      "distance_scale": "0.55",
+      "detection_source": "detector",
+      "observation_age_s": "0.0",
+      "original_cls": "",
+      "classification_source": "detector",
+      "classification_note": "",
+      "wiper_overlap": "0.0",
+      "wiper_contact_occluded": "0",
+      "clear_kind": "",
+      "size_width_m": "",
+      "size_height_m": "",
+      "pass_side": "",
+      "pass_width_m": "",
+      "clear_note": "",
+      "distance_observation_m": "40.8832",
+      "distance_conflict": "1",
+      "distance_limited": "0",
+      "distance_borrowed": "0",
+      "distance_caveat": "方法分歧"
+    },
+    "fast": {
+      "frame": "4724",
+      "t_s": "295.3723",
+      "track_id": "1",
+      "cls": "truck",
+      "score": "0.845",
+      "x1": "433.2",
+      "y1": "261.7",
+      "x2": "631.6",
+      "y2": "387.3",
+      "in_corridor": "0",
+      "zone": "far",
+      "ttc_s": "3.7",
+      "x_m": "",
+      "y_m": "",
+      "distance_m": "52.65",
+      "distance_forward_m": "52.62",
+      "distance_lateral_m": "1.82",
+      "distance_valid": "1",
+      "distance_estimated": "1",
+      "distance_source": "ground_selfcal",
+      "distance_origin": "camera_ground",
+      "distance_note": "本帧采纳：地面接地点；按同一目标的跟踪历史滤波；当前测距突变受限，依据连续观测确认；人工校正比例 55.00%，原始估算 95.73 m，未经实测校准",
+      "distance_status": "low",
+      "distance_confidence": "0.233",
+      "distance_std_m": "4.21",
+      "distance_lower_m": "39.95",
+      "distance_upper_m": "61.79",
+      "distance_ground_m": "72.64",
+      "distance_depth_m": "",
+      "distance_height_m": "55.33",
+      "distance_target": "ground_contact",
+      "distance_unadjusted_m": "95.7272",
+      "distance_scale": "0.55",
+      "detection_source": "detector",
+      "observation_age_s": "0.0",
+      "original_cls": "",
+      "classification_source": "detector",
+      "classification_note": "",
+      "wiper_overlap": "0.0",
+      "wiper_contact_occluded": "0",
+      "clear_kind": "",
+      "size_width_m": "",
+      "size_height_m": "",
+      "pass_side": "",
+      "pass_width_m": "",
+      "clear_note": "",
+      "distance_observation_m": "72.6421",
+      "distance_conflict": "0",
+      "distance_limited": "1",
+      "distance_borrowed": "0",
+      "distance_caveat": "跟踪限幅"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0010048",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 291,
+    "x2": 668,
+    "y1": 282,
+    "y2": 354
+   },
+   {
+    "label": "rock",
+    "x1": 726,
+    "x2": 755,
+    "y1": 291,
+    "y2": 303
+   }
+  ],
+  "note": "Landslide debris encroaches on the left carriageway; a separate rock lies farther ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 305,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 34.0
+}

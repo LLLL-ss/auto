@@ -1,0 +1,79 @@
+[
+ {
+  "file": "ruralav/types.py",
+  "edits": [
+   {
+    "old": "DISTANCE_ORIGIN_TEXT = {\"camera_ground\": \"相机地面投影点\", \"vehicle_front\": \"车头前沿\"}\n\n\n@dataclass\nclass RoadGeometry:\n",
+    "new": "DISTANCE_ORIGIN_TEXT = {\"camera_ground\": \"相机地面投影点\", \"vehicle_front\": \"车头前沿\"}\n# Measured parts of the road confidence and their weights (weighted geometric mean).\nROAD_CONFIDENCE_WEIGHTS = {\"coverage\": 1.0, \"bilateral\": 0.8, \"fit\": 1.0, \"inlier\": 0.8, \"seg\": 0.6, \"range\": 0.8,\n                           \"temporal\": 1.0}\n\n\ndef combine_confidence(parts: dict) -> float:\n    keys = [k for k in parts if k in ROAD_CONFIDENCE_WEIGHTS]\n    num = sum(ROAD_CONFIDENCE_WEIGHTS[k] * math.log(max(float(parts[k]), 1e-3)) for k in keys)\n    return math.exp(num / sum(ROAD_CONFIDENCE_WEIGHTS[k] for k in keys)) if keys else 0.0\n\n\n@dataclass\nclass RoadGeometry:\n"
+   },
+   {
+    "old": "        return self.coef is not None\n\n    @property\n    def geometry_source(self) -> str:\n",
+    "new": "        return self.coef is not None\n\n    @property\n    def measured_confidence(self) -> float:\n        \"\"\"Quality of what this frame measured: coverage, fit, segmentation, range, agreement with the last frames.\n\n        ``confidence`` is this value under upper limits for how missing parts were completed (verges outside the\n        image, a near section extended over visible pavement, a path constrained by the vehicle's motion). Those\n        limits describe how the path was built, not how well the road is seen.\n        \"\"\"\n        if any(key in ROAD_CONFIDENCE_WEIGHTS for key in self.conf_parts):\n            return combine_confidence(self.conf_parts)\n        return float(self.confidence)\n\n    @property\n    def geometry_source(self) -> str:\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/perception/centerline.py",
+  "edits": [
+   {
+    "old": "from ..types import RoadGeometry\nfrom .road_extract import RowScan\n\nCONF_WEIGHTS = {\"coverage\": 1.0, \"bilateral\": 0.8, \"fit\": 1.0, \"inlier\": 0.8, \"seg\": 0.6, \"range\": 0.8,\n                \"temporal\": 1.0}\nCONF_TEXT = ",
+    "new": "from ..types import RoadGeometry, combine_confidence\nfrom .road_extract import RowScan\n\nCONF_TEXT = "
+   },
+   {
+    "old": "def combine_confidence(parts: dict) -> float:\n    keys = [k for k in parts if k in CONF_WEIGHTS]\n    num = sum(CONF_WEIGHTS[k] * math.log(max(float(parts[k]), 1e-3)) for k in keys)\n    return math.exp(num / sum(CONF_WEIGHTS[k] for k in keys)) if keys else 0.0\n\n\nclass CenterlineTracker:\n",
+    "new": "class CenterlineTracker:\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/planning/advisory.py",
+  "edits": [
+   {
+    "old": "紧急情况\n- 走廊内近处有落石等静止障碍且无法从旁边通过：建议停车。\n",
+    "new": "道路依据（advisory.road_evidence）\n- 一帧“有道路依据”：本帧实测的道路几何质量不低于 road.confidence.low，或者行驶走廊经本帧路面核对过。\n  “近处边界出画”“近车段按可见路面延伸”等只说明路径是怎么补全的，不说明路看不清，不单独触发提示。\n- 减速（道路几何置信度低）：最近 window_s 内没有道路依据的帧占到 weak_share 才提示，个别帧不提示。\n- 道路依据不足：道路识别失败且没有经路面核对的走廊，连续超过 lost_stop_s。\n- 车辆静止时两者都不计时（与紧急停车的计时规则一致）；车速未知时按行驶中处理。\n\n紧急情况\n- 走廊内近处有落石等静止障碍且无法从旁边通过：建议停车。\n"
+   },
+   {
+    "old": "        self.lost_s, self.release = float(a[\"lost_stop_s\"]), int(a[\"release_frames\"])\n",
+    "new": "        self.lost_s, self.release = float(a[\"lost_stop_s\"]), int(a[\"release_frames\"])\n        v = a.get(\"road_evidence\") or {}\n        self.evidence_enabled = bool(v.get(\"enabled\", True))\n        self.road_low = float(((cfg.get(\"road\") or {}).get(\"confidence\") or {}).get(\"low\", .45))\n        self.weak_window, self.weak_share = float(v.get(\"window_s\", 1.)), float(v.get(\"weak_share\", .75))\n"
+   },
+   {
+    "old": "        self.blind_since = None\n        self.ahead_seen = {}\n",
+    "new": "        self.blind_since = None\n        self.weak = deque()\n        self.ahead_seen = {}\n"
+   },
+   {
+    "old": "               speed_mps: float = math.nan, corridor_available: bool = True,\n               yaw_rate_deg_s: float = math.nan) -> Advisory:\n        self.release_now = False\n        want, why = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available, yaw_rate_deg_s)\n",
+    "new": "               speed_mps: float = math.nan, corridor_available: bool = True,\n               yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> Advisory:\n        self.release_now = False\n        want, why = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available, yaw_rate_deg_s,\n                                   corridor_verified)\n"
+   },
+   {
+    "old": "                  speed_mps: float = math.nan, corridor_available: bool = True,\n                  yaw_rate_deg_s: float = math.nan) -> tuple[str, str]:\n        state, reason = \"CRUISE\", \"\"\n        if road.status == \"fail\":\n            self.fail_since = t if self.fail_since is None else self.fail_since\n            if t - self.fail_since >= self.lost_s:\n                state, reason = \"LOST\", f\"已持续 {t - self.fail_since:.1f} s：{road.reason}\"\n        else:\n            self.fail_since = None\n            if road.status in (\"low\", \"hold\"):\n                state, reason = \"SLOW\", f\"道路几何置信度低（{road.confidence:.2f}）\"\n        for ob in obs:\n",
+    "new": "                  speed_mps: float = math.nan, corridor_available: bool = True,\n                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> tuple[str, str]:\n        known = math.isfinite(speed_mps)\n        moving = known and speed_mps > self.moving\n        state, reason = self._road(road, t, known and not moving, corridor_verified)\n        for ob in obs:\n"
+   },
+   {
+    "old": "                state, reason = cand, desc\n        known = math.isfinite(speed_mps)\n        moving = known and speed_mps > self.moving\n        if known and not moving:\n",
+    "new": "                state, reason = cand, desc\n        if known and not moving:\n"
+   },
+   {
+    "old": "    def _hazard(self, ob, name: str) -> tuple[str, str]:\n",
+    "new": "    def _road(self, road: RoadGeometry, t: float, stopped: bool, corridor_verified: bool) -> tuple[str, str]:\n        \"\"\"Advice from the road evidence alone.\"\"\"\n        if not self.evidence_enabled:\n            if road.status == \"fail\":\n                self.fail_since = t if self.fail_since is None else self.fail_since\n                if t - self.fail_since >= self.lost_s:\n                    return \"LOST\", f\"已持续 {t - self.fail_since:.1f} s：{road.reason}\"\n                return \"CRUISE\", \"\"\n            self.fail_since = None\n            if road.status in (\"low\", \"hold\"):\n                return \"SLOW\", f\"道路几何置信度低（{road.confidence:.2f}）\"\n            return \"CRUISE\", \"\"\n        # The status ``low`` also marks a path completed where the verges are outside the image. What\n        # counts here is what this frame measured, or a corridor that was checked on this frame's pavement.\n        measured = road.status == \"ok\" or (road.status == \"low\" and road.measured_confidence >= self.road_low)\n        weak = not (measured or corridor_verified or stopped)\n        if weak and road.status == \"fail\":\n            self.fail_since = t if self.fail_since is None else self.fail_since\n        else:\n            self.fail_since = None\n        if self.weak and not 0. < t-self.weak[-1][0] <= .5:\n            self.weak.clear()               # frames further apart are not one sequence of observations\n        self.weak.append((t, weak))\n        while t-self.weak[0][0] > self.weak_window:\n            self.weak.popleft()\n        if self.fail_since is not None and t-self.fail_since >= self.lost_s:\n            return \"LOST\", f\"已持续 {t-self.fail_since:.1f} s：{road.reason}\"\n        if (t-self.weak[0][0] >= .75*self.weak_window\n                and sum(flag for _, flag in self.weak) >= self.weak_share*len(self.weak)):\n            return \"SLOW\", f\"道路几何置信度低（{road.confidence:.2f}）\"\n        return \"CRUISE\", \"\"\n\n    def _hazard(self, ob, name: str) -> tuple[str, str]:\n"
+   }
+  ]
+ },
+ {
+  "file": "ruralav/pipeline.py",
+  "edits": [
+   {
+    "old": "                                                      and (not math.isfinite(speed_mps) or speed_mps > self.fsm.moving)),\n                              yaw_rate_deg_s=motion.yaw_rate_deg_s if motion.valid else math.nan)\n",
+    "new": "                                                      and (not math.isfinite(speed_mps) or speed_mps > self.fsm.moving)),\n                              # Road evidence of its own: the band was checked on this frame's pavement.\n                              corridor_verified=bool(guidance is not None and guidance.valid\n                                                     and not guidance.pavement_unverified\n                                                     and not guidance.observation_age_s > 0.),\n                              yaw_rate_deg_s=motion.yaw_rate_deg_s if motion.valid else math.nan)\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "  lost_stop_s: 0.5                # 中线丢失超过该时间：建议停车\n  release_frames: 8               # 降级（解除减速/停车）需连续保持的帧数\n",
+    "new": "  lost_stop_s: 0.5                # 道路识别失败且没有经路面核对的走廊，连续超过该时间：提示“道路依据不足”（静止不计时）\n  release_frames: 8               # 降级（解除减速/停车）需连续保持的帧数\n  road_evidence:                  # 何时因道路本身提示“减速（道路几何置信度低）”和“道路依据不足”\n    enabled: true                 # false：恢复为按单帧 low / hold / fail 状态直接提示\n    window_s: 1.0                 # 统计窗口\n    weak_share: 0.75              # 窗口内没有道路依据的帧占到该比例才提示减速；有道路依据 = 本帧实测几何质量\n                                  # 不低于 road.confidence.low，或行驶走廊经本帧路面核对\n"
+   }
+  ]
+ }
+]

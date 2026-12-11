@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0006688",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1186,
+    "x2": 1280,
+    "y1": 675,
+    "y2": 720
+   }
+  ],
+  "note": "Large rock partially visible at the lower-right edge of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 240,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 179
+  }
+ },
+ "seconds": 16.4
+}

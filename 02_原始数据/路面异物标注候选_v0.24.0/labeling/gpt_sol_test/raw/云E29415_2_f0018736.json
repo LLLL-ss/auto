@@ -1,0 +1,36 @@
+{
+ "stem": "云E29415_2_f0018736",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 251,
+    "y1": 282,
+    "y2": 358
+   },
+   {
+    "label": "debris",
+    "x1": 320,
+    "x2": 399,
+    "y1": 254,
+    "y2": 273
+   }
+  ],
+  "note": "Small rubble patches along the left road shoulder and at the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 370,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 286
+  }
+ },
+ "seconds": 28.9
+}

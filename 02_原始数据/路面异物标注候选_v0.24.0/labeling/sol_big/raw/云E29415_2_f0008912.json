@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0008912",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1049,
+    "x2": 1208,
+    "y1": 335,
+    "y2": 440
+   },
+   {
+    "label": "rock",
+    "x1": 1084,
+    "x2": 1136,
+    "y1": 368,
+    "y2": 409
+   }
+  ],
+  "note": "Large rock and clustered rubble spill onto the carriageway beside the right guardrail.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 294,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 204
+  }
+ },
+ "seconds": 34.0
+}

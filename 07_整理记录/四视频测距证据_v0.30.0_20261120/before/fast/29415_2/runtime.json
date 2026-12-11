@@ -1,0 +1,14 @@
+{
+  "version": "0.29.0",
+  "fps": 15.997043011200262,
+  "frames": 19216,
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+  "device": "cuda",
+  "profile": "云E29415",
+  "detector": "models/yolo/yolo26m.pt",
+  "metric_depth": {
+    "available": false
+  },
+  "segmenter": "SegFormer(segformer-b0-finetuned-cityscapes-1024-1024)",
+  "refiner": null
+}

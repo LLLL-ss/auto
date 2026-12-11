@@ -1,0 +1,157 @@
+{
+  "note": "斜率 = 视觉航向变化 / GPS 航向变化；1 表示角度大小一致",
+  "rows": [
+    {
+      "eval_video": "云E29415_1.mp4",
+      "params_from": "名义视场角 + 初始消失点",
+      "f_px": 537.02,
+      "foe": [
+        631.5,
+        201.6
+      ],
+      "slope": 3.7383,
+      "slope_ci95": [
+        3.5686,
+        3.8223
+      ],
+      "n_windows": 252,
+      "n_blocks": 19,
+      "window_mode": "end_straight",
+      "lag_s": 1.0,
+      "pearson_r": 0.8849
+    },
+    {
+      "eval_video": "云E29415_1.mp4",
+      "params_from": "云E29415_2.mp4",
+      "f_px": 2228.92,
+      "foe": [
+        640.4,
+        204.0
+      ],
+      "slope": 1.0251,
+      "slope_ci95": [
+        1.0027,
+        1.039
+      ],
+      "n_windows": 252,
+      "n_blocks": 19,
+      "window_mode": "end_straight",
+      "lag_s": 1.0,
+      "pearson_r": 0.8865
+    },
+    {
+      "eval_video": "云E29415_2.mp4",
+      "params_from": "名义视场角 + 初始消失点",
+      "f_px": 537.02,
+      "foe": [
+        640.0,
+        201.6
+      ],
+      "slope": 3.6603,
+      "slope_ci95": [
+        3.5423,
+        3.7557
+      ],
+      "n_windows": 246,
+      "n_blocks": 16,
+      "window_mode": "end_straight",
+      "lag_s": 1.0,
+      "pearson_r": 0.9874
+    },
+    {
+      "eval_video": "云E29415_2.mp4",
+      "params_from": "云E29415_1.mp4",
+      "f_px": 2282.5,
+      "foe": [
+        640.3,
+        200.9
+      ],
+      "slope": 0.9768,
+      "slope_ci95": [
+        0.9545,
+        0.9942
+      ],
+      "n_windows": 246,
+      "n_blocks": 16,
+      "window_mode": "end_straight",
+      "lag_s": 1.0,
+      "pearson_r": 0.9891
+    },
+    {
+      "eval_video": "云E29729_1.mp4",
+      "params_from": "名义视场角 + 初始消失点",
+      "f_px": 537.02,
+      "foe": [
+        640.0,
+        345.6
+      ],
+      "slope": 4.4773,
+      "slope_ci95": [
+        4.1929,
+        4.6009
+      ],
+      "n_windows": 86,
+      "n_blocks": 11,
+      "window_mode": "end_straight",
+      "lag_s": 0.5,
+      "pearson_r": 0.9702
+    },
+    {
+      "eval_video": "云E29729_1.mp4",
+      "params_from": "云E29729_2.mp4",
+      "f_px": 2312.17,
+      "foe": [
+        612.8,
+        340.2
+      ],
+      "slope": 1.0131,
+      "slope_ci95": [
+        0.9639,
+        1.06
+      ],
+      "n_windows": 86,
+      "n_blocks": 11,
+      "window_mode": "end_straight",
+      "lag_s": 0.5,
+      "pearson_r": 0.9709
+    },
+    {
+      "eval_video": "云E29729_2.mp4",
+      "params_from": "名义视场角 + 初始消失点",
+      "f_px": 537.02,
+      "foe": [
+        596.9,
+        345.6
+      ],
+      "slope": 4.1552,
+      "slope_ci95": [
+        4.0594,
+        4.299
+      ],
+      "n_windows": 250,
+      "n_blocks": 16,
+      "window_mode": "end_straight",
+      "lag_s": 0.5,
+      "pearson_r": 0.9972
+    },
+    {
+      "eval_video": "云E29729_2.mp4",
+      "params_from": "云E29729_1.mp4",
+      "f_px": 2336.68,
+      "foe": [
+        611.3,
+        341.0
+      ],
+      "slope": 0.9891,
+      "slope_ci95": [
+        0.9736,
+        1.0051
+      ],
+      "n_windows": 250,
+      "n_blocks": 16,
+      "window_mode": "end_straight",
+      "lag_s": 0.5,
+      "pearson_r": 0.9986
+    }
+  ]
+}

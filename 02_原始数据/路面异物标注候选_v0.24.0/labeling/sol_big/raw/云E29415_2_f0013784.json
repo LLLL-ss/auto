@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0013784",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 545,
+    "x2": 580,
+    "y1": 356,
+    "y2": 377
+   },
+   {
+    "label": "rock",
+    "x1": 459,
+    "x2": 489,
+    "y1": 466,
+    "y2": 488
+   }
+  ],
+  "note": "Two substantial rocks on the paved carriageway; smaller scattered stones excluded.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 157,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 74
+  }
+ },
+ "seconds": 18.2
+}

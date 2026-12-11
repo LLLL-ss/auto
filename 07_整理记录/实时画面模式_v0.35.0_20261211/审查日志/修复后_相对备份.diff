@@ -1,0 +1,652 @@
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/main.py"	2026-12-11 15:45:18.903790300 +0800
++++ main.py	2026-12-11 16:07:29.516329400 +0800
+@@ -1,6 +1,7 @@
+ """入口。
+ 
+   python main.py gui [视频] [--config 配置]                 图形界面（播放、逐帧、倍速、导出）
++  python main.py live [摄像头编号|视频流地址] [--speed km/h]  实时画面：按摄像头/视频流当前画面分析（上车测试）
+   python main.py process 视频... [--start 秒] [--end 秒]    批量处理，导出 CSV 和标注视频
+   python main.py info 视频                                  显示相机模型、消失点和后端信息
+   python main.py vehicle check|send|demo|run|setup          实验车 / 模拟车接入（AT 协议），见 vehicle --help
+@@ -62,6 +63,21 @@
+     return run_gui(a.video, a.config)
+ 
+ 
++def cmd_live(a) -> int:
++    from ruralav.gui.app import run_gui
++    from ruralav.live import parse_source
++
++    try:
++        source = None if a.source is None else parse_source(a.source)
++    except ValueError as exc:
++        print(f"实时画面来源无效：{exc}", file=sys.stderr)
++        return 2
++    live = {"source": source, "speed_kmh": a.speed, "name": a.name,
++            "width": a.width, "height": a.height, "fourcc": a.fourcc, "backend": a.backend,
++            "record": False if a.no_record else None}
++    return run_gui(None, a.config, live=live)
++
++
+ def main(argv=None) -> int:
+     p = argparse.ArgumentParser(description="行车视频车辆转向角度分析软件")
+     p.add_argument("-v", "--verbose", action="store_true")
+@@ -78,6 +94,16 @@
+     pr.add_argument("--end", type=float, default=None, help="结束时间（秒），缺省到视频结尾")
+     pr.add_argument("--video", choices=["on", "off"], default=None, help="是否导出标注视频，缺省按配置")
+     pr.add_argument("--out", default=None, help="输出目录，缺省按配置 export.out_dir")
++    lv = sub.add_parser("live", help="实时画面（摄像头 / 视频流）图形界面，上车测试用")
++    lv.add_argument("source", nargs="?", help="摄像头编号（0、1…）或视频流地址（rtsp://…）；缺省沿用上次的选择，没有则为 0")
++    lv.add_argument("--config")
++    lv.add_argument("--speed", type=float, help="设定车速 km/h（实时画面没有 OSD 车速）；界面里可随时改")
++    lv.add_argument("--name", help="车辆/相机名，用于匹配 camera_profiles（如 云E29729）")
++    lv.add_argument("--width", type=int)
++    lv.add_argument("--height", type=int)
++    lv.add_argument("--fourcc", help="摄像头图像格式，如 MJPG")
++    lv.add_argument("--backend", choices=["auto", "any", "dshow", "msmf", "ffmpeg", "v4l2", "gstreamer"])
++    lv.add_argument("--no-record", action="store_true", help="不录制原始画面")
+     inf = sub.add_parser("info", help="显示相机模型与后端信息")
+     inf.add_argument("video")
+     inf.add_argument("--config")
+@@ -91,7 +117,7 @@
+             a.video, a.config = None, None
+         return cmd_gui(a)
+     try:
+-        return {"process": cmd_process, "info": cmd_info, "vehicle": vehicle_cli.run}[a.cmd](a)
++        return {"process": cmd_process, "info": cmd_info, "live": cmd_live, "vehicle": vehicle_cli.run}[a.cmd](a)
+     except ConfigError as exc:
+         # 配置写错不是程序出错：说明原因即可，不打印调用栈。
+         print(f"配置错误：{exc}", file=sys.stderr)
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/ruralav/gui/main_window.py"	2026-12-11 15:45:19.316719900 +0800
++++ ruralav/gui/main_window.py	2026-12-11 16:07:28.666823500 +0800
+@@ -11,10 +11,13 @@
+                              QMainWindow, QMessageBox, QProgressDialog, QPushButton, QScrollArea, QSizePolicy,
+                              QSplitter, QTabWidget, QVBoxLayout, QWidget)
+ 
+-from ..config import load_config, save_reference_scale, save_steering_wheel_settings, save_vehicle_settings
++from ..config import (load_config, save_live_settings, save_reference_scale, save_steering_wheel_settings,
++                      save_vehicle_settings)
++from ..live import describe_source, is_live, live_path, parse_source
+ from ..types import turn_label
+ from ..viz.render import DEFAULT_LAYERS, LAYERS
+ from .export_dialog import ExportDialog, ExportWorker
++from .live_dialog import LiveDialog
+ from . import theme
+ from .panel import InfoPanel
+ from .seek import SeekPreviewWorker, SeekSlider
+@@ -57,6 +60,11 @@
+         self._preview_timer.setSingleShot(True)
+         self._preview_timer.setInterval(40)
+         self._preview_timer.timeout.connect(self._dispatch_preview)
++        # 实时画面选项 = 当前配置的 live 段 + 本次会话里明确选择的值（对话框、命令行、设定车速框）。
++        # 分开保存：加载配置后用新配置重建，明确选择的值仍然保留。
++        self._live_overrides: dict = {}
++        self._live_options: dict = {}
++        self._rebuild_live_options()
+         self._build_menu()
+         self._build_ui()
+         # Not owned by this window, so it can sit beside or behind the video instead of always covering it.
+@@ -73,7 +81,9 @@
+ 
+     def _build_menu(self) -> None:
+         m = self.menuBar().addMenu("文件")
+-        for text, key, fn in (("打开视频…", "Ctrl+O", self.choose_video), ("加载配置…", None, self.choose_config),
++        for text, key, fn in (("打开视频…", "Ctrl+O", self.choose_video),
++                              ("打开实时画面（摄像头 / 视频流）…", "Ctrl+K", self.choose_live),
++                              ("加载配置…", None, self.choose_config),
+                               ("导出…", "Ctrl+E", self.export), ("退出", "Ctrl+Q", self.close)):
+             a = QAction(text, self)
+             if key:
+@@ -185,10 +195,23 @@
+         self.speed.currentIndexChanged.connect(lambda i: self._send("speed", SPEEDS[i][1]))
+         b_exp = QPushButton("导出…")
+         b_exp.clicked.connect(self.export)
++        self.btn_export = b_exp
++        # 实时模式：没有录像的 OSD 车速，由操作员按仪表设定，途中随时可改（0 = 停车等待）。
++        self.live_speed_label = QLabel("设定车速")
++        self.live_speed = QDoubleSpinBox()
++        self.live_speed.setRange(0., 120.)   # 与 SpeedSource.set_live_kmh 的有效范围一致，显示值 = 实际使用值
++        self.live_speed.setDecimals(0)
++        self.live_speed.setSuffix(" km/h")
++        self.live_speed.setKeyboardTracking(False)
++        self.live_speed.setToolTip("实时画面没有 OSD 车速：按车辆仪表填当前车速。0 = 停车等待；"
++                                   "低于约 3 km/h 不给转向建议")
++        self.live_speed.valueChanged.connect(self._live_speed_changed)
++        self.live_speed_label.hide()
++        self.live_speed.hide()
+         for w in (self.btn_play, b_prev, b_next):
+             ctl.addWidget(w)
+         ctl.addStretch(1)
+-        for w in (QLabel("倍速"), self.speed, b_exp):
++        for w in (self.live_speed_label, self.live_speed, QLabel("倍速"), self.speed, b_exp):
+             ctl.addWidget(w)
+         controls_layout.addLayout(ctl)
+         self.layer_controls = QWidget()
+@@ -222,6 +245,9 @@
+ 
+     def _send(self, *cmd) -> None:
+         if self.worker and self.meta and not self._loading and not self._closing:
++            if self._is_live() and (cmd[0] in ("jump", "seek", "speed") or (cmd[0] == "step" and cmd[1] < 0)):
++                # 实时画面不能跳转、后退、倍速：方向键 / Shift+← 不能悄悄暂停分析而按钮仍显示“暂停”。
++                return
+             # 暂停之后不再有新帧：车辆在这里就改为刹车等待，不靠看门狗（v0.32.6 及以前要等 watchdog_s）。
+             if cmd[0] in ("pause", "step") or (cmd[0] == "toggle" and self.worker.playing):
+                 self.vehicle.hold("拖动进度条" if self.user_seeking else "播放暂停")
+@@ -248,6 +274,66 @@
+         if p:
+             self.open_video(p)
+ 
++    def choose_live(self) -> None:
++        dlg = LiveDialog(self._live_options, self)
++        if dlg.exec_() != QDialog.Accepted:
++            return
++        self._live_overrides = dlg.values()
++        self._rebuild_live_options()
++        try:
++            save_live_settings(self._live_overrides)
++        except OSError as exc:
++            self.statusBar().showMessage(f"实时画面设置未能保存：{exc}")
++        self.open_video(live_path(self._live_options["source"]))
++
++    def _rebuild_live_options(self) -> None:
++        base = {k: v for k, v in (self.cfg.get("live") or {}).items() if k != "active"}
++        self._live_options = {**base, **self._live_overrides}
++
++    def _is_live(self) -> bool:
++        return bool(self.meta and self.meta.get("live"))
++
++    @staticmethod
++    def _display_name(path: str) -> str:
++        if is_live(path):
++            try:
++                return f"实时画面 · {describe_source(parse_source(path))}"
++            except ValueError:
++                return "实时画面"
++        return Path(path).name
++
++    def _live_speed_changed(self, value: float) -> None:
++        self._live_overrides["speed_kmh"] = self._live_options["speed_kmh"] = float(value)
++        if self._is_live():
++            self._send("live_speed", float(value))
++
++    def _apply_mode(self, live: bool) -> None:
++        """录像 / 实时两种模式下可用的控件不同：实时画面不能拖进度、跳转、倍速和导出。"""
++        for w in (self.slider, self.btn_prev, self.btn_next, self.speed, self.btn_export):
++            w.setEnabled(not live)
++        self.export_action.setEnabled(not live and not self._loading)
++        self.live_speed_label.setVisible(live)
++        self.live_speed.setVisible(live)
++        if live:
++            # 显示值必须就是 worker 实际使用的车速。缺失、无效或超范围的设定按 0（停车等待）显示并下发，
++            # 不能显示 10 km/h 而 worker 用的是“未设定”或别的值。
++            speed = (self.meta or {}).get("speed_kmh", self._live_options.get("speed_kmh"))
++            try:
++                speed = float(speed)
++            except (TypeError, ValueError):
++                speed = math.nan
++            valid = math.isfinite(speed) and self.live_speed.minimum() <= speed <= self.live_speed.maximum()
++            shown = speed if valid else 0.
++            self.live_speed.blockSignals(True)
++            self.live_speed.setValue(shown)
++            self.live_speed.blockSignals(False)
++            shown = float(self.live_speed.value())          # 按显示精度（整数 km/h）
++            self._live_options["speed_kmh"] = shown
++            if (not valid or shown != speed) and self.worker is not None:
++                self.worker.send("live_speed", shown)
++                if not valid:
++                    self.statusBar().showMessage("没有有效的设定车速：已按 0 km/h（停车等待）处理，请按仪表填写车速")
++
+     def choose_config(self) -> None:
+         p, _ = QFileDialog.getOpenFileName(self, "加载配置", "", "YAML (*.yaml *.yml)")
+         if not p:
+@@ -257,6 +343,7 @@
+         except Exception as e:
+             QMessageBox.critical(self, "配置错误", str(e))
+             return
++        self._rebuild_live_options()        # 新配置的 live 段生效；本次会话明确选择的值仍保留
+         self.vehicle.set_config(self.cfg)
+         if self.meta:
+             self.open_video(self.meta["path"])
+@@ -291,6 +378,7 @@
+         path = (self.meta["path"] if self.meta else
+                 self._pending_path or getattr(self.worker, "path", None))
+         self.cfg = cfg
++        self._rebuild_live_options()
+         self.vehicle.set_config(cfg)
+         if path:
+             self.open_video(path)
+@@ -361,6 +449,11 @@
+         if not video_path:
+             QMessageBox.information(self, "导入方向盘转角CSV", "请先打开对应录像，再导入它的方向盘转角日志。")
+             return
++        if is_live(video_path):
++            # 否则日志会绑定到“live:0”这个名字并写进方向盘设置，之后打开任何录像都对不上而不再使用。
++            QMessageBox.information(self, "导入方向盘转角CSV", "实时画面不能导入转角日志：日志要绑定某段录像。"
++                                                          "请用“打开视频…”打开对应录像后再导入。")
++            return
+         path, _ = QFileDialog.getOpenFileName(
+             self, "导入方向盘转角CSV（t_s, steering_wheel_deg）", "", "CSV (*.csv);;所有文件 (*)")
+         if not path:
+@@ -405,16 +498,16 @@
+         self._loading = True
+         self.controls.setEnabled(False)
+         self.export_action.setEnabled(False)
+-        self.view.show_loading(path)
+-        self.statusBar().showMessage("正在准备打开视频…")
++        self.view.show_loading(self._display_name(path))
++        self.statusBar().showMessage("正在准备打开实时画面…" if is_live(path) else "正在准备打开视频…")
+         self.plot.clear()
+         self.panel.reset_for_loading()
+         self.meta = None
+         self.user_seeking = False
+         self.slider.setRange(0, 0)
+         self.time_label.setText("正在加载…")
+-        self.btn_play.setText("播放 (空格)")
+-        self.setWindowTitle(f"{Path(path).name} · 正在加载视频…")
++        self.btn_play.setText("开始 (空格)" if is_live(path) else "播放 (空格)")
++        self.setWindowTitle(f"{self._display_name(path)} · 正在加载…")
+         if self.worker:
+             # Never wait on the GUI thread: show and animate the loading state
+             # while the preceding decoder/model finishes its current operation.
+@@ -431,7 +524,9 @@
+         if self.worker or not self._pending_path or self._closing:
+             return
+         path, self._pending_path = self._pending_path, None
+-        self.worker = PlaybackWorker(self.cfg, path, self)
++        # 录像模式的构造调用与修改前完全相同（不传 live_options）。
++        self.worker = (PlaybackWorker(self.cfg, path, self, live_options=dict(self._live_options)) if is_live(path)
++                       else PlaybackWorker(self.cfg, path, self))
+         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})
+         self.worker.opened.connect(self._on_opened)
+         self.worker.frame_ready.connect(self._on_frame)
+@@ -451,13 +546,26 @@
+             self.view.set_loading_status(message)
+ 
+     def _on_ended(self) -> None:
+-        if self._active_signal() and not self.user_seeking and self._seek_target is None:
++        if not self._active_signal():
++            return
++        if self._is_live():
++            # 画面断了：车辆立即刹车等待，不等看门狗。重新按“开始”会接着取画面（摄像头恢复的话）。
++            self.vehicle.hold("实时画面中断")
++            error = getattr(getattr(self.worker, "src", None), "error", "") or "没有新画面"
++            self.statusBar().showMessage(f"实时画面中断：{error}。检查摄像头后按“开始”重试，或重新打开实时画面")
++            self.btn_play.setText("开始 (空格)")
++            return
++        if not self.user_seeking and self._seek_target is None:
+             self.statusBar().showMessage("播放结束")
+ 
+     def _on_failed(self, tb: str) -> None:
+         if not self._active_signal():
+             return
+-        title = "视频加载失败" if self._loading else "视频处理失败"
++        live = is_live(getattr(self.worker, "path", ""))
++        if live:
++            self.vehicle.hold("实时画面处理失败")     # 不再有新帧：立即刹车等待，不等看门狗
++        title = ("实时画面打开失败" if self._loading else "实时画面处理失败") if live else (
++            "视频加载失败" if self._loading else "视频处理失败")
+         self._hover_position = None
+         self._cancel_preview()
+         self.user_seeking = False
+@@ -493,10 +601,12 @@
+         if not self._active_signal():
+             return
+         self.meta = meta
++        self._apply_mode(bool(meta.get("live")))
+         duration = meta["frames"] / meta["fps"]
+         # Reserve the longest preview label before dragging. A growing label
+         # would shrink the slider under the pointer and change its target.
+-        longest = f"预览 {_mmss_precise(duration)} / {_mmss(duration)}  帧 {max(0, meta['frames']-1)}"
++        longest = ("实时 00:00:00  帧 0000000  延迟 0000 ms  丢帧 000000  相机 00 帧/秒" if meta.get("live") else
++                   f"预览 {_mmss_precise(duration)} / {_mmss(duration)}  帧 {max(0, meta['frames']-1)}")
+         self.time_label.setFixedWidth(self.time_label.fontMetrics().horizontalAdvance(longest) + 12)
+         self.slider.setRange(0, max(0, meta["frames"] - 1))
+         self.plot.fps = meta["fps"]
+@@ -525,8 +635,15 @@
+         if self._loading:
+             self._loading = False
+             self.controls.setEnabled(True)
+-            self.export_action.setEnabled(True)
+-            self.setWindowTitle(f"{Path(self.worker.path).name} · 车辆转向角度（离线分析）")
++            live = bool(d.get("live"))
++            self.export_action.setEnabled(not live)
++            self.setWindowTitle(f"{self._display_name(self.worker.path)} · 车辆转向角度"
++                                f"{'（实时画面）' if live else '（离线分析）'}")
++            if live and self.meta:
++                if self.meta.get("record_path"):
++                    self.statusBar().showMessage(f"正在录制原始画面：{self.meta['record_path']}")
++                elif self.meta.get("record_error"):
++                    self.statusBar().showMessage(f"原始画面没有录制：{self.meta['record_error']}")
+         self.panel.update_result(d)
+         self.plot.add(r)
+         self.angle_tabs.setTabText(0, turn_label(r))
+@@ -534,13 +651,20 @@
+             self.slider.blockSignals(True)
+             self.slider.setValue(r.frame_idx)
+             self.slider.blockSignals(False)
+-        if self.meta:
++        if self.meta and d.get("live"):
++            latency = d.get("live_latency_ms", math.nan)
++            latency_text = "—" if not math.isfinite(latency) else f"{latency:.0f}"
++            self.time_label.setText(f"实时 {_hhmmss(r.t_s)}  帧 {r.frame_idx}  延迟 {latency_text} ms  "
++                                    f"丢帧 {d.get('live_dropped', 0)}  相机 {d.get('live_capture_fps', 0.):.0f} 帧/秒")
++        elif self.meta:
+             dur = self.meta["frames"] / self.meta["fps"]
+             self.time_label.setText(f"{_mmss(r.t_s)} / {_mmss(dur)}  帧 {r.frame_idx}")
+-        self.btn_play.setText("暂停 (空格)" if self.worker and self.worker.playing else "播放 (空格)")
++        playing = bool(self.worker and self.worker.playing)
++        idle = "开始 (空格)" if d.get("live") else "播放 (空格)"
++        self.btn_play.setText("暂停 (空格)" if playing else idle)
+ 
+     def _seek_started(self) -> None:
+-        if not self.meta or self._loading or self._closing:
++        if not self.meta or self._loading or self._closing or self._is_live():
+             return
+         self._hover_position = None
+         if self._seek_target is None:
+@@ -594,7 +718,7 @@
+         self.seek_hint.raise_()
+ 
+     def _seek_hovered(self, frame: int, local_x: int) -> None:
+-        if self.meta and not self._loading and not self._closing and not self.user_seeking:
++        if self.meta and not self._loading and not self._closing and not self.user_seeking and not self._is_live():
+             self._hover_position = (frame, local_x)
+             self._show_seek_hint(frame, local_x)
+ 
+@@ -605,8 +729,8 @@
+ 
+     def _dispatch_preview(self) -> None:
+         if (not self.meta or self._closing or self._loading or self._preview_frame is None
+-                or not (self.user_seeking or self._seek_target is not None)):
+-            return
++                or not (self.user_seeking or self._seek_target is not None) or self._is_live()):
++            return                         # 实时画面没有可预览的录像（SeekPreviewWorker 会去打开“live:0”文件）
+         if self._previewer is None:
+             self._previewer = SeekPreviewWorker(self)
+             self._previewer.ready.connect(self._on_preview)
+@@ -667,6 +791,10 @@
+         if not self.meta or self._loading:
+             QMessageBox.information(self, "导出", "请先打开视频")
+             return
++        if self._is_live():
++            QMessageBox.information(self, "导出", "实时画面不能导出。勾选了“录下原始画面”的话，"
++                                              "录像在 outputs/live_records，可用“打开视频…”离线分析并导出。")
++            return
+         self._send("pause")
+         dur = self.meta["frames"] / self.meta["fps"]
+         cur = self.slider.value() / self.meta["fps"]
+@@ -734,6 +862,11 @@
+     return f"{int(t // 60):02d}:{int(t % 60):02d}"
+ 
+ 
++def _hhmmss(t: float) -> str:
++    t = max(0, int(t))
++    return f"{t // 3600:02d}:{t // 60 % 60:02d}:{t % 60:02d}"
++
++
+ def _mmss_precise(t: float) -> str:
+     milliseconds = max(0, int(round(t*1000)))
+     return f"{milliseconds//60000:02d}:{milliseconds//1000%60:02d}.{milliseconds%1000:03d}"
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/ruralav/gui/worker.py"	2026-12-11 15:45:19.262053300 +0800
++++ ruralav/gui/worker.py	2026-12-11 16:07:28.742843700 +0800
+@@ -2,6 +2,9 @@
+ 
+ 跳转或后退后先静默处理若干帧（gui.seek_warmup_frames），让时域平滑恢复。
+ 处理速度跟不上播放速度时不追帧，界面显示实际处理帧率。
++
++实时画面（路径为 "live:<来源>"，见 ruralav.live）：不按帧率定时，处理完一帧立即取相机最新的一帧；
++不能跳转、后退和倍速；“逐帧前进”= 处理一次当前画面。
+ """
+ from __future__ import annotations
+ 
+@@ -15,6 +18,7 @@
+ from PyQt5.QtCore import QThread, pyqtSignal
+ from PyQt5.QtGui import QImage
+ 
++from ..live import LiveSource, is_live, live_config, parse_source, session_name
+ from ..pipeline import Pipeline
+ from ..video import VideoSource
+ from ..viz.render import DEFAULT_LAYERS, Renderer
+@@ -34,9 +38,11 @@
+     failed = pyqtSignal(str)
+     ended = pyqtSignal()
+ 
+-    def __init__(self, cfg: dict, video_path: str, parent=None):
++    def __init__(self, cfg: dict, video_path: str, parent=None, live_options: dict | None = None):
+         super().__init__(parent)
+         self.cfg, self.path = cfg, str(video_path)
++        self.live = is_live(self.path)
++        self.live_options = dict(live_options or {})
+         self.cmds: queue.Queue = queue.Queue()
+         self.playing, self.speed, self._quit = False, 1.0, False
+         self.layers = {**DEFAULT_LAYERS, "bev": False}   # 信息面板默认显示，转向示意仍可手动开启
+@@ -47,6 +53,7 @@
+         self._seek_lock = threading.Lock()
+         self._seek_serial = 0
+         self._ahead = None
++        self._live_stats: dict = {}
+ 
+     def send(self, *cmd) -> None:
+         """线程安全：界面线程通过它发送命令。"""
+@@ -60,18 +67,42 @@
+         """Stop at the next safe point, including while initializing a video."""
+         self._quit = True
+         self.requestInterruption()
++        src = getattr(self, "src", None)
++        if self.live and src is not None:
++            src.interrupt()            # 正在等相机下一帧的 read() 立即返回
+         self.send("quit")
+ 
++    def _open_source(self):
++        if not self.live:
++            self.status.emit("正在读取视频信息…")
++            self.src = VideoSource(self.path)
++            return self.cfg, self.path
++        # 配置里 live 段的缺省值（后端、超时、录像目录…），再叠加对话框 / 命令行的选择。
++        self.live_options = {**{k: v for k, v in (self.cfg.get("live") or {}).items() if k != "active"},
++                             **self.live_options}
++        source = parse_source(self.path)
++        name = session_name(self.live_options, source)
++        self.status.emit("正在打开实时画面…")
++        self.src = LiveSource(self.path, self.live_options, name)
++        return live_config(self.cfg, self.live_options), name
++
++    def _meta(self) -> dict:
++        meta = {"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
++                "size": (self.src.width, self.src.height), "info": self.pipe.describe(), "live": self.live}
++        if self.live:
++            meta.update(source=self.src.label, record_path=str(self.src.record_path or ""),
++                        record_error=self.src.record_error, speed_kmh=self.live_options.get("speed_kmh"))
++        return meta
++
+     def run(self) -> None:
+         try:
+             if self._quit:
+                 return
+-            self.status.emit("正在读取视频信息…")
+-            self.src = VideoSource(self.path)
++            cfg, name = self._open_source()
+             if self._quit:
+                 return
+             self.status.emit("正在加载识别模型…")
+-            self.pipe = Pipeline(self.cfg, self.path, self.src.width, self.src.height,
++            self.pipe = Pipeline(cfg, name, self.src.width, self.src.height,
+                                  progress=lambda i, n: self.status.emit(f"首次打开：正在估计道路消失点 {i}/{n}"),
+                                  front_process=True)
+             if getattr(self.pipe, "metric_depth", None) and not self._quit:
+@@ -89,14 +120,14 @@
+             self.rend = Renderer(self.pipe.cfg, self.pipe.cam)
+             if self._quit:
+                 return
+-            self.opened.emit({"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
+-                              "size": (self.src.width, self.src.height), "info": self.pipe.describe()})
++            self.opened.emit(self._meta())
+             self.status.emit("正在处理首帧画面…")
+             if not self._advance():
+                 if not self._quit:
+-                    raise RuntimeError("视频中没有可读取的画面，请检查视频文件是否完整。")
++                    raise RuntimeError("实时画面没有可读取的画面，请检查摄像头或视频流。" if self.live else
++                                       "视频中没有可读取的画面，请检查视频文件是否完整。")
+                 return
+-            self.status.emit("就绪")
++            self.status.emit("就绪：按“开始”实时分析当前画面" if self.live else "就绪")
+             self._due = time.perf_counter()
+             while not self._quit:
+                 # Wait for the actual next frame deadline, interruptibly. When
+@@ -104,8 +135,8 @@
+                 # fixed queue timeout to every frame.
+                 if not self.playing:
+                     wait_s = .05
+-                elif self.speed <= 0:
+-                    wait_s = 0.
++                elif self.speed <= 0 or self.live:
++                    wait_s = 0.          # 实时画面：处理完立即取最新一帧（read() 自己等相机）
+                 else:
+                     wait_s = max(0., self._due - time.perf_counter())
+                 try:
+@@ -117,13 +148,15 @@
+                 if not self.playing:
+                     continue
+                 now = time.perf_counter()
+-                if self.speed > 0 and now < self._due:
++                if self.speed > 0 and not self.live and now < self._due:
+                     continue
+                 if not self._advance():
+                     self.playing = False
++                    if self.live and not self._quit:
++                        log.warning("实时画面中断：%s", self.src.error)
+                     self.ended.emit()
+                     continue
+-                period = 0.0 if self.speed <= 0 else 1.0 / (self.src.fps * self.speed)
++                period = 0.0 if self.speed <= 0 or self.live else 1.0 / (self.src.fps * self.speed)
+                 # An expensive frame cannot leave a stale deadline that makes
+                 # several later frames rush to catch up. All frames still run.
+                 self._due = max(self._due + period, time.perf_counter())
+@@ -147,11 +180,14 @@
+             self.playing = True
+         elif op == "pause":
+             self.playing = False
++            self._settle_live_lookahead()
+         elif op == "toggle":
+             if not self.playing:
+                 self.emit_times.clear()
+                 self._due = time.perf_counter()
+             self.playing = not self.playing
++            if not self.playing:
++                self._settle_live_lookahead()
+         elif op == "speed":
+             self.speed = float(cmd[1])
+             self.emit_times.clear()
+@@ -160,22 +196,27 @@
+             self.playing = False
+             if cmd[1] > 0:
+                 self._advance()
+-            else:
++            elif not self.live:                # 实时画面不能后退
+                 self._seek(self.cur - 1)
+         elif op == "jump":
+             # Relative jump in seconds; playback state is kept (a jump while playing keeps playing).
+-            frames = int(round(float(cmd[1])*self.src.fps))
++            frames = 0 if self.live else int(round(float(cmd[1])*self.src.fps))
+             if frames:
+                 self._seek(self.cur+frames)
+         elif op == "seek":
+-            self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
++            if not self.live:
++                self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
++        elif op == "live_speed":
++            if self.live:
++                value = self.pipe.speed.set_live_kmh(cmd[1])
++                self.live_options["speed_kmh"] = value
++                self.status.emit(f"设定车速：{value:g} km/h" if value == value else "设定车速无效：没有车速就不给转向建议")
+         elif op == "reference_scale":
+             scale = float(cmd[1])
+             self.pipe.ranger.set_reference_scale(scale, self.last[1].obstacles if self.last else ())
+             self.cfg["obstacles"]["distance"]["reference_scale"] = scale
+             self.pipe.cfg["obstacles"]["distance"]["reference_scale"] = scale
+-            self.opened.emit({"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
+-                              "size": (self.src.width, self.src.height), "info": self.pipe.describe()})
++            self.opened.emit(self._meta())
+             if self.last is not None:
+                 self._emit()
+         elif op == "layers":
+@@ -192,8 +233,10 @@
+         # While playing, decode the next frame now: its detector and
+         # segmentation run in the front-end process while this frame is
+         # finished and drawn. A seek discards it (see _seek).
++        # 实时画面默认不提前取下一帧：提前取的那一帧要等这一帧处理完才轮到，画面会多滞后约一个处理周期。
++        # live.pipelined: true 时照录像那样重叠处理，帧率更高、延迟更大。
+         lookahead = None
+-        if self.playing:
++        if self.playing and (not self.live or self.live_options.get("pipelined", False)):
+             following = self.src.read()
+             if following[1] is not None:
+                 self._ahead = following
+@@ -204,15 +247,31 @@
+             return False
+         self.cur = idx
+         self.last = (img, r, (time.perf_counter() - t0) * 1e3)
++        if self.live:
++            self._live_stats = {"live_latency_ms": self.src.capture_age_ms(idx), "live_dropped": self.src.dropped,
++                                "live_grabbed": self.src.grabbed, "live_capture_fps": self.src.capture_fps(),
++                                "live_recorded": self.src.recorded}
+         self._emit()
+         return True
+ 
++    def _settle_live_lookahead(self) -> None:
++        """实时画面 + live.pipelined：暂停时提前取的那一帧，等继续时早已过时。
++
++        继续后若先处理它，车辆会按暂停前的画面打方向。在这里把它静默处理掉（不显示、不交给车辆），
++        帧号仍连续，时域状态不被重置；继续时 read() 取的是相机最新一帧。录像模式不调用。
++        """
++        if not self.live or self._ahead is None:
++            return
++        (idx, img), self._ahead = self._ahead, None
++        if img is not None and not self._quit:
++            self.pipe.process(idx, self.src.time_of(idx), img)
++
+     def _current_seek(self, serial) -> bool:
+         with self._seek_lock:
+             return serial is None or serial == self._seek_serial
+ 
+     def _seek(self, idx: int, serial=None) -> None:
+-        if not self._current_seek(serial):
++        if self.live or not self._current_seek(serial):
+             return
+         self.emit_times.clear()
+         idx = max(0, min(idx, self.src.frame_count - 1))
+@@ -251,4 +310,5 @@
+         # (single step, a seek that stays paused, a redraw) must not drive a connected vehicle.
+         self.frame_ready.emit({"image": frame_image, "bev": bev_image, "result": r, "proc_ms": proc_ms,
+                                "render_ms": render_ms, "total_ms": proc_ms + render_ms,
+-                               "playback_ratio": fps / self.src.fps, "fps": fps, "playing": self.playing})
++                               "playback_ratio": fps / self.src.fps, "fps": fps, "playing": self.playing,
++                               "live": self.live, **self._live_stats})
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/ruralav/gui/app.py"	2026-12-11 15:45:19.372731500 +0800
++++ ruralav/gui/app.py	2026-12-11 16:07:28.690885400 +0800
+@@ -45,7 +45,8 @@
+     return 2
+ 
+ 
+-def run_gui(video: str | None = None, config: str | None = None) -> int:
++def run_gui(video: str | None = None, config: str | None = None, live: dict | None = None) -> int:
++    """live：直接打开实时画面（main.py live），键同配置的 live 段；给出的值覆盖上次保存的选择。"""
+     from PyQt5.QtCore import Qt
+     from PyQt5.QtGui import QFont
+     from PyQt5.QtWidgets import QApplication
+@@ -65,7 +66,15 @@
+     # its last command.
+     reporter = ErrorReporter(win).install()
+     win.show()
+-    if video:
++    if live is not None:
++        from ..live import live_path
++
++        # 命令行给出的值算本次会话的明确选择：加载配置后重建选项时仍然保留。
++        win._live_overrides.update({k: v for k, v in live.items() if v is not None})
++        win._rebuild_live_options()
++        win._live_options.setdefault("source", 0)
++        win.open_video(live_path(win._live_options["source"]))
++    elif video:
+         win.open_video(video)
+     try:
+         return app.exec_()

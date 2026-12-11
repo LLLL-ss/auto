@@ -1,0 +1,116 @@
+{
+ "stem": "云E29415_2_f0014584",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 38,
+    "y1": 386,
+    "y2": 418
+   },
+   {
+    "label": "rock",
+    "x1": 43,
+    "x2": 91,
+    "y1": 381,
+    "y2": 412
+   },
+   {
+    "label": "rock",
+    "x1": 168,
+    "x2": 203,
+    "y1": 360,
+    "y2": 380
+   },
+   {
+    "label": "rock",
+    "x1": 239,
+    "x2": 269,
+    "y1": 359,
+    "y2": 378
+   }
+  ],
+  "note": "Several large angular rocks lie along the left road edge amid scattered smaller debris.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 648,
+  "output_tokens_details": {
+   "reasoning_tokens": 516
+  },
+  "total_tokens": 2571,
+  "attribution": {
+   "items": {
+    "msg_0d8030d65c777c50016afb1aa7ac3887d0837ee0e11ea15be9": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0d8030d65c777c50016afb1ac0a60887d0a859a813f1de03ce": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 132,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 132
+      }
+     ]
+    },
+    "rs_0d8030d65c777c50016afb1ac01ac487d0bbe0d5f0ada7c396": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 34.6
+}

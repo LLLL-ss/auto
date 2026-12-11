@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0011064",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 40,
+    "x2": 105,
+    "y1": 448,
+    "y2": 501
+   },
+   {
+    "label": "rock",
+    "x1": 1071,
+    "x2": 1137,
+    "y1": 502,
+    "y2": 557
+   },
+   {
+    "label": "rock",
+    "x1": 1070,
+    "x2": 1108,
+    "y1": 272,
+    "y2": 294
+   }
+  ],
+  "note": "Three large rocks on the pavement, including one at the distant bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 201,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 90
+  }
+ },
+ "seconds": 25.9
+}

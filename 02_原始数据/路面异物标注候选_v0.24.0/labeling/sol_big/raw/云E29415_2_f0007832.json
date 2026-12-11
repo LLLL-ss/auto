@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0007832",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 215,
+    "x2": 241,
+    "y1": 297,
+    "y2": 316
+   },
+   {
+    "label": "rock",
+    "x1": 258,
+    "x2": 272,
+    "y1": 280,
+    "y2": 298
+   },
+   {
+    "label": "rock",
+    "x1": 304,
+    "x2": 324,
+    "y1": 302,
+    "y2": 318
+   },
+   {
+    "label": "rock",
+    "x1": 708,
+    "x2": 730,
+    "y1": 318,
+    "y2": 339
+   },
+   {
+    "label": "debris",
+    "x1": 967,
+    "x2": 1196,
+    "y1": 414,
+    "y2": 474
+   }
+  ],
+  "note": "Several large rocks scattered across the road, with a rock pile encroaching from the right.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 237,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 75
+  }
+ },
+ "seconds": 29.1
+}

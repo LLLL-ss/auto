@@ -1,0 +1,75 @@
+2026-12-04 查整理日记的失效链接时顺带查的：软件文档（01_软件/rural_av_sim/docs/*.md）、软件 README、01_软件/使用说明.md 和项目总览里
+写到的 07_整理记录/ 下的目录或文件共 68 个，现在不在的 52 个，还在的 16 个。
+只按名字查了在不在；除 11-18 的两个目录和 弯道专项优化_20261108 外，没有搜它们去了哪里。这些文档没有改。
+
+不在的（名字 ← 写到它的文件）：
+  EXE发布信息.json  ←  01_软件/rural_av_sim/docs/recognition_optimization.md
+  TopoMLP几何推理实验  ←  01_软件/rural_av_sim/docs/topology_reasoning_experiment.md
+  低速走廊与转角修复_v0.17.0_20261109  ←  01_软件/rural_av_sim/docs/low_speed_corridor_v0170.md
+  加载提示  ←  01_软件/rural_av_sim/docs/loading_feedback.md
+  单一车辆转向角  ←  01_软件/rural_av_sim/docs/vehicle_turn_angle.md
+  参考距离校正_v0.5.3  ←  01_软件/rural_av_sim/docs/reference_distance_adjustment.md
+  四视频_路缘置信度修复_20261118  ←  01_软件/rural_av_sim/docs/单侧路缘转角置信度.md
+  小障碍减速大障碍绕行_v0.27.0_20261117  ←  01_软件/rural_av_sim/docs/hazard_passing_v0270.md
+  弯道专项优化_20261108  ←  01_软件/rural_av_sim/docs/clear_road_advice_v0280.md, 01_软件/rural_av_sim/docs/corridor_loss_v0271.md, 01_软件/rural_av_sim/docs/turn_geometry_v091.md
+  弯道专项修复_v0.9.2_20261108  ←  01_软件/rural_av_sim/docs/turn_mask_v092.md
+  弯道几何修复_v0.9.3_20261108  ←  01_软件/rural_av_sim/docs/visible_verge_v093.md
+  弯道走廊完整性_v0.18.2_20261109  ←  01_软件/rural_av_sim/docs/bend_corridor_v0182.md
+  弯道路径连续优化_v0.9.4_20261108  ←  01_软件/rural_av_sim/docs/bend_approach_v094.md
+  弯道转角平稳_v0.21.0_20261112  ←  01_软件/rural_av_sim/docs/bend_steering_v0210.md
+  播放性能优化_v0.5.1  ←  01_软件/rural_av_sim/docs/playback_performance.md
+  整体障碍物识别优化_v0.6.0  ←  01_软件/rural_av_sim/docs/detection_accuracy_optimization.md
+  方向盘平稳移动_v0.13.1_20261109  ←  01_软件/rural_av_sim/docs/steering_smooth_v0131.md
+  方向盘稳健优化_v0.13.0_20261109  ←  01_软件/rural_av_sim/docs/steering_stability_v0130.md
+  方向盘转角识别_v0.12.0_20261108  ←  01_软件/rural_av_sim/docs/steering_wheel_v0120.md
+  测距与弯道连续修复_v0.16.0_20261109  ←  01_软件/rural_av_sim/docs/distance_corridor_v0160.md
+  测距优化_v0.5.0  ←  01_软件/rural_av_sim/docs/ranging_optimization.md
+  直行归零与走廊稳定_v0.18.1_20261109  ←  01_软件/rural_av_sim/docs/corridor_stability_v0181.md
+  直行误报复核_20261118  ←  01_软件/rural_av_sim/docs/单侧路缘转角置信度.md
+  直行路径与走廊修复_v0.9.9_20261108  ←  01_软件/rural_av_sim/docs/straight_geometry_v099.md
+  红灯右转与绕行起步_v0.26.0_20261117  ←  01_软件/rural_av_sim/docs/red_right_turn_bypass_v0260.md
+  行人误检优化_v0.5.6  ←  01_软件/rural_av_sim/docs/person_false_positive.md
+  识别优化  ←  01_软件/rural_av_sim/docs/recognition_optimization.md
+  识别优化_12秒  ←  01_软件/rural_av_sim/docs/early_turn_optimization.md
+  走廊固定与四视频联合优化_v0.20.0_20261112  ←  01_软件/rural_av_sim/docs/corridor_fixed_base_v0200.md
+  走廊引导转向与快速回正_v0.14.0_20261109  ←  01_软件/rural_av_sim/docs/corridor_steering_v0140.md
+  走廊车头锚定与弯道连续_v0.19.0_20261111  ←  01_软件/rural_av_sim/docs/corridor_vehicle_anchor_v0190.md
+  走廊锚定与路口恢复_v0.18.3_20261109  ←  01_软件/rural_av_sim/docs/corridor_anchor_v0183.md
+  车速读数恢复与出弯回正_v0.23.0_20261113  ←  01_软件/rural_av_sim/docs/speed_recovery_bend_exit_v0230.md
+  转向响应与实时性_v0.9.0  ←  01_软件/rural_av_sim/docs/turn_latency_v090.md
+  转向响应与掉线修复  ←  01_软件/rural_av_sim/docs/turn_response_recovery.md
+  转向回正与显示优化_v0.5.7  ←  01_软件/rural_av_sim/docs/turn_release_optimization.md
+  转向回正与流畅优化_v0.9.5_20261108  ←  01_软件/rural_av_sim/docs/turn_response_v095.md
+  转向幅度优化_v0.9.6_20261108  ←  01_软件/rural_av_sim/docs/turn_amplitude_v096.md
+  转向稳定与论文依据_v0.8.0  ←  01_软件/rural_av_sim/docs/steering_stability_v080.md
+  转弯连续跟踪  ←  01_软件/rural_av_sim/README.md, 01_软件/rural_av_sim/docs/turn_continuity.md
+  运动预测走廊与转角精度_v0.10.0_20261108  ←  01_软件/rural_av_sim/docs/motion_prediction_v0100.md
+  近距离显示修复_v0.5.4  ←  01_软件/rural_av_sim/docs/close_distance_display.md
+  近车测距优化_v0.5.2  ←  01_软件/rural_av_sim/docs/close_distance_display.md, 01_软件/rural_av_sim/docs/near_vehicle_ranging.md
+  近车识别与测距连续_v0.22.0_20261112  ←  01_软件/rural_av_sim/docs/range_consistency_v0220.md
+  进度条交互优化_v0.9.7_20261108  ←  01_软件/rural_av_sim/docs/seek_preview_v097.md
+  道路几何与走廊优化_v0.7.0  ←  01_软件/rural_av_sim/docs/road_geometry_stability.md
+  道路约束走廊与转角_v0.18.0_20261109  ←  01_软件/rural_av_sim/docs/road_guidance_v0180.md
+  道路预瞄转向_v0.11.0_20261108  ←  01_软件/rural_av_sim/docs/road_preview_v0110.md
+  遮挡检测优化_v0.5.5  ←  01_软件/rural_av_sim/docs/occlusion_detection.md
+  障碍物距离显示  ←  01_软件/rural_av_sim/docs/obstacle_distance.md
+  雨刷转角稳定优化_v0.15.1_20261109  ←  01_软件/rural_av_sim/docs/wiper_steering_stability_v0151.md
+  雨刷遮挡鲁棒优化_v0.15.0_20261109  ←  01_软件/rural_av_sim/docs/wiper_robustness_v0150.md
+
+还在的：
+  代码审核与稳健性修复_v0.32.2_20261202
+  四序列验证_v0.31.0_20261120
+  四视频测距证据_v0.30.0_20261120
+  文件清单_SHA256.json
+  模拟车辆接入_v0.32.0_20261202
+  清晰路况减速误报与提前转向修复_20261119
+  跟踪边缘复核_v0.31.4_20261121
+  车辆跟踪四片验证_v0.31.3_20261121
+  车辆输出安全补强_v0.32.4_20261203
+  转向置信度提示修复_v0.32.1_20261202
+  转向输出提速_v0.32.5_20261204
+  轻弯与中线回放_v0.29.0_20261120
+  运行日志
+  远处小车排查_v0.31.2_20261120
+  远车比例验证_v0.31.1_20261120
+  链路中断检测与算法审核_v0.32.3_20261202

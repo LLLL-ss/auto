@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0011072",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 1074,
+    "x2": 1122,
+    "y1": 244,
+    "y2": 281
+   },
+   {
+    "label": "rock",
+    "x1": 1168,
+    "x2": 1201,
+    "y1": 247,
+    "y2": 268
+   },
+   {
+    "label": "rock",
+    "x1": 1207,
+    "x2": 1237,
+    "y1": 251,
+    "y2": 271
+   }
+  ],
+  "note": "Three large rocks on the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 253,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 143
+  }
+ },
+ "seconds": 15.3
+}

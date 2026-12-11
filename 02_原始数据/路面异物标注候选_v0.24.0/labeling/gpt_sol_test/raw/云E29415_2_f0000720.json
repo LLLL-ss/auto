@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0000720",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 41,
+    "x2": 85,
+    "y1": 524,
+    "y2": 532
+   }
+  ],
+  "note": "Small stick lying on the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 163,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 106
+  }
+ },
+ "seconds": 13.2
+}

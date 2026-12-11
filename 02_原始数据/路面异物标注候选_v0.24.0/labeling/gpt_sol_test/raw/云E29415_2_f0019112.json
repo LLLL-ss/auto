@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0019112",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 185,
+    "x2": 203,
+    "y1": 264,
+    "y2": 279
+   },
+   {
+    "label": "rock",
+    "x1": 1111,
+    "x2": 1141,
+    "y1": 685,
+    "y2": 700
+   }
+  ],
+  "note": "Two isolated rocks on the pavement; other scattered stones are below the size threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 238,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 151
+  }
+ },
+ "seconds": 15.3
+}

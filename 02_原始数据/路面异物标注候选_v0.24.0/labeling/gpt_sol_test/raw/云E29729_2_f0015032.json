@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0015032",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 1,
+    "x2": 222,
+    "y1": 450,
+    "y2": 485
+   }
+  ],
+  "note": "Small stones form a rubble patch along the left shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 168,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 111
+  }
+ },
+ "seconds": 23.7
+}

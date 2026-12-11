@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0018960",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 750,
+    "x2": 779,
+    "y1": 465,
+    "y2": 477
+   },
+   {
+    "label": "object",
+    "x1": 902,
+    "x2": 930,
+    "y1": 562,
+    "y2": 576
+   }
+  ],
+  "note": "Two small discarded objects on the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 257,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 179
+  }
+ },
+ "seconds": 23.3
+}

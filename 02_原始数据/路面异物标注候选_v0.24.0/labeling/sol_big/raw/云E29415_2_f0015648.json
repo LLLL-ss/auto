@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0015648",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 146,
+    "y1": 316,
+    "y2": 379
+   },
+   {
+    "label": "rock",
+    "x1": 144,
+    "x2": 266,
+    "y1": 272,
+    "y2": 376
+   },
+   {
+    "label": "rock",
+    "x1": 259,
+    "x2": 307,
+    "y1": 325,
+    "y2": 369
+   },
+   {
+    "label": "rock",
+    "x1": 385,
+    "x2": 428,
+    "y1": 311,
+    "y2": 347
+   }
+  ],
+  "note": "Large fallen rocks and clustered debris obstruct the paved left side of the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 370,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 237
+  }
+ },
+ "seconds": 23.9
+}

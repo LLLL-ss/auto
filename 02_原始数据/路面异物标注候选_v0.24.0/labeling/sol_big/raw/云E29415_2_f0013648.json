@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0013648",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 622,
+    "x2": 685,
+    "y1": 253,
+    "y2": 276
+   },
+   {
+    "label": "rock",
+    "x1": 750,
+    "x2": 785,
+    "y1": 251,
+    "y2": 272
+   },
+   {
+    "label": "rock",
+    "x1": 927,
+    "x2": 952,
+    "y1": 234,
+    "y2": 252
+   },
+   {
+    "label": "rock",
+    "x1": 1016,
+    "x2": 1040,
+    "y1": 240,
+    "y2": 256
+   }
+  ],
+  "note": "Several large rocks encroach onto the road near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 364,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 233
+  }
+ },
+ "seconds": 22.0
+}

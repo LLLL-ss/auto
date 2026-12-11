@@ -1,0 +1,92 @@
+{
+ "stem": "云E29415_2_f0017800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 10,
+    "x2": 77,
+    "y1": 628,
+    "y2": 670
+   },
+   {
+    "label": "rock",
+    "x1": 106,
+    "x2": 135,
+    "y1": 578,
+    "y2": 597
+   },
+   {
+    "label": "rock",
+    "x1": 33,
+    "x2": 83,
+    "y1": 487,
+    "y2": 518
+   },
+   {
+    "label": "rock",
+    "x1": 20,
+    "x2": 40,
+    "y1": 485,
+    "y2": 508
+   },
+   {
+    "label": "rock",
+    "x1": 172,
+    "x2": 227,
+    "y1": 457,
+    "y2": 478
+   },
+   {
+    "label": "rock",
+    "x1": 108,
+    "x2": 130,
+    "y1": 446,
+    "y2": 466
+   },
+   {
+    "label": "rock",
+    "x1": 422,
+    "x2": 439,
+    "y1": 400,
+    "y2": 415
+   },
+   {
+    "label": "rock",
+    "x1": 67,
+    "x2": 96,
+    "y1": 350,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 44,
+    "x2": 63,
+    "y1": 337,
+    "y2": 350
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 19,
+    "y1": 305,
+    "y2": 325
+   }
+  ],
+  "note": "Several fallen rocks scattered across the left lane; one small rock near the road center.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 490,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 212
+  }
+ },
+ "seconds": 20.1
+}

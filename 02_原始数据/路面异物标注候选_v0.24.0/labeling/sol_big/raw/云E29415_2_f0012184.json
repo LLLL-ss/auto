@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0012184",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 220,
+    "y1": 305,
+    "y2": 459
+   },
+   {
+    "label": "rock",
+    "x1": 276,
+    "x2": 317,
+    "y1": 386,
+    "y2": 409
+   },
+   {
+    "label": "rock",
+    "x1": 897,
+    "x2": 929,
+    "y1": 434,
+    "y2": 456
+   }
+  ],
+  "note": "Large boulder and two smaller substantial rocks on the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 219,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 112
+  }
+ },
+ "seconds": 29.8
+}

@@ -1,0 +1,301 @@
+{
+  "normal": {
+    "0019": {
+      "counts": {
+        "eligible": 35,
+        "matched": 35,
+        "output": 41,
+        "unmatched_output": 6,
+        "match_model": 35,
+        "match_screened": 35,
+        "match_distinct": 35,
+        "match_association": 35,
+        "match_tracked": 35,
+        "match_emitted": 35,
+        "match_pipeline": 35
+      },
+      "sizes": {
+        "tiny": 27,
+        "matched_tiny": 27,
+        "other": 8,
+        "matched_other": 8
+      },
+      "latency_median_ms": 84.49,
+      "latency_p90_ms": 114.9,
+      "ranges": 31,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "0020": {
+      "counts": {
+        "eligible": 0,
+        "matched": 0,
+        "output": 179,
+        "unmatched_output": 179,
+        "match_model": 0,
+        "match_screened": 0,
+        "match_distinct": 0,
+        "match_association": 0,
+        "match_tracked": 0,
+        "match_emitted": 0,
+        "match_pipeline": 0
+      },
+      "sizes": {},
+      "latency_median_ms": 105.89,
+      "latency_p90_ms": 115.86,
+      "ranges": 0,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "0022": {
+      "counts": {
+        "eligible": 136,
+        "matched": 124,
+        "output": 345,
+        "unmatched_output": 221,
+        "match_model": 136,
+        "match_screened": 136,
+        "match_distinct": 136,
+        "match_association": 136,
+        "match_tracked": 118,
+        "match_emitted": 124,
+        "match_pipeline": 124
+      },
+      "sizes": {
+        "other": 93,
+        "matched_other": 89,
+        "tiny": 43,
+        "matched_tiny": 35
+      },
+      "latency_median_ms": 86.91,
+      "latency_p90_ms": 123.49,
+      "ranges": 124,
+      "longest_miss": {
+        "length": 5,
+        "track": 7,
+        "from": 53,
+        "to": 57
+      }
+    },
+    "0023": {
+      "counts": {
+        "eligible": 71,
+        "matched": 71,
+        "output": 477,
+        "unmatched_output": 406,
+        "match_model": 71,
+        "match_screened": 71,
+        "match_distinct": 71,
+        "match_association": 71,
+        "match_tracked": 71,
+        "match_emitted": 71,
+        "match_pipeline": 71
+      },
+      "sizes": {
+        "other": 36,
+        "matched_other": 36,
+        "tiny": 35,
+        "matched_tiny": 35
+      },
+      "latency_median_ms": 92.91,
+      "latency_p90_ms": 128.62,
+      "ranges": 71,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "total": {
+      "counts": {
+        "eligible": 242,
+        "matched": 230,
+        "output": 1042,
+        "unmatched_output": 812,
+        "match_model": 242,
+        "match_screened": 242,
+        "match_distinct": 242,
+        "match_association": 242,
+        "match_tracked": 224,
+        "match_emitted": 230,
+        "match_pipeline": 230
+      },
+      "sizes": {
+        "tiny": 105,
+        "matched_tiny": 97,
+        "other": 137,
+        "matched_other": 133
+      },
+      "median_pipeline_ms": 89.2,
+      "p90_pipeline_ms": 124.11
+    }
+  },
+  "detail": {
+    "0019": {
+      "counts": {
+        "eligible": 35,
+        "matched": 35,
+        "output": 46,
+        "unmatched_output": 11,
+        "match_model": 35,
+        "match_screened": 35,
+        "match_distinct": 35,
+        "match_association": 35,
+        "match_tracked": 35,
+        "match_emitted": 35,
+        "match_pipeline": 35
+      },
+      "sizes": {
+        "tiny": 27,
+        "matched_tiny": 27,
+        "other": 8,
+        "matched_other": 8
+      },
+      "latency_median_ms": 87.02,
+      "latency_p90_ms": 119.48,
+      "ranges": 35,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "0020": {
+      "counts": {
+        "eligible": 0,
+        "matched": 0,
+        "output": 190,
+        "unmatched_output": 190,
+        "match_model": 0,
+        "match_screened": 0,
+        "match_distinct": 0,
+        "match_association": 0,
+        "match_tracked": 0,
+        "match_emitted": 0,
+        "match_pipeline": 0
+      },
+      "sizes": {},
+      "latency_median_ms": 107.75,
+      "latency_p90_ms": 117.7,
+      "ranges": 0,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "0022": {
+      "counts": {
+        "eligible": 136,
+        "matched": 123,
+        "output": 348,
+        "unmatched_output": 225,
+        "match_model": 134,
+        "match_screened": 134,
+        "match_distinct": 134,
+        "match_association": 134,
+        "match_tracked": 116,
+        "match_emitted": 123,
+        "match_pipeline": 123
+      },
+      "sizes": {
+        "other": 93,
+        "matched_other": 90,
+        "tiny": 43,
+        "matched_tiny": 33
+      },
+      "latency_median_ms": 92.02,
+      "latency_p90_ms": 126.33,
+      "ranges": 123,
+      "longest_miss": {
+        "length": 7,
+        "track": 7,
+        "from": 55,
+        "to": 61
+      }
+    },
+    "0023": {
+      "counts": {
+        "eligible": 71,
+        "matched": 71,
+        "output": 477,
+        "unmatched_output": 406,
+        "match_model": 71,
+        "match_screened": 71,
+        "match_distinct": 71,
+        "match_association": 71,
+        "match_tracked": 71,
+        "match_emitted": 71,
+        "match_pipeline": 71
+      },
+      "sizes": {
+        "other": 36,
+        "matched_other": 36,
+        "tiny": 35,
+        "matched_tiny": 35
+      },
+      "latency_median_ms": 104.42,
+      "latency_p90_ms": 135.98,
+      "ranges": 71,
+      "longest_miss": {
+        "length": 0,
+        "track": null,
+        "from": null,
+        "to": null
+      }
+    },
+    "total": {
+      "counts": {
+        "eligible": 242,
+        "matched": 229,
+        "output": 1061,
+        "unmatched_output": 832,
+        "match_model": 240,
+        "match_screened": 240,
+        "match_distinct": 240,
+        "match_association": 240,
+        "match_tracked": 222,
+        "match_emitted": 229,
+        "match_pipeline": 229
+      },
+      "sizes": {
+        "tiny": 105,
+        "matched_tiny": 95,
+        "other": 137,
+        "matched_other": 134
+      },
+      "median_pipeline_ms": 93.83,
+      "p90_pipeline_ms": 127.7
+    }
+  },
+  "range": {
+    "old": 226,
+    "new": 229,
+    "common": 221,
+    "median": [
+      0.809,
+      0.576
+    ],
+    "p90": [
+      10.388,
+      9.629
+    ]
+  },
+  "paired": {
+    "gained": 4,
+    "lost": 5,
+    "same": 233,
+    "tracks": 12
+  }
+}

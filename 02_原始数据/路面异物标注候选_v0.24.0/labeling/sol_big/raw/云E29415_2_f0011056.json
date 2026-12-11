@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0011056",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 257,
+    "x2": 304,
+    "y1": 344,
+    "y2": 381
+   }
+  ],
+  "note": "One large rock on the left side of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 56,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {}
+ },
+ "seconds": 8.6
+}

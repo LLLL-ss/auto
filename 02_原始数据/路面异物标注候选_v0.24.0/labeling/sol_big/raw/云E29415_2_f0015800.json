@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0015800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 268,
+    "x2": 418,
+    "y1": 278,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 440,
+    "x2": 460,
+    "y1": 288,
+    "y2": 305
+   }
+  ],
+  "note": "Rockfall extends onto the left carriageway, with a separate rock nearer the approaching vehicle.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 237,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 149
+  }
+ },
+ "seconds": 15.6
+}

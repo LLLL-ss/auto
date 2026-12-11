@@ -1,0 +1,26 @@
+--- v0.32.1/ruralav/gui/widgets.py
++++ now/ruralav/gui/widgets.py
+@@ -235,9 +235,11 @@
+         self.data[r.frame_idx] = ((r.t_s, r.steer.path_reference_deg, r.road.confidence, r.steer.path_reference_valid)
+                                  if self.source == "reference" else (r.t_s, turn.angle_deg, turn.confidence, turn.valid))
+         self.cur = r.frame_idx
+         if len(self.data) > 40000:
+-            for k in sorted(self.data)[:10000]:
++            # Drop the samples farthest from the frame being shown. Dropping the lowest frame numbers
++            # removed the current frame itself after going back in a long recording.
++            for k in sorted(self.data, key=lambda index: abs(index - r.frame_idx))[-10000:]:
+                 del self.data[k]
+             self._time_keys = [key for key in self._time_keys if key[1] in self.data]
+         self.update()
+ 
+@@ -283,9 +285,9 @@
+             else:
+                 p.setPen(QPen(QColor(120, 120, 120, 120), 1))
+                 p.drawLine(QPointF(x, t + ph), QPointF(x, t + ph - row[2] * ph * 0.25))
+         for j, (_, name, col) in enumerate(self.SERIES):
+-            path, pen_down = QPainterPath(), False
++            path, pen_down, previous_t = QPainterPath(), False, -math.inf
+             for row in rows:
+                 v = row[1 + j]
+                 if v is None or not math.isfinite(v) or not row[3]:
+                     pen_down = False

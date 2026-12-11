@@ -1,0 +1,11 @@
+[
+  {
+    "file": "ruralav/pipeline.py",
+    "edits": [
+      {
+        "old": "\n            \"motion_measured_ahead_in_front_process\": bool(getattr(getattr(self, \"_remote\", None), \"motion\", False)),",
+        "new": "\n                \"motion_measured_ahead_in_front_process\": bool(getattr(getattr(self, \"_remote\", None), \"motion\", False)),"
+      }
+    ]
+  }
+]

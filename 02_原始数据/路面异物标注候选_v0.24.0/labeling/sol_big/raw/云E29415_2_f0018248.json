@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018248",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 237,
+    "x2": 305,
+    "y1": 254,
+    "y2": 302
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 237,
+    "y1": 289,
+    "y2": 365
+   }
+  ],
+  "note": "Large boulder and roadside rock debris extend onto the left side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 279,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 192
+  }
+ },
+ "seconds": 28.7
+}

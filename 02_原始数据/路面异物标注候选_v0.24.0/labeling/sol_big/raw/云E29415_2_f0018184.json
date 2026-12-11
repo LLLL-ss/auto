@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018184",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 190,
+    "x2": 220,
+    "y1": 302,
+    "y2": 322
+   },
+   {
+    "label": "rock",
+    "x1": 257,
+    "x2": 283,
+    "y1": 313,
+    "y2": 333
+   },
+   {
+    "label": "rock",
+    "x1": 220,
+    "x2": 243,
+    "y1": 321,
+    "y2": 336
+   }
+  ],
+  "note": "Three large rocks lie on the left side of the paved road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 267,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 161
+  }
+ },
+ "seconds": 17.2
+}

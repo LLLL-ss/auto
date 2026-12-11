@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_1_f0013800",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 679,
+    "x2": 744,
+    "y1": 428,
+    "y2": 457
+   },
+   {
+    "label": "debris",
+    "x1": 623,
+    "x2": 675,
+    "y1": 296,
+    "y2": 316
+   }
+  ],
+  "note": "A large rock in the foreground and a compact rock cluster farther along the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 148,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 61
+  }
+ },
+ "seconds": 15.0
+}

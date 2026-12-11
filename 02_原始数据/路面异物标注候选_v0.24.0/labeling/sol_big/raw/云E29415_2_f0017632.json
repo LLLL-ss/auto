@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017632",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 121,
+    "x2": 175,
+    "y1": 408,
+    "y2": 437
+   },
+   {
+    "label": "rock",
+    "x1": 95,
+    "x2": 166,
+    "y1": 449,
+    "y2": 502
+   },
+   {
+    "label": "rock",
+    "x1": 284,
+    "x2": 346,
+    "y1": 527,
+    "y2": 571
+   }
+  ],
+  "note": "Three large rocks on the left side of the paved carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 262,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 156
+  }
+ },
+ "seconds": 22.8
+}

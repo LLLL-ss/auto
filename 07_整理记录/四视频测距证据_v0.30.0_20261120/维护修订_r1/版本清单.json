@@ -1,0 +1,58 @@
+{
+  "archives": {
+    "before": {
+      "zip": "../v0.30.0_修改后.zip",
+      "version": "0.30.0",
+      "count": 438,
+      "sha256": "e36b118b2cb495c6a322d6c63e491c044b344e3caec26de64121c47c80b7b7bb"
+    },
+    "after": {
+      "zip": "v0.30.0+r1_源码与配置.zip",
+      "version": "0.30.0+r1",
+      "count": 439,
+      "sha256": "052fbf76db4b21ddf1ff4f4218ab7f3dca2b597df3bbe1215f2287e346da9f3a"
+    }
+  },
+  "changes": {
+    "README.md": {
+      "before": "462c45ff5ef0c6c9202f2bb6b37b159aca3f8a19c21b22483122792f5b4cdab9",
+      "after": "9b92426fecf80d88e1fa619836bb51606eabf6526011dd1bfe20346c396d3522"
+    },
+    "ruralav/__init__.py": {
+      "before": "98f7c5ad8a368aefc6c2720d0b860e9f83bc399e4a2c1357143bb1b942dcd205",
+      "after": "3c1257963744827f8b0703dd0d54fe55e73611bcb3e01b25cfd395a9443264e6"
+    },
+    "ruralav/gui/panel.py": {
+      "before": "c024eeed86cc3c743ac998e97680f79cfd267008cabe4eaa55a7f183fa7f0104",
+      "after": "47e3382336a5e50f0608e3805272d013c2988b0030433c58ae0cba0b70a2d9e6"
+    },
+    "ruralav/perception/range_tracking.py": {
+      "before": "699f0f01eb8f48dae097033ba0538b797ad32903f9e0fbf29b964b076028079f",
+      "after": "6746d2aa91aed77b647b8f047770d5ce19f8a05b5d171769d910c0afbbd24669"
+    },
+    "ruralav/perception/ranging.py": {
+      "before": "82d37cd5d63a38c2a6f83b1e8c27a8f223a86738b8c301993aaeb167d73e4800",
+      "after": "998eea7fffd58cd5a69b659ecaacc7b435f0e7f561904d4011ca2b2609af91ba"
+    },
+    "ruralav/types.py": {
+      "before": "90e55afd37e5adc04a1cc4dfacaccfd05c8ef5631fec487f15d19cd185786c15",
+      "after": "aa18d99948dd6d99bf87bd42ca63a7fe82a845e5304a7220dfcce082a5b88362"
+    },
+    "tests/test_range_display_revision.py": {
+      "before": null,
+      "after": "1b845c75e23ac3c91387b440523ec7c818dec6296ea9c59cd6665ce90c7b34cb"
+    },
+    "tests/test_range_evidence.py": {
+      "before": "579370fb2ec1d467e3300be212ed09d8b7316588e1c0da141543ca47579c3e1d",
+      "after": "4ca3b1a81dc76b2f276e2203bdc1533ab215957ed49a7f9438cc5cc082d70829"
+    }
+  },
+  "overview": {
+    "before": "838701045ca89a0b071f10d3f5b2d485efccec11ee3b175f1fbf3bbb45e27b0c",
+    "after": "575f06b4dd4d8a70950f0d1ecc1cac6a13dde20dd2cd47ff1d9d07ac25cb277a"
+  },
+  "guide": {
+    "before": "c50ec7f49ecbac2117241e1b8f78e668fd43f670b9681a6bf454e8f053da67ba",
+    "after": "060038c3dbd0dd14409f1a42f69698a6895b80e2e5f535ccdf69d1fa7a405fd0"
+  }
+}

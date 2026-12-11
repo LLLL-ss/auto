@@ -1,0 +1,207 @@
+--- "D:/codex_paper/\350\207\252\345\212\250\351\251\276\351\251\266\351\241\271\347\233\256/07_\346\225\264\347\220\206\350\256\260\345\275\225/\345\256\236\346\227\266\347\224\273\351\235\242\346\250\241\345\274\217_v0.35.0_20261211/\344\277\256\346\224\271\345\211\215\345\244\207\344\273\275/ruralav/gui/worker.py"	2026-12-11 15:45:19.262053300 +0800
++++ ruralav/gui/worker.py	2026-12-11 15:50:03.383925500 +0800
+@@ -2,6 +2,9 @@
+ 
+ 跳转或后退后先静默处理若干帧（gui.seek_warmup_frames），让时域平滑恢复。
+ 处理速度跟不上播放速度时不追帧，界面显示实际处理帧率。
++
++实时画面（路径为 "live:<来源>"，见 ruralav.live）：不按帧率定时，处理完一帧立即取相机最新的一帧；
++不能跳转、后退和倍速；“逐帧前进”= 处理一次当前画面。
+ """
+ from __future__ import annotations
+ 
+@@ -15,6 +18,7 @@
+ from PyQt5.QtCore import QThread, pyqtSignal
+ from PyQt5.QtGui import QImage
+ 
++from ..live import LiveSource, is_live, live_config, parse_source, session_name
+ from ..pipeline import Pipeline
+ from ..video import VideoSource
+ from ..viz.render import DEFAULT_LAYERS, Renderer
+@@ -34,9 +38,11 @@
+     failed = pyqtSignal(str)
+     ended = pyqtSignal()
+ 
+-    def __init__(self, cfg: dict, video_path: str, parent=None):
++    def __init__(self, cfg: dict, video_path: str, parent=None, live_options: dict | None = None):
+         super().__init__(parent)
+         self.cfg, self.path = cfg, str(video_path)
++        self.live = is_live(self.path)
++        self.live_options = dict(live_options or {})
+         self.cmds: queue.Queue = queue.Queue()
+         self.playing, self.speed, self._quit = False, 1.0, False
+         self.layers = {**DEFAULT_LAYERS, "bev": False}   # 信息面板默认显示，转向示意仍可手动开启
+@@ -47,6 +53,7 @@
+         self._seek_lock = threading.Lock()
+         self._seek_serial = 0
+         self._ahead = None
++        self._live_stats: dict = {}
+ 
+     def send(self, *cmd) -> None:
+         """线程安全：界面线程通过它发送命令。"""
+@@ -60,18 +67,42 @@
+         """Stop at the next safe point, including while initializing a video."""
+         self._quit = True
+         self.requestInterruption()
++        src = getattr(self, "src", None)
++        if self.live and src is not None:
++            src.interrupt()            # 正在等相机下一帧的 read() 立即返回
+         self.send("quit")
+ 
++    def _open_source(self):
++        if not self.live:
++            self.status.emit("正在读取视频信息…")
++            self.src = VideoSource(self.path)
++            return self.cfg, self.path
++        # 配置里 live 段的缺省值（后端、超时、录像目录…），再叠加对话框 / 命令行的选择。
++        self.live_options = {**{k: v for k, v in (self.cfg.get("live") or {}).items() if k != "active"},
++                             **self.live_options}
++        source = parse_source(self.path)
++        name = session_name(self.live_options, source)
++        self.status.emit("正在打开实时画面…")
++        self.src = LiveSource(self.path, self.live_options, name)
++        return live_config(self.cfg, self.live_options), name
++
++    def _meta(self) -> dict:
++        meta = {"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
++                "size": (self.src.width, self.src.height), "info": self.pipe.describe(), "live": self.live}
++        if self.live:
++            meta.update(source=self.src.label, record_path=str(self.src.record_path or ""),
++                        record_error=self.src.record_error, speed_kmh=self.live_options.get("speed_kmh"))
++        return meta
++
+     def run(self) -> None:
+         try:
+             if self._quit:
+                 return
+-            self.status.emit("正在读取视频信息…")
+-            self.src = VideoSource(self.path)
++            cfg, name = self._open_source()
+             if self._quit:
+                 return
+             self.status.emit("正在加载识别模型…")
+-            self.pipe = Pipeline(self.cfg, self.path, self.src.width, self.src.height,
++            self.pipe = Pipeline(cfg, name, self.src.width, self.src.height,
+                                  progress=lambda i, n: self.status.emit(f"首次打开：正在估计道路消失点 {i}/{n}"),
+                                  front_process=True)
+             if getattr(self.pipe, "metric_depth", None) and not self._quit:
+@@ -89,14 +120,14 @@
+             self.rend = Renderer(self.pipe.cfg, self.pipe.cam)
+             if self._quit:
+                 return
+-            self.opened.emit({"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
+-                              "size": (self.src.width, self.src.height), "info": self.pipe.describe()})
++            self.opened.emit(self._meta())
+             self.status.emit("正在处理首帧画面…")
+             if not self._advance():
+                 if not self._quit:
+-                    raise RuntimeError("视频中没有可读取的画面，请检查视频文件是否完整。")
++                    raise RuntimeError("实时画面没有可读取的画面，请检查摄像头或视频流。" if self.live else
++                                       "视频中没有可读取的画面，请检查视频文件是否完整。")
+                 return
+-            self.status.emit("就绪")
++            self.status.emit("就绪：按“开始”实时分析当前画面" if self.live else "就绪")
+             self._due = time.perf_counter()
+             while not self._quit:
+                 # Wait for the actual next frame deadline, interruptibly. When
+@@ -104,8 +135,8 @@
+                 # fixed queue timeout to every frame.
+                 if not self.playing:
+                     wait_s = .05
+-                elif self.speed <= 0:
+-                    wait_s = 0.
++                elif self.speed <= 0 or self.live:
++                    wait_s = 0.          # 实时画面：处理完立即取最新一帧（read() 自己等相机）
+                 else:
+                     wait_s = max(0., self._due - time.perf_counter())
+                 try:
+@@ -117,13 +148,15 @@
+                 if not self.playing:
+                     continue
+                 now = time.perf_counter()
+-                if self.speed > 0 and now < self._due:
++                if self.speed > 0 and not self.live and now < self._due:
+                     continue
+                 if not self._advance():
+                     self.playing = False
++                    if self.live and not self._quit:
++                        log.warning("实时画面中断：%s", self.src.error)
+                     self.ended.emit()
+                     continue
+-                period = 0.0 if self.speed <= 0 else 1.0 / (self.src.fps * self.speed)
++                period = 0.0 if self.speed <= 0 or self.live else 1.0 / (self.src.fps * self.speed)
+                 # An expensive frame cannot leave a stale deadline that makes
+                 # several later frames rush to catch up. All frames still run.
+                 self._due = max(self._due + period, time.perf_counter())
+@@ -160,22 +193,27 @@
+             self.playing = False
+             if cmd[1] > 0:
+                 self._advance()
+-            else:
++            elif not self.live:                # 实时画面不能后退
+                 self._seek(self.cur - 1)
+         elif op == "jump":
+             # Relative jump in seconds; playback state is kept (a jump while playing keeps playing).
+-            frames = int(round(float(cmd[1])*self.src.fps))
++            frames = 0 if self.live else int(round(float(cmd[1])*self.src.fps))
+             if frames:
+                 self._seek(self.cur+frames)
+         elif op == "seek":
+-            self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
++            if not self.live:
++                self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
++        elif op == "live_speed":
++            if self.live:
++                value = self.pipe.speed.set_live_kmh(cmd[1])
++                self.live_options["speed_kmh"] = value
++                self.status.emit(f"设定车速：{value:g} km/h" if value == value else "设定车速无效：没有车速就不给转向建议")
+         elif op == "reference_scale":
+             scale = float(cmd[1])
+             self.pipe.ranger.set_reference_scale(scale, self.last[1].obstacles if self.last else ())
+             self.cfg["obstacles"]["distance"]["reference_scale"] = scale
+             self.pipe.cfg["obstacles"]["distance"]["reference_scale"] = scale
+-            self.opened.emit({"fps": self.src.fps, "frames": self.src.frame_count, "path": self.path,
+-                              "size": (self.src.width, self.src.height), "info": self.pipe.describe()})
++            self.opened.emit(self._meta())
+             if self.last is not None:
+                 self._emit()
+         elif op == "layers":
+@@ -192,8 +230,10 @@
+         # While playing, decode the next frame now: its detector and
+         # segmentation run in the front-end process while this frame is
+         # finished and drawn. A seek discards it (see _seek).
++        # 实时画面默认不提前取下一帧：提前取的那一帧要等这一帧处理完才轮到，画面会多滞后约一个处理周期。
++        # live.pipelined: true 时照录像那样重叠处理，帧率更高、延迟更大。
+         lookahead = None
+-        if self.playing:
++        if self.playing and (not self.live or self.live_options.get("pipelined", False)):
+             following = self.src.read()
+             if following[1] is not None:
+                 self._ahead = following
+@@ -204,6 +244,10 @@
+             return False
+         self.cur = idx
+         self.last = (img, r, (time.perf_counter() - t0) * 1e3)
++        if self.live:
++            self._live_stats = {"live_latency_ms": self.src.capture_age_ms(idx), "live_dropped": self.src.dropped,
++                                "live_grabbed": self.src.grabbed, "live_capture_fps": self.src.capture_fps(),
++                                "live_recorded": self.src.recorded}
+         self._emit()
+         return True
+ 
+@@ -212,7 +256,7 @@
+             return serial is None or serial == self._seek_serial
+ 
+     def _seek(self, idx: int, serial=None) -> None:
+-        if not self._current_seek(serial):
++        if self.live or not self._current_seek(serial):
+             return
+         self.emit_times.clear()
+         idx = max(0, min(idx, self.src.frame_count - 1))
+@@ -251,4 +295,5 @@
+         # (single step, a seek that stays paused, a redraw) must not drive a connected vehicle.
+         self.frame_ready.emit({"image": frame_image, "bev": bev_image, "result": r, "proc_ms": proc_ms,
+                                "render_ms": render_ms, "total_ms": proc_ms + render_ms,
+-                               "playback_ratio": fps / self.src.fps, "fps": fps, "playing": self.playing})
++                               "playback_ratio": fps / self.src.fps, "fps": fps, "playing": self.playing,
++                               "live": self.live, **self._live_stats})

@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0012176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 190,
+    "x2": 346,
+    "y1": 273,
+    "y2": 373
+   },
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 191,
+    "y1": 242,
+    "y2": 391
+   },
+   {
+    "label": "debris",
+    "x1": 598,
+    "x2": 707,
+    "y1": 243,
+    "y2": 269
+   }
+  ],
+  "note": "Large boulder and roadside rubble extend onto pavement; another rubble pile lies ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 247,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 136
+  }
+ },
+ "seconds": 15.6
+}

@@ -1,0 +1,28 @@
+FFFFFFFFFFFF                                                             [100%]
+================================== FAILURES ===================================
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_controller.py:385: assert (False)
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_controller.py:411: assert (False)
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_controller.py:423: AssertionError: assert ['AT+B1', 'AT...9', 'AT+C200'] == ['AT+B1']
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_controller.py:435: AssertionError: assert '停车建议已解除，2.0 s 后重新起步' == '急停保持：等待新的画面结果'
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_link.py:484: assert (False)
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_link.py:514: assert 0.3 < (31062.25 - 31062.25)
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_link.py:542: assert False
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_cli.py:76: AssertionError: assert (['AT+Y254', '...9', 'AT+C200'] == ['AT+Y254', '...9', 'AT+C200']
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_gui.py:188: assert (False)
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_gui.py:321: assert 'Traceback' not in "Traceback (...isRunning'\n"
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_gui.py:332: ModuleNotFoundError: No module named 'ruralav.gui.errors'
+D:\codex_paper\output\code-audit-20261202\round2\tree_before\01_软件\rural_av_sim\tests\test_vehicle_gui.py:391: AssertionError: exit code 0xc0000409
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_an_emergency_stop_that_cannot_be_sent_outlives_the_lost_link_and_is_retried_until_it_goes_out
+FAILED tests/test_vehicle_controller.py::test_an_undelivered_emergency_stop_is_still_sent_after_the_latch_is_released
+FAILED tests/test_vehicle_controller.py::test_a_typed_emergency_stop_discards_the_manual_commands_still_waiting
+FAILED tests/test_vehicle_controller.py::test_a_stop_advisory_followed_by_a_pause_is_not_reported_as_lifted
+FAILED tests/test_vehicle_link.py::test_emergency_stop_pressed_during_a_link_outage_reaches_the_vehicle_when_the_link_returns
+FAILED tests/test_vehicle_link.py::test_closing_keeps_trying_an_undelivered_emergency_stop_until_the_timeout
+FAILED tests/test_vehicle_link.py::test_emergency_stop_restarts_a_sender_that_had_stopped_on_an_error
+FAILED tests/test_vehicle_cli.py::test_demo_that_cannot_finish_sends_an_emergency_stop
+FAILED tests/test_vehicle_gui.py::test_emergency_stop_stays_available_during_a_link_outage_and_is_delivered_afterwards
+FAILED tests/test_vehicle_gui.py::test_main_window_forwards_frames_and_parks_the_vehicle_on_close
+FAILED tests/test_vehicle_gui.py::test_an_unhandled_error_switches_auto_output_off_and_is_shown_once
+FAILED tests/test_vehicle_gui.py::test_an_error_in_a_slot_no_longer_ends_the_program_and_the_vehicle_is_parked
+12 failed, 75 deselected in 30.77s

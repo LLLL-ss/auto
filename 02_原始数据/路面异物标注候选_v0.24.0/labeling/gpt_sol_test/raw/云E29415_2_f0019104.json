@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0019104",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 818,
+    "x2": 840,
+    "y1": 449,
+    "y2": 468
+   },
+   {
+    "label": "debris",
+    "x1": 918,
+    "x2": 973,
+    "y1": 519,
+    "y2": 536
+   }
+  ],
+  "note": "One rock and a small rubble cluster along the right pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 288,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 205
+  }
+ },
+ "seconds": 18.6
+}

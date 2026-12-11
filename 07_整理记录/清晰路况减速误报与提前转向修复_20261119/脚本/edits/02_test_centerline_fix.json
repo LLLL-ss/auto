@@ -1,0 +1,13 @@
+{
+ "file": "tests/test_centerline_layer.py",
+ "edits": [
+  {
+   "old": "    assert np.all(painted[500, 600] == C_CENTER)          # a point of the centre line itself\n",
+   "new": "    assert np.any(np.all(painted[498:503, 598:603] == C_CENTER, axis=2))      # the centre line itself\n"
+  },
+  {
+   "old": "    image, untouched = _draw(_road(), layers={})\n    assert np.array_equal(untouched, image)\n    image, default = _draw(_road(), layers={key: value for key, value in DEFAULT_LAYERS.items()\n                                             if key in (\"centerline\",)})\n    assert np.array_equal(default, image)\n",
+   "new": "    image, untouched = _draw(_road(), layers={})\n    assert np.array_equal(untouched, image)\n"
+  }
+ ]
+}

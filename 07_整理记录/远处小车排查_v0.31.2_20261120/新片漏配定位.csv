@@ -1,0 +1,26 @@
+﻿arm,key,source_frame,gt_track,cause,input_score,association_score,returned_iou
+normal,0022,46,2,"matching input, no track returned",0.8671875,0.8671875,0
+normal,0022,47,2,"matching input, no track returned",0.86328125,0.86328125,0
+normal,0022,48,2,"matching input, no track returned",0.861328125,0.861328125,0
+normal,0022,49,7,"matching input, no track returned",0.403564453125,0.403564453125,0
+normal,0022,50,2,"matching input, no track returned",0.8818359375,0.8818359375,0
+normal,0022,50,7,"matching input, no track returned",0.39599609375,0.39599609375,0
+normal,0022,51,7,"matching input, no track returned",0.43408203125,0.43408203125,0
+normal,0022,53,7,"matching input, no track returned",0.3056640625,0.45010000467300415,0
+normal,0022,54,7,"matching input, no track returned",0.322509765625,0.322509765625,0
+normal,0022,55,7,"matching input, no track returned",0.435791015625,0.435791015625,0
+normal,0022,56,7,"matching input, no track returned",0.2017822265625,0.2017822265625,0
+normal,0022,57,7,"matching input, no track returned",0.46875,0.46875,0
+detail,0022,46,2,"matching input, no track returned",0.9052734375,0.9052734375,0
+detail,0022,47,2,"matching input, no track returned",0.91162109375,0.91162109375,0
+detail,0022,48,2,"matching input, no track returned",0.89404296875,0.89404296875,0
+detail,0022,49,7,"matching input, no track returned",0.2393798828125,0.2393798828125,0
+detail,0022,51,7,"matching input, no track returned",0.290283203125,0.290283203125,0
+detail,0022,55,7,"matching input, no track returned",0.1993408203125,0.1993408203125,0
+detail,0022,56,7,"matching input, no track returned",0.178955078125,0.178955078125,0
+detail,0022,57,7,"matching input, no track returned",0.437744140625,0.437744140625,0
+detail,0022,58,7,"matching input, no track returned",0.414794921875,0.414794921875,0
+detail,0022,59,7,"matching input, no track returned",0.115966796875,0.115966796875,0
+detail,0022,60,7,"matching input, no track returned",0.1490478515625,0.1490478515625,0
+detail,0022,61,7,"matching input, no track returned",0.2379150390625,0.45010000467300415,0
+detail,0022,67,7,no matching association box,,,0

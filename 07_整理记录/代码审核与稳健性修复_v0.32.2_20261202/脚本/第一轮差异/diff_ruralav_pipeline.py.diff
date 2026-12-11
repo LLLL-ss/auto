@@ -1,0 +1,20 @@
+--- v0.32.1/ruralav/pipeline.py
++++ now/ruralav/pipeline.py
+@@ -98,8 +98,17 @@
+ 
+ class Pipeline:
+     def __init__(self, cfg: dict, video_path: str | Path, width: int, height: int, progress=None,
+                  front_process: bool = False):
++        try:
++            self._build(cfg, video_path, width, height, progress, front_process)
++        except BaseException:
++            # The front-end process is started first and loads its own models. When building the rest fails
++            # (missing weights, unreadable video, out of memory) nobody holds this object to close it.
++            self.close()
++            raise
++
++    def _build(self, cfg: dict, video_path: str | Path, width: int, height: int, progress, front_process: bool) -> None:
+         self.cfg, self.profile = apply_camera_profile(cfg, video_path)
+         self.device = resolve_device(self.cfg)
+         self.W, self.H = width, height
+         self._remote = None

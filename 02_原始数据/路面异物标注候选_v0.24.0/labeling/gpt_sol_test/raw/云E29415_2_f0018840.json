@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0018840",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 520,
+    "y1": 262,
+    "y2": 357
+   },
+   {
+    "label": "rock",
+    "x1": 219,
+    "x2": 289,
+    "y1": 266,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 262,
+    "x2": 321,
+    "y1": 319,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 314,
+    "x2": 374,
+    "y1": 279,
+    "y2": 312
+   },
+   {
+    "label": "rock",
+    "x1": 390,
+    "x2": 442,
+    "y1": 275,
+    "y2": 311
+   },
+   {
+    "label": "rock",
+    "x1": 427,
+    "x2": 480,
+    "y1": 257,
+    "y2": 274
+   },
+   {
+    "label": "rock",
+    "x1": 849,
+    "x2": 869,
+    "y1": 332,
+    "y2": 348
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder, several large rocks, and an isolated right-lane stone.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 385,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 175
+  }
+ },
+ "seconds": 20.9
+}

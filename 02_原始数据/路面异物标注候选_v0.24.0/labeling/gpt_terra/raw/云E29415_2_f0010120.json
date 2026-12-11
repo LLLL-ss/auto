@@ -1,0 +1,123 @@
+{
+ "stem": "云E29415_2_f0010120",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 245,
+    "x2": 291,
+    "y1": 574,
+    "y2": 611
+   },
+   {
+    "label": "debris",
+    "x1": 734,
+    "x2": 919,
+    "y1": 404,
+    "y2": 522
+   },
+   {
+    "label": "debris",
+    "x1": 476,
+    "x2": 552,
+    "y1": 672,
+    "y2": 719
+   },
+   {
+    "label": "debris",
+    "x1": 597,
+    "x2": 680,
+    "y1": 594,
+    "y2": 634
+   },
+   {
+    "label": "debris",
+    "x1": 624,
+    "x2": 693,
+    "y1": 655,
+    "y2": 705
+   }
+  ],
+  "note": "Scattered rubble lies across parts of the road and along the right shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 470,
+  "output_tokens_details": {
+   "reasoning_tokens": 309
+  },
+  "total_tokens": 2308,
+  "attribution": {
+   "items": {
+    "msg_01dc049a2c18eb2b016afae332dccc87d0afebe4ff0eb8d529": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_01dc049a2c18eb2b016afae339255887d086f96ca33a8c7502": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 161,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 161
+      }
+     ]
+    },
+    "rs_01dc049a2c18eb2b016afae338fbd887d0868d58bd46c97b1b": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 309
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 11.7
+}

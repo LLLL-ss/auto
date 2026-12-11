@@ -1,0 +1,7 @@
+# KITTI 2011-09-26 rectified left colour camera P_rect_02, not the raw lens.
+# Accept the native image or that image with a single replicated bottom row.
+verified: false
+image_size: [1242, 375]
+allow_even_right_bottom_padding: true
+intrinsics: {fx: 721.5377, fy: 721.5377, cx: 609.5593, cy: 172.8540}
+# Deliberately no ground homography, per-frame pitch, or verified extrinsics.

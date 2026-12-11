@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0007792",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "object",
+    "x1": 137,
+    "x2": 222,
+    "y1": 252,
+    "y2": 269
+   }
+  ],
+  "note": "A fallen thick branch lies partly across the paved road ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 189,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 132
+  }
+ },
+ "seconds": 22.1
+}

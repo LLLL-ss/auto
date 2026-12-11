@@ -1,0 +1,63 @@
+{
+  "frames": 5,
+  "vehicle_turn_valid_ratio": 0.0,
+  "vehicle_turn_confidence_mean": 0.0,
+  "vehicle_turn_direction_ratio": {
+    "unknown": 1.0
+  },
+  "motion_valid_ratio": 0.8,
+  "direction_source_ratio": {
+    "road": 1.0
+  },
+  "status_ratio": {
+    "ok": 1.0
+  },
+  "direction_ratio": {
+    "straight": 0.4,
+    "right": 0.6
+  },
+  "advisory_ratio": {
+    "CRUISE": 1.0
+  },
+  "confidence_mean": 0.949,
+  "confidence_median": 0.962,
+  "kf_reject_ratio": 0.0,
+  "road_heading_frame_to_frame_abs_change_deg": {
+    "median": 3.022,
+    "p95": 5.61
+  },
+  "timing_ms": {
+    "decode": {
+      "mean": 1.48,
+      "p50": 1.18,
+      "p95": 3.3
+    },
+    "detect": {
+      "mean": 759.96,
+      "p50": 28.47,
+      "p95": 2932.55
+    },
+    "segment": {
+      "mean": 528.61,
+      "p50": 14.42,
+      "p95": 2072.18
+    },
+    "road": {
+      "mean": 10.61,
+      "p50": 8.77,
+      "p95": 15.51
+    },
+    "plan": {
+      "mean": 14.49,
+      "p50": 7.93,
+      "p95": 34.52
+    },
+    "total": {
+      "mean": 1289.24,
+      "p50": 54.57,
+      "p95": 5020.03
+    }
+  },
+  "wall_time_s": 7.08,
+  "throughput_fps": 0.71
+}

@@ -1,0 +1,40 @@
+[
+ {
+  "file": "ruralav/planning/advisory.py",
+  "edits": [
+   {
+    "old": "        self.release_now = False\n        self.right_active = False\n\n    def _right_heading(",
+    "new": "        self.release_now = False\n        self.right_active = False\n        self.light_memory = None\n\n    def _right_heading("
+   },
+   {
+    "old": "        cand = self._signal(signal, speed_mps, known, moving, turning_right, bypass) if self.signal_enabled else None\n",
+    "new": "        cand = (self._signal(signal, speed_mps, known, moving, turning_right, bypass, t)\n                if self.signal_enabled else None)\n"
+   },
+   {
+    "old": "    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass=\"\"):\n        if signal is None or not getattr(signal, \"enabled\", False) or signal.state not in (\"red\", \"yellow\"):\n            self.right_active = False\n            return None\n",
+    "new": "    def _light_distance(self, signal, speed_mps: float, t: float) -> tuple[float, bool]:\n        \"\"\"(distance to the lights in metres, whether it is carried over from an earlier estimate).\n\n        The lamp-size estimate ends a moment before the held light state does. The lights are then still\n        where they were, less the distance driven since; only lights whose distance was never estimated\n        are unknown.\n        \"\"\"\n        measured = signal.light_distance_m\n        if math.isfinite(measured):\n            self.light_memory = (t, measured)\n            return measured, False\n        if self.light_memory is None:\n            return math.nan, False\n        seen, distance = self.light_memory\n        if not 0. <= t-seen <= .5:\n            self.light_memory = None            # frames further apart are not one approach\n            return math.nan, False\n        if math.isfinite(speed_mps):\n            distance = max(distance-max(speed_mps, 0.)*(t-seen), 0.)\n        self.light_memory = (t, distance)\n        return distance, True\n\n    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass=\"\", t=math.nan):\n        if signal is None or not getattr(signal, \"enabled\", False) or signal.state not in (\"red\", \"yellow\"):\n            self.right_active = False\n            self.light_memory = None\n            return None\n        light, carried = self._light_distance(signal, speed_mps, t)\n"
+   },
+   {
+    "old": "        close = located or (math.isfinite(signal.light_distance_m) and signal.light_distance_m <= self.right_light)\n",
+    "new": "        close = located or (math.isfinite(light) and light <= self.right_light)\n"
+   },
+   {
+    "old": "        elif math.isfinite(signal.light_distance_m):\n            near = signal.light_distance_m <= max(self.signal_light_near, braking)\n        else:\n            near = True\n",
+    "new": "        elif math.isfinite(light):\n            near = light <= max(self.signal_light_near, braking)\n        else:\n            near = True                         # no distance was ever estimated for these lights\n"
+   },
+   {
+    "old": "        far = f\"，信号灯约 {signal.light_distance_m:.0f} m（按灯径估算）\" if math.isfinite(signal.light_distance_m) else \"\"\n",
+    "new": "        basis = \"按此前的灯径估算和已行驶距离推算\" if carried else \"按灯径估算\"\n        far = f\"，信号灯约 {light:.0f} m（{basis}）\" if math.isfinite(light) else \"\"\n"
+   }
+  ]
+ },
+ {
+  "file": "configs/default.yaml",
+  "edits": [
+   {
+    "old": "    light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近\n",
+    "new": "    light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近；灯暂时量不到时沿用此前的估算值并扣除已行驶距离，从未估算过距离的灯按“已到路口”处理\n"
+   }
+  ]
+ }
+]

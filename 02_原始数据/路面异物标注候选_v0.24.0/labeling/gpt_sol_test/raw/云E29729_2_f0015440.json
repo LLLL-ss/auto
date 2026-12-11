@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0015440",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 356,
+    "y1": 389,
+    "y2": 448
+   }
+  ],
+  "note": "Small loose stones form a rubble patch along the left pavement shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 265,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 206
+  }
+ },
+ "seconds": 30.4
+}

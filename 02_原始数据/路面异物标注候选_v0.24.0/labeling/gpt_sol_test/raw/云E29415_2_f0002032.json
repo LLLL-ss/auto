@@ -1,0 +1,29 @@
+{
+ "stem": "云E29415_2_f0002032",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 310,
+    "x2": 562,
+    "y1": 312,
+    "y2": 358
+   }
+  ],
+  "note": "Small fallen stones form a debris patch across the left side of the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 298,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 237
+  }
+ },
+ "seconds": 18.7
+}

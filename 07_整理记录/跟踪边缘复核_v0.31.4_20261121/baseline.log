@@ -1,0 +1,20 @@
+可用于估计消失线的帧过少（0），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished old 0035
+可用于估计消失线的帧过少（5），不使用自动估计
+标定文件缺少相机高度或内参/单应矩阵，按未标定处理
+xFormers not available
+xFormers not available
+finished old 0046
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\跟踪边缘复核_v0.31.4_20261121\run.py", line 10, in <module>
+    k=args.key;assert k in keys;code=R/'reference_code' if args.arm=='old' else APP;sys.path.insert(0,str(code));from ruralav import config,__version__;from ruralav.pipeline import Pipeline;from ruralav.video import VideoSource;from ruralav.viz.render import Renderer;from ruralav.export import ObstacleCSV
+AssertionError
+Traceback (most recent call last):
+  File "D:\codex_paper\自动驾驶项目\07_整理记录\跟踪边缘复核_v0.31.4_20261121\run.py", line 7, in <module>
+    for k in keys:subprocess.run([sys.executable,'-u',__file__,args.arm,k],check=True)
+  File "E:\Python\lib\subprocess.py", line 524, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['E:\\Python\\python.exe', '-u', 'D:\\codex_paper\\自动驾驶项目\\07_整理记录\\跟踪边缘复核_v0.31.4_20261121\\run.py', 'old', '0048']' returned non-zero exit status 1.

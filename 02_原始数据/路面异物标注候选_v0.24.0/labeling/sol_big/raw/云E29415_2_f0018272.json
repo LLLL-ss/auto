@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018272",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 162,
+    "y1": 309,
+    "y2": 434
+   },
+   {
+    "label": "rock",
+    "x1": 388,
+    "x2": 414,
+    "y1": 379,
+    "y2": 401
+   }
+  ],
+  "note": "Large roadside boulder protrudes onto pavement; another sizeable rock lies in the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 211,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 125
+  }
+ },
+ "seconds": 15.8
+}

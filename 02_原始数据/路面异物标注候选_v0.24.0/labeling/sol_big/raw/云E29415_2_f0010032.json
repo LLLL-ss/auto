@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0010032",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 568,
+    "x2": 759,
+    "y1": 264,
+    "y2": 290
+   },
+   {
+    "label": "rock",
+    "x1": 795,
+    "x2": 810,
+    "y1": 264,
+    "y2": 273
+   },
+   {
+    "label": "rock",
+    "x1": 815,
+    "x2": 831,
+    "y1": 262,
+    "y2": 272
+   }
+  ],
+  "note": "Rockfall debris reaches the left carriageway, with two larger rocks farther across the road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 394,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 282
+  }
+ },
+ "seconds": 33.6
+}

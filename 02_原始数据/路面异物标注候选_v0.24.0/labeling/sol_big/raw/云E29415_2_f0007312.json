@@ -1,0 +1,101 @@
+{
+ "stem": "云E29415_2_f0007312",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 82,
+    "y1": 393,
+    "y2": 464
+   },
+   {
+    "label": "rock",
+    "x1": 234,
+    "x2": 338,
+    "y1": 457,
+    "y2": 534
+   },
+   {
+    "label": "rock",
+    "x1": 196,
+    "x2": 240,
+    "y1": 444,
+    "y2": 480
+   },
+   {
+    "label": "rock",
+    "x1": 138,
+    "x2": 172,
+    "y1": 449,
+    "y2": 478
+   },
+   {
+    "label": "rock",
+    "x1": 173,
+    "x2": 214,
+    "y1": 385,
+    "y2": 410
+   },
+   {
+    "label": "rock",
+    "x1": 300,
+    "x2": 335,
+    "y1": 409,
+    "y2": 434
+   },
+   {
+    "label": "rock",
+    "x1": 394,
+    "x2": 439,
+    "y1": 417,
+    "y2": 447
+   },
+   {
+    "label": "rock",
+    "x1": 444,
+    "x2": 475,
+    "y1": 425,
+    "y2": 452
+   },
+   {
+    "label": "rock",
+    "x1": 392,
+    "x2": 428,
+    "y1": 487,
+    "y2": 514
+   },
+   {
+    "label": "rock",
+    "x1": 990,
+    "x2": 1034,
+    "y1": 344,
+    "y2": 381
+   },
+   {
+    "label": "rock",
+    "x1": 1136,
+    "x2": 1206,
+    "y1": 515,
+    "y2": 545
+   }
+  ],
+  "note": "Several large rocks obstruct the left carriageway, with additional rocks along the right edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 629,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 324
+  }
+ },
+ "seconds": 58.3
+}

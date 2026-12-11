@@ -1,0 +1,87 @@
+{
+ "stem": "云E29415_2_f0005232",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 196,
+    "y1": 373,
+    "y2": 503
+   },
+   {
+    "label": "rock",
+    "x1": 130,
+    "x2": 176,
+    "y1": 387,
+    "y2": 425
+   },
+   {
+    "label": "rock",
+    "x1": 85,
+    "x2": 135,
+    "y1": 416,
+    "y2": 458
+   },
+   {
+    "label": "rock",
+    "x1": 168,
+    "x2": 196,
+    "y1": 423,
+    "y2": 441
+   },
+   {
+    "label": "rock",
+    "x1": 0,
+    "x2": 50,
+    "y1": 458,
+    "y2": 492
+   },
+   {
+    "label": "rock",
+    "x1": 55,
+    "x2": 80,
+    "y1": 484,
+    "y2": 503
+   },
+   {
+    "label": "rock",
+    "x1": 129,
+    "x2": 181,
+    "y1": 460,
+    "y2": 496
+   },
+   {
+    "label": "rock",
+    "x1": 269,
+    "x2": 316,
+    "y1": 458,
+    "y2": 500
+   },
+   {
+    "label": "rock",
+    "x1": 301,
+    "x2": 315,
+    "y1": 390,
+    "y2": 409
+   }
+  ],
+  "note": "Rockfall debris along the left road edge, with several larger stones scattered into the lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 425,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 169
+  }
+ },
+ "seconds": 14.0
+}

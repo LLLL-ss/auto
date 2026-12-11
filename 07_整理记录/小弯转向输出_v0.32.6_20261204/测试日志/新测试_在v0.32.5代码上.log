@@ -1,0 +1,454 @@
+.FFFFFFFFFFFFFF.F                                                        [100%]
+================================== FAILURES ===================================
+________________ test_the_hysteresis_holds_back_reversals_only ________________
+
+    def test_the_hysteresis_holds_back_reversals_only():
+        """Into a bend each further unit goes out at the rounding boundary (0.5), and so does each unit on the way back
+        once the suggestion has turned; only the first step against the last change waits for the hysteresis."""
+        steering = {}
+        # The rounding rule on its own (centre band off); the centre band of v0.32.6 takes over between 0 and ±1.
+        for name, bench in (("new", started(steering__center_band_units=None)),
+                            ("old", started(steering__hysteresis_reversal_only=False, steering__center_band_units=None)),
+                            ("band", started())):
+            mark = len(bench.sent)
+            for units in (.55, 1.55, 2.55, 2.3, 2.2, 1.45, .45):
+                bench.run(.4, DriveTarget("cruise", units, "正常"))
+            steering[name] = [t for t in bench.texts(mark) if t.startswith("AT+T")]
+            assert bench.vehicle.violations == []
+        assert steering["new"] == ["AT+TL1", "AT+TL2", "AT+TL3", "AT+TL2", "AT+TL1", "AT+TM"]
+        assert steering["old"] == ["AT+TL2", "AT+TM"]          # v0.32.4: 0.75 past a value, in either direction
+        # The same above 1; at 0.45 the vehicle keeps AT+TL1: back to the centre below 0.25 only.
+>       assert steering["band"] == ["AT+TL1", "AT+TL2", "AT+TL3", "AT+TL2", "AT+TL1"]
+E       AssertionError: assert ['AT+TL1', 'A...TL1', 'AT+TM'] == ['AT+TL1', 'A...L2', 'AT+TL1']
+E         Left contains one more item: 'AT+TM'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:214: AssertionError
+_____ test_after_a_bend_a_gentle_bend_on_the_same_side_is_steered_at_once _____
+
+    def test_after_a_bend_a_gentle_bend_on_the_same_side_is_steered_at_once():
+        """Centre band (v0.32.6): back at the centre after a left bend, the next gentle left bend (0.6 units, about 9 deg
+        at the steering wheel) goes out as AT+TL1. v0.32.5 took it for a reversal of the last change (the way back to
+        the centre) and waited for 0.75, however long ago that change was."""
+        sent = {}
+        for name, bench in (("band", started()), ("v0.32.5", started(steering__center_band_units=None))):
+            bench.run(1., DriveTarget("cruise", 1.6, "正常"))       # a left bend
+            bench.run(1., DriveTarget("cruise", .1, "正常"))        # back to straight
+            bench.run(5., DriveTarget("cruise", 0., "正常"))        # straight on for a while
+            mark = len(bench.sent)
+            bench.run(1., DriveTarget("cruise", .6, "正常"))        # a gentle left bend
+            sent[name] = [t for t in bench.texts(mark) if t.startswith("AT+T")]
+            assert bench.vehicle.violations == []
+>       assert sent == {"band": ["AT+TL1"], "v0.32.5": []}
+E       AssertionError: assert {'band': [], 'v0.32.5': []} == {'band': ['AT...'v0.32.5': []}
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'band': []} != {'band': ['AT+TL1']}
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:230: AssertionError
+_ test_the_centre_band_engages_above_its_upper_edge_and_releases_below_its_lower_edge _
+
+    def test_the_centre_band_engages_above_its_upper_edge_and_releases_below_its_lower_edge():
+        """0.45 / 0.25 by default: a suggestion that stays inside the band changes nothing, whichever way it came in."""
+        bench = started()
+        mark = len(bench.sent)
+        bench.run(1., DriveTarget("cruise", .45, "正常"))
+        assert bench.texts(mark) == []
+        bench.run(1., DriveTarget("cruise", .47, "正常"))
+>       assert bench.texts(mark) == ["AT+TL1"]
+E       AssertionError: assert [] == ['AT+TL1']
+E         Right contains one more item: 'AT+TL1'
+E         Use -v to get more diff
+
+tests\test_vehicle_controller.py:240: AssertionError
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.angle-raw] _
+
+path = 'steering.angle', value = 'raw'
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.angle-None] _
+
+path = 'steering.angle', value = None
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-0.45] _
+
+path = 'steering.center_band_units', value = 0.45
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value32] _
+
+path = 'steering.center_band_units', value = [0.45]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value33] _
+
+path = 'steering.center_band_units', value = [0.25, 0.45]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value34] _
+
+path = 'steering.center_band_units', value = [0.45, 0.0]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value35] _
+
+path = 'steering.center_band_units', value = [1.2, 0.25]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value36] _
+
+path = 'steering.center_band_units', value = [True, 0.25]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value37] _
+
+path = 'steering.center_band_units', value = ['.45', 0.25]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value38] _
+
+path = 'steering.center_band_units', value = [nan, 0.25]
+
+    @pytest.mark.parametrize("path, value", [
+        ("timing.gear_interval_s", .4), ("timing.start_delay_s", .2), ("timing.watchdog_s", 0),
+        ("timing.steer_timeout_s", -1), ("timing.steer_timeout_s", 61), ("timing.park_on_link_restore", 1),
+        ("timing.estop_repeat", 0), ("timing.estop_repeat", 6), ("timing.estop_repeat", 2.),
+        ("throttle.floor", 140), ("throttle.floor", 201), ("throttle.cruise", 140), ("throttle.cruise", 149),
+        ("throttle.slow", 180), ("throttle.step", 0), ("throttle.cruise", 185.5), ("throttle.released", 255),
+        ("brake.hold", 0), ("brake.hold", 255), ("steering.max_units", 31), ("steering.max_units", 0),
+        ("steering.step_units", 0), ("steering.units_per_front_wheel_deg", 0), ("steering.hysteresis_units", .5),
+        ("steering.accept", []), ("steering.accept", ["guessed"]), ("steering.invert", "no"),
+        ("steering.hysteresis_reversal_only", "yes"), ("steering.set_before_start", 1),
+        ("steering.angle", "raw"), ("steering.angle", None), ("steering.center_band_units", .45),
+        ("steering.center_band_units", [.45]), ("steering.center_band_units", [.25, .45]),
+        ("steering.center_band_units", [.45, 0.]), ("steering.center_band_units", [1.2, .25]),
+        ("steering.center_band_units", [True, .25]), ("steering.center_band_units", [".45", .25]),
+        ("steering.center_band_units", [float("nan"), .25]),
+        ("transport.kind", "serial"), ("transport.port", 0), ("transport.port", "8002"), ("transport.host", ""),
+        ("transport.host", "192.168.1.9 8002"), ("transport.line_ending", "lf"), ("transport.dry_run", 1),
+        ("transport.auto_id", "25/5"), ("transport.timeout_s", 0), ("advisory_map.CRUISE", "fast"),
+        ("advisory_map.UNKNOWN", "hold"), ("enabled", "yes"), ("log.dir", ""), ("timing", None),
+        ("hold_at_zero_speed", 1), ("hold_at_zero_speed", "true"), ("hold_at_zero_speed", None)])
+    def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
+        cfg = {"vehicle": copy.deepcopy(load_config()["vehicle"])}
+        section = cfg["vehicle"]
+        *parents, key = path.split(".")
+        for name in parents:
+            section = section[name]
+        section[key] = value
+>       with pytest.raises(ConfigError):
+E       Failed: DID NOT RAISE <class 'ruralav.config.ConfigError'>
+
+tests\test_vehicle_config.py:55: Failed
+_ test_the_steering_follows_the_filtered_target_with_a_centre_band_by_default _
+
+    def test_the_steering_follows_the_filtered_target_with_a_centre_band_by_default():
+        """v0.32.6. angle: shown and center_band_units: null give back the steering of v0.32.5."""
+        steering = load_config()["vehicle"]["steering"]
+>       assert steering["angle"] == "filtered" and steering["center_band_units"] == [.45, .25]
+E       KeyError: 'angle'
+
+tests\test_vehicle_config.py:62: KeyError
+_____ test_the_vehicle_follows_the_filter_target_ahead_of_the_shown_angle _____
+
+    def test_the_vehicle_follows_the_filter_target_ahead_of_the_shown_angle():
+        """v0.32.6, angle: filtered. In a bend the shown angle is held back by the display's rate limit (45 deg/s); the
+        vehicle takes the filter target before it. Without a filter target (sensor, kinematic) it takes the shown angle;
+        angle: shown is v0.32.5. Validity and the source check are the same either way."""
+        vehicle = load_config()["vehicle"]
+>       assert steer_units(frame(0, 0., angle=15., filtered=45.), vehicle, 15.) == pytest.approx(3.)
+E       assert 1.0 == 3.0 ± 3.0e-06
+E         comparison failed
+E         Obtained: 1.0
+E         Expected: 3.0 ± 3.0e-06
+
+tests\test_vehicle_link.py:161: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_vehicle_controller.py::test_the_hysteresis_holds_back_reversals_only
+FAILED tests/test_vehicle_controller.py::test_after_a_bend_a_gentle_bend_on_the_same_side_is_steered_at_once
+FAILED tests/test_vehicle_controller.py::test_the_centre_band_engages_above_its_upper_edge_and_releases_below_its_lower_edge
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.angle-raw]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.angle-None]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-0.45]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value32]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value33]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value34]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value35]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value36]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value37]
+FAILED tests/test_vehicle_config.py::test_values_outside_the_protocol_or_meaning_are_rejected[steering.center_band_units-value38]
+FAILED tests/test_vehicle_config.py::test_the_steering_follows_the_filtered_target_with_a_centre_band_by_default
+FAILED tests/test_vehicle_link.py::test_the_vehicle_follows_the_filter_target_ahead_of_the_shown_angle
+15 failed, 2 passed, 148 deselected in 1.84s

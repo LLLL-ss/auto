@@ -1,0 +1,66 @@
+{
+ "stem": "云E29415_2_f0019072",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 264,
+    "x2": 292,
+    "y1": 328,
+    "y2": 346
+   },
+   {
+    "label": "rock",
+    "x1": 77,
+    "x2": 115,
+    "y1": 555,
+    "y2": 578
+   },
+   {
+    "label": "rock",
+    "x1": 847,
+    "x2": 880,
+    "y1": 405,
+    "y2": 420
+   },
+   {
+    "label": "debris",
+    "x1": 28,
+    "x2": 181,
+    "y1": 333,
+    "y2": 379
+   },
+   {
+    "label": "debris",
+    "x1": 397,
+    "x2": 504,
+    "y1": 468,
+    "y2": 518
+   },
+   {
+    "label": "debris",
+    "x1": 25,
+    "x2": 107,
+    "y1": 632,
+    "y2": 655
+   }
+  ],
+  "note": "Several rocks and localized gravel patches lie on the wet road.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 428,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 248
+  }
+ },
+ "seconds": 32.6
+}

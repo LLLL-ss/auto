@@ -1,0 +1,13 @@
+--- v0.32.1/ruralav/gui/worker.py
++++ now/ruralav/gui/worker.py
+@@ -246,7 +246,9 @@
+         n = len(self.emit_times)
+         fps = (n - 1) / (self.emit_times[-1] - self.emit_times[0]) if n > 2 else 0.0
+         frame_image, bev_image = to_qimage(vis), to_qimage(bev)
+         render_ms = (time.perf_counter() - t0) * 1e3
++        # "playing": whether this picture comes from running playback. A frame shown while paused
++        # (single step, a seek that stays paused, a redraw) must not drive a connected vehicle.
+         self.frame_ready.emit({"image": frame_image, "bev": bev_image, "result": r, "proc_ms": proc_ms,
+                                "render_ms": render_ms, "total_ms": proc_ms + render_ms,
+-                               "playback_ratio": fps / self.src.fps, "fps": fps})
++                               "playback_ratio": fps / self.src.fps, "fps": fps, "playing": self.playing})

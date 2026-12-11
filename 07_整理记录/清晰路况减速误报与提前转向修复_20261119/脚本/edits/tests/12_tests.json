@@ -1,0 +1,19 @@
+[
+  {
+    "file": "tests/test_corridor_line_and_start_confirm.py",
+    "edits": [
+      {
+        "old": "转向建议的四项改动",
+        "new": "转向建议的五项改动"
+      },
+      {
+        "old": "- 路宽敏感度只计建议角中来自道路几何的那一部分。\n\"\"\"\n",
+        "new": "- 路宽敏感度只计建议角中来自道路几何的那一部分；\n- 显示角还在从旧方向回落、而前方道路已转向另一侧时，不显示这个滞后的角度（与取融合线之前一致）。\n\"\"\"\n"
+      },
+      {
+        "old": "# ---------------------------------------------------------------- width sensitivity\n",
+        "new": "# ---------------------------------------------------------------- pause after a change of direction\n\ndef shown_angles(phases, **control):\n    \"\"\"Shown angle per frame (None = no suggestion) and the notes, for (frames, yaw deg/s, road angle) at 6 m/s.\"\"\"\n    e = CorridorSteeringEstimator(full_config(start_confirm=False, **control))\n    inputs = [(yaw, angle) for frames, yaw, angle in phases for _ in range(frames)]\n    turns = [e.update(motion(yaw, speed=6.), k/16., bend_guidance(angle, lookahead=10., speed=6.))\n             for k, (yaw, angle) in enumerate(inputs)]\n    return [turn.angle_deg if turn.valid else None for turn in turns], [turn.note for turn in turns]\n\n\nHAIRPIN = (64, 30., 199.)           # 30 deg/s at 6 m/s: 199 degrees at the wheel\n\n\ndef test_an_angle_still_unwinding_is_not_shown_once_the_road_ahead_turns_the_other_way():\n    # After the hairpin the vehicle straightens (2 deg/s) and the road ahead bends the other way. On the corridor\n    # line the target stays on the side still being driven while the wheel comes down at its limited rate.\n    shown, notes = shown_angles([HAIRPIN, (40, 2., -20.)])\n    assert shown[63] == pytest.approx(measured_angle(30., 6.), abs=.1)\n    hidden = [k for k, angle in enumerate(shown) if angle is None]\n    assert hidden == list(range(68, 92)) and all(\"已换向\" in notes[k] for k in hidden)\n    # Shown again within straight_enter (10 deg) of its target, which is the turn still being driven.\n    target = measured_angle(2., 6.)\n    assert target < shown[92] < target+10. and shown[-1] == pytest.approx(target, abs=1.)\n    # Without the corridor line the target itself is on the other side: the pause of before, unchanged.\n    legacy, _ = shown_angles([HAIRPIN, (40, 2., -20.)], corridor_line={\"enabled\": False})\n    assert [k for k, angle in enumerate(legacy) if angle is None] == list(range(66, 94))\n\n\ndef test_unwinding_towards_a_straight_road_and_a_turn_still_being_driven_stay_shown():\n    straight, _ = shown_angles([HAIRPIN, (40, 2., 0.)])\n    assert None not in straight and straight[75] == pytest.approx(135., abs=1.)     # coming down, shown\n    driven, _ = shown_angles([HAIRPIN, (24, 30., -20.)])        # the road ahead turns back, the vehicle not yet\n    assert all(angle == pytest.approx(measured_angle(30., 6.), abs=.1) for angle in driven[64:])\n\n\ndef test_road_only_history_spans_the_target_window_and_exists_only_with_the_corridor_line():\n    e = CorridorSteeringEstimator(full_config())\n    values = [e._road_only(value, k/16.) for k, value in enumerate([10., 10., -20., -20., -20.])]\n    assert values == [10., 10., 10., -5., -20.]\n    assert e._road_only(4., 2.) == 4. and len(e.road_targets) == 1          # later than max_gap_s: a new sequence\n    for k in range(1, 12):\n        e._road_only(float(k), 2.+k/16.)\n    assert [value for _, value in e.road_targets] == [3., 4., 5., 6., 7., 8., 9., 10., 11.]     # 0.5 s window\n    e.reset()\n    assert not e.road_targets\n    legacy = CorridorSteeringEstimator(full_config(corridor_line={\"enabled\": False}))\n    assert legacy._road_only(10., 0.) is None and not legacy.road_targets\n\n\n# ---------------------------------------------------------------- width sensitivity\n"
+      }
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+# 标定文件模板。复制为 calib/<车牌>.yaml，填入实测值后在配置中设置 calibration.file。
+# 下面所有数值都是空的（null）：本项目目前没有任何实测标定数据。不要填入估计值冒充标定。
+# 判定“已标定”的条件：camera_height_m 已填，且 intrinsics.fx 或 ground_homography 至少一个已填。
+# Pure Pursuit 建议前轮转角还需要 vehicle.wheelbase_m 和 vehicle.rear_axle_to_camera_m。
+
+verified: false              # 实测并检查过误差后改为 true；为 false 时界面提示“示例/未经实测验证”
+image_size: [1280, 720]      # 必须与行车视频分辨率一致，否则程序报错
+
+intrinsics:                  # tools/calib_intrinsics.py 输出
+  fx: null
+  fy: null
+  cx: null
+  cy: null
+  dist: null                 # [k1, k2, p1, p2, k3]
+
+extrinsics:
+  camera_height_m: null      # 镜头中心离地高度（卷尺测量）
+  pitch_deg: null            # 向下为正；null = 用视频自动估计的地平线
+  yaw_deg: null              # 光轴相对车头方向向左为正；null = 用自动估计的消失点
+
+ground_homography: null      # tools/calib_ground.py 输出的 3×3 矩阵（像素 → 车辆坐标，米，原点车头前沿中点）
+                             # 给出后优先于 intrinsics + extrinsics 的针孔模型
+
+vehicle:
+  wheelbase_m: null          # 轴距
+  rear_axle_to_camera_m: null  # 后轴中心到相机的纵向距离（相机在后轴前方为正）
+  camera_to_front_m: null    # 相机到车头前沿的纵向距离（用于单应矩阵坐标换算和“离车头距离”）
+  width_m: null              # 车宽（标定后用于行驶走廊宽度）
+  max_steer_deg: null        # 前轮最大转角（限幅）
+  steering_ratio: null       # 转向比（方向盘角 / 前轮角）；给出后同时输出建议方向盘转角

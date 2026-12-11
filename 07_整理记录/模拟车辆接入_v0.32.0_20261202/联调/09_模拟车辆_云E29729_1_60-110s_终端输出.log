@@ -1,0 +1,39 @@
+14:00:38.258  已在中继 127.0.0.1:8080 注册为 AutoID:255，等待指令
+14:00:59.526  relay AT+STA     读取状态           | STA G=N Y=254 X=254 T=M V=0.0
+14:00:59.673  relay AT+Y254    油门 254         | STA G=N Y=254 X=254 T=M V=0.0
+14:00:59.828  relay AT+X200    刹车 200         | STA G=N Y=254 X=200 T=M V=0.0
+14:01:40.280  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0
+14:01:40.911  relay AT+D249    挂前进挡           | STA G=D Y=254 X=200 T=M V=0.0
+14:01:41.551  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0
+14:01:41.691  relay AT+TM      方向回正           | STA G=D Y=200 X=0 T=M V=0.1
+14:01:41.893  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=M V=0.3
+14:01:42.191  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=M V=0.6
+14:01:42.331  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=M V=0.6
+14:01:42.926  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0
+14:01:43.244  relay AT+Y195    油门 195         | STA G=D Y=195 X=0 T=M V=0.3
+14:01:43.592  relay AT+Y190    油门 190         | STA G=D Y=190 X=0 T=M V=0.6
+14:01:43.933  relay AT+Y185    油门 185         | STA G=D Y=185 X=0 T=M V=0.9
+14:02:06.004  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=M V=4.0
+14:02:06.145  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=M V=3.9
+14:02:13.086  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=M V=0.0
+14:02:13.213  relay AT+TL1     向左打方向 1        | STA G=D Y=200 X=0 T=L1 V=0.1
+14:02:13.354  relay AT+Y215    油门 215         | STA G=D Y=215 X=0 T=L1 V=0.2
+14:02:15.329  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=L1 V=1.2
+14:02:15.471  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=L1 V=1.1
+14:02:23.862  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=L1 V=0.0
+14:02:24.002  relay AT+Y215    油门 215         | STA G=D Y=215 X=0 T=L1 V=0.1
+14:02:47.117  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=L1 V=2.3
+14:02:47.275  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=L1 V=2.2
+14:03:18.973  relay AT+C200    起步：松刹车，油门 200  | STA G=D Y=200 X=0 T=L1 V=0.0
+14:03:19.104  relay AT+TR1     向右打方向 1        | STA G=D Y=200 X=0 T=R1 V=0.1
+14:03:19.248  relay AT+Y215    油门 215         | STA G=D Y=215 X=0 T=R1 V=0.3
+14:03:19.388  relay AT+TR3     向右打方向 3        | STA G=D Y=215 X=0 T=R3 V=0.3
+14:03:26.849  relay AT+TR2     向右打方向 2        | STA G=D Y=215 X=0 T=R2 V=2.1
+14:03:27.519  relay AT+TR1     向右打方向 1        | STA G=D Y=215 X=0 T=R1 V=2.1
+14:03:29.649  relay AT+Y254    油门 254         | STA G=D Y=254 X=0 T=R1 V=2.2
+14:03:29.779  relay AT+X200    刹车 200         | STA G=D Y=254 X=200 T=R1 V=2.1
+14:03:38.991  relay AT+TM      方向回正           | STA G=D Y=254 X=200 T=M V=0.0
+14:03:39.134  relay AT+B249    挂空挡            | STA G=N Y=254 X=200 T=M V=0.0
+14:04:15.542  连接中继 127.0.0.1:8080 失败：[WinError 10054] 远程主机强迫关闭了一个现有的连接。；每 2 秒重试，连上后提示
+14:04:17.577  已在中继 127.0.0.1:8080 注册为 AutoID:255，等待指令
+14:06:51.012  连接中继 127.0.0.1:8080 失败：[WinError 10054] 远程主机强迫关闭了一个现有的连接。；每 2 秒重试，连上后提示

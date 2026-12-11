@@ -1,0 +1,43 @@
+{
+ "stem": "云E29415_2_f0018160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 329,
+    "x2": 356,
+    "y1": 325,
+    "y2": 348
+   },
+   {
+    "label": "rock",
+    "x1": 443,
+    "x2": 461,
+    "y1": 296,
+    "y2": 309
+   },
+   {
+    "label": "debris",
+    "x1": 276,
+    "x2": 403,
+    "y1": 336,
+    "y2": 360
+   }
+  ],
+  "note": "One prominent fallen rock and surrounding rubble on the left; another rock near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 273,
+  "input_tokens_details": {},
+  "output_tokens_details": {
+   "reasoning_tokens": 162
+  }
+ },
+ "seconds": 18.3
+}

@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0017752",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 293,
+    "y1": 332,
+    "y2": 373
+   }
+  ],
+  "note": "Rock debris extends from the left roadside onto the carriageway at the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 305,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 244
+  }
+ },
+ "seconds": 24.0
+}

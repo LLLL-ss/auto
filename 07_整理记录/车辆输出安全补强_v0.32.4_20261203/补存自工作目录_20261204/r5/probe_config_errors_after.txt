@@ -1,0 +1,10 @@
+missing file                                     -> ConfigError: 配置文件不存在：C:\Users\l\AppData\Local\Temp\tmp0q8zle2z\absent.yaml
+yaml syntax error (a tab / unbalanced bracket)   -> ConfigError: 配置文件格式错误（YAML）：C:\Users\l\AppData\Local\Temp\tmp0q8zle2z\case.yaml，第 3 行第 1 列：expected ',' or '}', but got '<s
+top level is a list                              -> ConfigError: 配置文件顶层必须是字典：C:\Users\l\AppData\Local\Temp\tmp0q8zle2z\case.yaml
+a section given as a number                      -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+vehicle.timing given as a number                 -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+advisory_map given as a list                     -> ConfigError: vehicle 必须为字典，并包含 transport, timing, throttle, brake, steering, advisory_map, log
+gui given as text                                -> ConfigError: 配置缺少字段：gui.seek_warmup_frames
+not utf-8 (gbk bytes)                            -> ConfigError: 配置文件不是 UTF-8 编码，无法读取：C:\Users\l\AppData\Local\Temp\tmp0q8zle2z\case.yaml（请用 UTF-8 编码保存）
+empty file                                       -> accepted
+a wrong value type                               -> ConfigError: vehicle.timing.steer_timeout_s 必须在0.0–60.0之间

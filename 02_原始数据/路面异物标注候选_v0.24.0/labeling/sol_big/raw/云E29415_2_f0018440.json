@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018440",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 328,
+    "x2": 479,
+    "y1": 262,
+    "y2": 298
+   },
+   {
+    "label": "rock",
+    "x1": 145,
+    "x2": 192,
+    "y1": 437,
+    "y2": 459
+   }
+  ],
+  "note": "Rockfall cluster extends into the left lane; one larger rock lies closer ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 315,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 229
+  }
+ },
+ "seconds": 23.5
+}

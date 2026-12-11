@@ -1,0 +1,73 @@
+{
+ "stem": "云E29415_2_f0018872",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 217,
+    "y1": 329,
+    "y2": 394
+   },
+   {
+    "label": "rock",
+    "x1": 65,
+    "x2": 112,
+    "y1": 342,
+    "y2": 374
+   },
+   {
+    "label": "rock",
+    "x1": 121,
+    "x2": 160,
+    "y1": 345,
+    "y2": 373
+   },
+   {
+    "label": "rock",
+    "x1": 232,
+    "x2": 249,
+    "y1": 350,
+    "y2": 366
+   },
+   {
+    "label": "rock",
+    "x1": 367,
+    "x2": 403,
+    "y1": 329,
+    "y2": 355
+   },
+   {
+    "label": "rock",
+    "x1": 76,
+    "x2": 101,
+    "y1": 574,
+    "y2": 595
+   },
+   {
+    "label": "rock",
+    "x1": 374,
+    "x2": 392,
+    "y1": 478,
+    "y2": 497
+   }
+  ],
+  "note": "Scattered rocks on wet pavement and a rubble patch along the left shoulder.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 366,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 161
+  }
+ },
+ "seconds": 19.8
+}

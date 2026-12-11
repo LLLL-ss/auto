@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0017568",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 198,
+    "y1": 350,
+    "y2": 396
+   },
+   {
+    "label": "debris",
+    "x1": 379,
+    "x2": 576,
+    "y1": 283,
+    "y2": 315
+   },
+   {
+    "label": "debris",
+    "x1": 777,
+    "x2": 1030,
+    "y1": 265,
+    "y2": 284
+   }
+  ],
+  "note": "Small rubble patches along the slope-side shoulder; isolated distant stones are below size threshold.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 315,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 201
+  }
+ },
+ "seconds": 40.5
+}

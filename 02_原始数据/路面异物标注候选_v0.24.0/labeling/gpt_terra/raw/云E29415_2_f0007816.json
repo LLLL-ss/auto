@@ -1,0 +1,109 @@
+{
+ "stem": "云E29415_2_f0007816",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 548,
+    "x2": 684,
+    "y1": 343,
+    "y2": 368
+   },
+   {
+    "label": "rock",
+    "x1": 590,
+    "x2": 620,
+    "y1": 346,
+    "y2": 363
+   },
+   {
+    "label": "rock",
+    "x1": 638,
+    "x2": 665,
+    "y1": 348,
+    "y2": 365
+   }
+  ],
+  "note": "Rubble patch with several larger stones lies across the right road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 600,
+  "output_tokens_details": {
+   "reasoning_tokens": 492
+  },
+  "total_tokens": 2438,
+  "attribution": {
+   "items": {
+    "msg_0499c747018ce94c016afae327f25887d0b399ad09dca98ea0": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0499c747018ce94c016afae3427ef887d0b1e5e29853f8fc0a": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 108,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 108
+      }
+     ]
+    },
+    "rs_0499c747018ce94c016afae341f8a087d09416b8d405df305b": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 492
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 32.5
+}

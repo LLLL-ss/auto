@@ -1,0 +1,129 @@
+{
+ "stem": "云E29415_2_f0007320",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 275,
+    "y1": 539,
+    "y2": 612
+   },
+   {
+    "label": "debris",
+    "x1": 178,
+    "x2": 267,
+    "y1": 364,
+    "y2": 402
+   },
+   {
+    "label": "debris",
+    "x1": 838,
+    "x2": 947,
+    "y1": 208,
+    "y2": 265
+   },
+   {
+    "label": "rock",
+    "x1": 1011,
+    "x2": 1067,
+    "y1": 394,
+    "y2": 444
+   },
+   {
+    "label": "debris",
+    "x1": 1037,
+    "x2": 1133,
+    "y1": 477,
+    "y2": 559
+   }
+  ],
+  "note": "Large rocks and rock clusters obstruct the wet road and its immediate edges.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1129,
+  "output_tokens_details": {
+   "reasoning_tokens": 966
+  },
+  "total_tokens": 3052,
+  "attribution": {
+   "items": {
+    "msg_08fc43460515b095016afb1a9b1a5c87d1803a058c6fa2871a": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_08fc43460515b095016afb1ac3558c87d183b21b10d397b09c": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 163,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 163
+      }
+     ]
+    },
+    "rs_08fc43460515b095016afb1ab1ffcc87d18267ba8799162905": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_08fc43460515b095016afb1ac2e4d887d191eb18ad71882795": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 450
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 50.0
+}

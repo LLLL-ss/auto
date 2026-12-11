@@ -1,0 +1,44 @@
+替换 01_软件\rural_av_sim\README.md
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+替换 01_软件\rural_av_sim\ruralav\perception\range_tracking.py
+替换 01_软件\rural_av_sim\ruralav\perception\ranging.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+移除本版新增文件 01_软件\rural_av_sim\tests\test_range_display_revision.py
+替换 01_软件\rural_av_sim\tests\test_range_evidence.py
+替换 README_项目总览.md
+替换 01_软件\使用说明.md
+替换 01_软件\rural_av_sim\README.md
+替换 01_软件\rural_av_sim\ruralav\__init__.py
+替换 01_软件\rural_av_sim\ruralav\gui\panel.py
+替换 01_软件\rural_av_sim\ruralav\perception\range_tracking.py
+替换 01_软件\rural_av_sim\ruralav\perception\ranging.py
+替换 01_软件\rural_av_sim\ruralav\types.py
+替换 01_软件\rural_av_sim\tests\test_range_display_revision.py
+替换 01_软件\rural_av_sim\tests\test_range_evidence.py
+替换 README_项目总览.md
+替换 01_软件\使用说明.md
+Checked production source, both complete ZIPs, project guides, and a full temporary round trip.
+{
+  "before": {
+    "zip": "../v0.30.0_修改后.zip",
+    "version": "0.30.0",
+    "count": 438,
+    "sha256": "e36b118b2cb495c6a322d6c63e491c044b344e3caec26de64121c47c80b7b7bb"
+  },
+  "after": {
+    "zip": "v0.30.0+r1_源码与配置.zip",
+    "version": "0.30.0+r1",
+    "count": 439,
+    "sha256": "052fbf76db4b21ddf1ff4f4218ab7f3dca2b597df3bbe1215f2287e346da9f3a"
+  }
+}
+changed
+README.md
+ruralav/__init__.py
+ruralav/gui/panel.py
+ruralav/perception/range_tracking.py
+ruralav/perception/ranging.py
+ruralav/types.py
+tests/test_range_display_revision.py
+tests/test_range_evidence.py

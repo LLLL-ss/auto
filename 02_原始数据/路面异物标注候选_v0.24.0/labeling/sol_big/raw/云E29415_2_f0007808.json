@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_2_f0007808",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 395,
+    "x2": 509,
+    "y1": 306,
+    "y2": 330
+   }
+  ],
+  "note": "A compact pile of rocks extends onto the right side of the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 208,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 147
+  }
+ },
+ "seconds": 26.0
+}

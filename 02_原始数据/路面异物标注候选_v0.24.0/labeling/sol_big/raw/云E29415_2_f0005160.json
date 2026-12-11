@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0005160",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 405,
+    "x2": 519,
+    "y1": 249,
+    "y2": 266
+   },
+   {
+    "label": "rock",
+    "x1": 528,
+    "x2": 539,
+    "y1": 253,
+    "y2": 262
+   }
+  ],
+  "note": "Rockfall extends onto the left lane, with a separate rock near the road center.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 208,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 121
+  }
+ },
+ "seconds": 20.7
+}

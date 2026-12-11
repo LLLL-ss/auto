@@ -1,0 +1,33 @@
+# 2026-12-04 用 r5/stops_table.py 对 r5/recorded_car_stops_before.json、r5/recorded_car_stops_after.json 重新生成。当时没有存下这张表。
+
+before: ruralav 0.32.4 with only the steering time-out (no rule on the speed read from the picture)
+after : ruralav 0.32.4 final
+under throttle = started with AT+C200 and the throttle not released, according to the commands issued
+
+recording   stop at s lasts s  vehicle then frames at | BEFORE under  until   Y254   X200 | AFTER under  until   Y254   X200 | start again before / after
+                                               0 km/h |     throttle      s      s      s |    throttle      s      s      s |
+云E29415_2      364.57    29.0 under throttle       144 |           15   0.94   0.95   1.06 |           0   0.00   0.01   0.11 | - / -
+云E29729_1       75.52    24.5   not rolling       143 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_1      115.04     1.5   not rolling        24 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_1      118.54    11.0   not rolling       144 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_1      130.54     0.5   not rolling         7 |            0   0.00      -      - |           0   0.00      -      - | +0.53 s / +0.53 s
+云E29729_1      148.05    19.0   not rolling       144 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_1      224.07    90.0 under throttle       144 |           15   0.94   0.95   1.06 |           0   0.00   0.01   0.11 | - / -
+云E29729_1      365.61    25.5   not rolling       144 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_1      868.77     1.0 under throttle        23 |           23   4.50   1.02   1.12 |           0   0.00   0.07   0.18 | +1.23 s / +1.13 s
+云E29729_1      873.27     0.5 under throttle         8 |            7   0.44   0.45   0.56 |           0   0.00      -      - | +0.66 s / +0.63 s
+云E29729_1      893.28     2.0   not rolling        31 |            0   0.00      -      - |           0   0.00      -      - | +2.13 s / +2.13 s
+云E29729_1      896.78     4.0 under throttle        64 |           15   1.00   1.02   1.12 |           1   0.12   0.15   0.26 | +4.20 s / +4.20 s
+云E29729_1     1038.83   162.1   not rolling       144 |            0   0.00      -      - |           0   0.00      -      - | - / -
+云E29729_2        0.00    34.5   not rolling       144 |            0   0.00   0.00   0.10 |           0   0.00   0.00   0.10 | - / -
+云E29729_2      694.29     1.5 under throttle         9 |            7   0.44   0.44   0.55 |           0   0.00   0.00   0.10 | +0.65 s / +0.56 s
+云E29729_2      696.29    38.5 under throttle       144 |           15   0.94   0.95   1.06 |           0   0.00   0.01   0.11 | - / -
+云E29729_2      735.80     1.0   not rolling        15 |           11   1.00   1.07      - |           0   0.00      -      - | +0.34 s / +1.18 s
+云E29729_2      950.39    34.0 under throttle       144 |           15   0.94   0.95   1.06 |           0   0.00   0.01   0.11 | - / -
+云E29729_2     1173.49    24.0 under throttle       143 |           15   1.00   1.01   1.11 |           0   0.00   0.06   0.17 | - / -
+
+19 stops, 1763 frames on which the picture reads 0 km/h
+vehicle under throttle on those frames: before 138 frames in 10 stops; after 1 frame(s) in 1 stop(s)
+longest: before 4.50 s after the stop began; after 0.12 s
+start commands (AT+C200) issued while the picture read 0 km/h: before 1 stops; after 0 stops
+the recognition gave the same speed, advice and steering availability on every frame of both runs: True

@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018216",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 224,
+    "x2": 267,
+    "y1": 304,
+    "y2": 330
+   },
+   {
+    "label": "rock",
+    "x1": 143,
+    "x2": 180,
+    "y1": 315,
+    "y2": 342
+   },
+   {
+    "label": "rock",
+    "x1": 210,
+    "x2": 256,
+    "y1": 258,
+    "y2": 286
+   },
+   {
+    "label": "debris",
+    "x1": 104,
+    "x2": 211,
+    "y1": 280,
+    "y2": 322
+   }
+  ],
+  "note": "Several large rocks and a roadside debris pile extend onto the left carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 274,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 141
+  }
+ },
+ "seconds": 19.9
+}

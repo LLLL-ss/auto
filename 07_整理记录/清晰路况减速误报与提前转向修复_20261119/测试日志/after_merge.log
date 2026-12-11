@@ -1,0 +1,7 @@
+﻿23:49:26 BEGIN gpu 1352 MiB, 1 %
+23:51:33 PYTEST 1 failed, 1625 passed, 1 xfailed in 124.64s (0:02:04) | exit 1
+23:52:15 E2E_AFTER exit 0
+23:54:36 SEEK_E2E_AFTER finished
+23:58:59 REAL_SEEK_AFTER exit 0
+23:58:59 END gpu 1385 MiB, 2 %
+23:58:59 DONE

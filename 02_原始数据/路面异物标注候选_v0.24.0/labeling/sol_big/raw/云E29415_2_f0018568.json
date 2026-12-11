@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0018568",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 102,
+    "y1": 267,
+    "y2": 326
+   },
+   {
+    "label": "rock",
+    "x1": 137,
+    "x2": 165,
+    "y1": 291,
+    "y2": 311
+   }
+  ],
+  "note": "Large rock cluster enters the left carriageway; one separate rock lies farther right.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 225,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 139
+  }
+ },
+ "seconds": 23.6
+}

@@ -1,0 +1,18 @@
+{
+  "drive": "2011_09_26_drive_0029",
+  "source": "https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_drive_0029/2011_09_26_drive_0029_sync.zip",
+  "member": "image_02/data",
+  "frames": [
+    0,
+    429
+  ],
+  "fps": 10,
+  "original_size": [
+    1242,
+    375
+  ],
+  "source_pngs_sha256": "40f67abc45cd517c2701df821311b34a255adc15bf523b5c8fce90977fea42b0",
+  "mp4_sha256": "9d817bfdcaee6510020f87a62178a2ce98338da3e70077a6c5d70f53eacbc747",
+  "license": "CC BY-NC-SA 3.0",
+  "attribution": "Geiger, Lenz, Stiller, Urtasun: Vision meets Robotics: The KITTI Dataset. IJRR 2013."
+}

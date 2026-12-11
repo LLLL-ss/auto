@@ -1,0 +1,6 @@
+    from ruralav.vehicle.link import LOG_COLUMNS, PRECISION_COLUMNS, VehicleLink
+E   ImportError: cannot import name 'PRECISION_COLUMNS' from 'ruralav.vehicle.link' (C:\Users\Public\v0330_pre\01_软件\rural_av_sim\ruralav\vehicle\link.py)
+=========================== short test summary info ===========================
+ERROR tests/test_vehicle_precision_log.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.27s

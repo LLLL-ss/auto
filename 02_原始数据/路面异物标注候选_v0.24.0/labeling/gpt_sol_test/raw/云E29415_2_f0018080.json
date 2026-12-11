@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018080",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 391,
+    "x2": 505,
+    "y1": 300,
+    "y2": 324
+   },
+   {
+    "label": "debris",
+    "x1": 756,
+    "x2": 825,
+    "y1": 279,
+    "y2": 303
+   },
+   {
+    "label": "rock",
+    "x1": 775,
+    "x2": 797,
+    "y1": 280,
+    "y2": 298
+   }
+  ],
+  "note": "Small rubble patches spill from the slope toe onto the left shoulder and pavement.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 312,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 202
+  }
+ },
+ "seconds": 22.8
+}

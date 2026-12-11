@@ -1,0 +1,31 @@
+{
+ "stem": "云E29729_2_f0012720",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 403,
+    "y1": 420,
+    "y2": 482
+   }
+  ],
+  "note": "Narrow strip of loose stones along the left pavement edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 323,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 265
+  }
+ },
+ "seconds": 25.8
+}

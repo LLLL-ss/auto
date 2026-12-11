@@ -1,0 +1,12 @@
+{
+  "profile": "live_camera0",
+  "method": "manual_estimate",
+  "note": "实时摄像头 0（车上低处朝前）：镜头离地高度为人工估计值，未实测、未标定",
+  "verified": false,
+  "image_size": [640, 480],
+  "accepted_focal": false,
+  "accepted_foe": false,
+  "cam_height_m": 0.20,
+  "cam_height_ci95": [0.15, 0.25],
+  "cam_height_note": "人工估计，请按实测镜头离地高度修改"
+}

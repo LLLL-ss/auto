@@ -1,0 +1,59 @@
+{
+ "stem": "云E29415_2_f0017600",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 270,
+    "x2": 330,
+    "y1": 514,
+    "y2": 540
+   },
+   {
+    "label": "rock",
+    "x1": 92,
+    "x2": 114,
+    "y1": 490,
+    "y2": 505
+   },
+   {
+    "label": "rock",
+    "x1": 527,
+    "x2": 566,
+    "y1": 326,
+    "y2": 350
+   },
+   {
+    "label": "rock",
+    "x1": 688,
+    "x2": 703,
+    "y1": 345,
+    "y2": 360
+   },
+   {
+    "label": "debris",
+    "x1": 397,
+    "x2": 858,
+    "y1": 329,
+    "y2": 371
+   }
+  ],
+  "note": "Scattered foreground rocks and a rubble spill along the slope-side road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 320,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 163
+  }
+ },
+ "seconds": 48.3
+}

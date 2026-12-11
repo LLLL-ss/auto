@@ -1,0 +1,29 @@
+﻿已使用组件核对说明
+核对日期：2026-11-06
+
+主清单：自动驾驶项目根目录的“实际使用GitHub项目_论文引用与声明.txt”。
+
+事实来源：
+- segmentation.py：通过Transformers加载SegFormer；另有TwinLiteNet后端。
+- obstacles.py：from ultralytics import YOLO；model.track调用内置跟踪器。
+- default.yaml：SegFormer默认，b2困难帧复核；yolo11s.pt与bytetrack.yaml；
+  hybrid测距使用Metric3D Small且cuda_only=true。
+- metric_depth.py：动态加载本地Metric3D编码器和解码器；来源由PROVENANCE记录。
+- tools/extract_osd.py：调用rapidocr_onnxruntime.RapidOCR读取OSD文字；
+  outputs/osd存在四段原始录像对应的非空CSV。
+- docs/opensource_survey.md：已有TwinLiteNet的实跑记录。
+
+技术路线核对（Word只读，段落编号来自document.xml中的w:p序列）：
+- 二区论文技术路线_单目BEV可通行性与风险感知规划_v2.docx，
+  段885—898列有基础版与研究版替换关系，不能全部作为当前已使用组件。
+- 技术路线汇报.docx，段199—200区分基础工程版和论文研究版替换。
+- 技术路线与系统设计文档_v0.1_修订.docx，段163—172区分初版检测、
+  研究版替换和规划中的分割；段282描述的是当时原型状态，
+  不替代2026-11-06的实际代码核对。
+
+来源快照只保留四个已集成核心仓库和ByteTrack原方法引用来源。
+ByteTrack原仓库快照仅为引用证据，不表示本项目直接调用原版实现。
+Transformers为SegFormer实现库，RapidOCR为已有数据处理工具，
+DINOv2为Metric3D间接来源；不把它们包装为本研究新方法。
+
+本记录没有重新评测模型精度，也没有修改原始Word、代码、模型或实验数据。

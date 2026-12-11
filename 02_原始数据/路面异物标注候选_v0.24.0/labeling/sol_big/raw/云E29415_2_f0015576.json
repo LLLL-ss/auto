@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0015576",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 129,
+    "x2": 164,
+    "y1": 195,
+    "y2": 213
+   },
+   {
+    "label": "rock",
+    "x1": 163,
+    "x2": 206,
+    "y1": 185,
+    "y2": 214
+   },
+   {
+    "label": "rock",
+    "x1": 215,
+    "x2": 228,
+    "y1": 200,
+    "y2": 213
+   }
+  ],
+  "note": "Large rocks and a debris cluster obstruct the left side of the road ahead.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 202,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 93
+  }
+ },
+ "seconds": 12.0
+}

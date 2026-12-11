@@ -1,0 +1,28 @@
+--- v0.32.1/ruralav/gui/vehicle_panel.py
++++ now/ruralav/gui/vehicle_panel.py
+@@ -97,9 +97,9 @@
+                 "throttle": {"cruise": self.cruise.value(), "slow": self.slow.value()}}
+ 
+ 
+ class VehicleWindow(QWidget):
+-    """独立工具窗口；主窗口把每帧结果交给 on_frame()，关闭软件时调用 shutdown()。"""
++    """独立工具窗口；主窗口把每帧结果交给 on_frame()（并说明是否正在播放），关闭软件时调用 shutdown()。"""
+     status_text = pyqtSignal(str)
+ 
+     def __init__(self, cfg: dict, save_settings=None, parent=None):
+         super().__init__(parent, Qt.Window)
+@@ -194,11 +194,12 @@
+         """新配置只在下次连接时生效；已连接的链路保持原设置。"""
+         self.cfg = cfg
+         self.refresh()
+ 
+-    def on_frame(self, result) -> None:
++    def on_frame(self, result, live: bool = True) -> None:
++        """live=False：这一帧是暂停时显示的（逐帧移动、跳转后停住），车辆刹车等待。"""
+         if self.link is not None and self._closing_deadline is None:
+-            self.link.update(result)
++            self.link.update(result, live)
+ 
+     def emergency_stop(self) -> None:
+         if self.link is not None:
+             self.link.emergency_stop()

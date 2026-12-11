@@ -1,0 +1,80 @@
+{
+ "stem": "云E29415_2_f0018224",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 222,
+    "y1": 275,
+    "y2": 379
+   },
+   {
+    "label": "debris",
+    "x1": 226,
+    "x2": 340,
+    "y1": 271,
+    "y2": 286
+   },
+   {
+    "label": "rock",
+    "x1": 246,
+    "x2": 289,
+    "y1": 251,
+    "y2": 281
+   },
+   {
+    "label": "rock",
+    "x1": 224,
+    "x2": 277,
+    "y1": 308,
+    "y2": 340
+   },
+   {
+    "label": "rock",
+    "x1": 119,
+    "x2": 160,
+    "y1": 333,
+    "y2": 359
+   },
+   {
+    "label": "rock",
+    "x1": 162,
+    "x2": 180,
+    "y1": 287,
+    "y2": 308
+   },
+   {
+    "label": "rock",
+    "x1": 92,
+    "x2": 115,
+    "y1": 312,
+    "y2": 335
+   },
+   {
+    "label": "rock",
+    "x1": 17,
+    "x2": 52,
+    "y1": 345,
+    "y2": 369
+   }
+  ],
+  "note": "Fallen rocks and patches of rubble along the left shoulder and lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 459,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 230
+  }
+ },
+ "seconds": 19.0
+}

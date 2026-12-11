@@ -1,0 +1,105 @@
+{
+  "source": "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=JOURNAL%3A%22IEEE+Trans+Pattern+Anal+Mach+Intell%22+AND+%28TITLE%3A%22small+object%22+OR+TITLE%3A%22small-object%22+OR+TITLE%3A%22tiny+object%22+OR+TITLE%3A%22tiny-object%22%29+AND+FIRST_PDATE%3A%5B2025-01-01+TO+2026-11-20%5D&format=json&resultType=core&pageSize=100",
+  "count": 4,
+  "results": [
+    {
+      "title": "Breathing New Life Into Small Object Detection With Detection-Oriented Rectification.",
+      "doi": "10.1109/tpami.2026.3704810",
+      "id": "42308073",
+      "firstPublicationDate": "2026-10-01",
+      "journalInfo": {
+        "issue": "10",
+        "volume": "48",
+        "journalIssueId": 4251414,
+        "dateOfPublication": "2026 Oct",
+        "monthOfPublication": 10,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-10-01"
+      },
+      "authorString": "Yuan X, Han J, Cheng G.",
+      "abstractText": "Small Object Detection (SOD) is fundamentally constrained by the inherent scarcity of visual cues in size-limited instances. This low-entropy nature frequently induces ambiguity and collapse in the learned feature space, critically undermining the efficacy of downstream tasks. Restoration-based methods offer a promising, albeit flawed, solution to this representational bottleneck. On one hand, they excel at recovering fine-grained details; on the other, their effectiveness is compromised by a reliance on synthetic corruptions that generalize poorly at inference, a problem compounded by the inherent conflict between pixel-level fidelity and semantic abstraction. To overcome these limitations, we introduce Detection-Oriented RectificAtion (DORA), a unified framework built upon a novel degradation-then-rectification paradigm. The central insight lies in the principle: knowing what degrades, knowing how to rectify. DORA first explicitly learns to deconstruct complex visual corruptions into a versatile, learnable degradation basis set, providing a structured understanding of the inherent degradation of small instances. This encoded knowledge then forms the dynamic degradation-conditioned prompt, initiating a task-oriented rectification and effectively mitigating the distribution shift at inference. Furthermore, on the foundation of a preceding entity reconstruction task, we devise a synergistic contrastive function to alleviate the task conflict by cyclically aligning rectified entity embeddings with detection-friendly exemplars, thereby robustly bridging the granularity gap between detection and rectification, ultimately facilitating a harmonious optimization of the entire framework. As a paradigm-agnostic solution, DORA can be seamlessly integrated with a wide range of detectors. Comprehensive experiments on five challenging SOD datasets showcase the consistent and substantial performance gains across diverse architectures, underscoring the efficacy and broad potential of our task-oriented rectification strategy."
+    },
+    {
+      "title": "Oriented Tiny Object Detection: A Dataset, Benchmark, and Dynamic Unbiased Learning.",
+      "doi": "10.1109/tpami.2025.3634161",
+      "id": "41252230",
+      "firstPublicationDate": "2026-03-01",
+      "journalInfo": {
+        "issue": "3",
+        "volume": "48",
+        "journalIssueId": 4116884,
+        "dateOfPublication": "2026 Mar",
+        "monthOfPublication": 3,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-03-01"
+      },
+      "authorString": "Xu C, Zhang R, Yang W, Zhu H, Xu F, Ding J, Xia GS.",
+      "abstractText": "Detecting oriented tiny objects, which are limited in appearance information yet prevalent in real-world applications, remains an intricate and under-explored problem. To address this, we systematically introduce a new dataset, a benchmark, and a dynamic coarse-to-fine learning scheme in this study. Our proposed dataset, AI-TOD-R, features the smallest object sizes among all oriented object detection datasets. Based on AI-TOD-R, we present a benchmark spanning a broad range of detection paradigms, including both fully-supervised and label-efficient approaches. Through investigation, we identify a learning bias presents across various learning pipelines: confident objects become increasingly confident, while vulnerable oriented tiny objects are further marginalized, hindering their detection performance. To mitigate this issue, we propose a Dynamic Coarse-to-Fine Learning (DCFL) scheme towards unbiased learning. DCFL dynamically updates prior positions to better align with the limited areas of oriented tiny objects, and it assigns samples in a way that balances both quantity and quality across different object shapes, thus mitigating biases in prior settings and sample selection. Extensive experiments across 10 challenging object detection datasets demonstrate that DCFL achieves state-of-the-art accuracy, high efficiency, and remarkable versatility."
+    },
+    {
+      "title": "XS-VID: A Large-Scale Benchmark for Small Object Detection and Tracking in Videos.",
+      "doi": "10.1109/tpami.2026.3741044",
+      "id": "42848581",
+      "firstPublicationDate": "2026-10-06",
+      "journalInfo": {
+        "volume": "PP",
+        "journalIssueId": 4275870,
+        "dateOfPublication": "2026 Oct",
+        "monthOfPublication": 10,
+        "yearOfPublication": 2026,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2026-10-01"
+      },
+      "authorString": "Guo J, Xu Z, Wu L, Gao F, Liu W, Wang X.",
+      "abstractText": "Small object detection and tracking in videos remain critical yet underexplored challenges in computer vision, particularly for applications such as public safety, aerial surveillance, and autonomous driving. Existing benchmarks offer limited support due to limited numbers of small objects, constrained category diversity, and narrow scene coverage. To address these limitations, we introduce XS-VID, a large-scale video benchmark comprising 223K frames and 1.4M annotated bounding boxes across 374 video sequences spanning diverse scene types. XS-VID provides extensive coverage of small-object scales, particularly for extremely small (0 ∼ 122 pixels) and small (122 ∼ 20<sup>2</sup> pixels) objects, which collectively constitute over 55% of all annotations. For systematic evaluation, we establish three dedicated tracks: Detection, multiple object tracking (MOT), and single object tracking (SOT), and extensively test the existing state-of-the-art methods on each. The experimental results indicate that existing methods face significant challenges with XS-VID, mainly stemming from insufficient modeling of spatiotemporal features at small scales. To tackle these challenges, we propose a lightweight, high-precision detection framework dubbed YOLOFT. It enhances small-object feature representation and spatiotemporal integration while preserving high detection speed,thereby achieving improved accuracy and robustness onboth the XS-VID and VisDrone benchmarks."
+    },
+    {
+      "title": "Visible-Thermal Tiny Object Detection: A Benchmark Dataset and Baselines.",
+      "doi": "10.1109/tpami.2025.3544621",
+      "id": "40042962",
+      "firstPublicationDate": "2025-07-01",
+      "journalInfo": {
+        "issue": "7",
+        "volume": "47",
+        "journalIssueId": 3956057,
+        "dateOfPublication": "2025 Jul",
+        "monthOfPublication": 7,
+        "yearOfPublication": 2025,
+        "journal": {
+          "medlineAbbreviation": "IEEE Trans Pattern Anal Mach Intell",
+          "title": "IEEE transactions on pattern analysis and machine intelligence",
+          "essn": "1939-3539",
+          "issn": "0162-8828",
+          "nlmid": "9885960",
+          "isoabbreviation": "IEEE Trans Pattern Anal Mach Intell"
+        },
+        "printPublicationDate": "2025-07-01"
+      },
+      "authorString": "Ying X, Xiao C, An W, Li R, He X, Li B, Cao X, Li Z, Wang Y, Hu M, Xu Q, Lin Z, Li M, Zhou S, Liu L, Sheng W.",
+      "abstractText": "Visible-thermal small object detection (RGBT SOD) is a significant yet challenging task with a wide range of applications, including video surveillance, traffic monitoring, search and rescue. However, existing studies mainly focus on either visible or thermal modality, while RGBT SOD is rarely explored. Although some RGBT datasets have been developed, the insufficient quantity, limited diversity, unitary application, misaligned images and large target size cannot provide an impartial benchmark to evaluate RGBT SOD algorithms. In this paper, we build the first large-scale benchmark with high diversity for RGBT SOD (namely RGBT-Tiny), including 115 paired sequences, 93 K frames and 1.2 M manual annotations. RGBT-Tiny contains abundant objects (7 categories) and high-diversity scenes (8 types that cover different illumination and density variations). Note that, over 81% of objects are smaller than 16×16, and we provide paired bounding box annotations with tracking ID to offer an extremely challenging benchmark with wide-range applications, such as RGBT image fusion, object detection and tracking. In addition, we propose a scale adaptive fitness (SAFit) measure that exhibits high robustness on both small and large objects. The proposed SAFit can provide reasonable performance evaluation and promote detection performance. Based on the proposed RGBT-Tiny dataset, extensive evaluations have been conducted with IoU and SAFit metrics, including 30 recent state-of-the-art algorithms that cover four different types (i.e., visible generic object detection, visible SOD, thermal SOD and RGBT object detection)."
+    }
+  ]
+}

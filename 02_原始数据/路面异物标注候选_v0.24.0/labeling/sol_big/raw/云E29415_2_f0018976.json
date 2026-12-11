@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0018976",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 692,
+    "x2": 703,
+    "y1": 237,
+    "y2": 245
+   },
+   {
+    "label": "rock",
+    "x1": 712,
+    "x2": 722,
+    "y1": 244,
+    "y2": 251
+   },
+   {
+    "label": "rock",
+    "x1": 744,
+    "x2": 755,
+    "y1": 236,
+    "y2": 243
+   }
+  ],
+  "note": "Several large rocks scattered across the carriageway near the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 366,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 261
+  }
+ },
+ "seconds": 19.6
+}

@@ -1,0 +1,149 @@
+New and changed tests of v0.34.0 run on the v0.33.0 tree (v0.33.0_修改前.zip), one file at a time
+##### test_class_hold.py
+FF....F.FFFF                                                             [100%]
+================================== FAILURES ===================================
+_________ test_a_single_decisive_sibling_frame_keeps_the_track_class __________
+
+    def test_a_single_decisive_sibling_frame_keeps_the_track_class():
+        shown = run(consensus(hold_frames=3), ["car"] * 5 + ["truck"] + ["car"] * 3)
+>       assert [o.cls for o in shown] == ["car"] * 9
+E       AssertionError: assert ['car', 'car'... 'truck', ...] == ['car', 'car'...', 'car', ...]
+E         At index 5 diff: 'truck' != 'car'
+E         Use -v to get more diff
+
+tests\test_class_hold.py:39: AssertionError
+_____________ test_the_change_is_shown_on_the_nth_frame_in_a_row ______________
+
+    def test_the_change_is_shown_on_the_nth_frame_in_a_row():
+        shown = run(consensus(hold_frames=3), ["car"] * 4 + ["truck"] * 4)
+>       assert [o.cls for o in shown] == ["car"] * 6 + ["truck"] * 2
+E       AssertionError: assert ['car', 'car'... 'truck', ...] == ['car', 'car'...', 'car', ...]
+E         At index 4 diff: 'truck' != 'car'
+E         Use -v to get more diff
+
+tests\test_class_hold.py:48: AssertionError
+_ test_a_gap_shorter_than_hold_gap_keeps_the_class_although_the_votes_are_cleared _
+
+    def test_a_gap_shorter_than_hold_gap_keeps_the_class_although_the_votes_are_cleared():
+        review = consensus(hold_frames=3)
+        run(review, ["car"] * 5)
+        later = review.update([ob("truck")], 4 / 16 + .45)[0]              # > window_s 0.4, < hold_gap_s 0.5
+>       assert later.cls == "car" and later.classification_source == "track_hold"
+E       AssertionError: assert ('truck' == 'car'
+E         - car
+E         + truck)
+
+tests\test_class_hold.py:85: AssertionError
+_____________________ test_tracks_are_held_independently ______________________
+
+    def test_tracks_are_held_independently():
+        review = consensus(hold_frames=3)
+        for k in range(5):
+            review.update([ob("car", tid=1), ob("truck", tid=2, box=(300., 20., 380., 90.))], k / 16)
+        a, b = review.update([ob("truck", tid=1), ob("car", tid=2, box=(300., 20., 380., 90.))], 5 / 16)
+>       assert (a.cls, b.cls) == ("car", "truck")
+E       AssertionError: assert ('truck', 'car') == ('car', 'truck')
+E         At index 0 diff: 'truck' != 'car'
+E         Use -v to get more diff
+
+tests\test_class_hold.py:101: AssertionError
+_____________ test_the_shipped_configuration_holds_and_validates ______________
+
+    def test_the_shipped_configuration_holds_and_validates():
+        options = load_config()["obstacles"]["classification"]
+>       assert options["hold_frames"] >= 2 and options["hold_gap_s"] == .5
+E       KeyError: 'hold_frames'
+
+tests\test_class_hold.py:106: KeyError
+_ test_a_held_track_still_stands_for_its_detection_so_no_second_near_box_appears _
+
+    def test_a_held_track_still_stands_for_its_detection_so_no_second_near_box_appears():
+        # 云E29729_2 frame 7068: track 98 was held as cow while the detector said horse. The horse detection came back as
+        # an untracked near box, and that second box covered the ground contact of the held target (no distance shown).
+        near = (700., 360., 820., 700.)
+        animal = run(consensus(hold_frames=3), ["cow"] * 4 + ["horse"], box=near)[-1]
+>       assert (animal.cls, animal.classification_source, animal.original_cls) == ("cow", "track_hold", "horse")
+E       AssertionError: assert ('horse', 'detector', '') == ('cow', 'track_hold', 'horse')
+E         At index 0 diff: 'horse' != 'cow'
+E         Use -v to get more diff
+
+tests\test_class_hold.py:121: AssertionError
+_____________ test_a_rider_on_a_held_cycle_is_still_shown_at_once _____________
+
+    def test_a_rider_on_a_held_cycle_is_still_shown_at_once():
+        near = (700., 400., 820., 700.)
+        cycle = run(consensus(hold_frames=3), ["motorcycle"] * 4 + ["bicycle"], box=near)[-1]
+>       assert cycle.classification_source == "track_hold"
+E       AssertionError: assert 'detector' == 'track_hold'
+E         - track_hold
+E         + detector
+
+tests\test_class_hold.py:131: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_class_hold.py::test_a_single_decisive_sibling_frame_keeps_the_track_class
+FAILED tests/test_class_hold.py::test_the_change_is_shown_on_the_nth_frame_in_a_row
+FAILED tests/test_class_hold.py::test_a_gap_shorter_than_hold_gap_keeps_the_class_although_the_votes_are_cleared
+FAILED tests/test_class_hold.py::test_tracks_are_held_independently - Asserti...
+FAILED tests/test_class_hold.py::test_the_shipped_configuration_holds_and_validates
+FAILED tests/test_class_hold.py::test_a_held_track_still_stands_for_its_detection_so_no_second_near_box_appears
+FAILED tests/test_class_hold.py::test_a_rider_on_a_held_cycle_is_still_shown_at_once
+7 failed, 5 passed in 3.34s
+
+##### test_obstacle_classification.py
+.....F................                                                   [100%]
+================================== FAILURES ===================================
+_ test_clear_current_evidence_immediately_changes_class_and_clears_old_votes __
+
+    def test_clear_current_evidence_immediately_changes_class_and_clears_old_votes():
+        # v0.34.0: with the track class hold off (hold_frames 0) this is the v0.33.0 behaviour.
+        cfg=load_config(); cfg["obstacles"]["classification"]["hold_frames"]=0
+        review=ClassConsensus(cfg)
+        for i in range(3):review.update([ob()],i/16)
+        assert review.update([ob("truck",.9)],3/16)[0].cls=="truck"
+        assert review.update([ob("truck",.3)],4/16)[0].cls=="truck"
+        # With the shipped hold the votes are cleared all the same, but the shown class changes on the third truck.
+        review=ClassConsensus(load_config())
+        for i in range(3):review.update([ob()],i/16)
+>       assert [review.update([ob("truck",.9)],(3+k)/16)[0].cls for k in range(3)]==["bus","bus","truck"]
+E       AssertionError: assert ['truck', 'truck', 'truck'] == ['bus', 'bus', 'truck']
+E         At index 0 diff: 'truck' != 'bus'
+E         Use -v to get more diff
+
+tests\test_obstacle_classification.py:63: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_obstacle_classification.py::test_clear_current_evidence_immediately_changes_class_and_clears_old_votes
+1 failed, 21 passed in 1.29s
+
+##### test_vehicle_precision_log.py
+
+=================================== ERRORS ====================================
+____________ ERROR collecting tests/test_vehicle_precision_log.py _____________
+ImportError while importing test module 'C:\Users\l\AppData\Local\Temp\v0330_9knkyinx\01_软件\rural_av_sim\tests\test_vehicle_precision_log.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+E:\Python\lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+tests\test_vehicle_precision_log.py:14: in <module>
+    from ruralav.vehicle.link import LOG_COLUMNS, PRECISION_COLUMNS, VehicleLink
+E   ImportError: cannot import name 'PRECISION_COLUMNS' from 'ruralav.vehicle.link' (C:\Users\l\AppData\Local\Temp\v0330_9knkyinx\01_软件\rural_av_sim\ruralav\vehicle\link.py)
+=========================== short test summary info ===========================
+ERROR tests/test_vehicle_precision_log.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.36s
+
+##### test_calibrate_steering_units.py
+
+=================================== ERRORS ====================================
+___________ ERROR collecting tests/test_calibrate_steering_units.py ___________
+ImportError while importing test module 'C:\Users\l\AppData\Local\Temp\v0330_9knkyinx\01_软件\rural_av_sim\tests\test_calibrate_steering_units.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+E:\Python\lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+tests\test_calibrate_steering_units.py:8: in <module>
+    from tools import calibrate_steering_units as cal
+E   ImportError: cannot import name 'calibrate_steering_units' from 'tools' (unknown location)
+=========================== short test summary info ===========================
+ERROR tests/test_calibrate_steering_units.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.26s

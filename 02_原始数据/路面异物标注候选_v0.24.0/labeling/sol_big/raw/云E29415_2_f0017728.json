@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017728",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 166,
+    "y1": 373,
+    "y2": 438
+   },
+   {
+    "label": "rock",
+    "x1": 111,
+    "x2": 149,
+    "y1": 379,
+    "y2": 400
+   }
+  ],
+  "note": "Rockfall debris extends onto the left carriageway, with one prominent large rock.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 246,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 160
+  }
+ },
+ "seconds": 21.5
+}

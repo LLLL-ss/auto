@@ -1,0 +1,23 @@
+xFormers not available
+xFormers not available
+{'version': '0.30.0+r1', 'video': '29415_1', 'mode': 'normal', 'start': 668, 'end': 728, 'frames': 61, 'objects': 38, 'has_diagnostic': 37, 'paired': 38, 'only_old': 0, 'only_new': 0, 'paired_radial_changes_csv_precision': 0, 'last_frame': [{'frame': '728', 'cls': 'truck', 'distance_m': '19.05', 'distance_caveat': '跟踪限幅'}]}
+[h264 @ 00000147e3f4b800] Overread VUI by 8 bits
+[h264 @ 00000147e4013900] Overread VUI by 8 bits
+xFormers not available
+xFormers not available
+{'version': '0.30.0+r1', 'video': '29415_2', 'mode': 'normal', 'start': 11586, 'end': 11646, 'frames': 61, 'objects': 122, 'has_diagnostic': 54, 'paired': 122, 'only_old': 0, 'only_new': 0, 'paired_radial_changes_csv_precision': 0, 'last_frame': [{'frame': '11646', 'cls': 'car', 'distance_m': '19.44', 'distance_caveat': ''}, {'frame': '11646', 'cls': 'person', 'distance_m': '22.91', 'distance_caveat': '方法分歧'}]}
+[h264 @ 0000027e3cf8fd80] Overread VUI by 8 bits
+[h264 @ 0000027e3cf83600] Overread VUI by 8 bits
+xFormers not available
+xFormers not available
+{'version': '0.30.0+r1', 'video': '29729_1', 'mode': 'normal', 'start': 5930, 'end': 5990, 'frames': 61, 'objects': 142, 'has_diagnostic': 78, 'paired': 142, 'only_old': 0, 'only_new': 0, 'paired_radial_changes_csv_precision': 0, 'last_frame': [{'frame': '5990', 'cls': 'car', 'distance_m': '3.38', 'distance_caveat': '方法分歧'}, {'frame': '5990', 'cls': 'car', 'distance_m': '7.94', 'distance_caveat': ''}, {'frame': '5990', 'cls': 'car', 'distance_m': '6.0', 'distance_caveat': ''}]}
+[h264 @ 0000022d3aabfd80] Overread VUI by 8 bits
+[h264 @ 0000022d65912a40] Overread VUI by 8 bits
+xFormers not available
+xFormers not available
+{'version': '0.30.0+r1', 'video': '29729_2', 'mode': 'normal', 'start': 4664, 'end': 4724, 'frames': 61, 'objects': 62, 'has_diagnostic': 45, 'paired': 59, 'only_old': 3, 'only_new': 3, 'paired_radial_changes_csv_precision': 0, 'last_frame': [{'frame': '4724', 'cls': 'truck', 'distance_m': '20.63', 'distance_caveat': '方法分歧'}]}
+[h264 @ 000002624a551200] Overread VUI by 8 bits
+[h264 @ 0000026200d49b00] Overread VUI by 8 bits
+{'version': '0.30.0+r1', 'video': '29729_2', 'mode': 'fast', 'start': 4664, 'end': 4724, 'frames': 61, 'objects': 63, 'has_diagnostic': 14, 'paired': 60, 'only_old': 3, 'only_new': 3, 'paired_radial_changes_csv_precision': 0, 'last_frame': [{'frame': '4724', 'cls': 'truck', 'distance_m': '52.65', 'distance_caveat': '跟踪限幅'}, {'frame': '4724', 'cls': 'truck', 'distance_m': '12.53', 'distance_caveat': '跟踪限幅'}]}
+[h264 @ 000001dc90001200] Overread VUI by 8 bits
+[h264 @ 000001dcbb34cac0] Overread VUI by 8 bits

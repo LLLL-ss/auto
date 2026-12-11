@@ -1,0 +1,45 @@
+{
+ "stem": "云E29415_2_f0009872",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 104,
+    "x2": 367,
+    "y1": 306,
+    "y2": 370
+   },
+   {
+    "label": "rock",
+    "x1": 199,
+    "x2": 249,
+    "y1": 307,
+    "y2": 356
+   },
+   {
+    "label": "rock",
+    "x1": 807,
+    "x2": 826,
+    "y1": 333,
+    "y2": 355
+   }
+  ],
+  "note": "Rockfall reaches the left carriageway; a separate rock lies near the right edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 429,
+  "input_tokens_details": {
+   "cached_tokens": 3610
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 318
+  }
+ },
+ "seconds": 27.9
+}

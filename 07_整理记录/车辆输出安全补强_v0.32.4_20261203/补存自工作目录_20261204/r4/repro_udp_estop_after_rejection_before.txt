@@ -1,0 +1,18 @@
+== transport alone ==
+status query to the closed port: SendResult(ok=True, reply='', error='', fatal=False)
+emergency stop, first send(): SendResult(ok=False, reply='', error='目标端口没有程序在接收（端口不可达）：请核对主机和端口', fatal=True)
+  datagrams at the peer after it: []
+emergency stop, second send(): SendResult(ok=True, reply='', error='', fatal=False)
+  datagrams at the peer after it: ['AT+B1']
+== link, control: peer listening all the time ==
+  AT+B1 arrived after 0 ms
+  AT+B1 arrived after 0 ms
+  AT+B1 arrived after 0 ms
+  AT+B1 arrived after 0 ms
+  AT+B1 arrived after 0 ms
+== link, case: peer closed, noticed, started again; stop pressed right after the next query ==
+  AT+B1 arrived after 500 ms; first attempt: 目标端口没有程序在接收（端口不可达）：请核对主机和端口
+  AT+B1 arrived after 500 ms; first attempt: 目标端口没有程序在接收（端口不可达）：请核对主机和端口
+  AT+B1 arrived after 516 ms; first attempt: 目标端口没有程序在接收（端口不可达）：请核对主机和端口
+  AT+B1 arrived after 516 ms; first attempt: 目标端口没有程序在接收（端口不可达）：请核对主机和端口
+  AT+B1 arrived after 500 ms; first attempt: 目标端口没有程序在接收（端口不可达）：请核对主机和端口

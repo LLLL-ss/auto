@@ -1,0 +1,123 @@
+{
+ "stem": "云E29415_2_f0008008",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 70,
+    "x2": 101,
+    "y1": 402,
+    "y2": 424
+   },
+   {
+    "label": "rock",
+    "x1": 259,
+    "x2": 291,
+    "y1": 377,
+    "y2": 397
+   },
+   {
+    "label": "rock",
+    "x1": 546,
+    "x2": 571,
+    "y1": 575,
+    "y2": 594
+   },
+   {
+    "label": "rock",
+    "x1": 1063,
+    "x2": 1084,
+    "y1": 443,
+    "y2": 465
+   },
+   {
+    "label": "rock",
+    "x1": 1181,
+    "x2": 1204,
+    "y1": 442,
+    "y2": 465
+   }
+  ],
+  "note": "Several large rocks are scattered across the pavement and immediately beside the right road edge.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1923,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 516,
+  "output_tokens_details": {
+   "reasoning_tokens": 355
+  },
+  "total_tokens": 2439,
+  "attribution": {
+   "items": {
+    "msg_0b37da67d1eadd8b016afb1a9e067087d0b9fdf358212d138a": {
+     "input_tokens": 1784,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 678,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_0b37da67d1eadd8b016afb1ab0877887d0bfbadf50f3321352": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 161,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 161
+      }
+     ]
+    },
+    "rs_0b37da67d1eadd8b016afb1ab015dc87d0be39c14ae7e0ad02": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 355
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 30.4
+}

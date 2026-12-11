@@ -1,0 +1,31 @@
+{
+ "stem": "云E29415_1_f0012320",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 528,
+    "x2": 579,
+    "y1": 220,
+    "y2": 250
+   }
+  ],
+  "note": "Rock pile protrudes from the left roadside onto the carriageway.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 200,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 141
+  }
+ },
+ "seconds": 14.8
+}

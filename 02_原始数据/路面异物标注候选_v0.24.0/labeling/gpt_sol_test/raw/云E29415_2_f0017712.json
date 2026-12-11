@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0017712",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 282,
+    "y1": 329,
+    "y2": 391
+   },
+   {
+    "label": "rock",
+    "x1": 283,
+    "x2": 298,
+    "y1": 390,
+    "y2": 404
+   }
+  ],
+  "note": "Rockfall debris along the left shoulder and one separate rock in the left lane.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 301,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 215
+  }
+ },
+ "seconds": 27.4
+}

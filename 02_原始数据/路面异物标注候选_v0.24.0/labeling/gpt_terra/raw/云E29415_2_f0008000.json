@@ -1,0 +1,163 @@
+{
+ "stem": "云E29415_2_f0008000",
+ "model": "gpt-6.1-terra",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 0,
+    "x2": 402,
+    "y1": 355,
+    "y2": 463
+   },
+   {
+    "label": "rock",
+    "x1": 48,
+    "x2": 77,
+    "y1": 445,
+    "y2": 463
+   },
+   {
+    "label": "rock",
+    "x1": 211,
+    "x2": 238,
+    "y1": 384,
+    "y2": 402
+   },
+   {
+    "label": "rock",
+    "x1": 343,
+    "x2": 371,
+    "y1": 370,
+    "y2": 386
+   },
+   {
+    "label": "rock",
+    "x1": 585,
+    "x2": 610,
+    "y1": 468,
+    "y2": 483
+   },
+   {
+    "label": "rock",
+    "x1": 567,
+    "x2": 624,
+    "y1": 629,
+    "y2": 666
+   },
+   {
+    "label": "debris",
+    "x1": 809,
+    "x2": 855,
+    "y1": 493,
+    "y2": 520
+   },
+   {
+    "label": "rock",
+    "x1": 1046,
+    "x2": 1064,
+    "y1": 405,
+    "y2": 425
+   },
+   {
+    "label": "rock",
+    "x1": 1068,
+    "x2": 1090,
+    "y1": 488,
+    "y2": 510
+   }
+  ],
+  "note": "Scattered rocks and rubble patches cover the roadway and adjacent shoulders.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 1838,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 1808,
+  "output_tokens_details": {
+   "reasoning_tokens": 1552
+  },
+  "total_tokens": 3646,
+  "attribution": {
+   "items": {
+    "msg_09bf3cd93b0198e5016afae3281e7c87d2b648bab6943bda1c": {
+     "input_tokens": 1699,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0,
+     "content": [
+      {
+       "input_tokens": 593,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      },
+      {
+       "input_tokens": 1106,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 0
+      }
+     ]
+    },
+    "msg_09bf3cd93b0198e5016afae36af46087d28cd0cdd0a943092b": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 256,
+     "content": [
+      {
+       "input_tokens": 0,
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "output_tokens": 256
+      }
+     ]
+    },
+    "rs_09bf3cd93b0198e5016afae341697c87d2b91072d8e14b7b15": {
+     "input_tokens": 2,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 516
+    },
+    "rs_09bf3cd93b0198e5016afae355bd9487d2bb0df786e1c70688": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    },
+    "rs_09bf3cd93b0198e5016afae36a621487d2945dbd77e9a35f48": {
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 518
+    }
+   },
+   "request_fields": {
+    "instructions": {
+     "input_tokens": 19,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    },
+    "text.format": {
+     "input_tokens": 118,
+     "cached_tokens": 0,
+     "cache_write_tokens": 0,
+     "output_tokens": 0
+    }
+   }
+  }
+ },
+ "seconds": 76.2
+}

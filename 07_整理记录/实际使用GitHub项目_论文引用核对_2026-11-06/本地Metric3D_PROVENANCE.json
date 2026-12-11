@@ -1,0 +1,59 @@
+{
+  "repository": "https://github.com/YvanYin/Metric3D",
+  "revision": "eb5b6fac0dc155e4e52f576e304fbf11655ff339",
+  "license": "BSD-2-Clause",
+  "files": [
+    {
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/LICENSE",
+      "sha256": "cb2dba18d598b6ad0b34f0f8b0ad01f9d495e657cae9bf0544786190cb26f9f9"
+    },
+    {
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/README.md",
+      "sha256": "e2ff64798e16a1c9236f9e4dd31a8e8087c01ad9d39ba607d57e416493cf0618"
+    },
+    {
+      "path": "hubconf.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/hubconf.py",
+      "sha256": "b29ffc0530109bd55ce4067afd5dffd87fb2567416afb145e2cfdd0a1a0c8119"
+    },
+    {
+      "path": "mono/model/backbones/ViT_DINO_reg.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/mono/model/backbones/ViT_DINO_reg.py",
+      "sha256": "70963202c3fca5f75e313bfd21223514251b273b132282cf100767f3942ea712"
+    },
+    {
+      "path": "mono/model/decode_heads/RAFTDepthNormalDPTDecoder5.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/mono/model/decode_heads/RAFTDepthNormalDPTDecoder5.py",
+      "sha256": "24b832c6e831d25a101ebb8c02b1b3df4b5d5474530481078d6df56c7ff93951"
+    },
+    {
+      "path": "mono/configs/HourglassDecoder/vit.raft5.small.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/mono/configs/HourglassDecoder/vit.raft5.small.py",
+      "sha256": "7ad9a0605fa4057ac9e07ceda640359d72a99aea7775f99c67ef039555c77e4c"
+    },
+    {
+      "path": "mono/configs/_base_/models/encoder_decoder/dino_vit_small_reg.dpt_raft.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/mono/configs/_base_/models/encoder_decoder/dino_vit_small_reg.dpt_raft.py",
+      "sha256": "2ac99f9ca6212153d1e21c899a9baa5bd47de2f34ef2dbfe8d0ef111e1fb026b"
+    },
+    {
+      "path": "mono/configs/_base_/models/backbones/dino_vit_small_reg.py",
+      "url": "https://raw.githubusercontent.com/YvanYin/Metric3D/eb5b6fac0dc155e4e52f576e304fbf11655ff339/mono/configs/_base_/models/backbones/dino_vit_small_reg.py",
+      "sha256": "fdb13abcc753ad93b43dc6982c3567187f76b17becd923799e43a1e324ec5258"
+    },
+    {
+      "path": "models\\metric3d\\metric_depth_vit_small_800k.pth",
+      "url": "https://huggingface.co/JUGGHM/Metric3D/resolve/main/metric_depth_vit_small_800k.pth",
+      "sha256": "b34b2a2be9148054991cef7e417930e1320602ba7bc503b0ee4e7888543728f6"
+    },
+    {
+      "path": "DINOv2-LICENSE",
+      "url": "https://raw.githubusercontent.com/facebookresearch/dinov2/main/LICENSE",
+      "sha256": "600cc67cc4cb2f5ea317dcfc687ad1c74dc4bec8782bbe9db0afd83513b935b7"
+    }
+  ],
+  "paper": "Metric3D v2, IEEE TPAMI, DOI:10.1109/TPAMI.2024.3444912",
+  "note": "Unmodified inference files; local adapter builds the Small configuration without mmcv/timm."
+}

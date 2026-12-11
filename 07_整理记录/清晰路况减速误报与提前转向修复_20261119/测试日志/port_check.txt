@@ -1,0 +1,30 @@
+﻿03_road_evidence.json: ruralav/types.py: 2 edit(s) applied; ruralav/perception/centerline.py: 2 edit(s) applied; ruralav/planning/advisory.py: 7 edit(s) applied; ruralav/pipeline.py: 1 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+04_steering_confidence.json: ruralav/types.py: 1 edit(s) applied; ruralav/planning/corridor_steering.py: 5 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+05_corridor_line_and_start.json: ruralav/planning/corridor_steering.py: 6 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+06_width_sensitivity_share.json: ruralav/planning/corridor_steering.py: 4 edit(s) applied; ruralav/planning/verge_confidence.py: 4 edit(s) applied
+07_start_confirm_road_only.json: ruralav/planning/corridor_steering.py: 2 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+08_refiner_lookahead.json: ruralav/pipeline.py: 4 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+09_frontend_motion.json: ruralav/frontend_process.py: 8 edit(s) applied; ruralav/pipeline.py: 10 edit(s) applied; ruralav/config.py: 1 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+10_signal_distance_memory.json: ruralav/planning/advisory.py: 6 edit(s) applied; configs/default.yaml: 1 edit(s) applied
+11_hazard_block_confirm.json: ruralav/perception/passing.py: 2 edit(s) applied; configs/default.yaml: 1 edit(s) applied; tests/test_traffic_light.py: 1 edit(s) applied
+12_stale_return_hidden.json: ruralav/planning/corridor_steering.py: 5 edit(s) applied
+13_describe_indent.json: ruralav/pipeline.py: 1 edit(s) applied
+  ruralav/types.py: project + edits = candidate
+  ruralav/perception/centerline.py: project + edits = candidate
+  ruralav/planning/advisory.py: project + edits = candidate
+  ruralav/pipeline.py: project + edits = candidate
+  configs/default.yaml: project + edits = candidate
+  ruralav/planning/corridor_steering.py: project + edits = candidate
+  ruralav/planning/verge_confidence.py: project + edits = candidate
+  ruralav/frontend_process.py: project + edits = candidate
+  ruralav/config.py: project + edits = candidate
+  ruralav/perception/passing.py: project + edits = candidate
+  tests/test_traffic_light.py: project + edits = candidate
+files outside the edit files that differ: 6
+  tests/test_corridor_line_and_start_confirm.py: only in the candidate
+  tests/test_frontend_motion.py: only in the candidate
+  tests/test_hazard_block_confirm.py: only in the candidate
+  tests/test_refiner_lookahead.py: only in the candidate
+  tests/test_road_evidence_advice.py: only in the candidate
+  tests/test_signal_distance_memory.py: only in the candidate
+check passed

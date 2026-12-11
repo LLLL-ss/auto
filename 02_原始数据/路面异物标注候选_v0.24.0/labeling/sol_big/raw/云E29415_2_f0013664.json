@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0013664",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 542,
+    "x2": 583,
+    "y1": 291,
+    "y2": 320
+   },
+   {
+    "label": "rock",
+    "x1": 678,
+    "x2": 715,
+    "y1": 284,
+    "y2": 310
+   },
+   {
+    "label": "rock",
+    "x1": 878,
+    "x2": 904,
+    "y1": 265,
+    "y2": 283
+   },
+   {
+    "label": "rock",
+    "x1": 979,
+    "x2": 1009,
+    "y1": 269,
+    "y2": 289
+   }
+  ],
+  "note": "Several large rocks lie along the carriageway near the cut slope.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 328,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 197
+  }
+ },
+ "seconds": 34.1
+}

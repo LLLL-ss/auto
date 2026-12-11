@@ -1,0 +1,52 @@
+{
+ "stem": "云E29415_2_f0018176",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 228,
+    "x2": 256,
+    "y1": 303,
+    "y2": 325
+   },
+   {
+    "label": "rock",
+    "x1": 298,
+    "x2": 323,
+    "y1": 315,
+    "y2": 331
+   },
+   {
+    "label": "debris",
+    "x1": 231,
+    "x2": 299,
+    "y1": 322,
+    "y2": 349
+   },
+   {
+    "label": "rock",
+    "x1": 417,
+    "x2": 436,
+    "y1": 451,
+    "y2": 465
+   }
+  ],
+  "note": "Rocks and scattered rubble near the bend; one isolated rock along the pavement seam.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6054,
+  "output_tokens": 352,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 217
+  }
+ },
+ "seconds": 21.3
+}

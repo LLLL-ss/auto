@@ -1,0 +1,38 @@
+{
+ "stem": "云E29729_2_f0003440",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "debris",
+    "x1": 153,
+    "x2": 309,
+    "y1": 406,
+    "y2": 437
+   },
+   {
+    "label": "rock",
+    "x1": 216,
+    "x2": 245,
+    "y1": 480,
+    "y2": 505
+   }
+  ],
+  "note": "Rock debris extends onto the left carriageway; a separate large rock lies closer.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 306,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 220
+  }
+ },
+ "seconds": 26.7
+}

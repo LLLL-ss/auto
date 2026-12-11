@@ -1,0 +1,38 @@
+{
+ "stem": "云E29415_2_f0007368",
+ "model": "gpt-6.1-sol",
+ "effort": "medium",
+ "detail": "high",
+ "status": "boxes",
+ "reply": {
+  "boxes": [
+   {
+    "label": "rock",
+    "x1": 594,
+    "x2": 740,
+    "y1": 189,
+    "y2": 299
+   },
+   {
+    "label": "rock",
+    "x1": 649,
+    "x2": 792,
+    "y1": 209,
+    "y2": 301
+   }
+  ],
+  "note": "Two large boulders encroach onto the carriageway at the bend.",
+  "status": "boxes"
+ },
+ "usage": {
+  "input_tokens": 6059,
+  "output_tokens": 168,
+  "input_tokens_details": {
+   "cached_tokens": 2458
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 84
+  }
+ },
+ "seconds": 46.9
+}
