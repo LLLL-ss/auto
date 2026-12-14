@@ -187,11 +187,13 @@ def test_live_mode_controls_export_and_switch_back_to_recording(app, window, mon
     messages = []
     monkeypatch.setattr(main_window.QMessageBox, "information", lambda *args: messages.append(args[1:]))
     current = open_live(app, window, speed_kmh=12.)
+    assert window.carla_maps.isHidden()
     assert current.live and FakeCamera.opened == [0]
     for w in (window.slider, window.btn_prev, window.btn_next, window.speed, window.btn_export):
         assert not w.isEnabled()
     assert not window.export_action.isEnabled()
     assert window.live_speed.isVisible() and window.live_speed.value() == 12.
+    assert window.live_throttle.isVisible() and '最低油门 170' in window.live_throttle.text()
     assert window.btn_play.text() == "开始 (空格)"
     assert "实时画面" in window.windowTitle() and "离线分析" not in window.windowTitle()
     assert window.time_label.text().startswith("实时 ")
@@ -204,9 +206,69 @@ def test_live_mode_controls_export_and_switch_back_to_recording(app, window, mon
     for w in (window.slider, window.btn_prev, window.btn_next, window.speed, window.btn_export):
         assert w.isEnabled()
     assert window.export_action.isEnabled() and not window.live_speed.isVisible()
+    assert not window.live_throttle.isVisible()
     assert window.btn_play.text() == "播放 (空格)"
     assert window.windowTitle().endswith("（离线分析）")
     assert "/" in window.time_label.text()
+
+
+@pytest.mark.parametrize('rollback', [True, False])
+def test_managed_map_switch_waits_for_matching_reply_and_reopens_stream(
+        app, fakes, tmp_path, monkeypatch, rollback):
+    from ruralav.carla_session import MapSession, CAMERA_URL, SESSION_ENV
+    from ruralav.speed import SpeedSource
+
+    class SpeedPipe(FakePipe):
+        def __init__(self, cfg, *args, **kwargs):
+            super().__init__(cfg, *args, **kwargs)
+            self.speed = SpeedSource(cfg)
+
+    monkeypatch.setattr(worker_module, 'Pipeline', SpeedPipe)
+    monkeypatch.setenv(SESSION_ENV, str(tmp_path))
+    session = MapSession(tmp_path)
+    scene = dict(id='', map_name='Town10HD_Opt', maps=['Town01', 'Town07', 'Town10HD_Opt'],
+                 local_lane=False, ready=True, error='', vehicles=16, walkers=24)
+    session.publish(**scene)
+    profile = Path(__file__).resolve().parents[3] / 'CARLA' / 'client_carla.yaml'
+    win = main_window.MainWindow(str(profile))
+    monkeypatch.setattr(win.vehicle, 'connect_link', lambda: None)  # never open a real socket
+    monkeypatch.setattr(main_window.QMessageBox, 'warning', lambda *args: None)
+    win.resize(1152, 720)
+    win.show()
+    try:
+        win._live_overrides.update(source=CAMERA_URL, record=False, pipelined=False)
+        win._rebuild_live_options()
+        win.open_video(live.live_path(CAMERA_URL))
+        assert until(app, lambda: win.meta and not win._loading)
+        bar = win.carla_maps
+        assert bar.isVisible() and not bar.apply.isEnabled()
+        assert [bar.towns.itemData(i) for i in range(bar.towns.count())] == scene['maps']
+        assert bar.towns.currentData() == 'Town10HD_Opt'
+        bar.towns.setCurrentIndex(1)
+        assert bar.apply.isEnabled() and not (tmp_path / 'request.json').exists()
+        bar.apply.click()
+        assert until(app, lambda: (tmp_path / 'request.json').exists())
+        assert win.worker is None and win.vehicle.link is None and not bar.isEnabled()
+        request = session.take_request()
+        assert request['map_name'] == 'Town07' and request['local_lane'] is False
+        session.publish(**dict(scene, id='other', map_name='Town01'))
+        assert not until(app, lambda: win.worker is not None, .35)
+        expected = 'Town10HD_Opt' if rollback else 'Town07'
+        session.publish(**dict(scene, id=request['id'], map_name=expected, error='已恢复' if rollback else ''))
+        assert until(app, lambda: win.worker and win.worker.playing and not win._loading)
+        assert bar.towns.currentData() == expected and not bar.apply.isEnabled()
+        assert win.controls.isEnabled() and not win.vehicle.auto_button.isChecked()
+        assert FakeCamera.opened == [CAMERA_URL, CAMERA_URL]
+        assert expected in win.windowTitle()
+        assert win.width() <= 1152
+        assert win.live_throttle.isVisible() and '150' in win.live_throttle.text()
+        bar.mode.setCurrentIndex(1)
+        assert bar.apply.isEnabled()
+        open_recording(app, win)
+        assert bar.isHidden()
+    finally:
+        win.close()
+        assert until(app, lambda: win.worker is None and not win.isVisible())
 
 
 def test_live_keys_never_pause_silently_and_speed_box_reaches_worker(app, window):
@@ -228,10 +290,53 @@ def test_live_keys_never_pause_silently_and_speed_box_reaches_worker(app, window
     assert window.holds[-1] == "播放暂停"
 
 
+def test_live_autoplay_starts_analysis_when_requested(app, window):
+    window.autoplay_live = True
+    current = open_live(app, window, speed_kmh=10.)
+
+    assert until(app, lambda: current.playing and window.btn_play.text() == "暂停 (空格)")
+    assert window.live_speed.value() == 10.
+    assert not window.autoplay_live
+
+
 def test_speed_box_shows_what_the_worker_uses(app, window):
     open_live(app, window, speed_kmh=80.)                     # main.py live --speed 80：不能显示成 60
     pipe = FakePipe.instances[-1]
     assert window.live_speed.value() == 80. and pipe.speed.values == [80.]
+
+
+def test_carla_speed_follows_vehicle_for_analysis_and_display_even_from_rest(app, window, monkeypatch):
+    from ruralav.speed import SpeedSource
+    from ruralav.vehicle.link import VehicleLink
+    from ruralav.vehicle.transport import DryRunTransport
+    window.cfg['vehicle']['carla_navigation'] = True
+    link = window.vehicle.link = VehicleLink(window.cfg, DryRunTransport())
+    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=0 V=0 WH=0 FRAME=201', visible=True)
+
+    class SpeedPipe(FakePipe):
+        def __init__(self, cfg, *args, **kwargs):
+            super().__init__(cfg, *args, **kwargs)
+            self.speed = SpeedSource(cfg)
+
+        def process(self, idx, t, img, lookahead=None):
+            self.reading = self.speed.observed_at(t)
+            return super().process(idx, t, img, lookahead)
+
+    monkeypatch.setattr(worker_module, 'Pipeline', SpeedPipe)
+    current = open_live(app, window, speed_kmh=10.)
+    pipe = current.pipe
+    assert pipe.reading == (0., 'carla_telemetry')
+    assert window.live_speed.isHidden() and window.live_speed_label.text() == 'CARLA 实测 0.0 km/h'
+    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=0 V=18.5 WH=0 FRAME=202', visible=True)
+    window._send('toggle')
+    assert until(app, lambda: window.live_speed_label.text() == 'CARLA 实测 18.5 km/h')
+    assert pipe.reading == (pytest.approx(18.5 / 3.6), 'carla_telemetry')
+    assert pipe.speed.observation_key_at(0.) == 202
+    assert '18.5 km/h' in window.panel.tip_label.text()
+    link._last_reply_at -= 3.
+    assert until(app, lambda: window.live_speed_label.text() == 'CARLA 车速未知')
+    assert pipe.reading[1] == 'unavailable' and np.isnan(pipe.reading[0])
+    assert window._live_options['speed_kmh'] == 10.
 
 
 def test_invalid_speed_is_shown_and_sent_as_stop(app, window):

@@ -165,6 +165,10 @@ class Pipeline:
         self.steer = SteeringEstimator(self.cfg, self.cam, self.vehicle)
         self.fsm = AdvisoryFSM(self.cfg)
         self.speed = SpeedSource(self.cfg, video_path)
+        self.local_camera = None
+        if self.cfg.get('vehicle', {}).get('carla_local_lane') and self.cfg.get('live', {}).get('active'):
+            from .perception.local_lane import LaneCamera
+            self.local_camera = LaneCamera()
         self.predictor = MotionPredictor(self.cfg, self.cam, self.selfcal, self.vehicle)
         self.road_preview = RoadPreviewEstimator(self.cfg, self.cam, self.selfcal)
         self.steering_wheel = SteeringWheelEstimator(self.cfg, video_path, self.vehicle)
@@ -498,6 +502,49 @@ class Pipeline:
         a = 1.0 - math.exp(-dt / self.dyn_tau)
         self._set_horizon(self.horizon_v + a * (z - self.horizon_v))
 
+    def _lane_frame(self, idx, t, img, prob, obstacles, signal, wiper, occlusion, tm):
+        """Use one measured corridor for both steering and obstacle checks on the local simulator."""
+        from .planning.local_cruise import guidance_for, refine_lane_contacts, REASONS
+        from .carla_road_cover import review_road_covers
+        from .types import PredictionOutput, SteeringOutput
+
+        started = time.perf_counter()
+        lane = self.local_camera.estimate(img)
+        speed, source = self.speed.observed_at(t)
+        guidance = guidance_for(lane, speed) if lane.valid else None
+        mask = (prob >= self.cfg['segmentation']['prob_threshold']).astype(np.uint8)
+        for ob in obstacles:
+            x1, y1, x2, y2 = ob.box
+            h, w = mask.shape
+            mask[max(0, int(y1*h/self.H)):math.ceil(y2*h/self.H),
+                 max(0, int(x1*w/self.W)):math.ceil(x2*w/self.W)] = 0
+        road = RoadGeometry(status='ok' if lane.valid else 'fail', unit='m',
+                            confidence=guidance.confidence if guidance else 0.,
+                            reason=REASONS.get(lane.reason, '本车道相机跟线'),
+                            coef=-np.array([lane.offset_m, lane.slope, lane.quadratic]) if lane.valid else None,
+                            x_near=2.25, x_far=lane.extent_m, width=3.5, support_mask=mask)
+        tm['road'] = (time.perf_counter() - started) * 1000.
+        planned = time.perf_counter()
+        corridor = guidance.polygon_px if guidance else None
+        assign_zones(obstacles, corridor, self.horizon_v, self.H, self.zone_mid, self.zone_near, self.cam)
+        self.ranger.update(obstacles, t)
+        refine_lane_contacts(img, lane, obstacles)
+        review_road_covers(img, obstacles, self.cam, local_lane=True)
+        if signal is not None:
+            self.lights.locate_stop(signal, img, self.cam, obstacles, t, self.vehicle_cls,
+                                    offset_m=self.ranger.offset, scale=1., road_mask=mask)
+        advice = self.fsm.update(road, obstacles, t, self.cam.calibrated, signal=signal, speed_mps=speed,
+                                 corridor_available=lane.valid and speed > self.fsm.moving)
+        prediction = PredictionOutput(raw_speed_mps=speed, speed_mps=speed, speed_source=source,
+                                      reason='无导航模式使用本车道预瞄')
+        tm['plan'] = (time.perf_counter() - planned) * 1000.
+        tm['pipeline'] = sum(tm[key] for key in ('detect', 'segment', 'road', 'plan'))
+        self.last_t = t
+        return FrameResult(idx, t, road, SteeringOutput(), obstacles, advice, tm, mask,
+                           calibrated=self.cam.calibrated, horizon_v=self.horizon_v, prediction=prediction,
+                           wiper_active=wiper.active, wiper_mask=occlusion, signal=signal, lane_estimate=lane,
+                           road_guidance=guidance)
+
     def process(self, idx: int, t: float, img: np.ndarray, lookahead=None) -> FrameResult:
         """Process one frame. `lookahead` = (idx+1, time, image) of the next frame, if the
         caller has already decoded it: its image-only work then runs on another
@@ -640,6 +687,9 @@ class Pipeline:
             self.person_review.update([], None, (self.W, self.H), t)
         mark_obstacles(obstacles, occlusion)
         tm["person_review"] = (time.perf_counter() - review_start) * 1e3
+        if getattr(self, 'local_camera', None) is not None:
+            tm.update(detect=detect_ms, segment=segment_ms)
+            return self._lane_frame(idx, t, img, prob, obstacles, signal, wiper, occlusion, tm)
         boxes = [o.box for o in obstacles if o.cls in self.vehicle_cls]
         recovery = getattr(self, "surface_recovery", None)
         primary_sidewalk=None
@@ -924,7 +974,14 @@ class Pipeline:
                 if spaces and (bypass is None or not bypass.confirmed):
                     bypass = spaces[0]
             tm["bypass"] = (time.perf_counter()-bypass_start)*1e3
-        adv = self.fsm.update(road, obstacles, t, self.cam.calibrated, signal=signal, speed_mps=speed_mps,
+        driving_observations = obstacles
+        if self.cfg.get('vehicle', {}).get('carla_navigation') and self.cfg.get('live', {}).get('active'):
+            from .carla_camera import driving_obstacles, lane_signal
+            from .carla_road_cover import review_road_covers
+            review_road_covers(img, obstacles, stop_cam)
+            driving_observations = driving_obstacles(img, obstacles)
+            signal = lane_signal(img, signal)
+        adv = self.fsm.update(road, driving_observations, t, self.cam.calibrated, signal=signal, speed_mps=speed_mps,
                               # The advice keeps its own notion of moving: a corridor kept while crawling
                               # or standing does not switch off the rules for a target straight ahead.
                               corridor_available=bool(guidance is not None and guidance.valid

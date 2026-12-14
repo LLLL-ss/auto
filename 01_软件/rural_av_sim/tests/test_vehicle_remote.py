@@ -91,8 +91,25 @@ def test_rapid_clicks_accumulate_and_respect_limits(link):
     for _ in range(20):
         link.remote("faster")
     assert wait_for(lambda: not link.snapshot()["busy"])
-    assert link.snapshot()["throttle"] == link.controller.floor   # 不越过油门下限（协议要求 >140）
-    assert all(c.value > protocol.THROTTLE_START_FLOOR for c in link.transport.sent if c.kind == "throttle")
+    assert link.snapshot()["throttle"] == protocol.THROTTLE_ACTIVE_MIN
+    throttle_values = [c.value for c in link.transport.sent if c.kind == "throttle" and c.value != protocol.VALUE_MAX]
+    assert throttle_values == [190, 180, 170]
+    link.remote("slower")
+    assert wait_for(lambda: not link.snapshot()["busy"])
+    assert link.snapshot()["throttle"] == 180
+    assert all(c.value >= protocol.THROTTLE_ACTIVE_MIN for c in link.transport.sent
+               if c.kind == "throttle" and c.value != protocol.VALUE_MAX)
+
+
+def test_manual_unbrake_releases_throttle_then_clears_brake(link):
+    link.remote("brake")
+    assert wait_for(lambda: not link.snapshot()["busy"])
+    assert link.snapshot()["brake"] == 200
+    mark = len(link.transport.sent)
+    assert link.remote("unbrake") == ["AT+Y254", "AT+X0"]
+    assert wait_for(lambda: not link.snapshot()["busy"])
+    assert texts(link.transport, mark) == ["AT+Y254", "AT+X0"]
+    assert link.snapshot()["brake"] == 0
 
 
 def test_gear_changes_go_through_neutral_with_spacing_and_satisfy_the_protocol(link):
@@ -115,6 +132,43 @@ def test_gear_changes_go_through_neutral_with_spacing_and_satisfy_the_protocol(l
     assert all(b - a >= .5 for a, b in zip(gears, gears[1:]))
     assert vehicle.violations == []
     assert link.snapshot()["gear"] == "N"
+
+
+@pytest.mark.parametrize(("gear", "expected"), [
+    ("N", ["AT+D249", "AT+C200"]),
+    ("D", ["AT+C200"]),
+    ("R", ["AT+C200"]),
+    ("?", ["AT+B249", "AT+D249", "AT+C200"]),
+])
+def test_remote_start_selects_drive_and_observes_the_start_delay(link, gear, expected):
+    vehicle = SimulatedVehicle()
+    vehicle.gear = "N" if gear == "?" else gear
+    stamps = []
+    original = link.transport.send
+
+    def send(command):
+        now = time.monotonic()
+        stamps.append((now, command.text))
+        vehicle.handle(command.text, now)
+        return original(command)
+
+    link.transport.send = send
+    link.controller.gear = gear
+    link.controller._t_gear = time.monotonic() - .8
+
+    queued = link.remote("start")
+
+    assert queued == expected
+    assert wait_for(lambda: not link.snapshot()["busy"], 5.)
+    sent = [text for _, text in stamps if text != "AT+STA"]
+    assert sent == expected
+    start_at = next(now for now, text in stamps if text == "AT+C200")
+    if "AT+D249" in expected:
+        drive_at = next(now for now, text in stamps if text == "AT+D249")
+        assert start_at - drive_at >= link.controller.start_delay - .02
+    expected_gear = "R" if gear == "R" else "D"
+    assert vehicle.gear == expected_gear and vehicle.throttle == protocol.THROTTLE_START and vehicle.brake == 0
+    assert not vehicle.violations and not vehicle.warnings
 
 
 def test_reengaging_auto_output_ends_remote_and_starts_from_a_known_state(link):

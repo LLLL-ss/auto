@@ -253,6 +253,8 @@ class AdvisoryFSM:
         where = f"{ZONE_TEXT[ob.zone]}，{ob.distance_text}"
         wide = f"占路约 {ob.size_width_m:.1f} m" if math.isfinite(ob.size_width_m) else ""
         if kind == "low":
+            if ob.clear_note:
+                return "SLOW", f"{name}（{where}）：{ob.clear_note}，减速通过"
             return "SLOW", (f"{name}低矮（{where}；高不超过约 {ob.size_height_m:.2f} m，{wide}）："
                             "减速通过，不必停车")
         if kind == "small" and not ob.pass_side:

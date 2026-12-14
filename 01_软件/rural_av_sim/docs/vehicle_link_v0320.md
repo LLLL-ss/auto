@@ -90,7 +90,7 @@ python main.py vehicle run "录像.mp4" --start 60 --end 110 --live
 python main.py vehicle setup --transport http_relay --host 127.0.0.1 --port 8080 --auto-id 255 --live --show-panel on
 ```
 
-**模拟车辆**（`tools/sim_vehicle.py`，项目根目录的“启动模拟车辆.cmd”）：按协议解释指令、显示状态，并检查换挡间隔、是否先回空挡、取值范围、起步油门。它是协议层的替身：车速是示意值；`AT+STA` 的回传格式是它自定的，实车的回传格式协议文档没有给出；急刹后按挂回空挡处理也是它的假设。
+**独立协议模拟器**（`tools/sim_vehicle.py`）：按协议解释指令、显示状态，并检查换挡间隔、是否先回空挡、取值范围、起步油门。它是协议层的替身：车速是示意值；`AT+STA` 的回传格式是它自定的，实车的回传格式协议文档没有给出；急刹后按挂回空挡处理也是它的假设。如需车载服务端的协议模拟模式，在项目根目录执行 `python launch.py --sim-vehicle`，客户端从 TCP/UDP 8002 直连。项目根目录的 [启动模拟车辆.cmd](../../../启动模拟车辆.cmd) 用于 CARLA 仿真，采用本机端口 28002。
 
 ```powershell
 python tools/sim_vehicle.py --relay 127.0.0.1:8080          # 注册到本机 yunweb，网页 autoindex.html 也能控制它
@@ -100,8 +100,8 @@ python tools/sim_vehicle.py --udp 8002 --relay-udp 127.0.0.1:8080   # 用 UDP �
 
 本机自测有两套做法：
 
-- 不经过 yunweb：双击“启动模拟车辆.cmd”（它同时在 UDP 8002 上接收）→ 启动软件，设置里选“UDP 直连”、`127.0.0.1`、`8002`，连接、开启自动输出、播放录像。
-- 经过 yunweb：运行 `yunweb.exe` → 双击“启动模拟车辆.cmd”（它会注册为 AutoID:255）→ 软件设置里选“yunweb 中继”、`127.0.0.1`、`8080`。注意上面第 7 条的键盘问题。
+- 在项目根目录运行 `python launch.py --sim-vehicle`，软件设置里选“TCP 直连”、`127.0.0.1`、`8002`，点击“连接”。连接成功后再单独启用自动输出。
+- 单独测试协议模拟器或 yunweb 集成时，直接运行上方 `tools/sim_vehicle.py` 命令；该工具不会启动 yunweb 服务。
 
 ## 6. 验证
 

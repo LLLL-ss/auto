@@ -12,7 +12,10 @@ PREFIX = "AT+"
 VALUE_MAX = 254          # 油门 / 刹车数值上限
 STEER_MAX = 30           # 转向数值上限；协议建议通常不超过 15
 THROTTLE_START = 200     # 起步指令 AT+C200 设定的油门初始值
-THROTTLE_START_FLOOR = 140   # 起步油门值必须大于该值（数值越小油门越大）
+THROTTLE_START_FLOOR = 140   # 协议规定起步油门值大于该值
+THROTTLE_ACTIVE_MIN = 170    # 默认保护下限，人工输入及录像模式沿用此值
+LIVE_THROTTLE_MIN = 120      # 实时画面可设的行驶油门下限，起步仍用 AT+C200
+THROTTLE_ACTIVE_MAX = VALUE_MAX - 1  # 254 是独立的松油门值，不作为活动油门
 GEAR_INTERVAL_S = 0.5    # 两条换挡指令之间的最小间隔
 
 
@@ -59,7 +62,7 @@ def _integer(value, low: int, high: int, name: str) -> int:
 
 
 def throttle(value: int) -> Command:
-    """AT+Yn，n 为 0–254；数值越小油门越大，254 为松开油门。"""
+    """编码 AT+Yn。活动油门值越小驱动力越强。默认下限 170，实时可调至 120，254 松油门。"""
     value = _integer(value, 0, VALUE_MAX, "油门数值")
     return Command(f"AT+Y{value}", "throttle", f"油门 {value}", value)
 
@@ -79,15 +82,15 @@ def steer(units: int) -> Command:
     return Command(f"AT+T{side}{abs(units)}", "steer", f"向{name}打方向 {abs(units)}", units)
 
 
-def raw(text: str) -> Command:
+def raw(text: str, active_min: int = THROTTLE_ACTIVE_MIN) -> Command:
     """人工输入的指令：可省略 "AT+"，字母转为大写；协议内的指令按取值范围检查，其余原样发送。
 
     油门、刹车、转向指令的数值越界时报错，不当作“其余”原样发出去：AT+TL45、AT+Y300 这样的输入
     多半是手误，而车辆会怎样处理越界的数值协议没有说明。确实要发（对端用的是另一套刻度）时在前面
     加 "!"，例如 "!Y300"：按输入原样发送，不做检查。
 
-    油门数值不大于 140 的（数值越小油门越大）同样要加 "!" 才发：协议写明起步时油门值须大于 140，
-    自动输出也不会低于它，而 Y15 与 Y150 只差一个键。加 "!" 后按协议里的油门指令发送。"""
+    油门数值低于当前配置的 active_min（默认 170，CARLA 最低 141）同样要加 "!" 才发，254 为松油门。
+    加 "!" 后按协议里的油门指令发送。"""
     text = text.strip().upper()
     forced = text.startswith("!")
     if forced:
@@ -96,11 +99,13 @@ def raw(text: str) -> Command:
         text = PREFIX + text
     if not re.fullmatch(r"AT\+[A-Z0-9:,./=_-]{1,32}", text):
         raise ValueError(f"指令格式无效：{text!r}")
+    _integer(active_min, THROTTLE_START_FLOOR + 1, THROTTLE_ACTIVE_MIN, "活动油门下限")
     known = parse(text)
     if known is not None:
-        if not forced and known.kind == "throttle" and known.value <= THROTTLE_START_FLOOR:
-            raise ValueError(f"{text} 的油门数值不大于 {THROTTLE_START_FLOOR}（数值越小油门越大，协议要求起步时大于 "
-                             f"{THROTTLE_START_FLOOR}），没有发送。确实要发送时在前面加 !（如 !{text[len(PREFIX):]}）")
+        if (not forced and known.kind == "throttle" and known.value != VALUE_MAX
+                and known.value < active_min):
+            raise ValueError(f"{text} 的活动油门数值低于软件保护下限 {active_min}，没有发送。"
+                             f"确实要发送时在前面加 !（如 !{text[len(PREFIX):]}）")
         return known
     if not forced and re.fullmatch(r"AT\+(Y|X|TL|TR)\d+", text):
         limit = f"0–{STEER_MAX}" if text[3] == "T" else f"0–{VALUE_MAX}"

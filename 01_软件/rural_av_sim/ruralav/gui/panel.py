@@ -17,8 +17,8 @@ from .widgets import DirectionDial, VideoView
 
 DIR_QCOLOR = {"left": QColor(0, 200, 255), "right": QColor(0, 200, 255), "straight": QColor(80, 220, 80),
               "unknown": QColor(150, 150, 150)}
-STATE_CSS = {"CRUISE": "#50dc50", "SLOW": "#ffc800", "STOP": "#ff4646", "LOST": "#ff4646", "WAIT": "#ff4646",
-             "PASS": "#ffc800"}
+STATE_CSS = {"CRUISE": theme.OK, "SLOW": theme.CAUTION, "STOP": theme.DANGER,
+             "LOST": theme.DANGER, "WAIT": theme.DANGER, "PASS": theme.CAUTION}
 SECTIONS = (("转向", ("turn", "status")), ("行驶走廊", ("path", "displacement")),
             ("行驶建议", ("advice", "reason", "signal", "stop")),
             ("周边目标", ("obst", "distances", "range_scale")), ("运行", ("timing",)))
@@ -37,7 +37,7 @@ def turn_color(turn) -> QColor:
     if grade and turn.valid and grade in theme.GRADE_COLOR:
         return QColor(theme.GRADE_COLOR[grade])
     return DIR_QCOLOR[turn.direction]
-SIGNAL_CSS = {"red": "#ff4646", "yellow": "#ffc800", "green": "#50dc50", "none": "#999"}
+SIGNAL_CSS = {"red": theme.DANGER, "yellow": theme.CAUTION, "green": theme.OK, "none": theme.MUTED}
 
 
 def fmt(v, unit="°", nd=2):
@@ -157,7 +157,7 @@ class InfoPanel(QWidget):
         self.calib = QLabel("")
         self.calib.setWordWrap(True)
         self.calib.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
-        self.calib.setStyleSheet("color:#bbb; font-size:12px;")
+        self.calib.setStyleSheet(f"color:{theme.MUTED}; font-size:12px;")
         v.addWidget(self.calib)
         v.addStretch(1)
 
@@ -165,7 +165,7 @@ class InfoPanel(QWidget):
         self.banner.hide()
         self.dial.set(math.nan, DIR_QCOLOR["unknown"])
         self.dir_label.setText("—")
-        self.dir_label.setStyleSheet("color:#999;")
+        self.dir_label.setStyleSheet(f"color:{theme.MUTED};")
         self.hint_label.setText("")
         self.tip_label.setText("—")
         self.tip_label.setStyleSheet(f"color:{theme.MUTED};")
@@ -221,7 +221,10 @@ class InfoPanel(QWidget):
         self.dir_label.setText(turn.direction_text)
         self.dir_label.setStyleSheet(f"color:{color.name()};")
         grade = getattr(turn, "grade", "") if turn.valid else ""
-        self.hint_label.setText(GRADE_HINT.get(grade, ""))
+        carla = turn.source == 'carla_front_wheel'
+        self.hint_label.setText(turn.note if carla else GRADE_HINT.get(grade, ""))
+        self.conf.setVisible(not carla)
+        self.labels['confidence'].setVisible(not carla)
         headline = getattr(a, "tip", "") or STATE_TEXT[a.state]
         level = getattr(a, "tip_level", "") or ("ok" if a.state == "CRUISE" else
                                                  "caution" if a.state in ("SLOW", "PASS") else "stop")
@@ -243,7 +246,10 @@ class InfoPanel(QWidget):
         pavement_group = shown_turn_group == "pavement"
         motion_trend = shown_turn_group == "motion"
         low = turn.status == "low" or turn.confidence < .5 or (steering_wheel and turn.status == "filtered")
-        if steering_wheel:
+        if carla:
+            status = turn.note
+            self.vals['turn'].setToolTip('CARLA 实测前轮转角，左正右负。航向与横偏相对于车道中心线。')
+        elif steering_wheel:
             sensor_source = turn.source == "steering_wheel_sensor"
             corridor_source = turn.source == "steering_wheel_corridor"
             tooltip = ("根据本帧可见道路引导的预瞄点和曲率计算方向盘建议转角；车辆参数与原点偏移未标定。"
@@ -370,6 +376,7 @@ class InfoPanel(QWidget):
                             if prediction_valid else prediction_reason)
         self.vals["path"].setText(f"<span style='color:{path_color}'>{path_text}</span>")
         self.vals["path"].setToolTip(path_tooltip)
+        self.labels['advice'].setText('视觉建议' if carla else '行为建议')
         self.vals["advice"].setText(f"<span style='color:{STATE_CSS[a.state]}'>{STATE_TEXT[a.state]}</span>")
         # Source and vehicle parameters are already visible under the angle.
         # Keep the long model/evidence explanation in tooltips.
@@ -453,7 +460,7 @@ class InfoPanel(QWidget):
             self.banner.setVisible(False)
             self.banner.setStyleSheet("padding:6px;")
         else:
-            col = "#ffc800"
+            col = theme.CAUTION
             self.banner.setText(("方向盘角突变待确认" if steering_wheel and turn.status == "filtered" else
                                  "方向盘转角观测置信度较低" if steering_wheel and turn.source == "steering_wheel_sensor" else
                                  (straight_motion_warning(turn) or motion_evidence_warning(r) or "走廊转角建议置信度较低" + (f"：{turn.confidence_reason}" if turn.confidence_reason else ""))
@@ -461,11 +468,14 @@ class InfoPanel(QWidget):
                                  "方向盘转角估计置信度较低" if steering_wheel else
                                  "道路转向参考置信度较低" if road_reference else "转向跟踪置信度较低")
                                 if turn.valid else f"{turn_label(r)}暂不可用：{turn.note}")
-            if not turn.valid and a.state == "WAIT":
-                col = "#ff8a8a"
+            if carla:
+                self.banner.setText(turn.note)
+            elif not turn.valid and a.state == "WAIT":
+                col = theme.DANGER
                 self.banner.setText(f"停车等待：{a.reason}")
             elif not turn.valid and a.state == "PASS":
                 self.banner.setText(f"可绕行：{a.reason}")
             self.banner.setVisible(True)
-            self.banner.setStyleSheet(f"padding:6px; font-size:14px; font-weight:bold; color:#111; background:{col};")
+            self.banner.setStyleSheet(
+                f"padding:6px; font-size:14px; font-weight:bold; color:#ffffff; background:{col};")
         self.bev.set_image(d["bev"])

@@ -5,7 +5,7 @@ import math
 from bisect import bisect_left, bisect_right, insort
 from pathlib import Path
 
-from PyQt5.QtCore import QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
+from PyQt5.QtCore import QElapsedTimer, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PyQt5.QtWidgets import QFrame, QLabel, QLayout, QProgressBar, QSizePolicy, QVBoxLayout, QWidget
 from ..types import turn_label
@@ -68,6 +68,8 @@ class FlowLayout(QLayout):
 
 
 class VideoView(QLabel):
+    aspect_changed = pyqtSignal(float)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAlignment(Qt.AlignCenter)
@@ -182,6 +184,8 @@ class VideoView(QLabel):
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
+        if self.width() > 0 and self.height() > 0:
+            self.aspect_changed.emit(self.width() / self.height())
         self._refresh()
         if hasattr(self, "loading_overlay"):
             self.loading_overlay.setGeometry(self.rect())
@@ -189,7 +193,12 @@ class VideoView(QLabel):
 
     def _refresh(self) -> None:
         if self._img is not None:
-            self.setPixmap(QPixmap.fromImage(self._img).scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            width, height = self.width(), self.height()
+            scaled = QPixmap.fromImage(self._img).scaled(
+                self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            crop_x = max(0, (scaled.width() - width) // 2)
+            crop_y = max(0, (scaled.height() - height) // 2)
+            self.setPixmap(scaled.copy(crop_x, crop_y, width, height))
 
 
 class AnglePlot(QWidget):
@@ -201,6 +210,7 @@ class AnglePlot(QWidget):
         self.source = source
         self.horizon_s = 1.0
         self.road_reference = False
+        self.carla_front_wheel = False
         self.steering_wheel_source = "steering_wheel_kinematic"
         if source == "reference":
             self.SERIES = (("path_reference_deg", "平滑路径预瞄角（参考）", QColor(80, 190, 255)),)
@@ -222,6 +232,7 @@ class AnglePlot(QWidget):
         if self.source != "reference":
             self.horizon_s = getattr(getattr(r, "motion", None), "local_turn_horizon_s", 1.0)
             self.road_reference = turn.source == "road_preview_heading"
+            self.carla_front_wheel = turn.source == 'carla_front_wheel'
             self.steering_wheel_source = turn.source if turn.source.startswith("steering_wheel_") else ""
             self.SERIES = (("vehicle_turn_angle_deg", turn_label(r), QColor(100, 240, 150)),)
         previous = self.data.get(r.frame_idx)
@@ -282,7 +293,7 @@ class AnglePlot(QWidget):
             if not row[3]:
                 p.setPen(QPen(QColor(200, 50, 50, 160), 1))
                 p.drawLine(QPointF(x, t), QPointF(x, t + ph))
-            else:
+            elif not self.carla_front_wheel:
                 p.setPen(QPen(QColor(120, 120, 120, 120), 1))
                 p.drawLine(QPointF(x, t + ph), QPointF(x, t + ph - row[2] * ph * 0.25))
         for j, (_, name, col) in enumerate(self.SERIES):
@@ -306,12 +317,14 @@ class AnglePlot(QWidget):
         p.drawLine(QPointF(X(t_now), t), QPointF(X(t_now), t + ph))
         p.setPen(QColor(150, 150, 150))
         meaning = ("路径参考，非前轮角" if self.source == "reference" else
+                   "CARLA 前轮实测；左正右负" if self.carla_front_wheel else
                    "走廊引导转角建议；左正右负" if self.steering_wheel_source == "steering_wheel_corridor" else
                    "方向盘传感器观测；左正右负" if self.steering_wheel_source == "steering_wheel_sensor" else
                    "方向盘模型估计；左正右负" if self.steering_wheel_source else
                    "道路航向参考；左正右负，非前轮角" if self.road_reference else
                    f"近{self.horizon_s:g}秒；左正右负，确认直行归零")
-        p.drawText(QRectF(l, H - 18, pw, 16), Qt.AlignRight, f"t = {t_now:.1f} s   {meaning}   灰带：置信度   红线：不可用")
+        legend = '' if self.carla_front_wheel else '灰带：置信度   '
+        p.drawText(QRectF(l, H - 18, pw, 16), Qt.AlignRight, f"t = {t_now:.1f} s   {meaning}   {legend}红线：不可用")
 
 
 class DirectionDial(QWidget):

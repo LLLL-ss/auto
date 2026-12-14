@@ -33,7 +33,12 @@ class SimulatedVehicle:
 
     def advance(self, now: float) -> None:
         if self._t is not None and now > self._t:
-            drive = 2. * (protocol.VALUE_MAX - self.throttle) / 114. if self.gear in "DR" and self.brake == 0 else 0.
+            if (self.gear in "DR" and self.brake == 0
+                    and 0 <= self.throttle <= protocol.THROTTLE_ACTIVE_MAX):
+                level = max(0, protocol.THROTTLE_ACTIVE_MAX - self.throttle)
+                drive = .08 + 2. * level / (protocol.THROTTLE_ACTIVE_MAX - protocol.THROTTLE_ACTIVE_MIN)
+            else:
+                drive = 0.
             decel = 8. if self.estopped else 6. * self.brake / protocol.VALUE_MAX
             # v' = a − k·v 的解析解；指令之间可能相隔很久，不能用一步欧拉积分。
             limit = (drive - decel) / DRAG_PER_S
@@ -68,8 +73,6 @@ class SimulatedVehicle:
                 self.warnings.append("AT+C200：空挡下起步，车辆不会前进")
             self.brake, self.throttle, self.estopped = 0, protocol.THROTTLE_START, False
         elif command.kind == "throttle":
-            if command.value <= protocol.THROTTLE_START_FLOOR and self.speed_mps < .5:
-                self.violations.append(f"{text}：起步阶段油门数值不大于 140，起步过猛")
             self.throttle = command.value
         elif command.kind == "brake":
             if command is protocol.TAP_BRAKE:

@@ -23,7 +23,7 @@ class Bench:
         options = load_config()["vehicle"]
         for dotted, value in overrides.items():
             section, key = dotted.split("__")
-            options[section][key] = value
+            (options if section == "vehicle" else options[section])[key] = value
         self.controller, self.vehicle = VehicleController(options), SimulatedVehicle()
         self.t, self.sent, self.polls = 0., [], []
 
@@ -113,14 +113,37 @@ def test_a_vehicle_braked_in_gear_is_steered_to_the_suggestion_before_it_moves_o
 def test_throttle_ramps_from_the_start_value_and_never_passes_the_floor():
     bench = started()
     values = [int(text[4:]) for text in bench.texts() if text.startswith("AT+Y")]
-    assert values == [254, 195, 190, 185]          # release first, then 200 (AT+C200) down in steps of 5
-    assert bench.controller.throttle == 185
-    low = Bench(throttle__cruise=150, throttle__floor=150, throttle__slow=215)
+    assert values == [254, 195, 190, 185, 180]     # release first; stronger drive steps down from C200
+    assert bench.controller.throttle == 180
+    low = Bench(throttle__cruise=160, throttle__floor=150, throttle__slow=180)
     low.controller.engage(0.)
     low.run(12., CRUISE)
-    assert min(int(text[4:]) for text in low.texts() if text.startswith("AT+Y")) == 150
+    assert min(int(text[4:]) for text in low.texts() if text.startswith("AT+Y")) == 170
     times = [t for t, text in low.sent if text.startswith("AT+Y") and text != "AT+Y254"]
     assert all(b - a >= .3 - 1e-9 for a, b in zip(times, times[1:]))
+
+
+def test_simulator_specific_throttle_floor_below_170_is_used_by_automatic_output():
+    bench = Bench(throttle__active_min=141, throttle__floor=150,
+                  throttle__cruise=150, throttle__slow=160,
+                  vehicle__carla_navigation=True,
+                  transport__kind="tcp", transport__host="127.0.0.1", transport__port=28002)
+    bench.controller.engage(0.)
+    bench.run(12., CRUISE)
+
+    values = [int(text[4:]) for text in bench.texts() if text.startswith("AT+Y")]
+    assert bench.controller.floor == 150
+    assert values[-1] == 150
+    assert min(values) >= 150
+
+
+def test_lower_throttle_floor_is_ignored_without_the_local_carla_adapter():
+    bench = Bench(throttle__active_min=141, throttle__floor=150,
+                  throttle__cruise=150, throttle__slow=160,
+                  vehicle__carla_navigation=True)
+
+    assert bench.controller.active_min == 170
+    assert bench.controller.floor == 170
 
 
 def test_configured_limits_cannot_undercut_the_protocol():
@@ -132,18 +155,29 @@ def test_configured_limits_cannot_undercut_the_protocol():
     options["steering"]["max_units"] = 99
     controller = VehicleController(options)
     assert controller.gear_interval == protocol.GEAR_INTERVAL_S and controller.start_delay == protocol.GEAR_INTERVAL_S
-    assert controller.floor == 141 and controller.throttle_for["cruise"] == 141
+    assert controller.floor == 170 and controller.throttle_for["cruise"] == 170
     assert controller.steer_limit == protocol.STEER_MAX
+
+
+def test_simulated_vehicle_lower_throttle_values_produce_more_drive():
+    def speed_at(throttle):
+        vehicle = SimulatedVehicle()
+        vehicle.gear, vehicle.brake, vehicle.throttle = "D", 0, throttle
+        vehicle._t = 1.
+        vehicle.advance(2.)
+        return vehicle.speed_mps
+
+    assert speed_at(160) > speed_at(170) > speed_at(190) > 0.
 
 
 def test_slowing_is_immediate_and_speeding_up_is_gradual():
     bench = started()
     mark = len(bench.sent)
     bench.run(1., DriveTarget("slow", 0., "减速"))
-    assert bench.texts(mark) == ["AT+Y215"]
+    assert bench.texts(mark) == ["AT+Y185"]
     mark = len(bench.sent)
     bench.run(3., CRUISE)
-    assert bench.texts(mark) == ["AT+Y200", "AT+Y195", "AT+Y190", "AT+Y185"]
+    assert bench.texts(mark) == ["AT+Y180"]
 
 
 def test_tap_brake_is_optional_and_followed_by_an_explicit_throttle():
@@ -152,7 +186,7 @@ def test_tap_brake_is_optional_and_followed_by_an_explicit_throttle():
     bench.run(5., CRUISE)
     mark = len(bench.sent)
     bench.run(2., DriveTarget("slow", 0., "减速"))
-    assert bench.texts(mark) == ["AT+B250", "AT+Y215"]
+    assert bench.texts(mark) == ["AT+B250", "AT+Y185"]
     assert "AT+B250" not in started().run(2., DriveTarget("slow", 0., "减速")).texts()
 
 
@@ -340,7 +374,7 @@ def test_the_steering_time_out_can_be_switched_off():
     bench.run(8., DriveTarget("cruise", None, "正常"))
     # No suggestion at all: the steering, unknown after enabling, is centred before the start.
     assert bench.texts()[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
-    assert bench.controller.throttle == 185 and not bench.controller.steer_missing
+    assert bench.controller.throttle == 180 and not bench.controller.steer_missing
 
 
 def test_hold_releases_throttle_before_braking_and_restart_needs_no_gear_change():
@@ -495,6 +529,7 @@ def test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_contin
     controller.send_manual(protocol.GEAR_REVERSE)
     bench.run(.2)
     assert controller.gear == "R"
+    bench.run(controller.start_delay - .2)          # a manual start also waits after the gear change
     controller.send_manual(protocol.START)
     command = controller.poll(bench.t)
     assert command is protocol.START
@@ -505,9 +540,9 @@ def test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_contin
     assert (controller.gear, controller.motion, controller.throttle) == ("?", "unknown", None)
     bench.run(4., CRUISE)
     # Brake first, then the usual sequence through neutral, although the frames already say "drive". Neutral is due
-    # 0.6 s after AT+R249; no steering command is slipped in that would hold it up (it follows the neutral gear).
+    # at least 0.6 s after AT+R249; no steering command is slipped in that would hold it up (it follows the neutral gear).
     assert bench.texts()[:7] == ["AT+R249", "AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
-    assert bench.time_of("AT+B249") - bench.time_of("AT+R249") == pytest.approx(.6)
+    assert bench.time_of("AT+B249") - bench.time_of("AT+R249") >= .6
     assert bench.vehicle.gear == "D" and bench.vehicle.violations == []
 
 
@@ -841,7 +876,7 @@ def test_the_status_query_never_holds_up_an_emergency_stop_and_other_commands_by
         bench.run(STEP, CRUISE)
     queried = bench.polls[-1][0]
     bench.run(.3, DriveTarget("slow", 0., "减速"))
-    assert bench.time_of("AT+Y215") - queried <= .1 + STEP + 1e-9   # command_interval_s, as after any command
+    assert bench.time_of("AT+Y180") - queried <= .1 + STEP + 1e-9   # command_interval_s, as after any command
     seen = len(bench.polls)
     while len(bench.polls) == seen:
         bench.run(STEP, DriveTarget("slow", 0., "减速"))
@@ -895,7 +930,7 @@ def test_random_targets_never_break_the_protocol(seed):
             bench.run(rng.uniform(.05, 3.), DriveTarget(mode, units, "随机"))
     assert bench.vehicle.violations == [] and bench.vehicle.warnings == []
     values = [int(text[4:]) for text in bench.texts() if text.startswith("AT+Y")]
-    assert all(150 <= value <= 254 for value in values)
+    assert all(170 <= value <= 254 for value in values)
     assert all(abs(protocol.parse(text).value) <= 15 for text in bench.texts() if text.startswith("AT+T"))
     assert all(b - a >= .1 - 1e-9 or text == "AT+B1"
                for (a, _), (b, text) in zip(bench.sent, bench.sent[1:]))

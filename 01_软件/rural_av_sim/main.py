@@ -15,7 +15,7 @@ import sys
 import time
 
 import ruralav  # noqa: F401  （设置环境变量）
-from ruralav.config import ConfigError, load_config, with_detector_size
+from ruralav.config import LIVE_VEHICLE_CONFIG, ConfigError, load_config, with_detector_size
 
 
 def _setup_logging(verbose: bool) -> None:
@@ -75,7 +75,8 @@ def cmd_live(a) -> int:
     live = {"source": source, "speed_kmh": a.speed, "name": a.name,
             "width": a.width, "height": a.height, "fourcc": a.fourcc, "backend": a.backend,
             "record": False if a.no_record else None}
-    return run_gui(None, a.config, live=live)
+    return run_gui(None, a.config or str(LIVE_VEHICLE_CONFIG), live=live,
+                   connect_vehicle=a.connect_vehicle, autoplay_live=a.autoplay)
 
 
 def main(argv=None) -> int:
@@ -104,6 +105,8 @@ def main(argv=None) -> int:
     lv.add_argument("--fourcc", help="摄像头图像格式，如 MJPG")
     lv.add_argument("--backend", choices=["auto", "any", "dshow", "msmf", "ffmpeg", "v4l2", "gstreamer"])
     lv.add_argument("--no-record", action="store_true", help="不录制原始画面")
+    lv.add_argument("--connect-vehicle", action="store_true", help="实时画面打开后自动连接当前车辆服务端并查询状态")
+    lv.add_argument("--autoplay", action="store_true", help="实时画面加载后立即开始分析")
     inf = sub.add_parser("info", help="显示相机模型与后端信息")
     inf.add_argument("video")
     inf.add_argument("--config")

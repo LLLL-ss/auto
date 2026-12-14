@@ -25,7 +25,22 @@ venv/
 /01_软件/rural_av_sim/models/
 /01_软件/rural_av_sim/calib/auto/
 /01_软件/rural_av_sim/third_party/*/pretrained/
-/服务端新/logs/
+/车载服务端/logs/
+/01_软件/rural_av_sim/configs/vehicle_history.json
+/01_软件/rural_av_sim/configs/vehicle_live_adjustment.json
+/01_软件/rural_av_sim/configs/vehicle_carla_adjustment.json
+/01_软件/rural_av_sim/configs/vehicle_carla_lane_adjustment.json
+
+# ===== CARLA 本地预编译运行时和下载分段（不进源码库） =====
+/CARLA/CARLA_1.0.zip
+/CARLA/download_parts/
+/CARLA/range-test/
+/CARLA/range-test-32/
+/CARLA/range_probe.bin
+/CARLA/range_probe.headers
+/CARLA/runtime/
+/CARLA/runtime.extracting/
+/CARLA/PythonAPI/site-packages/
 
 # ===== 整理记录里的源码快照（已由 git 历史取代） =====
 /07_整理记录/**/脚本/tree/

@@ -23,6 +23,8 @@ from .geometric_reasoning import validated_candidate_score
 class VisibleRoadGuidance:
     def __init__(self, cfg, cam, selfcal=None, vehicle=None, *, stabilize_extent=True):
         self.options = cfg.get("road_guidance", {})
+        self.confirmation_gap = float(self.options.get("max_gap_s", .15))
+        self.confirmation_window = float(self.options.get("window_s", .30))
         self.cam = cam
         self.height_m = (selfcal or {}).get("cam_height_m", math.nan)
         self.vehicle = vehicle or {}
@@ -354,7 +356,8 @@ class VisibleRoadGuidance:
         previous_t = self.previous_t
         if previous_t is not None and t_s == previous_t:
             return self.last_result
-        if previous_t is not None and (t_s < previous_t or t_s-previous_t > .35):
+        # A low-rate camera can deliver consecutive usable frames more than 350 ms apart.
+        if previous_t is not None and (t_s < previous_t or t_s-previous_t > max(.35, self.confirmation_gap)):
             self.reset()
             previous_t = None
         self.previous_t = t_s
@@ -594,13 +597,13 @@ class VisibleRoadGuidance:
             and abs(curvature-self.history[-1][1]) <= .007
             and (curvature*self.history[-1][1] >= 0.
                  or max(abs(curvature), abs(self.history[-1][1])) < .003))
-        if self.history and (t_s-self.history[-1][0] > .15
+        if self.history and (t_s-self.history[-1][0] > self.confirmation_gap
                              or abs(curvature-self.history[-1][1]) > .04
                              or curvature*self.history[-1][1] < 0.
                              and min(abs(curvature), abs(self.history[-1][1])) > .003):
             self.history.clear()
         self.history.append((t_s, curvature))
-        while self.history and self.history[0][0] < t_s-.30-1e-9:
+        while self.history and self.history[0][0] < t_s-self.confirmation_window-1e-9:
             self.history.popleft()
         confirmed = (recovered or len(self.history) >= 3
                      and t_s-self.history[0][0]+1e-9 >= float(o.get("confirm_s", .12)))

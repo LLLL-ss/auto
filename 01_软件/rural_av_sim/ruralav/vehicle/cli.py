@@ -110,7 +110,9 @@ def cmd_check(a) -> int:
 def cmd_send(a) -> int:
     cfg = _config(a)
     link = cfg["vehicle"]["transport"]
-    commands = [protocol.raw(text) for text in a.commands]
+    active_min = (cfg['vehicle']['throttle']['active_min'] if cfg['vehicle'].get('carla_navigation')
+                  else protocol.THROTTLE_ACTIVE_MIN)
+    commands = [protocol.raw(text, active_min=active_min) for text in a.commands]
     transport = create_transport(link)
     interval = max(float(cfg["vehicle"]["timing"]["gear_interval_s"]), protocol.GEAR_INTERVAL_S)
     pause = float(cfg["vehicle"]["timing"]["command_interval_s"])
@@ -270,9 +272,9 @@ def cmd_setup(a) -> int:
         values["enabled"] = a.show_panel == "on"
     if not values:
         raise ValueError("没有给出要保存的设置；见 python main.py vehicle setup --help")
-    save_vehicle_settings(values)
+    save_vehicle_settings(values, a.config)
     cfg = load_config(a.config)
-    print(f"已保存到 {settings.vehicle_settings_path()}")
+    print(f"已保存到 {settings.vehicle_settings_path_for_config(a.config)}")
     print(describe_link(cfg["vehicle"]["transport"]))
     print(f"启动时显示车辆接入面板：{'是' if cfg['vehicle']['enabled'] else '否'}")
     return 0

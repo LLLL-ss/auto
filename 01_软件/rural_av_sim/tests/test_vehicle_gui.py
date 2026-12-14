@@ -99,6 +99,56 @@ def test_idle_window_only_offers_connect_and_settings(app, window):
     assert window.link is None
 
 
+def test_vehicle_settings_lists_historical_addresses_and_deletes_them(tmp_path, monkeypatch, app):
+    monkeypatch.setattr(vehicle_panel, "load_vehicle_history", lambda: [
+        {"kind": "tcp", "host": "127.0.0.1", "port": 28002, "auto_id": 255},
+        {"kind": "udp", "host": "192.168.1.9", "port": 8002, "auto_id": 255},
+    ])
+    saved = []
+    monkeypatch.setattr(vehicle_panel, "save_vehicle_history", lambda entries: saved.extend(entries))
+    dialog = vehicle_panel.VehicleSettingsDialog(load_config()["vehicle"])
+    try:
+        assert dialog.history.count() == 2
+        dialog.history.setCurrentIndex(0)
+        dialog._select_history(0)
+        assert dialog.kind.currentData() == "tcp" and dialog.host.text() == "127.0.0.1"
+        assert dialog.port.value() == 28002
+        dialog._delete_history()
+        assert dialog.history.count() == 1 and len(saved) == 1 and saved[0]["host"] == "192.168.1.9"
+    finally:
+        dialog.close()
+
+
+def test_checked_boxes_have_a_visible_checkmark_icon():
+    assert "QCheckBox::indicator:checked" in vehicle_panel.theme.WINDOW_QSS
+    assert "checkbox-checked.svg" in vehicle_panel.theme.WINDOW_QSS
+    assert vehicle_panel.theme.CHECK_ICON.endswith("/icons/checkbox-checked.svg")
+
+
+def test_manual_panel_wraps_status_and_log_scroll_is_optional(app, window):
+    assert window.auto_scroll.isChecked()
+    assert all(window.vals[key].minimumHeight() >= 30 and window.vals[key].maximumHeight() > 40
+               for key in window.vals)
+    assert window.state_label.minimumHeight() == 42 and window.state_label.maximumHeight() > 42
+    assert window.link_label.minimumHeight() == 42 and window.link_label.maximumHeight() > 42
+    window.resize(560, 600)
+    app.processEvents()
+    assert window.content_scroll.verticalScrollBar().maximum() > 0
+    window._set_state("链路不通：" + "服务端状态回包未收到，请检查网络路由、VPN 和回程防火墙。" * 6,
+                       "unreachable")
+    app.processEvents()
+    assert window.state_label.height() > 42
+    rows = [(f"00:{i:02d}", "RX", f"AT+Y{i}", "油门", "测试输出") for i in range(120)]
+    window._append_events({"event_total": len(rows), "events": rows})
+    bar = window.log.verticalScrollBar()
+    assert bar.value() == bar.maximum()
+    window.auto_scroll.setChecked(False)
+    bar.setValue(0)
+    next_rows = [(f"01:{i:02d}", "RX", f"AT+Y{i}", "油门", "测试输出") for i in range(120)]
+    window._append_events({"event_total": 240, "events": next_rows})
+    assert bar.value() == 0
+
+
 def test_relay_mode_warns_that_yunweb_turns_arrow_keys_into_vehicle_commands(app, window):
     assert window.relay_caution.isHidden()               # direct UDP by default: yunweb is not involved
     cfg = window.cfg
@@ -107,6 +157,28 @@ def test_relay_mode_warns_that_yunweb_turns_arrow_keys_into_vehicle_commands(app
     assert not window.relay_caution.isHidden()
     assert "方向键" in window.relay_caution.text() and "yunweb.exe" in window.relay_caution.text()
     assert "yunweb 中继 http://127.0.0.1:8080/AutoID:255" in window.link_label.text()
+
+
+def test_server_permission_denial_is_shown_and_disables_client_controls(app, window, monkeypatch):
+    class DeniedTransport(DryRunTransport):
+        def read_reply(self):
+            return "STA G=N UPPER=0 CTRL=LOCAL"
+
+    def denied_link(cfg, log_dir=None):
+        return VehicleLink(cfg, transport=DeniedTransport(), log_dir=log_dir)
+
+    monkeypatch.setattr(vehicle_panel, "VehicleLink", denied_link)
+    statuses = []
+    window.status_text.connect(statuses.append)
+    window.connect_button.click()
+    assert until(app, window, lambda: window.link.snapshot()["server_control"] is False)
+    reason = "车载服务端未开启上位机控制权限"
+    assert reason in window.state_label.text() and reason in statuses[-1]
+    assert not window.auto_button.isEnabled()
+    assert not window.manual.isEnabled() and not window.manual_button.isEnabled()
+    assert all(not button.isEnabled() for button in window.remote_buttons.values())
+    assert window.stop_button.isEnabled()
+    assert commands(window.link.transport) == ["AT+STA"]
 
 
 def test_connect_enable_drive_stop_and_disconnect_in_dry_run(app, window):
@@ -160,9 +232,125 @@ def test_the_window_says_why_the_vehicle_waits_when_the_picture_gives_no_steerin
     assert window.vals["target"].text() == "正常 → 巡航；转向 —（没有转向建议，刹车等待）"
     assert window.vals["note"].text() == "没有转向建议：松油门并刹车（行驶建议：正常）"
     assert window.vals["motion"].text() == "刹车" and window.auto_button.isChecked()
+    assert window.vals["target"].toolTip() == window.vals["target"].text()
     pump(app, window, 2.8, start=50, angle=60.)
     assert "AT+C200" in commands(window.link.transport)
     assert window.vals["target"].text() == "正常 → 巡航；转向 +4.00" and window.vals["motion"].text() == "行驶"
+
+
+def test_carla_actual_steering_and_route_deviation_are_separate_from_the_last_protocol_command(app, window):
+    class CarlaStatusTransport(DryRunTransport):
+        def __init__(self):
+            super().__init__()
+            self.status = ("STA G=D Y=182 X=0 T=M V=6.2 SER=SIM UPPER=1 CTRL=NET "
+                           "CARLA=1 NAV=1 WH=6.4 HD=8.7 LAT=0.32 YAW=-66.3 HIT=0 FRAME=120 "
+                           "GUIDE=-8 BLOCK=none")
+
+        def send(self, command):
+            self.sent.append(command)
+            return SendResult(True, self.status if command is protocol.STATUS else "")
+
+    window.cfg["vehicle"]["carla_navigation"] = True
+    window.link = VehicleLink(window.cfg, CarlaStatusTransport(), log_dir=window.options["log"]["dir"])
+    window.connect_link()
+    assert until(app, window, lambda: window.link.snapshot()["usable"])
+    window.manual.setText("TM")
+    window.manual_button.click()
+    assert until(app, window, lambda: window.link.snapshot()["steer"] == 0)
+    window.auto_button.click()
+    for i in range(30):
+        window.on_frame(FrameResult(i, i / 20., RoadGeometry(), SteeringOutput(), advisory=Advisory("CRUISE"),
+                                    steering_wheel_turn=VehicleTurn()))
+        app.processEvents()
+        time.sleep(.05)
+    window.refresh()
+
+    assert "AT+TM" in window.vals["steer"].text()
+    assert "前轮右 6.4°" in window.vals["carla_measurement"].text()
+    assert "右偏 8.7°" in window.vals["carla_measurement"].text()
+    assert "横偏右 0.32 m" in window.vals["carla_measurement"].text()
+    assert "碰撞锁止" not in window.vals["carla_measurement"].text()
+    assert "CARLA 路线辅助已启用" in window._summary(window.link.snapshot())
+    assert "视觉转向建议不可用" in window._summary(window.link.snapshot())
+    summary = window._summary(window.link.snapshot())
+    assert "前轮右 6.4°" in summary and "航向右偏 8.7°" in summary and "横偏右 0.32 m" in summary
+    assert "回正" not in summary
+    assert "视觉转向建议不可用" in window.vals["precision"].text()
+
+
+@pytest.mark.parametrize("wheel,angle,direction", [(-7.4, 7.4, "前轮左转"), (1.29, -1.29, "前轮右转"), (0., 0., "前轮 0°")])
+def test_carla_live_display_uses_actual_wheels_and_lane_offset_without_changing_the_visual_target(
+        app, tmp_path, monkeypatch, wheel, angle, direction):
+    import numpy as np
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from ruralav.gui.worker import PlaybackWorker
+    from ruralav.viz.render import Renderer
+
+    cfg = quick_config(tmp_path)
+    cfg["vehicle"]["carla_navigation"] = True
+    monkeypatch.setattr(main_window, "load_config", lambda path=None: cfg)
+    win = main_window.MainWindow()
+    worker = win.worker = PlaybackWorker(cfg, "live:0")
+    worker.frame_ready.connect(win._on_frame)
+    worker.src = SimpleNamespace(fps=5.)
+    worker.rend = Renderer(cfg)
+    visual = result(1, .2, angle=0.)
+    visual.steering_wheel_turn = replace(visual.vehicle_turn, grade="straight")
+    visual.advisory.tip = "保持直行"
+    worker.last = (np.zeros((360, 640, 3), np.uint8), visual, 20.)
+    calls = []
+    monkeypatch.setattr(win.vehicle, "on_frame", lambda r, live: calls.append(r))
+    link = win.vehicle.link = VehicleLink(cfg, DryRunTransport(), log_dir=tmp_path)
+    link._consume_reply(f"STA CARLA=1 HIT=0 NAV=1 GUIDE=0 WH={wheel} HD=8.7 LAT=0.32 V=6.2", visible=True)
+    win.vehicle.refresh()
+    texts = []
+    original_panel = worker.rend.tp.panel
+
+    def record_text(img, rect, items, *args, **kwargs):
+        texts.extend(item[2] for item in items)
+        return original_panel(img, rect, items, *args, **kwargs)
+
+    monkeypatch.setattr(worker.rend.tp, "panel", record_text)
+    worker._emit()
+    assert win.panel.dial.angle == angle and win.panel.dir_label.text() == direction
+    assert "航向右偏 8.7°" in win.panel.hint_label.text() and "横偏右 0.32 m" in win.panel.hint_label.text()
+    assert "前轮" in win.angle_tabs.tabText(0) and win.plot.data[1][1] == angle
+    assert direction in texts and "保持直行" not in " ".join(texts)
+    assert calls == [visual] and visual.vehicle_turn.angle_deg == 0. and visual.advisory.tip == "保持直行"
+    link._consume_reply('STA CARLA=1 HIT=0 NAV=1 GUIDE=0 WH=9.3 HD=0.9 LAT=0.22 V=15.7 BLOCK=yellow', visible=True)
+    win.vehicle.refresh()
+    line = win.vehicle_status.text()
+    assert '视频帧 1' in line and '航向右偏 8.7°' in line and '6.2 km/h' in line
+    assert f'{abs(wheel):.2f}°' in line and '9.3°' not in line and '15.7 km/h' not in line
+    assert '9.3°' in win.vehicle_status.toolTip() and '最新回包' in win.vehicle_status.toolTip()
+    assert '黄灯' in win.vehicle.vals['carla_measurement'].text()
+    link.emergency_stop()
+    win.vehicle.refresh()
+    assert '急停' in win.vehicle_status.text() and '9.3°' not in win.vehicle_status.text()
+    link._last_reply_at -= 3.
+    win.vehicle.refresh()
+    assert '过期' in win.vehicle_status.text() and '6.2 km/h' not in win.vehicle_status.text()
+    worker._emit()
+    assert np.isnan(win.panel.dial.angle) and "过期" in win.panel.hint_label.text()
+    win.worker = None
+    win.close()
+
+
+def test_carla_collision_locks_status_and_expired_telemetry_is_not_shown(app, window):
+    from ruralav.gui.vehicle_panel import carla_measurement_text
+
+    collision = ("STA G=D Y=182 X=0 T=M V=1.0 SER=SIM UPPER=1 CTRL=NET "
+                 "CARLA=1 NAV=0 WH=0 HD=4 LAT=0.5 YAW=-60 HIT=2 FRAME=124 GUIDE=0 BLOCK=obstacle")
+    snapshot = {"usable": True, "reply_age_s": 0.2, "last_reply": collision}
+    assert "碰撞锁止" in carla_measurement_text(snapshot)
+    assert "累计 2 次" in carla_measurement_text(snapshot)
+    assert "障碍物" in carla_measurement_text(snapshot)
+
+    stale = {"usable": True, "reply_age_s": 2.6, "last_reply": collision}
+    text = carla_measurement_text(stale)
+    assert "实测已过期" in text
+    assert "4°" not in text and "0.5 m" not in text
 
 
 def test_the_window_says_that_the_vehicle_waits_because_the_recorded_car_stands_still(app, window):
@@ -202,19 +390,26 @@ class Outage:
 
     def __init__(self):
         self.sent, self.down = [], False
+        self.pending_status = False
 
     def describe(self):
         return "测试链路"
 
     def send(self, command):
         if self.down:
+            self.pending_status = False  # A failed TCP send closes the socket and discards unread replies.
             return SendResult(False, error="测试：链路断开")
+        if command.kind == "status":
+            self.pending_status = True
         if command is not protocol.STATUS_POLL:
             self.sent.append(command.text)
         return SendResult(True)
 
     def read_reply(self):
-        return ""
+        if not self.pending_status or self.down:
+            return ""
+        self.pending_status = False
+        return "STA G=N UPPER=1 CTRL=NET"
 
     def close(self):
         pass
@@ -240,9 +435,12 @@ def test_emergency_stop_stays_available_during_a_link_outage_and_is_delivered_af
     assert "尚未送达" in window.vals["note"].text() and statuses[-1] == "车辆：链路中断，急停尚未送达"
     transport.down = False                               # the link returns; the operator does nothing
     assert until(app, window, lambda: transport.sent[-1] == "AT+B1")
+    # The first successful send precedes the fresh status reply. Confirmed recovery reasserts the stop.
+    assert until(app, window, lambda: window.link.snapshot()["connection"] == "online")
     assert until(app, window, lambda: not window.link.snapshot()["busy"])
-    assert window.state_label.text() == "已连接" and "急停锁定" in window.vals["motion"].text()
-    assert statuses[-1] == "车辆（实发）：急停锁定" and transport.sent.count("AT+B1") == 1
+    assert window.state_label.text().startswith("已连接（状态回包已确认）")
+    assert "急停锁定" in window.vals["motion"].text()
+    assert statuses[-1] == "车辆（实发）：急停锁定" and transport.sent.count("AT+B1") == 2
 
 
 class Deaf(Outage):
@@ -277,7 +475,8 @@ def test_the_window_says_when_the_vehicle_stops_answering_and_shows_the_link_aga
     assert shown.count("车辆不再回传") == 1 and "定时查询状态" not in shown      # the queries are not listed one by one
     transport.deaf = False
     pump(app, window, 1., start=frames)
-    assert window.state_label.text() == "已连接" and statuses[-1] == "车辆（实发）：已连接，自动输出关闭"
+    assert window.state_label.text().startswith("已连接（状态回包已确认）")
+    assert statuses[-1] == "车辆（实发）：已连接，自动输出关闭"
     assert "链路恢复：已连接" in window.log.toPlainText() and window.auto_button.isEnabled()
 
 
@@ -307,6 +506,7 @@ def test_settings_dialog_returns_the_link_and_is_blocked_while_connected(app, wi
     assert values["transport"] == {"kind": "http_relay", "host": "127.0.0.1", "port": 8080, "auto_id": 255,
                                    "dry_run": False}
     assert values["steering"]["max_units"] == 12 and values["enabled"] is False
+    assert values["throttle"] == {"floor": 170, "cruise": 180, "slow": 185}
     assert values["timing"] == {"status_interval_s": 1.}           # the link check, once a second as shipped
     dialog.status_interval.setValue(0.)
     assert dialog.status_interval.text() == "不检查" and dialog.values()["timing"] == {"status_interval_s": 0.}
@@ -321,6 +521,226 @@ def test_settings_dialog_returns_the_link_and_is_blocked_while_connected(app, wi
     window.connect_button.click()
     window.choose_settings()
     assert infos and len(window.saved) == 1
+
+
+def test_live_floor_is_visible_and_only_adjusts_the_throttle(app, monkeypatch):
+    from ruralav import config
+    import json
+    config.save_vehicle_settings({'transport': {'port': 8042}, 'throttle': {'cruise': 170, 'slow': 180}})
+    win = main_window.MainWindow()
+    try:
+        win.resize(960, 640)
+        win.show()
+        win._apply_mode(True)
+        win.controls.setEnabled(True)  # _on_frame unlocks the controls after the first live image.
+        app.processEvents()
+        assert win.width() == 960 and win.live_throttle.isVisible()
+        assert '170' in win.live_throttle.text() and '170' in win.vehicle.throttle_button.text()
+        def change(dialog):
+            assert (dialog.floor.minimum(), dialog.floor.maximum()) == (170, 200)
+            dialog.floor.setValue(189)
+            assert dialog.values() == {'floor': 189, 'cruise': 189, 'slow': 199}
+            return QDialog.Accepted
+        monkeypatch.setattr(vehicle_panel.ThrottleDialog, 'exec_', change)
+        win.live_throttle.click()
+        saved = json.loads(config.vehicle_settings_path().read_text(encoding='utf8'))
+        assert saved == {'transport': {'port': 8042}, 'throttle': {'floor': 189, 'cruise': 189, 'slow': 199}}
+        assert '189' in win.live_throttle.text() and '189' in win.vehicle.throttle_button.text()
+        assert win.vehicle.link is None
+        monkeypatch.setattr(vehicle_panel.ThrottleDialog, 'exec_', lambda _: QDialog.Rejected)
+        win.vehicle.throttle_button.click()
+        assert config.load_config()['vehicle']['throttle']['floor'] == 189
+        reopened = vehicle_panel.ThrottleDialog(config.load_config()['vehicle'])
+        reopened.floor.setValue(170)
+        assert reopened.values() == {'floor': 170, 'cruise': 170, 'slow': 180}
+        reopened.close()
+    finally:
+        win.close()
+        app.processEvents()
+
+
+@pytest.mark.parametrize('profile,initial,minimum,target', [
+    ('client_carla.yaml', 150, 141, 145), ('client_lane.yaml', 195, 170, 185)])
+def test_quick_throttle_edit_on_connected_idle_simulator_is_isolated(app, monkeypatch, profile, initial, minimum, target):
+    from ruralav import config
+    path = Path(__file__).resolve().parents[3] / 'CARLA' / profile
+    defaults = load_config()['vehicle']
+    win = main_window.MainWindow(str(path))
+    try:
+        transport = DryRunTransport()
+        link = win.vehicle.link = VehicleLink(win.cfg, transport)
+        link.connection = 'dry_run'
+        win.vehicle.refresh()
+        assert win.vehicle.throttle_button.isEnabled() and not win.vehicle.settings_button.isEnabled()
+        assert str(initial) in win.live_throttle.text()
+        def change(dialog):
+            assert dialog.floor.minimum() == minimum
+            dialog.floor.setValue(target)
+            return QDialog.Accepted
+        monkeypatch.setattr(vehicle_panel.ThrottleDialog, 'exec_', change)
+        win.vehicle.throttle_button.click()
+        saved = load_config(path)['vehicle']['throttle']
+        assert saved['floor'] == link.controller.floor == link.options['throttle']['floor'] == target
+        assert link.controller.throttle_for == {k: saved[k] for k in ('cruise', 'slow')}
+        assert link.controller.throttle_for['cruise'] == target + (5 if initial == 195 else 0)
+        assert not transport.sent and not link.controller.engaged
+        assert load_config()['vehicle'] == defaults and not config.vehicle_settings_path().exists()
+        link.controller.engage(0.)
+        win.vehicle.refresh()
+        assert not win.vehicle.throttle_button.isEnabled() and not win.live_throttle.isEnabled()
+    finally:
+        win.close()
+        config.vehicle_settings_path_for_config(path).unlink(missing_ok=True)
+        app.processEvents()
+
+
+def test_live_and_carla_launchers_restore_independent_throttles(app, monkeypatch):
+    import main
+    from ruralav.gui import app as gui_app
+    from ruralav import config
+
+    root = Path(__file__).resolve().parents[3]
+    nav = ['--config', str(root / 'CARLA' / 'client_carla.yaml')]
+    lane = ['--config', str(root / 'CARLA' / 'client_lane.yaml')]
+    config.save_vehicle_settings({'transport': {'port': 8042}, 'throttle': {'cruise': 170, 'slow': 180}})
+
+    def inspect_window(video, path, **kwargs):
+        win = main_window.MainWindow(path)
+        try:
+            win._apply_mode(True)
+            assert str(expected) in win.live_throttle.text()
+            dialog = vehicle_panel.VehicleSettingsDialog(win.vehicle.options)
+            try:
+                assert dialog.floor.minimum() == minimum and dialog.floor.value() == expected
+            finally:
+                dialog.close()
+            if target is not None:
+                def edit(quick):
+                    assert (quick.floor.minimum(), quick.floor.maximum()) == (minimum, 200)
+                    quick.floor.setValue(target)
+                    return QDialog.Accepted
+                monkeypatch.setattr(vehicle_panel.ThrottleDialog, 'exec_', edit)
+                win.vehicle.throttle_button.click()
+                assert str(target) in win.live_throttle.text()
+            assert win.vehicle.link is None
+        finally:
+            win.close()
+            app.processEvents()
+        return 0
+
+    monkeypatch.setattr(gui_app, 'run_gui', inspect_window)
+    for args, minimum, expected, target in [([], 120, 170, 120), (nav, 141, 150, 145), (lane, 170, 195, 185),
+                                            ([], 120, 120, 175), (nav, 141, 145, 150), ([], 120, 175, None),
+                                            (nav, 141, 150, None), (lane, 170, 185, None)]:
+        assert main.main(['live', '0', *args]) == 0
+    assert load_config()['vehicle']['throttle']['floor'] == 170
+
+
+def test_default_live_throttle_sweep_reaches_real_command_planner_without_io(app):
+    from ruralav.config import DEFAULT_CONFIG, LIVE_VEHICLE_CONFIG
+    from ruralav.vehicle.controller import DriveTarget
+    import yaml
+    # Use the shipped throttle table even when conftest injects its timing fixture.
+    cfg = load_config(LIVE_VEHICLE_CONFIG)
+    raw = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding='utf8'))['vehicle']['throttle']
+    cfg['vehicle']['throttle'].update({k: raw[k] for k in ('step', 'cruise', 'slow')})
+    dialog = vehicle_panel.ThrottleDialog(cfg['vehicle'])
+    try:
+        assert dialog.values() == dict(floor=170, cruise=170, slow=180)
+        for floor in range(120, 201):
+            dialog.floor.setValue(floor)
+            targets = dialog.values()
+            assert targets == dict(floor=floor, cruise=floor, slow=floor + 10)
+            transport = DryRunTransport()
+            link = VehicleLink(cfg, transport)
+            link.connection = 'dry_run'
+            link.configure_throttle(targets, lambda _: None)
+            link.set_auto(True)
+            c = link.controller
+            history = []
+            for i in range(150):
+                t = i * .05
+                mode = 'cruise' if i < 100 else 'slow' if i < 130 else 'hold'
+                c.set_target(DriveTarget(mode, 0., mode), t)
+                cmd = c.poll(t)
+                if cmd:
+                    if cmd.kind == 'start':
+                        assert cmd.text == 'AT+C200'
+                    if cmd.kind in ('throttle', 'start'):
+                        assert floor <= cmd.value <= 254
+                    c.sent(t)
+                if i in (99, 129, 149):
+                    history.append(c.throttle)
+            assert history == [floor, floor + 10, 254]
+            assert c.brake > 0 and not transport.sent
+    finally:
+        dialog.close()
+
+
+def test_throttle_preview_unlinked_and_never_uses_release_for_cruise(app):
+    options = load_config()['vehicle']
+    options['throttle'].update(floor=170, cruise=190, slow=250)
+    dialog = vehicle_panel.ThrottleDialog(options)
+    try:
+        dialog.floor.setValue(182)
+        assert dialog.values() == dict(floor=182, cruise=202, slow=253)
+        dialog.follow.setChecked(False)
+        assert dialog.values() == dict(floor=182, cruise=190, slow=250)
+        dialog.floor.setValue(200)
+        assert dialog.values() == dict(floor=200, cruise=200, slow=250)
+        assert '190 → 200' in dialog.preview.text()
+        assert options['throttle']['floor'] == 170
+    finally:
+        dialog.close()
+
+
+def test_carla_settings_dialog_exposes_its_lower_throttle_floor(app):
+    profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
+    options = load_config(profile)["vehicle"]
+    dialog = vehicle_panel.VehicleSettingsDialog(options)
+    try:
+        assert dialog.floor.minimum() == 141 and dialog.floor.value() == 150
+        dialog.floor.setValue(141)
+        dialog.cruise.setValue(141)
+        assert dialog.slow.minimum() == 141
+        dialog.floor.setValue(145)
+        assert dialog.cruise.value() == 145 and dialog.slow.minimum() == 145
+        assert dialog.values()["throttle"] == {"floor": 145, "cruise": 145, "slow": 160}
+    finally:
+        dialog.close()
+
+
+def test_carla_throttle_settings_persist_after_reopening_and_apply_to_the_link(app, monkeypatch):
+    profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
+    defaults = load_config()["vehicle"]
+
+    def edit(dialog):
+        dialog.floor.setValue(141)
+        dialog.cruise.setValue(145)
+        dialog.slow.setValue(155)
+        return QDialog.Accepted
+
+    monkeypatch.setattr(vehicle_panel.VehicleSettingsDialog, "exec_", edit)
+    win = main_window.MainWindow(str(profile))
+    try:
+        ratio = win.vehicle.options["steering"]["units_per_front_wheel_deg"]
+        win.vehicle.choose_settings()
+        assert win.vehicle.options["throttle"]["cruise"] == 145
+    finally:
+        win.close()
+        app.processEvents()
+
+    reopened = load_config(profile)
+    assert reopened["vehicle"]["steering"]["units_per_front_wheel_deg"] == ratio
+    link = VehicleLink(reopened, DryRunTransport())
+    assert link.controller.floor == 141
+    assert link.controller.throttle_for == {"cruise": 145, "slow": 155}
+    link.connection = "dry_run"
+    link.send_manual("Y141")
+    assert link.controller.queued("throttle") == 141
+    with pytest.raises(ValueError, match="下限 141"):
+        link.send_manual("Y140")
+    assert load_config()["vehicle"] == defaults
 
 
 class ControlledWorker(QObject):
@@ -529,7 +949,7 @@ def test_frames_shown_while_playback_is_paused_do_not_drive_the_vehicle(app, tmp
         app.processEvents()
         time.sleep(.05)
     state = link.snapshot()
-    assert state["motion"] == "rolling" and state["throttle"] == 185
+    assert state["motion"] == "rolling" and state["throttle"] == 180
     mark = len(commands(transport))
     for _ in range(12):                              # paused; the layer checkboxes redraw frame 90
         emit(90, playing=False)

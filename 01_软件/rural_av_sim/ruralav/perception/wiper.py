@@ -36,6 +36,9 @@ class WiperOcclusion:
         self.options = cfg.get("wiper", {})
         o = self.options
         self.width, self.height = int(width), int(height)
+        self.exterior_lane_camera = (cfg.get('vehicle', {}).get('carla_local_lane') is True
+                                     and cfg.get('live', {}).get('active') is True
+                                     and (width, height) == (640, 480))
         self.enabled = bool(o.get("enabled", True))
         self.work_width = min(self.width, int(o.get("work_width", 640)))
         self.work_height = max(1, round(self.height*self.work_width/self.width))
@@ -184,15 +187,23 @@ class WiperOcclusion:
             t = shear(darker)
             temporal = t.mean(1)
             changed_left, changed_right = t[:, :edge].mean(1), t[:, -edge:].mean(1)
-            rows = (rows & (temporal >= self.temporal_fraction)
-                    & (changed_left >= .12) & (changed_right >= .12))
+            rows &= temporal >= self.temporal_fraction
+            supported = (changed_left >= .12) & (changed_right >= .12)
+            aligned_gray = None
+            if self.exterior_lane_camera:
+                strong = (rows & ~supported & (temporal >= .65) & (fraction >= .98)
+                          & (np.maximum(changed_left, changed_right) >= .50)
+                          & (np.arange(h) - abs(slope)*(w-1)/2. >= .40*h))
+                if strong.any():
+                    aligned_gray = shear(gray)
+                    supported[strong] = (aligned_gray[strong] < 12).mean(axis=1) >= .98
+            rows &= supported
             if not rows.any():
                 continue
             s = None
             # One- or two-row gaps from a specular stripe must not split a blade.
             rows = cv2.morphologyEx(rows.astype(np.uint8)[:, None], cv2.MORPH_CLOSE,
                                    np.ones((3, 1), np.uint8))[:, 0] > 0
-            aligned_gray = None
             for run in self._runs(rows):
                 lo, hi = int(run[0]), int(run[-1])+1
                 if hi-lo < 3 or (hi-lo)/h > self.max_band_height:
@@ -212,6 +223,16 @@ class WiperOcclusion:
                     aligned_gray = cv2.warpAffine(gray, transform, (w, h), flags=cv2.INTER_NEAREST)
                 if not self._flanked(aligned_gray, lo, hi):
                     continue
+                # A bridge beam above the calibrated horizon moves upward as the
+                # car approaches. Reject this candidate before choosing the best
+                # strip so it cannot mask an obstruction lower in the image.
+                if (self.exterior_lane_camera and slope == 0. and hi + 2*self.margin < .40*h
+                        and hi-lo <= .04*h):
+                    region = slice(lo+1, hi+round(.05*h))
+                    reference = gray[region] + difference[region]
+                    dark_rows = (reference < self.dark).mean(axis=1)
+                    if np.any(np.convolve(dark_rows, np.ones(3)/3, mode='valid') >= .80):
+                        continue
                 # A shear that aligns the physical blade produces a longer
                 # coherent dark band; a tiny crossing gets less support.
                 score = quality*math.sqrt(hi-lo)/(1.+.1*abs(slope))

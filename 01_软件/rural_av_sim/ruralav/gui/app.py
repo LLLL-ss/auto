@@ -45,7 +45,8 @@ def _startup_failed(exc: Exception) -> int:
     return 2
 
 
-def run_gui(video: str | None = None, config: str | None = None, live: dict | None = None) -> int:
+def run_gui(video: str | None = None, config: str | None = None, live: dict | None = None,
+            connect_vehicle: bool = False, autoplay_live: bool = False) -> int:
     """live：直接打开实时画面（main.py live），键同配置的 live 段；给出的值覆盖上次保存的选择。"""
     from PyQt5.QtCore import Qt
     from PyQt5.QtGui import QFont
@@ -56,7 +57,7 @@ def run_gui(video: str | None = None, config: str | None = None, live: dict | No
 
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     app = QApplication.instance() or QApplication(sys.argv)
-    app.setFont(QFont("Microsoft YaHei", 10))
+    app.setFont(QFont("Microsoft YaHei", 9))
     app.setStyle("Fusion")
     try:
         win = MainWindow(config)
@@ -66,6 +67,11 @@ def run_gui(video: str | None = None, config: str | None = None, live: dict | No
     # its last command.
     reporter = ErrorReporter(win).install()
     win.show()
+    if connect_vehicle:
+        # Connection sends AT+STA for a status check. Automatic control remains a separate manual action.
+        from PyQt5.QtCore import QTimer
+
+        QTimer.singleShot(0, win.vehicle.connect_link)
     if live is not None:
         from ..live import live_path
 
@@ -73,6 +79,7 @@ def run_gui(video: str | None = None, config: str | None = None, live: dict | No
         win._live_overrides.update({k: v for k, v in live.items() if v is not None})
         win._rebuild_live_options()
         win._live_options.setdefault("source", 0)
+        win.autoplay_live = bool(autoplay_live)
         win.open_video(live_path(win._live_options["source"]))
     elif video:
         win.open_video(video)

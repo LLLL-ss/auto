@@ -175,6 +175,31 @@ def _inside_fraction(a, b) -> float:
     return 0. if w <= 0 or h <= 0 else w*h/max((a[2]-a[0])*(a[3]-a[1]), 1e-6)
 
 
+def _printed_yellow_panel(image, box):
+    """Distinguish Town10HD's pole banners from a compact illuminated amber lens."""
+    x, y, right, bottom = (int(round(v)) for v in box)
+    width, height = right - x, bottom - y
+    if (width < 6 or height < 16 or height < 1.6 * width or x < 0 or y < 0
+            or right > image.shape[1] or bottom > image.shape[0]):
+        return False
+    hue, saturation, value = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
+    amber = (hue >= 14) & (hue <= 34) & (saturation >= 60) & (value >= 120)
+    ink = (hue >= 12) & (hue <= 37) & (saturation >= 52) & (value >= 65)
+    bright = (value >= 220) & (amber | (saturation < 60))
+    if not bright.any() and not np.any(amber & (value >= 200)):
+        return bool(np.mean(ink.any(axis=1)) >= .55)
+    margin = (width + 3) // 4
+    center_rows = np.mean(ink[:, margin:width-margin].any(axis=1))
+    if center_rows < .50 or bright[height//4:height-height//4, width//4:width-width//4].any():
+        return False
+    orange_print = ink & (hue <= 19)
+    if center_rows >= .90 and ink.mean() >= .65 and orange_print.mean() >= .30:
+        return True
+    blue = (hue >= 100) & (hue <= 150) & (saturation >= 30) & (value >= 35)
+    return bool(blue[:height//3].mean() >= .20 and ink.mean() >= .18
+                and ink[height//3:2*height//3].mean() >= .30)
+
+
 def frame_state(lamps: list[TrafficLamp], arrows_separate: bool = False) -> tuple[str, str]:
     """State for going straight from the lamps of one frame, and the reason.
 
@@ -207,6 +232,8 @@ class TrafficLightRecognizer:
     def __init__(self, cfg: dict, width: int, height: int):
         o = (cfg.get("obstacles") or {}).get("traffic_lights") or {}
         self.options = o
+        self.local_camera = (cfg.get('vehicle', {}).get('carla_local_lane') is True
+                             and cfg.get('live', {}).get('active') is True and (width, height) == (640, 480))
         self.enabled = bool(o.get("enabled", True))
         self.W, self.H = width, height
         self.min_conf = float(o.get("min_conf", .20))
@@ -252,6 +279,8 @@ class TrafficLightRecognizer:
                    for kept in lamps):
                 continue
             color, shape, size = classify_lamp(img, ob.box, self.options)
+            if self.local_camera and color == 'yellow' and _printed_yellow_panel(img, ob.box):
+                color, shape, size = 'off', 'unknown', 0.
             u, bottom = (ob.box[0]+ob.box[2])/2, ob.box[3]
             # A housing cut by the image border shows part of its lamps: neither colour set nor shape is reliable.
             cut = ob.box[1] <= 1 or ob.box[0] <= 1 or ob.box[2] >= self.W-2

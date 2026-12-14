@@ -79,7 +79,10 @@ def target_from_result(result, options: dict, default_ratio: float) -> DriveTarg
     mode = options["advisory_map"].get(state, "hold")
     advice = STATE_TEXT.get(state, state)
     units = steer_units(result, options, default_ratio)
-    if (mode in MOVING_MODES and options.get("hold_at_zero_speed", True)
+    # CARLA 的零车速是本车静止实测，允许起步。VehicleLink 仍须确认路线有效、无碰撞及回报新鲜。
+    carla_speed = ((options.get('carla_navigation') or options.get('carla_local_lane')) and
+                   getattr(getattr(result, 'prediction', None), 'speed_source', '') == 'carla_telemetry')
+    if (mode in MOVING_MODES and not carla_speed and options.get("hold_at_zero_speed", True)
             and recorded_speed_kmh(result) < STOPPED_KMH):
         return DriveTarget("hold", units, f"画面车速为 0（行驶建议：{advice}）")
     return DriveTarget(mode, units, advice)

@@ -1,9 +1,6 @@
 @echo off
 setlocal
-rem Protocol-level stand-in vehicle for bench tests: registers with a local yunweb relay (127.0.0.1:8080)
-rem as AutoID:255 and also listens on UDP 8002. Close this window or press Ctrl+C to stop.
-set "TASK_PYTHON=python.exe"
-if defined PYTHON_HOME if exist "%PYTHON_HOME%\python.exe" set "TASK_PYTHON=%PYTHON_HOME%\python.exe"
-if exist "E:\Python\python.exe" set "TASK_PYTHON=E:\Python\python.exe"
-"%TASK_PYTHON%" "%~dp0launch.py" --sim-vehicle %*
-pause
+chcp 65001 >nul
+rem One-click CARLA 0.9.16 + CARLA AT server + local live-analysis client.
+call "%~dp009_模拟软件\CARLA_0.9.16\启动仿真车端.cmd" --with-client --offscreen %*
+exit /b %errorlevel%

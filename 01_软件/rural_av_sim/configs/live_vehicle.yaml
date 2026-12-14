@@ -1,0 +1,5 @@
+# 实时画面启动配置。只扩展行驶油门的可选范围，首次默认仍为 170。
+vehicle:
+  live_camera: true
+  throttle:
+    active_min: 120

@@ -1,0 +1,67 @@
+live:
+  record: false
+  pipelined: false
+# Live lane following consumes the latest frame. An extra front-end process
+# would serialize motion, detection and IPC without a future frame to prefetch.
+frontend_process: false
+motion_tracking:
+  enabled: false
+device: auto
+calibration:
+  file: configs/carla_town10hd_opt_calibration.yaml
+road:
+  horizon_margin_ratio: 0.02
+  scan_rows: 96
+  roi_bottom_ratio: 0.875
+road_guidance:
+  max_gap_s: 0.65
+  window_s: 1.30
+  confirmation_recovery_s: 0.30
+steering_wheel:
+  corridor_control:
+    max_gap_s: 0.65
+segmentation:
+  backend: twinlitenet
+  refinement:
+    enabled: false
+obstacles:
+  weights: models/yolo/yolo26n.pt
+  imgsz: 640
+  distance:
+    method: ground
+    reference_scale: 1.0
+    smoothing_tau_s: 0.0
+  hazards:
+    imgsz: 640
+    cuda_only: false
+vehicle:
+  enabled: true
+  carla_navigation: false
+  carla_local_lane: true
+  throttle:
+    active_min: 170
+    floor: 195
+    cruise: 200
+    slow: 216
+  timing:
+    status_interval_s: 0.2
+    steer_timeout_s: 0.5
+    command_interval_s: 0.05
+    watchdog_s: 0.8
+  steering:
+    units_per_front_wheel_deg: 0.612245
+    interval_s: 0.1
+    step_units: 2
+    max_units: 8
+  advisory_map:
+    LOST: hold
+    PASS: hold
+    WAIT: hold
+    STOP: estop
+  transport:
+    kind: tcp
+    host: 127.0.0.1
+    port: 28002
+    return_delay_s: 0.08
+    line_ending: cr
+    dry_run: false

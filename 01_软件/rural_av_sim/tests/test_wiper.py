@@ -28,6 +28,57 @@ def detector(**options):
     return WiperOcclusion({"wiper": options}, W, H)
 
 
+def test_overhead_beam_does_not_hide_a_new_lower_strip_on_exterior_lane_camera():
+    original = np.full((480, 640, 3), 145, dtype=np.uint8)
+    approach = original.copy()
+    approach[125:142] = 10
+    beam = original.copy()
+    beam[104:121] = 10
+    cfg = {'vehicle': {'carla_local_lane': True}, 'live': {'active': True}}
+    for config, expected in (({}, True), (cfg, False)):
+        det = WiperOcclusion(config, 640, 480)
+        det.update(approach, 0.)
+        assert det.update(beam, .1).active == expected
+    det = WiperOcclusion(cfg, 640, 480)
+    det.update(original, 0.)
+    assert det.update(beam, .1).active
+    det.reset()
+    det.update(approach, 0.)
+    beam[305:316] = 10
+    found = det.update(beam, .1)
+    assert found.active and found.mask[310].all() and not found.mask[110].any()
+
+
+@pytest.mark.parametrize('center, slope', [(250, 0.), (310, -.15), (310, .15)])
+def test_exterior_opaque_strip_over_an_already_dark_endpoint(center, slope):
+    clean = np.full((480, 640, 3), 145, np.uint8)
+    clean[:, -96:] = 20
+    vertical, horizontal = np.indices(clean.shape[:2])
+    truth = abs(vertical - center - slope*(horizontal-319.5)) <= 8
+    blocked = clean.copy()
+    blocked[truth] = (8, 10, 12)
+    cfg = {'vehicle': {'carla_local_lane': True}, 'live': {'active': True}}
+    detector = WiperOcclusion(cfg, 640, 480)
+    detector.update(clean, 0.)
+    found = detector.update(blocked, .1)
+    assert found.active and np.mean(found.mask[truth] > 0) >= .92
+    assert not detector.update(clean, .2).active
+    ordinary = WiperOcclusion({}, 640, 480)
+    ordinary.update(clean, 0.)
+    assert not ordinary.update(blocked, .1).active
+
+
+def test_exterior_single_endpoint_needs_an_opaque_strip():
+    clean = np.full((480, 640, 3), 145, np.uint8)
+    clean[:, -96:] = 20
+    current = clean.copy()
+    current[242:259] = 30
+    cfg = {'vehicle': {'carla_local_lane': True}, 'live': {'active': True}}
+    detector = WiperOcclusion(cfg, 640, 480)
+    detector.update(clean, 0.)
+    assert not detector.update(current, .1).active
+
+
 @pytest.mark.parametrize("slope", [-.45, -.3, -.15, 0., .15, .3, .45])
 def test_horizontal_and_tilted_blades_are_masked_on_their_first_visible_frame(slope):
     det = detector()

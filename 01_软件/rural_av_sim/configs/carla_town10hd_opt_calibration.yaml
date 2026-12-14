@@ -1,0 +1,24 @@
+# CARLA 0.9.16 Town10HD_Opt simulated Lincoln MKZ and its attached RGB camera.
+# Values come from the simulator's 640x480, 100-degree camera and vehicle physics.
+verified: false
+image_size: [640, 480]
+
+intrinsics:
+  fx: 268.511
+  fy: 268.511
+  cx: 320.0
+  cy: 240.0
+  dist: null
+
+extrinsics:
+  camera_height_m: 1.35
+  pitch_deg: 0.0
+  yaw_deg: 0.0
+
+vehicle:
+  wheelbase_m: 2.861
+  rear_axle_to_camera_m: 2.989
+  camera_to_front_m: 0.846
+  width_m: 1.837
+  max_steer_deg: 70.0
+  steering_ratio: null

@@ -95,6 +95,29 @@ def test_repeated_timestamp_cannot_accumulate_current_road_confirmation():
     assert estimator.update(road, 2. / 16., 1.4).valid
 
 
+@pytest.mark.parametrize("interval", [.20, .40, .60])
+def test_three_fresh_camera_frames_confirm_guidance_at_carla_five_fps(interval):
+    cfg, camera, road = scene()
+    cfg["road_guidance"].update(max_gap_s=.65, window_s=1.30)
+    estimator = VisibleRoadGuidance(cfg, camera)
+
+    assert not estimator.update(road, 0., 1.4).valid
+    assert not estimator.update(road, interval, 1.4).valid
+    assert estimator.update(road, 2 * interval, 1.4).valid
+
+
+def test_a_dropped_camera_interval_restarts_guidance_confirmation():
+    cfg, camera, road = scene()
+    cfg["road_guidance"].update(max_gap_s=.65, window_s=1.30)
+    estimator = VisibleRoadGuidance(cfg, camera)
+
+    assert not estimator.update(road, 0., 1.4).valid
+    assert not estimator.update(road, .20, 1.4).valid
+    assert not estimator.update(road, .90, 1.4).valid
+    assert not estimator.update(road, 1.10, 1.4).valid
+    assert estimator.update(road, 1.30, 1.4).valid
+
+
 @pytest.mark.parametrize("speed", [0., .2, .8, math.nan])
 def test_stop_or_unidentifiable_speed_does_not_hold_the_previous_corridor(speed):
     cfg, camera, road = scene()

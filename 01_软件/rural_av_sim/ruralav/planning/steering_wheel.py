@@ -249,7 +249,7 @@ class SteeringWheelEstimator:
         "osd_csv_causal", "osd_csv", "can", "canbus", "sensor", "vehicle_sensor", "gnss", "measured",
         # 实时模式：操作员按车辆仪表设定的当前车速（不是传感器实测；见 speed.SpeedSource.set_live_kmh）。
         # 录像模式不会产生这个来源。
-        "live_operator"})
+        "live_operator", "carla_telemetry"})
 
     def __init__(self, cfg, video_path, vehicle=None):
         self.options = cfg.get("steering_wheel", {})

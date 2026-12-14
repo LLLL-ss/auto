@@ -18,6 +18,7 @@ from PyQt5.QtCore import QObject, QTimer, pyqtSignal  # noqa: E402
 from PyQt5.QtGui import QImage  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
+from ruralav import config as settings  # noqa: E402
 from ruralav.config import load_config  # noqa: E402
 from ruralav.gui import app as gui_app  # noqa: E402
 from ruralav.gui import main_window  # noqa: E402
@@ -58,6 +59,10 @@ class Worker(QObject):
 
 
 def main(log_dir: str) -> int:
+    # This subprocess does not inherit the pytest fixtures that isolate the operator's settings.
+    settings.vehicle_settings_path = lambda: Path(log_dir) / 'vehicle_adjustment.json'
+    settings.vehicle_history_path = lambda: Path(log_dir) / 'vehicle_history.json'
+
     def config(path=None):
         cfg = load_config()
         # Never the operator's saved link: this session only records the commands.

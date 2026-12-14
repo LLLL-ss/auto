@@ -150,13 +150,16 @@ class LiveSource:
         self.recorded = 0
         self.error = ""
         self.cap = self._open(o)
+        self._carla_packets = (o.get('carla_navigation') is True
+                               and self.source == 'http://127.0.0.1:18080/video'
+                               and self.cap.set(cv2.CAP_PROP_FORMAT, -1))
         img = None
         deadline = time.perf_counter() + open_timeout
         while time.perf_counter() < deadline and not self._stop:
             if self._cancel():
                 self.cap.release()
                 raise IOError(f"已取消打开 {self.label}")
-            ok, frame = self.cap.read()
+            ok, frame = self._read_frame()
             if ok and frame is not None and frame.size:
                 img = frame
                 break
@@ -186,6 +189,14 @@ class LiveSource:
         self._thread.start()
 
     # ------------------------------------------------------------ 打开 / 录制
+    def _read_frame(self):
+        ok, img = self.cap.read()
+        if ok and self._carla_packets and img is not None and img.ndim == 2 and img.shape[0] == 1:
+            from .carla_camera import decode_frame
+            img = decode_frame(img)
+            ok = img is not None
+        return ok, img
+
     def _open(self, o: dict):
         api = _api(o.get("backend", "auto"), self.source)
         cap = cv2.VideoCapture(self.source, api)
@@ -354,7 +365,7 @@ class LiveSource:
     def _grab_loop(self) -> None:
         failing_since = None
         while not self._stop:
-            ok, img = self.cap.read()
+            ok, img = self._read_frame()
             now = time.perf_counter()
             if self._stop:
                 break

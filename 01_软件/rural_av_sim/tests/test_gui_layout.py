@@ -1,5 +1,6 @@
 """Regression: large panel content must not push playback controls off screen."""
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -8,9 +9,11 @@ from ruralav import pipeline  # noqa: F401,E402
 import pytest  # noqa: E402
 import numpy as np  # noqa: E402
 from PyQt5.QtCore import QPoint  # noqa: E402
-from PyQt5.QtGui import QImage  # noqa: E402
-from PyQt5.QtWidgets import QApplication  # noqa: E402
+from PyQt5.QtGui import QImage, QPixmap  # noqa: E402
+from PyQt5.QtWidgets import QApplication, QCheckBox  # noqa: E402
 from ruralav.gui.main_window import MainWindow  # noqa: E402
+from ruralav.gui.widgets import VideoView  # noqa: E402
+from ruralav.gui.theme import CHECK_ICON, WINDOW_QSS  # noqa: E402
 from ruralav.types import FrameResult, RoadGeometry, SteeringOutput  # noqa: E402
 from ruralav.types import Obstacle, PredictionOutput, VehicleTurn, VisualMotion  # noqa: E402
 
@@ -52,6 +55,100 @@ def test_controls_and_long_panel_content_fit(app, size):
             assert window.panel_scroll.verticalScrollBar().maximum() > 0
     finally:
         window.close()
+
+
+def test_video_view_scales_camera_image_to_fill_the_available_window(app):
+    view = VideoView()
+    view.resize(1400, 670)
+    image = QImage(640, 480, QImage.Format_RGB32)
+    image.fill(0)
+
+    view.set_image(image)
+
+    displayed = view.pixmap()
+    assert displayed.width() == view.width()
+    assert displayed.height() == view.height()
+
+
+@pytest.mark.parametrize("aspect", [16/9, 4/3, 2.0])
+def test_live_camera_uses_recording_scale_and_keeps_annotations_inside_view(aspect):
+    from ruralav.config import load_config
+    from ruralav.viz.render import Renderer
+
+    renderer = Renderer(load_config())
+    rects = []
+    renderer.tp.panel = lambda image, rect, items, **kwargs: rects.append(rect)
+    raw = np.zeros((480, 640, 3), np.uint8)
+    box = (40, 165, 130, 220)
+    car = Obstacle(1, "car", .9, box, distance_m=5.)
+    result = FrameResult(0, 0., RoadGeometry(), SteeringOutput(), [car])
+    view = renderer.draw(raw, result, view_aspect=aspect)
+
+    h, w = view.shape[:2]
+    assert w == 1280 and h == pytest.approx(w/aspect, abs=1)
+    hud, banner, label = rects
+    assert (hud[2] - hud[0]) / w == pytest.approx(.3125)
+    assert banner[3] < hud[1] and label[1] >= hud[3]
+    assert all(0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h for x1,y1,x2,y2 in rects)
+    assert np.any(view[h//2-60, 80])  # x=40, y=210 in source pixels
+    assert car.box == box and not raw.any()
+
+
+def test_banner_keeps_offline_layout_and_uses_top_layout_only_for_live_view():
+    from ruralav.config import load_config
+    from ruralav.viz.render import Renderer
+
+    renderer = Renderer(load_config())
+    panels = []
+    renderer.tp.panel = lambda image, rect, items, **kwargs: panels.append((rect, items))
+    image = np.zeros((720, 1280, 3), np.uint8)
+    result = FrameResult(0, 0., RoadGeometry(), SteeringOutput())
+    layers = {"hud": False, "bev": False, "obstacles": False, "edges": False,
+              "centerline": False, "corridor": False}
+
+    renderer.draw(image, result, layers)
+    offline_banner, offline_items = panels[-1]
+    text = offline_items[0][2]
+    offline_width = renderer.tp.text_width(text, 22) + 24
+    assert offline_banner == (min(480, max(8, 1280 - offline_width - 8)),
+                              70, min(480, max(8, 1280 - offline_width - 8)) + offline_width, 106)
+    assert offline_items[0][3] == 22
+
+    panels.clear()
+    renderer.draw(image, result, layers, view_aspect=16 / 9)
+    live_banner, live_items = panels[-1]
+    live_width = min(renderer.tp.text_width(text, 16) + 20, 1280 - 16)
+    assert live_banner == ((1280 - live_width) // 2, 6,
+                           (1280 - live_width) // 2 + live_width, 34)
+    assert live_items[0][3] == 16
+
+
+def test_checked_boxes_use_a_loadable_white_checkmark_icon(app):
+    icon = Path(__file__).resolve().parents[1] / "ruralav" / "gui" / "icons" / "checkbox-checked.svg"
+    assert icon.is_file()
+    assert CHECK_ICON == icon.resolve().as_posix()
+    assert not QPixmap(CHECK_ICON).isNull()
+    assert f'image:url("{CHECK_ICON}")' in WINDOW_QSS
+
+
+def test_checked_information_panel_box_renders_a_visible_checkmark(app):
+    checkbox = QCheckBox("信息面板")
+    checkbox.setStyleSheet(WINDOW_QSS)
+    checkbox.setChecked(True)
+    checkbox.show()
+    app.processEvents()
+    try:
+        image = checkbox.grab().toImage()
+        white_pixels = sum(
+            image.pixelColor(x, y).red() > 225
+            and image.pixelColor(x, y).green() > 225
+            and image.pixelColor(x, y).blue() > 225
+            for y in range(image.height() // 2 - 5, image.height() // 2 + 5)
+            for x in range(3, 13)
+        )
+        assert white_pixels >= 4
+    finally:
+        checkbox.close()
 
 
 def test_panel_describes_effective_vehicle_parameters_over_nominal_defaults(app):
@@ -102,13 +199,19 @@ def test_video_hud_only_shows_short_time_angle():
     from ruralav.viz.render import Renderer
     renderer=Renderer(load_config())
     captured=[]
-    renderer.tp.panel=lambda image,rect,items,**kw:captured.extend(item[2] for item in items)
+    panels=[]
+    def capture(image, rect, items, **kwargs):
+        panels.append((rect, items))
+        captured.extend(item[2] for item in items)
+    renderer.tp.panel=capture
     motion=VisualMotion(valid=True,direction='right',turn_angle_deg=-70.8,
                         local_turn_angle_deg=-5.7,local_turn_window_s=1.,confidence=.9)
     r=FrameResult(7724,482.9,RoadGeometry(),SteeringOutput(),motion=motion)
     renderer._hud(np.zeros((720,1280,3),np.uint8),r,40.)
     assert any('近1秒车头偏转角 -5.70°' in text for text in captured)
     assert not any('累计' in text or '-70.8' in text for text in captured)
+    assert panels[0][0] == (8, 68, 408, 194)
+    assert max(item[3] for item in panels[0][1]) <= 22
 
 
 def test_low_speed_spatial_preview_keeps_time_displacement_and_angle_definition(app):

@@ -64,7 +64,7 @@ def test_read_returns_newest_frame_and_counts_dropped(fake_camera):
     try:
         assert (src.width, src.height, src.fps) == (64, 48, 30.)
         i0, a = src.read()
-        time.sleep(.15)                      # 处理慢：其间相机出了好多帧
+        time.sleep(.17)                      # 留出线程取帧调度余量；处理慢时中间旧帧会被丢弃
         i1, b = src.read()
         assert (i0, i1) == (0, 1)            # 帧号连续：按交出的顺序编号
         assert src.dropped > 5               # 中间的旧帧丢掉，不排队
@@ -77,6 +77,42 @@ def test_read_returns_newest_frame_and_counts_dropped(fake_camera):
     finally:
         src.close()
     assert src.cap.released
+
+
+@pytest.mark.parametrize('source,navigation,supported,decode', [
+    ('http://127.0.0.1:18080/video', True, True, True),
+    ('http://127.0.0.1:18080/video', True, False, False),
+    ('http://127.0.0.1:18080/video', False, True, False),
+    ('http://127.0.0.1:18081/video', True, True, False),
+    ('0', True, True, False),
+])
+def test_raw_mjpeg_only_for_local_carla_camera(monkeypatch, source, navigation, supported, decode):
+    packet = cv2.imencode('.jpg', np.zeros((48, 64, 3), np.uint8))[1].reshape(1, -1)
+
+    class Camera(FakeCapture):
+        raw = False
+
+        def set(self, prop, value):
+            if prop == cv2.CAP_PROP_FORMAT and value == -1:
+                self.raw = supported
+                return supported
+            return True
+
+        def read(self):
+            if self.raw:
+                time.sleep(self.period)
+                return True, packet
+            return super().read()
+
+    monkeypatch.setattr(live.cv2, 'VideoCapture', Camera)
+    src = LiveSource(source, {'carla_navigation': navigation})
+    try:
+        _, image = src.read()
+        assert image.shape == (48, 64, 3)
+        assert hasattr(image, 'carla_parked_boxes') == decode
+        assert src.cap.raw == decode
+    finally:
+        src.close()
 
 
 def test_read_times_out_without_new_frames(fake_camera, monkeypatch):

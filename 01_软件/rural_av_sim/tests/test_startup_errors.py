@@ -10,6 +10,8 @@ from PyQt5.QtWidgets import QApplication, QDialog, QLabel  # noqa: E402
 
 import main as entry  # noqa: E402
 from ruralav.config import ConfigError, load_config  # noqa: E402
+from ruralav.config import PROJECT_ROOT  # noqa: E402
+from ruralav.geometry.calibration import build_camera, load_calibration, vehicle_params  # noqa: E402
 from ruralav.gui import app as gui_app  # noqa: E402
 
 
@@ -94,3 +96,32 @@ def test_the_command_line_reports_a_configuration_error_without_a_traceback(tmp_
     assert entry.main(["process", "no_such_video.mp4", "--config", str(path)]) == 2
     captured = capsys.readouterr()
     assert captured.err.count("配置错误：vehicle.timing.estop_repeat") == 2 and "Traceback" not in captured.err
+
+
+def test_live_command_forwards_autoplay_and_vehicle_connection(monkeypatch):
+    received = {}
+
+    def start_gui(*args, **kwargs):
+        received.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(gui_app, "run_gui", start_gui)
+
+    assert entry.main(["live", "http://127.0.0.1:18080/video", "--speed", "10",
+                       "--connect-vehicle", "--autoplay"]) == 0
+    assert received["connect_vehicle"] is True
+    assert received["autoplay_live"] is True
+    assert received["live"]["speed_kmh"] == 10.
+
+
+def test_carla_client_config_loads_the_simulated_camera_and_vehicle_geometry():
+    project = PROJECT_ROOT.parent.parent
+    config = load_config(project / "CARLA" / "client_carla.yaml")
+    calibration = load_calibration(config)
+    camera = build_camera(config, 640, 480, calibration, None)
+    vehicle = vehicle_params(calibration)
+
+    assert camera.calibrated and camera.unit == "m"
+    assert camera.height_m == pytest.approx(1.35)
+    assert vehicle["wheelbase_m"] == pytest.approx(2.861)
+    assert vehicle["rear_axle_to_camera_m"] == pytest.approx(2.989)

@@ -12,8 +12,11 @@ from typing import Any
 
 import yaml
 
+from .vehicle import protocol
+
 PROJECT_ROOT = Path(os.environ.get("RURALAV_RESOURCE_DIR", Path(__file__).resolve().parent.parent))
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
+LIVE_VEHICLE_CONFIG = DEFAULT_CONFIG.with_name("live_vehicle.yaml")
 log = logging.getLogger(__name__)
 
 _REQUIRED = [
@@ -71,24 +74,166 @@ def vehicle_settings_path() -> Path:
     return PROJECT_ROOT / "configs" / "vehicle_adjustment.json"
 
 
-def save_vehicle_settings(options: dict) -> None:
+def carla_vehicle_settings_path() -> Path:
+    """Vehicle settings for the explicit local CARLA profile, isolated from real vehicle settings."""
+    return vehicle_settings_path().with_name("vehicle_carla_adjustment.json")
+
+
+def _config_source(path: str | Path | None) -> Path:
+    if not path:
+        return DEFAULT_CONFIG
+    source = Path(path)
+    return source.resolve() if source.exists() else PROJECT_ROOT / source
+
+
+def _uses_carla_navigation(overlay: dict) -> bool:
+    vehicle = overlay.get("vehicle", {})
+    return isinstance(vehicle, dict) and vehicle.get("carla_navigation") is True
+
+
+def _uses_local_lane(overlay: dict) -> bool:
+    vehicle = overlay.get("vehicle", {})
+    return isinstance(vehicle, dict) and vehicle.get("carla_local_lane") is True
+
+
+def _uses_live_camera(overlay: dict) -> bool:
+    vehicle = overlay.get('vehicle', {})
+    if isinstance(vehicle, dict) and type(vehicle.get('live_camera', False)) is not bool:
+        raise ConfigError('vehicle.live_camera 须为布尔值')
+    return isinstance(vehicle, dict) and vehicle.get('live_camera') is True
+
+
+def carla_live_vehicle(vehicle: dict) -> bool:
+    return vehicle.get('carla_navigation') is True or vehicle.get('carla_local_lane') is True
+
+
+def _profile_overlay(source: Path) -> dict:
+    # Passing the default path explicitly must not apply all defaults a second time over saved settings.
+    return {} if source.resolve() == DEFAULT_CONFIG.resolve() else _load_yaml(source)
+
+
+def _profile_settings_path(overlay: dict, *, for_read: bool = False) -> Path:
+    if _uses_live_camera(overlay):
+        path = vehicle_settings_path().with_name('vehicle_live_adjustment.json')
+        # Until the first save, inherit the previous camera connection and operator settings.
+        return vehicle_settings_path() if for_read and not path.exists() else path
+    if _uses_local_lane(overlay):
+        return vehicle_settings_path().with_name('vehicle_carla_lane_adjustment.json')
+    if _uses_carla_navigation(overlay):
+        return carla_vehicle_settings_path()
+    return vehicle_settings_path()
+
+
+def vehicle_settings_path_for_config(path: str | Path | None = None) -> Path:
+    """Return the independent settings file selected by an explicit profile."""
+    return _profile_settings_path(_profile_overlay(_config_source(path)))
+
+
+def vehicle_history_path() -> Path:
+    """Local list of vehicle endpoints used by the connection settings dialog."""
+    return PROJECT_ROOT / "configs" / "vehicle_history.json"
+
+
+def load_vehicle_history() -> list[dict]:
+    """Return valid endpoints with the most recently used address first."""
+    path = vehicle_history_path()
+    if not path.exists():
+        return []
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(entries, list):
+        return []
+    valid = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        kind, host, port = entry.get("kind"), entry.get("host"), entry.get("port")
+        if (kind not in ("tcp", "udp", "http_relay") or not isinstance(host, str) or not host.strip()
+                or any(char.isspace() for char in host) or type(port) is not int or not 1 <= port <= 65535):
+            continue
+        auto_id = entry.get("auto_id", 255)
+        if isinstance(auto_id, bool) or not isinstance(auto_id, (str, int)) or not str(auto_id).isalnum():
+            auto_id = 255
+        endpoint = {"kind": kind, "host": host.strip(), "port": port, "auto_id": auto_id}
+        if endpoint not in valid:
+            valid.append(endpoint)
+    return valid[:20]
+
+
+def save_vehicle_history(entries: list[dict]) -> None:
+    """Validate and atomically persist the recent connection endpoints."""
+    if not isinstance(entries, list):
+        raise ConfigError("车辆地址历史必须是列表")
+    normalized = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ConfigError("车辆地址历史项必须为字典")
+        kind, host, port = entry.get("kind"), entry.get("host"), entry.get("port")
+        auto_id = entry.get("auto_id", 255)
+        if (kind not in ("tcp", "udp", "http_relay") or not isinstance(host, str) or not host.strip()
+                or any(char.isspace() for char in host) or type(port) is not int or not 1 <= port <= 65535
+                or isinstance(auto_id, bool) or not isinstance(auto_id, (str, int))
+                or not str(auto_id).isalnum() or len(str(auto_id)) > 16):
+            raise ConfigError("车辆地址历史项的方式、主机、端口或车辆编号无效")
+        endpoint = {"kind": kind, "host": host.strip(), "port": port, "auto_id": auto_id}
+        if endpoint not in normalized:
+            normalized.append(endpoint)
+    path = vehicle_history_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(normalized[:20], ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def record_vehicle_endpoint(options: dict) -> list[dict]:
+    """Remember an address when the operator attempts to connect to it."""
+    link = options.get("transport", {})
+    endpoint = {"kind": link.get("kind"), "host": link.get("host"), "port": link.get("port"),
+                "auto_id": link.get("auto_id", 255)}
+    entries = [endpoint] + [item for item in load_vehicle_history() if item != endpoint]
+    save_vehicle_history(entries)
+    return entries[:20]
+
+
+def save_vehicle_settings(options: dict, config_path: str | Path | None = None) -> None:
     """Persist vehicle link settings chosen in the GUI or on the command line.
 
     Only the given keys change; they are applied over the default `vehicle` section on load.
     """
     if not isinstance(options, dict):
         raise ConfigError("车辆接入配置必须为字典")
-    path = vehicle_settings_path()
+    if "carla_local_lane" in options:
+        raise ConfigError("vehicle.carla_local_lane 只能由 CARLA 配置文件启用")
+    if "carla_navigation" in options:
+        raise ConfigError("vehicle.carla_navigation 只能由 CARLA 配置文件启用")
+    if "live_camera" in options:
+        raise ConfigError("vehicle.live_camera 只能由实时画面配置文件启用")
+    source = _config_source(config_path)
+    overlay = _profile_overlay(source)
+    path = _profile_settings_path(overlay)
+    previous = _profile_settings_path(overlay, for_read=True)
     saved = {}
-    if path.exists():
+    if previous.exists():
         try:
-            saved = json.loads(path.read_text(encoding="utf-8"))
+            saved = json.loads(previous.read_text(encoding="utf-8"))
         except ValueError:
             saved = {}
         if not isinstance(saved, dict):
             saved = {}
     merged = deep_merge(saved, options)
-    validate_vehicle({"vehicle": deep_merge(_load_yaml(DEFAULT_CONFIG).get("vehicle", {}), merged)})
+    defaults = _load_yaml(DEFAULT_CONFIG).get("vehicle", {})
+    vehicle = deep_merge(defaults, overlay.get('vehicle', {}))
+    # Ordinary explicit YAML wins over saved values on the next load.
+    # Refuse a conflicting edit before touching the shared settings.
+    if (overlay and not carla_live_vehicle(vehicle) and not _uses_live_camera(overlay)
+            and isinstance(options.get('throttle'), dict)):
+        fixed = overlay.get('vehicle', {}).get('throttle', {})
+        if any(k in fixed and fixed[k] != v for k, v in options['throttle'].items()):
+            raise ConfigError(f'当前 YAML 已指定油门参数，请在该文件中调整或切换默认配置。文件为 {source}')
+        validate_vehicle({'vehicle': deep_merge(defaults, merged)})
+    validate_vehicle({"vehicle": deep_merge(vehicle, merged)})
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
     temporary.replace(path)
@@ -158,16 +303,23 @@ def resolve_path(p: str | Path) -> Path:
 
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     cfg = _load_yaml(DEFAULT_CONFIG)
-    src = DEFAULT_CONFIG
+    src = _config_source(path)
+    overlay = _profile_overlay(src)
+    carla_navigation = _uses_carla_navigation(overlay)
+    local_lane = _uses_local_lane(overlay)
+    live_camera = _uses_live_camera(overlay)
+    separate_profile = carla_navigation or local_lane or live_camera
     explicit_scale = False
-    vehicle_settings = vehicle_settings_path()
+    vehicle_settings = _profile_settings_path(overlay, for_read=True)
+    saved_vehicle = {}
     if vehicle_settings.exists():
-        # Saved in the GUI; merged before the explicit file so a config passed on the command line still wins.
+        # Dedicated launch profiles restore the operator's settings over their YAML defaults.
         try:
-            saved = json.loads(vehicle_settings.read_text(encoding="utf-8"))
-            if not isinstance(saved, dict):
+            saved_vehicle = json.loads(vehicle_settings.read_text(encoding="utf-8"))
+            if not isinstance(saved_vehicle, dict):
                 raise ValueError("车辆接入配置必须为字典")
-            cfg = deep_merge(cfg, {"vehicle": saved})
+            if not separate_profile:
+                cfg = deep_merge(cfg, {"vehicle": saved_vehicle})
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"车辆接入设置无效：{vehicle_settings}") from exc
     live_settings = live_settings_path()
@@ -179,12 +331,14 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
                 cfg = deep_merge(cfg, {"live": saved})
         except ValueError:
             pass                    # 只是上次的界面选择：坏了就用默认值，不阻止启动
-    if path:
-        p = Path(path)
-        src = p.resolve() if p.exists() else PROJECT_ROOT / p
-        overlay = _load_yaml(src)
-        explicit_scale = src.resolve() != DEFAULT_CONFIG.resolve() and "reference_scale" in overlay.get("obstacles", {}).get("distance", {})
+    if overlay:
+        explicit_scale = "reference_scale" in overlay.get("obstacles", {}).get("distance", {})
         cfg = deep_merge(cfg, overlay)
+    if separate_profile:
+        cfg = deep_merge(cfg, {"vehicle": saved_vehicle})
+    cfg['vehicle']['carla_navigation'] = carla_navigation
+    cfg['vehicle']['carla_local_lane'] = local_lane
+    cfg['vehicle']['live_camera'] = live_camera
     adjustment = PROJECT_ROOT / "configs" / "distance_adjustment.json"
     if adjustment.exists() and not explicit_scale:
         try:
@@ -203,6 +357,10 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"方向盘设置无效：{wheel_settings}") from exc
     cfg = deep_merge(cfg, overrides)
+    if cfg['vehicle'].get('carla_local_lane') is not local_lane:
+        raise ConfigError('vehicle.carla_local_lane 只能由 CARLA 配置文件启用')
+    if cfg['vehicle'].get('live_camera') is not live_camera:
+        raise ConfigError('vehicle.live_camera 只能由实时画面配置文件启用')
     validate_reference_scale(cfg.get("obstacles", {}).get("distance", {}).get("reference_scale", 1.))
     if os.environ.get("RURALAV_OUTPUT_DIR"):
         cfg["export"]["out_dir"] = os.environ["RURALAV_OUTPUT_DIR"]
@@ -234,6 +392,7 @@ def validate_vehicle(cfg):
         raise ConfigError(f"vehicle 必须为字典，并包含 {', '.join(sections)}")
     link, gas, steering = options["transport"], options["throttle"], options["steering"]
     for prefix, section, key in (("vehicle", options, "enabled"), ("vehicle", options, "hold_at_zero_speed"),
+                                 ("vehicle", options, "carla_navigation"),
                                  ("vehicle.transport", link, "dry_run"),
                                  ("vehicle.timing", options["timing"], "park_on_link_restore"),
                                  ("vehicle.throttle", gas, "tap_brake_on_slow"),
@@ -251,6 +410,20 @@ def validate_vehicle(cfg):
         raise ConfigError("vehicle.transport.host 必须为主机名或 IP 地址")
     if type(link.get("port")) is not int or not 1 <= link["port"] <= 65535:
         raise ConfigError("vehicle.transport.port 必须为 1–65535 的整数")
+    carla_navigation = options["carla_navigation"]
+    live_camera = options.get('live_camera', False)
+    if type(live_camera) is not bool or (live_camera and carla_live_vehicle(options)):
+        raise ConfigError('vehicle.live_camera 须为布尔值且不能和 CARLA 模式同时启用')
+    if type(options.get('carla_local_lane', False)) is not bool:
+        raise ConfigError('vehicle.carla_local_lane 须为布尔值')
+    if options.get('carla_local_lane'):
+        if carla_navigation or (link['kind'], link['host'], link['port']) != ('tcp', '127.0.0.1', 28002):
+            raise ConfigError('相机跟线仅用于关闭路线规划的本机 CARLA 适配器 TCP 127.0.0.1:28002')
+        if any(options['advisory_map'].get(state) not in ('hold', 'estop') for state in ('LOST', 'PASS', 'WAIT')) \
+                or options['advisory_map'].get('STOP') != 'estop':
+            raise ConfigError('相机跟线须在丢线、绕行提示、等待或急停时制动')
+    if carla_navigation and (link["kind"] != "tcp" or link["host"] != "127.0.0.1" or link["port"] != 28002):
+        raise ConfigError("vehicle.carla_navigation 仅允许 TCP 127.0.0.1:28002 的本机 CARLA 适配器")
     auto_id = link.get("auto_id")
     if isinstance(auto_id, bool) or not isinstance(auto_id, (int, str)) or not str(auto_id).isalnum() \
             or len(str(auto_id)) > 16:
@@ -270,11 +443,16 @@ def validate_vehicle(cfg):
     _validate_numeric_ranges(required(gas, ("interval_s",)), "vehicle.throttle", {"interval_s": (.05, 5.)})
     steering_ranges = {"units_per_front_wheel_deg": (.01, 30.), "interval_s": (.05, 5.), "hysteresis_units": (0., .49)}
     _validate_numeric_ranges(required(steering, steering_ranges), "vehicle.steering", steering_ranges)
-    integers = (("vehicle.throttle.cruise", gas.get("cruise"), 141, 254), ("vehicle.throttle.slow", gas.get("slow"), 141, 254),
+    throttle_min = (protocol.LIVE_THROTTLE_MIN if live_camera else
+                    protocol.THROTTLE_START_FLOOR + 1 if carla_navigation else protocol.THROTTLE_ACTIVE_MIN)
+    integers = (("vehicle.throttle.active_min", gas.get("active_min"), throttle_min, 170),
+                ("vehicle.throttle.cruise", gas.get("cruise"), throttle_min, 253),
+                ("vehicle.throttle.slow", gas.get("slow"), throttle_min, 253),
                 # 松开油门在协议里只有 254 一个值：小于 254 时停车、刹车等待、滑行都会留着油门。
                 ("vehicle.throttle.released", gas.get("released"), 254, 254),
-                # 协议：起步油门值须大于 140；下限同时不能高于起步指令 AT+C200 的 200。
-                ("vehicle.throttle.floor", gas.get("floor"), 141, 200), ("vehicle.throttle.step", gas.get("step"), 1, 50),
+                # 起步固定 AT+C200。行驶中的 AT+Y 有独立下限，254 专用于松油门。
+                ("vehicle.throttle.floor", gas.get("floor"), gas.get("active_min", math.nan), 200),
+                ("vehicle.throttle.step", gas.get("step"), 1, 50),
                 ("vehicle.brake.hold", options["brake"].get("hold"), 1, 254),
                 ("vehicle.timing.estop_repeat", options["timing"].get("estop_repeat"), 1, 5),
                 ("vehicle.steering.max_units", steering.get("max_units"), 1, 30),
@@ -282,8 +460,8 @@ def validate_vehicle(cfg):
     for name, value, low, high in integers:
         if type(value) is not int or not low <= value <= high:
             raise ConfigError(f"{name} 必须为 {low}–{high} 的整数")
-    if not gas["floor"] <= gas["cruise"] <= gas["slow"] <= gas["released"]:
-        raise ConfigError("vehicle.throttle 须满足 floor ≤ cruise ≤ slow ≤ released（数值越小油门越大）")
+    if not gas["floor"] <= gas["cruise"] <= gas["slow"] <= 253:
+        raise ConfigError("vehicle.throttle 须满足 floor ≤ cruise ≤ slow ≤ 253（活动油门数值越小驱动力越大；254 为松油门）")
     accept = steering.get("accept")
     if not isinstance(accept, list) or not accept or not set(accept) <= {"suggested", "measured", "estimated"}:
         raise ConfigError("vehicle.steering.accept 必须为 suggested、measured、estimated 的非空列表")
@@ -300,6 +478,8 @@ def validate_vehicle(cfg):
     for state, mode in options["advisory_map"].items():
         if state not in ("CRUISE", "SLOW", "LOST", "PASS", "WAIT", "STOP") or mode not in modes:
             raise ConfigError(f"vehicle.advisory_map 的 {state}: {mode} 非法；行驶方式可选：{', '.join(modes)}")
+    if not carla_navigation and options["advisory_map"].get("LOST") == "cruise":
+        raise ConfigError("vehicle.advisory_map.LOST=cruise 仅允许 CARLA 路线导航配置")
     if not isinstance(options["log"].get("dir"), str) or not options["log"]["dir"].strip():
         raise ConfigError("vehicle.log.dir 必须为目录路径")
 
@@ -446,6 +626,7 @@ def validate_road_guidance(cfg):
     if not isinstance(options.get("topology_reasoning", False), bool):
         raise ConfigError("road_guidance.topology_reasoning 必须为布尔值")
     _validate_numeric_ranges(options, "road_guidance", {
+        "max_gap_s": (.05, 1.), "window_s": (.1, 2.),
         "min_speed_mps": (.2, 5.), "min_confidence": (.2, 1.), "confirm_s": (.1, .3),
         "min_length_m": (1., 15.), "preview_distance_m": (2., 20.),
         "lookahead_time_s": (.5, 5.), "max_distance_m": (5., 60.),

@@ -12,7 +12,7 @@ for name in ("ultralytics", "lapx", "scipy", "pandas", "matplotlib", "opencv-pyt
 a = Analysis(
     [str(project / "packaging" / "desktop_entry.py")],
     pathex=[str(project)],
-    binaries=[], datas=metadata,
+    binaries=[], datas=metadata + [(str(project / "ruralav/gui/icons/checkbox-checked.svg"), "ruralav/gui/icons")],
     hiddenimports=["ruralav.gui.app", "ruralav.export", "lap", "ultralytics.nn.tasks",
                    "transformers.models.segformer.configuration_segformer",
                    "transformers.models.segformer.modeling_segformer"]

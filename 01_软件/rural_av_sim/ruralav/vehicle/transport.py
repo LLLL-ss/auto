@@ -5,8 +5,8 @@
   http_relay  经 yunweb 中继：GET /AutoID:<编号>/at<指令去掉 AT+>，中继把 "AT+…\\r\\n" 转给已注册的车辆；
               GET /AutoID:<编号>/atreturn 读取车辆最近的回传文本。
 
-send() 不抛网络异常：结果里的 ok 表示指令已交给链路（http_relay 还表示中继答复 OK，即车辆已注册）。
-UDP 没有送达确认，ok 只说明数据报已发出。
+send() 不抛网络异常：结果里的 ok 只表示传输层接受了发送（http_relay 还表示中继答复 OK，即车辆已注册）。
+TCP 写入成功不证明远端应用已处理；UDP 没有送达确认，ok 只说明数据报已发出。VehicleLink 必须另收有效 STA 才确认服务端在线。
 """
 from __future__ import annotations
 

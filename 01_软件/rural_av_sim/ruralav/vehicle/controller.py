@@ -41,6 +41,7 @@ class DriveTarget:
     mode: str = "hold"                  # cruise | slow | coast | hold | estop
     steer_units: float | None = None    # 协议转向数值，左正右负，可为小数；None = 本帧没有可用转向，保持上一指令
     reason: str = ""
+    valid_until: float | None = None
 
 
 @dataclass
@@ -67,7 +68,19 @@ class VehicleController:
         if self.released != protocol.VALUE_MAX:
             # 停车、刹车等待、滑行都发 AT+Y{released}；不是 254 就等于边刹车边给油。
             raise ValueError(f"throttle.released 必须为 {protocol.VALUE_MAX}（松开油门）：{self.released}")
-        self.floor = max(int(gas["floor"]), protocol.THROTTLE_START_FLOOR + 1)
+        transport = options.get("transport", {})
+        carla_navigation = (options.get("carla_navigation") is True
+                            and transport.get("kind") == "tcp"
+                            and transport.get("host") == "127.0.0.1"
+                            and transport.get("port") == 28002)
+        configured_min = int(gas.get("active_min", protocol.THROTTLE_ACTIVE_MIN))
+        self.manual_min = (max(protocol.THROTTLE_START_FLOOR + 1, min(configured_min, protocol.THROTTLE_ACTIVE_MIN))
+                           if carla_navigation else protocol.THROTTLE_ACTIVE_MIN)
+        self.active_min = self.manual_min
+        if options.get('live_camera') is True and not (options.get('carla_navigation') or options.get('carla_local_lane')):
+            self.active_min = max(protocol.LIVE_THROTTLE_MIN, min(configured_min, protocol.THROTTLE_ACTIVE_MIN))
+        self.floor = min(protocol.THROTTLE_START,
+                         max(int(gas["floor"]), self.active_min))
         self.throttle_for = {"cruise": self._limit_throttle(gas["cruise"]), "slow": self._limit_throttle(gas["slow"])}
         self.throttle_step = max(1, int(gas["step"]))
         self.throttle_interval = float(gas["interval_s"])
@@ -268,6 +281,14 @@ class VehicleController:
             self._manual.append(command)
 
     @property
+    def can_adjust_throttle(self) -> bool:
+        """Only before driving or after the controller has parked. Status polling may continue."""
+        sending = self._pending is not None and self._pending.command.kind != 'status'
+        return (not (self.engaged or self.remote or self._parking or self._manual or sending
+                     or self._estop_request or self._estop_again or self.estop_latched or self._restore_stop)
+                and (not self.commanded or (self.gear == 'N' and self.throttle == self.released)))
+
+    @property
     def busy(self) -> bool:
         """是否还有未完成的停车 / 急停（含它的重复）/ 人工指令。"""
         return bool(self._parking or self._estop_request or self._estop_again or self._manual or self._pending)
@@ -343,13 +364,23 @@ class VehicleController:
         self.note = ("链路中断：人工急停尚未送达，正在重试 AT+B1" if self._estop_request else
                      "链路中断：自动输出已停止，车辆状态未知")
 
+    def server_control_lost(self, reason: str) -> None:
+        """服务端仍在线但不再授予网络控制权；停止发驾驶指令并把车辆状态标为未知。"""
+        self.engaged = self.remote = self._parking = False
+        self._status_request = False
+        self._drop_manual()
+        self._pending = None
+        self.gear, self.motion, self.throttle, self.brake, self.steer = "?", "unknown", None, None, None
+        self.watchdog_active = self.steer_missing = False
+        self.note = reason
+
     # ------------------------------------------------------------------ 规划
     def _drop_manual(self) -> None:
         self._manual.clear()
         self._manual_epoch += 1
 
     def _limit_throttle(self, value) -> int:
-        return int(min(max(int(value), self.floor), self.released))
+        return int(min(max(int(value), self.floor), protocol.THROTTLE_ACTIVE_MAX))
 
     def _quantize(self, units: float) -> int:
         """四舍五入到协议的整数单位，带回差，避免在相邻两个数值之间来回切换。
@@ -383,7 +414,8 @@ class VehicleController:
         self.watchdog_active = self.steer_missing = False
         if self._target_time is None:
             return "hold"
-        if now - self._target_time > self.watchdog:
+        deadline = self._target.valid_until
+        if now - self._target_time > self.watchdog or (deadline is not None and not now <= deadline):
             self.watchdog_active = True
             return "hold"
         mode = self._target.mode
@@ -420,6 +452,9 @@ class VehicleController:
             command = self._manual[0]
             if command.kind == "gear" and now - self._t_gear < self.gear_interval:
                 self.note = "人工换挡：等待换挡间隔"
+                return None
+            if command.kind == "start" and now - self._t_gear < self.start_delay:
+                self.note = "人工起步：等待挂挡完成"
                 return None
             return _Step(command, self._after_manual(command))
         self._in_sequence = False
@@ -514,16 +549,13 @@ class VehicleController:
         elif self.tap_on_slow and not self._slow_tapped:
             return _Step(protocol.TAP_BRAKE, self._after_tap)
         if self.throttle is None:
-            # 点刹之后的油门状态未知：回到协议的起步初始值，再逐步调整。
-            value = max(goal, protocol.THROTTLE_START)
+            # After a tap brake, reapply the requested target without a higher throttle pulse.
+            value = goal
             return _Step(protocol.throttle(value), self._set_throttle(value))
         if goal > self.throttle:
             return _Step(protocol.throttle(goal), self._set_throttle(goal))
         if goal < self.throttle and now - self._t_throttle >= self.throttle_interval:
-            if self.throttle > protocol.THROTTLE_START:
-                value = max(goal, protocol.THROTTLE_START)
-            else:
-                value = max(goal, self.throttle - self.throttle_step)
+            value = max(goal, self.throttle - self.throttle_step)
             return _Step(protocol.throttle(value), self._set_throttle(value))
         return None
 
@@ -620,7 +652,10 @@ class VehicleController:
                     self.throttle = None
                 else:
                     self.brake = command.value
-                    self.motion = "braked" if command.value else self.motion
+                    if command.value:
+                        self.motion = "braked"
+                    elif self.motion == "braked":
+                        self.motion = "unknown"
             elif command.kind == "steer":
                 self.steer = command.value
             elif command.kind == "raw":

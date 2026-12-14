@@ -252,6 +252,7 @@ class ObstacleDetector:
                      if self.observed_vehicle_width else None)
             ob = Obstacle(track_id=tid, cls=self.names[c], score=s,
                           box=edges if edges is not None else tuple(float(v) for v in box),
+                          detector_box=tuple(float(v) for v in data[index, :4]),
                           detector_width_used=edges is not None)
             if s >= self.conf and box[3] < H - 2 and box_overlap(occlusion_mask, box) <= .10:
                 h = self.hist[tid]

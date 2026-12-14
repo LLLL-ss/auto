@@ -13,8 +13,8 @@
     "invert": false
   },
   "throttle": {
-    "cruise": 160,
-    "slow": 170,
+    "cruise": 170,
+    "slow": 180,
     "step": 10
   },
   "timing": {

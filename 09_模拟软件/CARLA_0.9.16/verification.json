@@ -1,0 +1,50 @@
+{
+  "Town06": {
+    "map": "Carla/Maps/Town06",
+    "spawn_points": 436,
+    "waypoints_10m": 2769,
+    "frame": 335,
+    "version": "0.9.16",
+    "image_frame": 344,
+    "image_size": [
+      640,
+      480
+    ]
+  },
+  "Town07": {
+    "map": "Carla/Maps/Town07",
+    "spawn_points": 116,
+    "waypoints_10m": 853,
+    "frame": 562,
+    "version": "0.9.16",
+    "image_frame": 575,
+    "image_size": [
+      640,
+      480
+    ]
+  },
+  "Town06_Opt": {
+    "map": "Carla/Maps/Town06_Opt",
+    "spawn_points": 436,
+    "waypoints_10m": 2769,
+    "frame": 411,
+    "version": "0.9.16",
+    "image_frame": 419,
+    "image_size": [
+      640,
+      480
+    ]
+  },
+  "Town07_Opt": {
+    "map": "Carla/Maps/Town07_Opt",
+    "spawn_points": 116,
+    "waypoints_10m": 853,
+    "frame": 494,
+    "version": "0.9.16",
+    "image_frame": 503,
+    "image_size": [
+      640,
+      480
+    ]
+  }
+}

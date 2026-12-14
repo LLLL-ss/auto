@@ -206,6 +206,8 @@ class VehicleTurn:
 
     @property
     def direction_text(self) -> str:
+        if self.source == 'carla_front_wheel':
+            return {'left': '前轮左转', 'right': '前轮右转', 'straight': '前轮 0°', 'unknown': '前轮未知'}[self.direction]
         if self.grade and self.valid:
             from .planning.turn_wording import grade_text
             return grade_text(self.grade, self.angle_deg)
@@ -215,6 +217,8 @@ class VehicleTurn:
 
     @property
     def definition(self) -> str:
+        if self.source == 'carla_front_wheel':
+            return 'carla_measured_front_wheel_angle'
         if self.source == "steering_wheel_sensor":
             return "sensor_measured_steering_wheel_angle"
         if self.source == "steering_wheel_kinematic":
@@ -286,6 +290,8 @@ class Obstacle:
     distance_limited: bool = False
     distance_borrowed: bool = False
     detector_width_used: bool = False         # 本帧保留跟踪编号，左右边取自同一检测输入
+    detector_box: tuple | None = None         # 当前帧检测框，供 CARLA 投影核对，未经跟踪平滑
+    carla_road_cover: bool = False
 
     @property
     def distance_caveat(self) -> str:
@@ -504,6 +510,8 @@ class FrameResult:
     road_guidance: RoadGuidanceOutput | None = None
     signal: TrafficSignal | None = None       # None only for legacy records / disabled recognition
     bypass: BypassSpace | None = None         # 正前方近处有目标时该目标旁的空闲路面；没有目标或未启用为 None
+    lane_capture_time: float | None = None
+    lane_estimate: object | None = None
 
     @property
     def displayed_corridor_px(self):
@@ -603,6 +611,8 @@ def local_turn_label(motion: VisualMotion) -> str:
 
 
 def turn_label(result: FrameResult) -> str:
+    if result.vehicle_turn.source == 'carla_front_wheel':
+        return 'CARLA 前轮实测角'
     if result.vehicle_turn.source == "steering_wheel_corridor":
         return "方向盘建议转角"
     if result.vehicle_turn.source == "steering_wheel_sensor":

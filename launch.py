@@ -25,7 +25,7 @@ def main() -> int:
     modes.add_argument("--empty", action="store_true", help="只打开软件，不预选录像")
     modes.add_argument("--reproduce", action="store_true", help="用整理后的四段录像运行原项目全部实验脚本")
     modes.add_argument("--sim-vehicle", action="store_true",
-                       help="启动联调用的模拟车辆：注册到本机 yunweb 中继（127.0.0.1:8080），并监听 UDP 8002")
+                       help="启动车载服务端模拟模式（直连 TCP/UDP 8002，不依赖 yunweb 中继）")
     args = parser.parse_args()
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
@@ -40,8 +40,9 @@ def main() -> int:
         interpreter = Path(sys.executable)
         if interpreter.name.lower() == "pythonw.exe":
             interpreter = interpreter.with_name("python.exe")
-        command = [str(interpreter), str(APP / "tools" / "sim_vehicle.py"), "--relay", "127.0.0.1:8080", "--udp", "8002"]
-        return subprocess.run(command, cwd=APP, env=env).returncode
+        server = ROOT / "车载服务端"
+        command = [str(interpreter), str(server / "run.py"), "--sim", "--no-browser"]
+        return subprocess.run(command, cwd=server, env=env).returncode
     available = sorted(VIDEOS.glob("*.mp4"))
     video = Path(args.video).expanduser().resolve() if args.video else (available[0] if available else None)
     if not args.empty and (video is None or not video.is_file()):

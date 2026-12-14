@@ -81,11 +81,22 @@ def test_values_in_range_and_other_commands_are_typed_as_before_and_a_mark_sends
         protocol.raw("!TL5;B1")                                 # the mark does not lift the format check
 
 
-@pytest.mark.parametrize("typed", ["Y15", "y1", "AT+Y0", "Y140", "Y015"])
-def test_a_typed_throttle_value_the_protocol_warns_against_needs_the_mark(typed):
-    """Y15 for Y150 is one key away and means nearly full throttle; the protocol asks for more than 140 when starting."""
-    with pytest.raises(ValueError, match="不大于 140"):
+@pytest.mark.parametrize("typed", ["Y15", "y1", "AT+Y0", "Y140", "Y160", "Y169", "Y015"])
+def test_a_typed_throttle_value_below_software_floor_needs_the_mark(typed):
+    """Values below the software safety floor need an explicit override mark."""
+    with pytest.raises(ValueError, match="软件保护下限 170"):
         protocol.raw(typed)
     forced = protocol.raw("!" + typed)                          # asked for explicitly: the protocol's own command
     assert forced == protocol.throttle(int(typed.upper().removeprefix("AT+")[1:]))
-    assert protocol.raw("Y141") == protocol.throttle(141)       # the smallest value the automatic output may use
+    assert protocol.raw("Y170") == protocol.throttle(170)       # the smallest unforced active value
+
+
+def test_manual_throttle_can_use_a_validated_carla_activity_floor():
+    assert protocol.raw("Y141", active_min=141) == protocol.throttle(141)
+    with pytest.raises(ValueError, match="软件保护下限 141"):
+        protocol.raw("Y140", active_min=141)
+    with pytest.raises(ValueError, match="170"):
+        protocol.raw("Y141")
+    for invalid in (140, 171, True, 141.0):
+        with pytest.raises(ValueError, match="活动油门下限"):
+            protocol.raw("Y141", active_min=invalid)

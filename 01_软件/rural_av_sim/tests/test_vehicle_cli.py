@@ -47,6 +47,30 @@ def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys):
     assert "指令格式无效" in capsys.readouterr().err
 
 
+def test_manual_throttle_uses_the_active_min_of_the_selected_vehicle_profile(capsys):
+    profile = config.PROJECT_ROOT.parents[1] / "CARLA" / "client_carla.yaml"
+    args = ["vehicle", "send", "--dry-run"]
+    assert entry.main(args + ["Y150"]) == 2
+    assert "下限 170" in capsys.readouterr().err
+    args.extend(["--config", str(profile)])
+    assert entry.main(args + ["Y150", "Y141"]) == 0
+    out = capsys.readouterr().out
+    assert "AT+Y150" in out and "AT+Y141" in out
+    assert entry.main(args + ["Y140"]) == 2
+    assert "下限 141" in capsys.readouterr().err
+    assert entry.main(args + ["--host", "192.168.1.9", "Y141"]) == 2
+    assert "127.0.0.1:28002" in capsys.readouterr().err
+
+
+def test_explicit_live_profile_does_not_weaken_command_line_manual_limits(capsys, tmp_path):
+    live = tmp_path / 'live.yaml'
+    live.write_text('vehicle: {live_camera: true, throttle: {active_min: 120}}', encoding='utf8')
+    args = ['vehicle', 'send', '--dry-run', '--config', str(live)]
+    assert entry.main(args + ['Y170']) == 0
+    assert entry.main(args + ['Y120']) == 2
+    assert '下限 170' in capsys.readouterr().err
+
+
 def test_demo_follows_the_protocol_and_reports_the_self_check(capsys, monkeypatch):
     monkeypatch.setattr(cli, "DEMO", ((1.6, "cruise", 2.), (.3, "hold", None)))
     assert entry.main(["vehicle", "demo", "--dry-run"]) == 0
@@ -103,3 +127,12 @@ def test_setup_saves_the_link_for_later_sessions(capsys):
     assert json.loads(config.vehicle_settings_path().read_text("utf-8")) == saved      # failed calls change nothing
     assert entry.main(["vehicle", "setup", "--show-panel", "off"]) == 0
     assert json.loads(config.vehicle_settings_path().read_text("utf-8")) == {**saved, "enabled": False}
+
+
+def test_setup_keeps_carla_profile_settings_in_their_own_file(capsys):
+    profile = config.PROJECT_ROOT.parents[1] / "CARLA" / "client_carla.yaml"
+    assert entry.main(["vehicle", "setup", "--config", str(profile), "--show-panel", "off"]) == 0
+
+    assert config.carla_vehicle_settings_path().exists()
+    assert not config.vehicle_settings_path().exists()
+    assert "vehicle_carla_adjustment.json" in capsys.readouterr().out

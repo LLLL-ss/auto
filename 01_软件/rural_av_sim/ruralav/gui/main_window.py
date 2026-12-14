@@ -3,19 +3,22 @@ from __future__ import annotations
 
 import csv
 import math
+import time
 from pathlib import Path
 
 from PyQt5.QtCore import QPoint, Qt, QTimer
 from PyQt5.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                              QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QInputDialog,
                              QMainWindow, QMessageBox, QProgressDialog, QPushButton, QScrollArea, QSizePolicy,
-                             QSplitter, QTabWidget, QVBoxLayout, QWidget)
+                             QSplitter, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
-from ..config import (load_config, save_live_settings, save_reference_scale, save_steering_wheel_settings,
+from ..carla_session import CAMERA_URL
+from ..config import (carla_live_vehicle, load_config, save_live_settings, save_reference_scale, save_steering_wheel_settings,
                       save_vehicle_settings)
 from ..live import describe_source, is_live, live_path, parse_source
 from ..types import turn_label
 from ..viz.render import DEFAULT_LAYERS, LAYERS
+from .carla_maps import CarlaMaps
 from .export_dialog import ExportDialog, ExportWorker
 from .live_dialog import LiveDialog
 from . import theme
@@ -48,6 +51,7 @@ class MainWindow(QMainWindow):
         self.worker = self.exporter = None
         self.meta, self.user_seeking = None, False
         self._loading, self._closing = False, False
+        self.autoplay_live = False
         self._pending_path = None
         self._export_close_connected = False
         self._previewer = None
@@ -69,10 +73,11 @@ class MainWindow(QMainWindow):
         self._build_ui()
         # Not owned by this window, so it can sit beside or behind the video instead of always covering it.
         self.vehicle = VehicleWindow(self.cfg, self._save_vehicle_settings)
+        self.live_throttle.setDefaultAction(self.vehicle.throttle_action)
         self.vehicle.status_text.connect(self._on_vehicle_status)
         # availableGeometry is in Qt logical pixels and excludes the taskbar.
         screen = QApplication.primaryScreen().availableGeometry()
-        self.resize(min(1400, int(screen.width() * 0.94)), min(880, int(screen.height() * 0.90)))
+        self.resize(min(1600, int(screen.width() * 0.97)), min(1000, int(screen.height() * 0.96)))
         if self.cfg["vehicle"]["enabled"]:
             # Shown beside the main window at start; connecting is still a manual step.
             self.vehicle.move(max(screen.left(), screen.right() - self.vehicle.width() - 24), screen.top() + 60)
@@ -136,7 +141,7 @@ class MainWindow(QMainWindow):
         self.panel_scroll.setWidgetResizable(True)
         self.panel_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.panel_scroll.setMinimumWidth(290)
-        self.panel_scroll.setMaximumWidth(440)
+        self.panel_scroll.setMaximumWidth(360)
         self.panel_scroll.setStyleSheet(f"QScrollArea{{border:0;background:{theme.BG};}}")
         self.panel_scroll.setWidget(self.panel)
         self.content_splitter.addWidget(self.view)
@@ -152,9 +157,9 @@ class MainWindow(QMainWindow):
         self.chart_splitter.setChildrenCollapsible(False)
         self.chart_splitter.addWidget(self.content_splitter)
         self.chart_splitter.addWidget(self.angle_tabs)
-        self.chart_splitter.setStretchFactor(0, 4)
+        self.chart_splitter.setStretchFactor(0, 9)
         self.chart_splitter.setStretchFactor(1, 1)
-        self.chart_splitter.setSizes([600, 150])
+        self.chart_splitter.setSizes([720, 90])
         v.addWidget(self.chart_splitter, 1)
         # Playback and layers stay outside the flexible content area.
         self.controls = QWidget()
@@ -211,10 +216,19 @@ class MainWindow(QMainWindow):
         self.live_speed.valueChanged.connect(self._live_speed_changed)
         self.live_speed_label.hide()
         self.live_speed.hide()
-        for w in (self.btn_play, b_prev, b_next):
+        self.live_throttle = QToolButton()
+        self.live_throttle.hide()
+        self.carla_maps = CarlaMaps()
+        self.carla_maps.apply.clicked.connect(self._change_scene)
+        self._scene_timer = QTimer(self)
+        self._scene_timer.setInterval(160)
+        self._scene_timer.timeout.connect(self._poll_scene)
+        self._scene_id = None
+        self.speed_label = QLabel('倍速')
+        for w in (self.btn_play, b_prev, b_next, self.carla_maps):
             ctl.addWidget(w)
         ctl.addStretch(1)
-        for w in (self.live_speed_label, self.live_speed, QLabel("倍速"), self.speed, b_exp):
+        for w in (self.live_speed_label, self.live_speed, self.live_throttle, self.speed_label, self.speed, b_exp):
             ctl.addWidget(w)
         controls_layout.addLayout(ctl)
         self.layer_controls = QWidget()
@@ -239,6 +253,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(fn)
             self.addAction(a)
         self.vehicle_status = QLabel("")
+        self._carla_frame_status = ''
         self.vehicle_status.setStyleSheet("font-weight:bold;padding:0 8px;")
         self.vehicle_status.hide()
         self.statusBar().addPermanentWidget(self.vehicle_status)
@@ -263,11 +278,33 @@ class MainWindow(QMainWindow):
         self.vehicle.activateWindow()
 
     def _on_vehicle_status(self, text: str) -> None:
+        if self.worker and carla_live_vehicle(self.cfg['vehicle']):
+            self.worker.carla_link = self.vehicle.link
+        tooltip = text
+        if self._carla_frame_status:
+            if self.vehicle.link is None:
+                text = tooltip = 'CARLA 已断开'
+            else:
+                tooltip = '最新回包与控制状态\n' + text
+                text = self.vehicle._summary(self.vehicle.link.snapshot(), frame_status=self._carla_frame_status)
         self.vehicle_status.setText(text)
+        self.vehicle_status.setToolTip(tooltip)
         self.vehicle_status.setVisible(bool(text))
 
     def _save_vehicle_settings(self, values: dict) -> None:
-        save_vehicle_settings(values)
+        if set(values) == {'throttle'}:
+            link = self.vehicle.link
+            if link is not None:
+                if link.options != self.cfg['vehicle']:
+                    raise RuntimeError('当前连接与所选配置不同，请断开后再调整。')
+                link.configure_throttle(values['throttle'], lambda v: save_vehicle_settings(v, self.cfg_path))
+            else:
+                save_vehicle_settings(values, self.cfg_path)
+            self.cfg['vehicle']['throttle'].update(values['throttle'])
+            self.vehicle.set_config(self.cfg)
+            self.statusBar().showMessage(f"最低油门 {values['throttle']['floor']} 已保存并应用", 5000)
+            return
+        save_vehicle_settings(values, self.cfg_path)
         self.cfg["vehicle"] = load_config(self.cfg_path)["vehicle"]
         self.vehicle.set_config(self.cfg)
         self.statusBar().showMessage("车辆接入设置已保存；下次连接时生效")
@@ -310,13 +347,92 @@ class MainWindow(QMainWindow):
         if self._is_live():
             self._send("live_speed", float(value))
 
+    def _change_scene(self):
+        bar = self.carla_maps
+        if (self._closing or self._loading or self._scene_timer.isActive() or not bar.isVisible()
+                or not bar.apply.isEnabled() or not self.worker or self.worker.path != live_path(CAMERA_URL)
+                or not carla_live_vehicle(self.cfg['vehicle'])):
+            return
+        self._scene_id = None
+        self._scene_deadline = time.monotonic() + 300
+        self._scene_timer.start()
+        self.controls.setEnabled(False)
+        self.menuBar().setEnabled(False)
+        self.vehicle.setEnabled(False)
+        self._carla_frame_status = ''
+        self.vehicle.disconnect_link()
+        self.view.show_loading(f'正在切换至 {bar.selection()[0]}')
+        self.view.set_loading_status('正在停车、断开旧相机…')
+        self.statusBar().showMessage('切换完成后需手动开启自动输出')
+        self.worker.stop()
+
+    def _poll_scene(self):
+        # The old vehicle link parks asynchronously. Keep servicing Qt and ignore old
+        # frames until both it and the old camera worker have completely finished.
+        bar = self.carla_maps
+        try:
+            if time.monotonic() > self._scene_deadline:
+                raise TimeoutError('等待仿真切换超时，请检查启动窗口。')
+            if self.worker is not None or self.vehicle.link is not None:
+                return
+            if not self._scene_id:
+                self._scene_id = bar.session.request(*bar.selection())
+                self.view.set_loading_status('正在等待仿真地图加载…')
+                return
+            state = bar.session.read_state()
+            if state['id'] != self._scene_id:
+                return
+            if not state['ready']:
+                self.view.set_loading_status(state['progress'])
+                return
+            name = 'client_lane.yaml' if state['local_lane'] else 'client_carla.yaml'
+            path = Path(__file__).resolve().parents[4] / 'CARLA' / name
+            cfg = load_config(path)
+            if (not carla_live_vehicle(cfg['vehicle']) or
+                    cfg['vehicle']['carla_local_lane'] != state['local_lane']):
+                raise ValueError('仿真配置与当前场景不符，已停止连接。')
+        except (KeyError, OSError, ValueError, RuntimeError) as exc:
+            self._scene_timer.stop()
+            self.menuBar().setEnabled(True)
+            self.vehicle.setEnabled(True)
+            self.view.show_error(str(exc), '地图切换失败')
+            self.statusBar().showMessage('未接入新场景，请从启动模拟车辆.cmd 重新启动。')
+            return
+        self._scene_timer.stop()
+        self.cfg_path, self.cfg = str(path), cfg
+        self._rebuild_live_options()
+        self.vehicle.set_config(cfg)
+        self.vehicle.setEnabled(True)
+        self.menuBar().setEnabled(True)
+        self.vehicle.connect_link()
+        self.autoplay_live = True
+        self.open_video(live_path(CAMERA_URL))
+        if state['error']:
+            QMessageBox.warning(self, '地图切换', state['error'])
+
     def _apply_mode(self, live: bool) -> None:
         """录像 / 实时两种模式下可用的控件不同：实时画面不能拖进度、跳转、倍速和导出。"""
         for w in (self.slider, self.btn_prev, self.btn_next, self.speed, self.btn_export):
             w.setEnabled(not live)
         self.export_action.setEnabled(not live and not self._loading)
+        carla = live and carla_live_vehicle(self.cfg['vehicle'])
+        bar = self.carla_maps
+        managed = bool(carla and bar.session and self.worker and self.worker.path == live_path(CAMERA_URL))
+        if managed:
+            try:
+                bar.show_scene(bar.session.read_state())
+            except (KeyError, OSError, ValueError) as exc:
+                managed = False
+                self.statusBar().showMessage(f'仿真地图列表不可用：{exc}')
+        bar.setVisible(managed)
+        for widget in (self.btn_prev, self.btn_next, self.speed_label, self.speed, self.btn_export):
+            widget.setVisible(not managed)
         self.live_speed_label.setVisible(live)
-        self.live_speed.setVisible(live)
+        self.live_speed_label.setText('CARLA 车速未知' if carla else '设定车速')
+        self.live_speed.setVisible(live and not carla)
+        self.live_throttle.setVisible(live)
+        if carla:
+            return
         if live:
             # 显示值必须就是 worker 实际使用的车速。缺失、无效或超范围的设定按 0（停车等待）显示并下发，
             # 不能显示 10 km/h 而 worker 用的是“未设定”或别的值。
@@ -502,6 +618,7 @@ class MainWindow(QMainWindow):
         self.controls.setEnabled(False)
         self.export_action.setEnabled(False)
         self.view.show_loading(self._display_name(path))
+        self._carla_frame_status = ''
         self.statusBar().showMessage("正在准备打开实时画面…" if is_live(path) else "正在准备打开视频…")
         self.plot.clear()
         self.panel.reset_for_loading()
@@ -531,6 +648,11 @@ class MainWindow(QMainWindow):
         self.worker = (PlaybackWorker(self.cfg, path, self, live_options=dict(self._live_options)) if is_live(path)
                        else PlaybackWorker(self.cfg, path, self))
         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})
+        if is_live(path):
+            if carla_live_vehicle(self.cfg['vehicle']):
+                self.worker.carla_link = self.vehicle.link
+            self.view.aspect_changed.connect(self.worker.set_view_aspect)
+            self.worker.set_view_aspect(self.view.width() / max(1, self.view.height()))
         self.worker.opened.connect(self._on_opened)
         self.worker.frame_ready.connect(self._on_frame)
         self.worker.status.connect(self._on_status)
@@ -541,7 +663,8 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def _active_signal(self) -> bool:
-        return self.sender() is self.worker and self._pending_path is None and not self._closing
+        return (self.sender() is self.worker and self._pending_path is None
+                and not self._closing and not self._scene_timer.isActive())
 
     def _on_status(self, message: str) -> None:
         if self._active_signal() and not self.user_seeking and self._seek_target is None:
@@ -634,6 +757,20 @@ class MainWindow(QMainWindow):
         # steering command would otherwise wait for (v0.32.4 and before handed the frame over after drawing it).
         # Without the flag the frame counts as shown while paused: the vehicle brakes and waits.
         self.vehicle.on_frame(r, live=bool(d.get("playing", False)))
+        if 'display_result' in d:
+            r = d['display_result']
+            d = {**d, 'result': r}
+            if r.vehicle_turn.source == 'carla_front_wheel':
+                turn = r.vehicle_turn
+                kmh = turn.speed_mps * 3.6
+                speed = f'{kmh:.1f} km/h' if math.isfinite(kmh) else '车速未知'
+                self.live_speed_label.setText(f'CARLA 实测 {speed}' if math.isfinite(kmh) else 'CARLA 车速未知')
+                wheel = turn.direction_text
+                if turn.valid:
+                    side = '左' if turn.angle_deg > 0 else '右' if turn.angle_deg < 0 else ''
+                    wheel = f'前轮{side} {abs(turn.angle_deg):.2f}°'
+                self._carla_frame_status = f'视频帧 {r.frame_idx} · {wheel} · {turn.note} · {speed}'
+                self.vehicle.refresh()
         self.view.set_image(d["image"])
         if self._loading:
             self._loading = False
@@ -642,6 +779,10 @@ class MainWindow(QMainWindow):
             self.export_action.setEnabled(not live)
             self.setWindowTitle(f"{self._display_name(self.worker.path)} · 车辆转向角度"
                                 f"{'（实时画面）' if live else '（离线分析）'}")
+            if not self.carla_maps.isHidden():
+                name, lane = self.carla_maps.current
+                mode = '无导航跟线' if lane else '路线导航'
+                self.setWindowTitle(f'CARLA · {name} · {mode} · 实时画面')
             if live and self.meta:
                 if self.meta.get("record_path"):
                     self.statusBar().showMessage(f"正在录制原始画面：{self.meta['record_path']}")
@@ -672,6 +813,9 @@ class MainWindow(QMainWindow):
         playing = bool(self.worker and self.worker.playing)
         idle = "开始 (空格)" if d.get("live") else "播放 (空格)"
         self.btn_play.setText("暂停 (空格)" if playing else idle)
+        if d.get("live") and self.autoplay_live:
+            self.autoplay_live = False
+            QTimer.singleShot(0, lambda: self._send("toggle"))
 
     def _seek_started(self) -> None:
         if not self.meta or self._loading or self._closing or self._is_live():
@@ -838,6 +982,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e) -> None:
         self._closing = True
+        self._scene_timer.stop()
         # The vehicle must be parked before the frames stop arriving for good.
         self.vehicle.shutdown()
         self.vehicle.hide()

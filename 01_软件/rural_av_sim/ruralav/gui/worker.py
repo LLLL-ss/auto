@@ -18,10 +18,12 @@ from collections import deque
 from PyQt5.QtCore import QThread, pyqtSignal
 from PyQt5.QtGui import QImage
 
+from ..config import carla_live_vehicle
 from ..live import LiveSource, is_live, live_config, parse_source, session_name
 from ..pipeline import Pipeline
 from ..video import VideoSource
 from ..viz.render import DEFAULT_LAYERS, Renderer
+from .vehicle_panel import carla_display_result, _fresh_carla_status
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +56,14 @@ class PlaybackWorker(QThread):
         self._seek_serial = 0
         self._ahead = None
         self._live_stats: dict = {}
+        self._view_aspect = None
+        self.carla_link = None
+        self.carla_live = self.live and carla_live_vehicle(self.cfg.get('vehicle', {}))
+        self.lane_follower = None
+
+    def set_view_aspect(self, aspect: float) -> None:
+        # Keep only the most recent resize while the pipeline processes a frame.
+        self._view_aspect = aspect
 
     def send(self, *cmd) -> None:
         """线程安全：界面线程通过它发送命令。"""
@@ -81,8 +91,15 @@ class PlaybackWorker(QThread):
         self.live_options = {**{k: v for k, v in (self.cfg.get("live") or {}).items() if k != "active"},
                              **self.live_options}
         source = parse_source(self.path)
+        if self.cfg.get('vehicle', {}).get('carla_local_lane'):
+            if source != 'http://127.0.0.1:18080/video':
+                raise ValueError('无导航仿真需要本机 CARLA 实时相机')
+            from ..planning.local_cruise import LocalCruise
+            self.lane_follower = LocalCruise()
+            self.live_options['pipelined'] = False
         name = session_name(self.live_options, source)
         self.status.emit("正在打开实时画面…")
+        self.live_options['carla_navigation'] = self.cfg.get('vehicle', {}).get('carla_navigation', False)
         self.src = LiveSource(self.path, self.live_options, name, cancel=lambda: self._quit)
         return live_config(self.cfg, self.live_options), name
 
@@ -211,7 +228,7 @@ class PlaybackWorker(QThread):
             if not self.live:
                 self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
         elif op == "live_speed":
-            if self.live:
+            if self.live and not self.carla_live:
                 value = self.pipe.speed.set_live_kmh(cmd[1])
                 self.live_options["speed_kmh"] = value
                 self.status.emit(f"设定车速：{value:g} km/h" if value == value else "设定车速无效：没有车速就不给转向建议")
@@ -227,6 +244,13 @@ class PlaybackWorker(QThread):
             self.layers.update(cmd[1])
             if self.last is not None:
                 self._emit()
+
+    def _sync_carla_speed(self) -> dict:
+        link = self.carla_link
+        snapshot = link.snapshot() if link is not None else {}
+        status, _, _ = _fresh_carla_status(snapshot)
+        self.pipe.speed.set_carla_speed(status.speed_kmh if status else None, status.frame if status else None)
+        return snapshot
 
     def _advance(self) -> bool:
         t0 = time.perf_counter()
@@ -245,8 +269,11 @@ class PlaybackWorker(QThread):
             if following[1] is not None:
                 self._ahead = following
                 lookahead = (following[0], self.src.time_of(following[0]), following[1])
+        carla_snapshot = self._sync_carla_speed() if self.carla_live else None
         r = (self.pipe.process(idx, self.src.time_of(idx), img, lookahead) if lookahead is not None
              else self.pipe.process(idx, self.src.time_of(idx), img))
+        if self.lane_follower is not None:
+            r = self.lane_follower.update(img, r, self.src.capture_age_ms(idx), self.playing)
         if self._quit:
             return False
         self.cur = idx
@@ -257,7 +284,7 @@ class PlaybackWorker(QThread):
                                 "live_recorded": self.src.recorded,
                                 "live_record_error": getattr(self.src, "record_error", ""),
                                 "live_record_dropped": getattr(self.src, "record_dropped", 0)}
-        self._emit()
+        self._emit(carla_snapshot)
         return True
 
     def _resync_live(self) -> None:
@@ -275,6 +302,8 @@ class PlaybackWorker(QThread):
             return
         (idx, img), self._ahead = self._ahead, None
         if img is not None and not self._quit:
+            if self.carla_live:
+                self._sync_carla_speed()
             self.pipe.process(idx, self.src.time_of(idx), img)
 
     def _current_seek(self, serial) -> bool:
@@ -304,11 +333,17 @@ class PlaybackWorker(QThread):
         self._due = time.perf_counter()
         self.status.emit("就绪")
 
-    def _emit(self) -> None:
+    def _emit(self, carla_snapshot=None) -> None:
         img, r, proc_ms = self.last
         t0 = time.perf_counter()
-        vis = self.rend.draw(img, r, self.layers, proc_ms)
-        bev = self.rend.draw_bev(r, (300, 300))
+        display = r
+        if self.carla_live:
+            if carla_snapshot is None:
+                link = self.carla_link
+                carla_snapshot = link.snapshot() if link is not None else {}
+            display = carla_display_result(r, carla_snapshot)
+        vis = self.rend.draw(img, display, self.layers, proc_ms, self._view_aspect)
+        bev = self.rend.draw_bev(display, (300, 300))
         # Layer toggles and repeated renders are not new video frames.
         if not self.emit_times or getattr(self, "_fps_frame", None) != r.frame_idx:
             self.emit_times.append(time.perf_counter())
@@ -320,6 +355,7 @@ class PlaybackWorker(QThread):
         # "playing": whether this picture comes from running playback. A frame shown while paused
         # (single step, a seek that stays paused, a redraw) must not drive a connected vehicle.
         self.frame_ready.emit({"image": frame_image, "bev": bev_image, "result": r, "proc_ms": proc_ms,
+                               "display_result": display,
                                "render_ms": render_ms, "total_ms": proc_ms + render_ms,
                                # 实时画面：相机报 0 帧/秒时 src.fps 只是名义值，比值没有意义——改用实测的取帧帧率
                                "playback_ratio": fps / (self._live_stats.get("live_capture_fps") or self.src.fps

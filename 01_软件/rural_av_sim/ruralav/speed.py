@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import resolve_path
+from .config import carla_live_vehicle, resolve_path
 from .osd import parse_speed_candidates
 
 log = logging.getLogger(__name__)
@@ -30,8 +30,13 @@ class SpeedSource:
         self.live = bool((cfg.get("live") or {}).get("active"))
         self._live_lock = threading.Lock()
         self._live_mps = math.nan
+        self._carla = self.live and carla_live_vehicle(cfg.get('vehicle', {}))
+        self._carla_frame = None
         if self.live:
-            self.set_live_kmh((cfg.get("live") or {}).get("speed_kmh"))
+            if self._carla:
+                self.label = self.prediction_label = 'CARLA 实测车速'
+            else:
+                self.set_live_kmh((cfg.get("live") or {}).get("speed_kmh"))
             return
         if s["source"] == "osd_csv" and s.get("osd_csv"):
             p = resolve_path(s["osd_csv"])
@@ -105,6 +110,12 @@ class SpeedSource:
         self.label = self.prediction_label = f"操作员设定车速 {text}（实时模式，不是实测）"
         return value
 
+    def set_carla_speed(self, kmh: float | None, frame: int | None) -> None:
+        """One measurement per simulator frame, including a valid zero at rest."""
+        with self._live_lock:
+            self._live_mps = kmh / 3.6 if kmh is not None else math.nan
+            self._carla_frame = frame
+
     def _live_speed(self) -> float:
         with self._live_lock:
             return self._live_mps
@@ -112,7 +123,7 @@ class SpeedSource:
     def at(self, t_s: float) -> float:
         if self.live:
             v = self._live_speed()
-            return v if math.isfinite(v) else self.const
+            return v if math.isfinite(v) else 0. if self._carla else self.const
         if self.t is None:
             return self.const
         return float(np.interp(t_s, self.t, self.v))
@@ -121,7 +132,8 @@ class SpeedSource:
         """Use only current/past OSD; gaps never become the configured 30 km/h."""
         if self.live:
             v = self._live_speed()
-            return (v, "live_operator") if math.isfinite(v) else (math.nan, "unavailable")
+            source = 'carla_telemetry' if self._carla else 'live_operator'
+            return (v, source) if math.isfinite(v) else (math.nan, 'unavailable')
         if self.prediction_speed_source == "constant":
             return self.const, "constant_assumption"
         if self.observation_t is None or not math.isfinite(t_s):
@@ -133,6 +145,9 @@ class SpeedSource:
 
     def observation_key_at(self, t_s: float) -> float | None:
         """Identify the causal OSD row, so held rows are not new evidence."""
+        if self._carla:
+            with self._live_lock:
+                return self._carla_frame
         if self.live:
             return None       # 操作员设定值没有逐行样本；改值按经过时间确认（_ObservedSpeedFilter 的无键行为）
         _, source = self.observed_at(t_s)

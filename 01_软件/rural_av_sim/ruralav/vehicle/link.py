@@ -3,11 +3,9 @@
 每次会话都要显式 connect() 并 set_auto(True) 才会向车辆发送行驶指令；软件启动时不自动连接。
 协议没有心跳：本程序被强行结束或电脑断网时，车辆会保持最后一条指令，实车测试必须有人随时可以人工急停。
 
-链路是否还在，靠定时的 AT+STA（vehicle.timing.status_interval_s，默认 1 秒，0 为关闭）判断：
-  - 发送失败（TCP、中继）：连续 3 次按中断处理；
-  - UDP 的目标端口拒收（对端程序没有在运行）：下一次检查时发现；
-  - 车辆回传过、之后连续 3 次查询没有回传：按中断处理，要等它再次回传才算恢复。
-    从不回传的对端（例如只显示收到内容的 yunweb UDP 端口）无法用这一条判断。
+链路是否还在，靠有效的 AT+STA 状态回包确认；TCP/UDP 写入成功本身不算已连接。
+初次连接没有有效状态回包即判为未确认，不能遥控；已确认连接连续 3 次查询没有回包时按中断处理。
+UDP 接收方必须把状态回包发回本机源地址；只展示收到的数据、不回包的旧式 UDP 端口不能安全确认连接。
 链路按中断处理之后只发两种指令：定时查询（用来发现链路恢复），和还没送达的人工急停（按重试间隔发到成功）。
 链路恢复时，中断前车辆正按本软件的指令行驶的，先发停车序列（松油门、刹车、回正、挂空挡）：这段时间里
 没有人在控制它。自动输出不会自行恢复。
@@ -24,17 +22,21 @@ from datetime import datetime
 from pathlib import Path
 
 from . import protocol
+from .carla_status import MAX_LANE_STATUS_AGE_S, MAX_REPLY_AGE_S, CarlaStatus, parse_carla_status
 from .controller import MODE_TEXT, DriveTarget, VehicleController
 from .mapping import steer_basis, target_from_result
 from .transport import UDP_REJECTED, SendResult, create_transport, estop_repeat
 
 CONNECTION_TEXT = {
-    "idle": "未连接", "checking": "正在检查链路…", "online": "已连接", "sent": "已发送（UDP 无送达确认）",
+    "idle": "未连接", "checking": "正在等待服务端状态回包…", "online": "已连接（状态回包已确认）",
+    "sent": "已发送（未确认连接）",
     "dry_run": "演练模式（不发送）", "no_vehicle": "中继可达，车辆未注册", "unreachable": "链路不通",
     "lost": "链路中断"}
-USABLE = ("online", "sent", "dry_run")
+USABLE = ("online", "dry_run")
 MAX_FAILURES = 3
 NO_ANSWER = f"车辆不再回传：连续 {MAX_FAILURES} 次状态查询没有应答"
+CARLA_REPLY_GRACE_S = 1.5
+NO_STATUS_RESPONSE = "未收到有效的 AT+STA 状态回包，连接未确认；请检查服务端和回传路由"
 LOG_COLUMNS = ("wall_time", "elapsed_s", "event", "command", "label", "ok", "detail",
                "frame_idx", "video_t_s", "advisory", "mode", "steer_target_units", "controller_note")
 # v0.34.0（vehicle.log.precision_columns）：接在原有各列之后，原有列的名称和顺序不变。
@@ -63,6 +65,14 @@ class VehicleLink:
         self.connection = "idle"
         self.error = ""
         self.last_reply = ""
+        self._last_reply_at: float | None = None
+        self._carla_status: CarlaStatus | None = None
+        self._lane_frame = None
+        self._lane_frame_at = -math.inf
+        self._collision_latched = False
+        self._collision_hits: int | None = None
+        self.server_control: bool | None = None
+        self.server_control_reason = ""
         self.sent_count = self.failed_count = 0
         self.events: deque = deque(maxlen=300)
         self.event_total = 0
@@ -82,8 +92,7 @@ class VehicleLink:
         self._t0 = clock()
         self._reply_due: float | None = None
         self._reply_visible = False                 # 待读的回传里有人工查询的：显示在窗口记录里
-        # 链路是否还在：见 _read_reply。车辆回传过（_answers）之后，连续查询没有应答就按中断处理（_silent），
-        # 要等它再次回传才算恢复；从没回传过的对端（例如只显示不答复的 yunweb UDP 端口）只能看是否被拒收。
+        # 只有有效的 AT+STA 回包才证明服务端在线。已确认的链路连续丢失三次回包才判中断。
         self._answers = False
         self._unanswered = 0
         self._silent = False
@@ -121,6 +130,14 @@ class VehicleLink:
             if enabled:
                 if self.connection not in USABLE:
                     raise RuntimeError(f"链路不可用（{CONNECTION_TEXT[self.connection]}），不能开启自动输出")
+                if self.server_control is False:
+                    raise RuntimeError(self.server_control_reason or "车载服务端未授予上位机控制权限")
+                if self._collision_latched:
+                    raise RuntimeError(self._collision_lock_reason())
+                if self.options.get('carla_local_lane'):
+                    status = self._fresh_carla_status(now)
+                    if not status or not status.local_lane_ready:
+                        raise RuntimeError('等待本机 CARLA 无导航模式回报')
                 self.controller.engage(now)
                 self._last_video_t = None
                 self._event("INFO", detail="开启自动输出")
@@ -152,6 +169,30 @@ class VehicleLink:
                 target = DriveTarget("hold", None, "视频跳转")
             elif not live:
                 target = DriveTarget("hold", None, "播放暂停")
+            elif self.options.get('carla_local_lane') and target.mode in ('cruise', 'slow', 'coast'):
+                from ..planning.local_cruise import MAX_AGE_S, SOURCE
+                status = self._fresh_carla_status(now)
+                captured = getattr(result, 'lane_capture_time', None)
+                turn = getattr(result, 'steering_wheel_turn', None)
+                if not status or not status.local_lane_ready or self._collision_latched:
+                    target = DriveTarget('hold', None, '等待本机 CARLA 无导航回报')
+                elif (captured is None or not 0. <= now - captured <= MAX_AGE_S or not turn or not turn.valid
+                      or turn.source != SOURCE or target.steer_units is None or not math.isfinite(target.steer_units)):
+                    target = DriveTarget('hold', None, '等待新鲜本车道观测')
+                elif status.speed_kmh >= 16.:
+                    target = DriveTarget('hold', None, '跟线限速制动')
+                else:
+                    deadline = min(captured + MAX_AGE_S, self._lane_frame_at + MAX_LANE_STATUS_AGE_S)
+                    if status.speed_kmh >= (9. if target.mode == 'slow' else 12.):
+                        target = DriveTarget('coast', target.steer_units, '跟线控速', deadline)
+                    else:
+                        target = DriveTarget(target.mode, target.steer_units, result.advisory.reason, deadline)
+            elif self.options.get("carla_navigation") and target.mode in ("cruise", "slow", "coast"):
+                status = self._fresh_carla_status(now)
+                if status is None or not status.route_valid or self._collision_latched:
+                    target = DriveTarget("hold", None, "等待 CARLA 有效路线回报")
+                else:
+                    target = DriveTarget(target.mode, float(status.steer_at), target.reason)
             self.target = target
             self.steer_basis = basis if target.steer_units is not None else None
             self.frame = (result.frame_idx, result.t_s, result.advisory.state)
@@ -185,6 +226,14 @@ class VehicleLink:
 
     def reset_emergency(self) -> None:
         with self._lock:
+            if self._collision_latched:
+                status = self._fresh_carla_status(self.clock())
+                if status is None or status.hits != 0:
+                    self.controller.note = self._collision_lock_reason()
+                    self._event("WARN", detail=self.controller.note)
+                    return
+                self._collision_latched = False
+                self._collision_hits = 0
             self.controller.reset_emergency()
             self._event("INFO", detail="解除急停锁定")
 
@@ -193,29 +242,54 @@ class VehicleLink:
             self.controller.request_status()
         self._wake.set()
 
-    def send_manual(self, text: str) -> None:
-        command = protocol.raw(text)
+    def configure_throttle(self, values: dict, persist) -> None:
+        """Commit just these three values while idle. Never restart or arm the link."""
         with self._lock:
+            c = self.controller
+            if self.connection not in USABLE or not c.can_adjust_throttle:
+                raise RuntimeError('请先关闭自动输出并等待停车挂空挡，或断开连接后再调整最低油门。')
+            if (set(values) != {'floor', 'cruise', 'slow'} or any(type(v) is not int for v in values.values())
+                    or not c.active_min <= values['floor'] <= protocol.THROTTLE_START
+                    or not values['floor'] <= values['cruise'] <= values['slow'] <= protocol.THROTTLE_ACTIVE_MAX):
+                raise ValueError('最低油门或巡航、减速油门超出允许范围。')
+            # Commit only after the atomic settings write succeeds. Keep the
+            # transport, queue, interlocks and watchdog timestamps intact.
+            persist({'throttle': dict(values)})
+            c.floor = values['floor']
+            c.throttle_for = {mode: values[mode] for mode in ('cruise', 'slow')}
+            self.options['throttle'].update(values)
+            self._event('INFO', detail=f"最低油门 {c.floor}，巡航 {values['cruise']}，减速 {values['slow']}")
+
+    def send_manual(self, text: str) -> None:
+        with self._lock:
+            command = protocol.raw(text, active_min=self.controller.manual_min)
+            minimum = max(self.controller.floor, self.controller.manual_min)
+            if command.kind == 'throttle' and command.value < minimum:
+                raise ValueError(f'低于当前人工油门下限 {minimum}，没有发送。')
             if self.connection not in USABLE:
                 raise RuntimeError(f"链路不可用（{CONNECTION_TEXT[self.connection]}）")
+            if command.kind not in ("status", "estop") and self.server_control is False:
+                raise RuntimeError(self.server_control_reason or "车载服务端未授予上位机控制权限")
             self.controller.send_manual(command)
         self._wake.set()
 
     # ------------------------------------------------------------------ 遥控器
-    REMOTE_ACTIONS = ("drive", "neutral", "reverse", "start", "faster", "slower", "release", "brake", "tap",
+    REMOTE_ACTIONS = ("drive", "neutral", "reverse", "start", "faster", "slower", "release", "brake", "unbrake", "tap",
                       "left", "right", "center", "status")
-    REMOTE_THROTTLE_STEP = 10        # 每点一次“加油 / 减油”油门数值的变化（越小油门越大）
+    REMOTE_THROTTLE_STEP = 10        # 数值减小会加大驱动力；254 专用于松油门
 
     def remote(self, action: str) -> list[str]:
         """遥控器按钮：先接管（暂停自动输出，车辆保持当前状态，不走停车序列），再把这一下对应的指令排进人工队列。
 
-        换挡按协议先回空挡、间隔 gear_interval_s（由状态机保证）；油门不低于 throttle.floor（协议要求大于 140），
+        换挡按协议先回空挡、间隔 gear_interval_s（由状态机保证）；活动油门不低于 throttle.floor（软件保护下限 170），
         转向每次 step_units、不超过 max_units。急停仍走急停按钮。返回排进队列的指令文本。"""
         if action not in self.REMOTE_ACTIONS:
             raise ValueError(f"未知的遥控动作：{action!r}")
         with self._lock:
             if self.connection not in USABLE:
                 raise RuntimeError(f"链路不可用（{CONNECTION_TEXT[self.connection]}），遥控指令没有发送")
+            if self.server_control is False and action != "status":
+                raise RuntimeError(self.server_control_reason or "车载服务端未授予上位机控制权限")
             c = self.controller
             commands = self._remote_commands(action, c)
             if c.estop_latched:
@@ -244,17 +318,24 @@ class VehicleLink:
             # 协议：切换挡位要先回空挡
             return [want] if gear == "N" else [protocol.GEAR_NEUTRAL, want]
         if action == "start":
-            return [protocol.START]
+            gear = c.queued("gear")
+            if gear in ("D", "R"):
+                return [protocol.START]
+            if gear == "N":
+                return [protocol.GEAR_DRIVE, protocol.START]
+            return [protocol.GEAR_NEUTRAL, protocol.GEAR_DRIVE, protocol.START]
         if action in ("faster", "slower"):
             base = c.queued("throttle")
-            base = protocol.THROTTLE_START if base is None else int(base)
+            base = protocol.THROTTLE_START if base is None or int(base) == c.released else int(base)
             value = base - self.REMOTE_THROTTLE_STEP if action == "faster" else base + self.REMOTE_THROTTLE_STEP
-            value = max(c.floor, min(c.released, value))
+            value = max(c.manual_min, c.floor, min(protocol.THROTTLE_ACTIVE_MAX, value))
             return [] if value == base and c.queued("throttle") is not None else [protocol.throttle(value)]
         if action == "release":
             return [protocol.throttle(c.released)]
         if action == "brake":
             return [protocol.throttle(c.released), protocol.brake(c.hold_brake)]
+        if action == "unbrake":
+            return [protocol.throttle(c.released), protocol.brake(0)]
         if action == "tap":
             return [protocol.TAP_BRAKE]
         if action in ("left", "right"):
@@ -273,11 +354,23 @@ class VehicleLink:
                 "connection": self.connection, "connection_text": CONNECTION_TEXT[self.connection],
                 "error": self.error, "transport": self.transport.describe(),
                 "dry_run": self.transport.kind == "dry_run", "usable": self.connection in USABLE,
+                "reply_age_s": (None if self._last_reply_at is None
+                                else max(0., self.clock() - self._last_reply_at)),
+                'lane_status_age_s': (self.clock() - self._lane_frame_at
+                                      if math.isfinite(self._lane_frame_at) else None),
+                "collision_latched": self._collision_latched, "collision_hits": self._collision_hits,
+                "carla_navigation": self.options.get("carla_navigation", False),
+                "carla_local_lane": self.options.get('carla_local_lane', False),
+                "server_control": self.server_control,
+                "server_control_reason": self.server_control_reason,
+                "can_control": self.connection in USABLE and self.server_control is not False,
+                "can_adjust_throttle": self.connection in USABLE and c.can_adjust_throttle,
                 "engaged": c.engaged, "busy": c.busy, "estop_latched": c.estop_latched, "remote": c.remote,
                 "queued": len(c._manual),
                 "estop_pending": c.estop_pending,
                 "gear": c.gear, "motion": c.motion, "throttle": c.throttle, "brake": c.brake, "steer": c.steer,
-                "note": c.note, "mode": self.target.mode, "mode_text": MODE_TEXT[self.target.mode],
+                "note": self._collision_lock_reason() if self._collision_latched else c.note,
+                "mode": self.target.mode, "mode_text": MODE_TEXT[self.target.mode],
                 "reason": self.target.reason, "steer_target": self.target.steer_units,
                 "steer_goal": c.steer_goal, "steer_limit": c.steer_limit,
                 "steer_wheel_deg": None if self.steer_basis is None else self.steer_basis[0],
@@ -385,12 +478,12 @@ class VehicleLink:
                         self._reply_visible = self._reply_visible or not routine
                     elif command.kind == "estop":
                         self._estop_at = now
-                    restored = self._delivered(now)
+                    restored = self._delivered()
                     self._event("TX", command, True, result.reply, quiet=routine and not restored)
                     if result.reply:
                         # yunweb 中继把车辆尚未取走的回传带在这条指令的答复里：稍后的 atreturn 会是空的。
                         visible, self._reply_visible, self._reply_due = self._reply_visible, False, None
-                        self._answered(result.reply, visible)
+                        self._consume_reply(result.reply, visible, query_completed=command.kind == "status")
                 else:
                     self.controller.failed(now)
                     self.failed_count += 1
@@ -407,23 +500,17 @@ class VehicleLink:
                     self.connection, self.error = state, result.error
                     self._event("ERR", command, False, result.error, quiet=quiet)
 
-    def _delivered(self, now: float) -> bool:
+    def _delivered(self) -> bool:
         """一条指令发出成功之后，链路是否由不可用恢复为可用。
 
         UDP 的“发出成功”不说明有人接收；车辆不再应答时，TCP 和中继的“发出成功”也不说明它在听。
         这两种情况留给状态查询之后的回传检查（_read_reply）去判断。"""
-        confirmed = self.transport.confirms_delivery and not self._answers
-        if confirmed:
-            self._alive_at = now
         if self.connection in USABLE:
             self.error = ""
             return False
-        if self.transport.kind == "dry_run":
-            state = "dry_run"
-        elif self.transport.confirms_delivery and not self._silent:
-            state = "online"
-        else:
+        if self.transport.kind != "dry_run":
             return False
+        state = "dry_run"
         self.connection, self.error, self._outage = state, "", False
         self._restored()
         return True
@@ -443,30 +530,125 @@ class VehicleLink:
                 # UDP：状态查询被对端拒收。指令没有人接收，不能显示为已连接。
                 self.transport.rejected = False
                 self._down("unreachable", UDP_REJECTED)
-            elif reply:
-                self._answered(reply, visible)
-            elif self._answers:
-                # 这辆车回传过，现在不回了。连续几次才算数：单个回传可能丢。
-                self._unanswered += 1
-                if self._unanswered >= MAX_FAILURES or (self._silent and self.connection == "checking"):
-                    self._silent = True
-                    self._down("lost", NO_ANSWER)
-            elif self.transport.kind == "udp":
-                # 查询发出去了，没有被拒收，也没有回传：只能说明目标端口有程序在接收。
-                self._alive("sent")
+            else:
+                self._consume_reply(reply, visible, query_completed=True)
+
+    def _consume_reply(self, reply: str, visible: bool, query_completed: bool = False) -> None:
+        """解析随发送或延迟读取返回的同一套状态/拒绝回复。"""
+        lines = [line.strip() for line in reply.splitlines() if line.strip()]
+        # The server may return its command-derived summary before the vehicle's own STA reply.
+        # Prefer the final line so a fresh simulator or vehicle status wins over an initial G=? summary.
+        statuses = [line for line in lines if line.startswith("STA ")]
+        for status in statuses:
+            # The server summary carries control permissions, while the downstream vehicle may
+            # return more detailed gear/throttle values without repeating those permission fields.
+            self._answered(status, visible)
+        for line in lines:
+            if line.startswith("ERR "):
+                self._rejected_reply(line, visible)
+        if statuses or not query_completed:
+            return
+        if self._answers:
+            self._unanswered += 1
+            # CARLA polls at 5 Hz. A brief simulator stall can span several
+            # queries. Retain the independent video and server watchdogs.
+            if (self.options.get("carla_navigation") and self.connection == "online"
+                    and self._carla_status is not None and self._last_reply_at is not None
+                    and 0 <= self.clock() - self._last_reply_at < CARLA_REPLY_GRACE_S):
+                return
+            if self._unanswered >= MAX_FAILURES or (self._silent and self.connection == "checking"):
+                self._silent = True
+                self._down("lost", NO_ANSWER)
+        elif self.connection == "checking":
+            self._down("unreachable", self.error or NO_STATUS_RESPONSE)
+
+    def _rejected_reply(self, reply: str, visible: bool) -> None:
+        reason = reply.split(" ", 2)[-1]
+        if "权限" in reason or "本机遥控中" in reason:
+            self.server_control = False
+            self.server_control_reason = reason
+        self.error = f"车载服务端拒绝指令：{reason}"
+        if self.server_control is False and (self.controller.engaged or self.controller.remote):
+            self.controller.server_control_lost(self.server_control_reason)
+            self._event("WARN", ok=False, detail=self.server_control_reason)
+            self._wake.set()
+        self._event("ERR", ok=False, detail=reply, quiet=not visible)
 
     def _answered(self, reply: str, visible: bool) -> None:
+        if not reply.startswith("STA "):
+            return
         first = not self._answers
         self.last_reply = reply
+        self._last_reply_at = self.clock()
+        self._carla_status = parse_carla_status(reply)
+        if self.options.get('carla_local_lane'):
+            status = self._carla_status
+            if status and status.local_lane_ready and (self._lane_frame is None or status.frame > self._lane_frame):
+                self._lane_frame = status.frame
+                self._lane_frame_at = self._last_reply_at
+            elif not status or not status.local_lane_ready or status.frame != self._lane_frame:
+                self._lane_frame_at = -math.inf
+                if self.controller.engaged and self.target.mode in ('cruise', 'slow', 'coast'):
+                    self.hold('无导航回报失效')
         self._answers, self._unanswered = True, 0
         changed = self._alive("dry_run" if self.transport.kind == "dry_run" else "online")
-        # 定时查询的回传只写进文件；窗口里的“车辆回传”一栏显示最新的一条。
+        self._handle_carla_status(self._carla_status)
+        tokens = set(reply.split())
+        if "UPPER=0" in tokens:
+            self.server_control = False
+            self.server_control_reason = "车载服务端未开启上位机控制权限；请在车载服务端勾选“允许上位机控制”"
+        elif "CTRL=LOCAL" in tokens:
+            self.server_control = False
+            self.server_control_reason = "车载服务端正由本机遥控接管；点击“交还上位机”后可恢复"
+        elif "UPPER=1" in tokens or "CTRL=NET" in tokens:
+            self.server_control = True
+            self.server_control_reason = ""
+        if self.server_control is False and (self.controller.engaged or self.controller.remote):
+            self.controller.server_control_lost(self.server_control_reason)
+            self._event("WARN", ok=False, detail=self.server_control_reason)
+            self._wake.set()
+        elif self.server_control is True:
+            self.error = ""
+        # 定时状态查询只写入文件；拒绝原因始终显示在窗口，避免把“在线”误认为“可控”。
         self._event("RX", detail=reply, quiet=not (visible or first or changed))
 
+    def _fresh_carla_status(self, now: float | None = None) -> CarlaStatus | None:
+        status = self._carla_status
+        replied_at = self._last_reply_at
+        if status is None or replied_at is None or self.connection not in USABLE:
+            return None
+        limit = MAX_REPLY_AGE_S
+        if self.options.get('carla_local_lane') and status.local_lane:
+            replied_at = min(replied_at, self._lane_frame_at)
+            limit = MAX_LANE_STATUS_AGE_S
+        age = (self.clock() if now is None else now) - replied_at
+        return status if 0. <= age <= limit else None
+
+    def _collision_lock_reason(self) -> str:
+        status = self._fresh_carla_status()
+        if status is not None and status.hits == 0:
+            return "碰撞锁止：已确认 CARLA 的 HIT=0，请人工解除急停"
+        if status is not None and status.hits is not None and status.hits > 0:
+            return f"碰撞锁止：累计 {status.hits} 次；重启 CARLA 并确认 HIT=0 后再解除急停"
+        return "碰撞锁止：等待 CARLA 新鲜 HIT=0 回报后再解除急停"
+
+    def _handle_carla_status(self, status: CarlaStatus | None) -> None:
+        if status is None or status.hits is None:
+            return
+        self._collision_hits = status.hits
+        if status.hits <= 0:
+            return
+
+        self._collision_latched = True
+        if not self.controller.estop_latched:
+            self.controller.emergency_stop(self.clock())
+            self._event("WARN", detail=self._collision_lock_reason())
+            self._wake.set()
+
     def _alive(self, state: str) -> bool:
-        """有证据表明对端在接收（回传，或 UDP 的查询没有被拒收）。返回链路状态是否因此改变。"""
+        """有效状态回包证明对端在线；返回链路状态是否因此改变。"""
         before, alive_before, self._alive_at = self.connection, self._alive_at, self.clock()
-        if before == state or (before == "online" and state == "sent"):
+        if before == state:
             return False
         recovered, self._outage = self._outage, False
         self.connection, self.error, self._silent = state, "", False

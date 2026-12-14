@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import cv2
 import numpy as np
 
 from ..planning.advisory import CLS_TEXT, STATE_TEXT
-from ..planning.corridor_display import group_text
+from ..planning.corridor_display import display_group, group_text
 from ..types import FrameResult, straight_motion_warning, turn_label, motion_evidence_warning
 from .text import TextPainter
 
@@ -26,6 +27,39 @@ LAYERS = {"mask": "路面", "edges": "边界", "centerline": "中线识别", "co
 DEFAULT_LAYERS = {"mask": True, "edges": True, "centerline": False, "corridor": True,
                   "obstacles": True, "motion": False, "hud": True, "bev": False}
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+
+
+def _live_view(image, result, aspect):
+    """Match VideoView's centre crop before laying out text. Keep camera coordinates for control."""
+    h, w = image.shape[:2]
+    width = min(w, max(1, round(h * aspect)))
+    height = min(h, max(1, round(w / aspect)))
+    left, top = (w - width) // 2, (h - height) // 2
+    # Use the same layout width as a 720p recording, even for 640x480 cameras.
+    scale = max(1., 1280 / max(width, height))
+    view = image[top:top + height, left:left + width]
+    if scale > 1:
+        view = cv2.resize(view, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
+
+    def box(coords):
+        x1, y1, x2, y2 = coords
+        return ((x1-left)*scale, (y1-top)*scale, (x2-left)*scale, (y2-top)*scale)
+
+    def band(points):
+        return None if points is None else (points - np.array([left, top])) * scale
+
+    obstacles = [replace(o, box=box(o.box)) for o in result.obstacles]
+    signal, bypass = result.signal, result.bypass
+    if signal is not None:
+        stop = signal.stop
+        if stop is not None:
+            segment = box(stop.segment_px) if stop.segment_px is not None else None
+            stop = replace(stop, band_px=band(stop.band_px), segment_px=segment)
+        signal = replace(signal, lamps=[replace(l, box=box(l.box)) for l in signal.lamps], stop=stop)
+    if bypass is not None:
+        bypass = replace(bypass, band_px=band(bypass.band_px))
+    # A horizontally cropped HD frame may retain the original row stride, which QImage rejects.
+    return np.ascontiguousarray(view), replace(result, obstacles=obstacles, signal=signal, bypass=bypass)
 
 
 def fmt(v, unit: str = "°", nd: int = 2) -> str:
@@ -51,7 +85,8 @@ class Renderer:
         self.cam = cam
         self._tint = None
 
-    def draw(self, img: np.ndarray, r: FrameResult, layers: dict | None = None, total_ms: float | None = None) -> np.ndarray:
+    def draw(self, img: np.ndarray, r: FrameResult, layers: dict | None = None, total_ms: float | None = None,
+             view_aspect: float | None = None) -> np.ndarray:
         L = {**DEFAULT_LAYERS, **(layers or {})}
         out = img.copy()
         H, W = out.shape[:2]
@@ -65,8 +100,11 @@ class Renderer:
             cv2.copyTo(tint, m, out)
         corridor = r.displayed_corridor_px
         spatial_preview = r.displayed_corridor_source == "low_speed_curvature_preview"
-        road_guidance = r.displayed_corridor_source in ("visible_road_guidance", "pavement_supported_motion_preview", "wiper_road_guidance", "motion_trend_guidance")
-        shown_source = r.shown_corridor_source
+        road_guidance = bool(display_group(r.displayed_corridor_source))
+        local_lane = getattr(r.road_guidance, 'source', None) == 'carla_local_lane'
+        label = None
+        if L['corridor'] and local_lane and not r.road_guidance.valid:
+            label = f'相机跟线等待 · {r.road_guidance.reason}'
         unverified = bool(road_guidance and getattr(r.road_guidance, "shown_unverified",
                                                     getattr(r.road_guidance, "pavement_unverified", False)))
         if (L["corridor"] and corridor is not None and len(corridor) >= 4
@@ -82,6 +120,17 @@ class Renderer:
             outline = np.rint(corridor).astype(np.int32).reshape(-1, 1, 2)
             cv2.polylines(corridor_view, [outline], True, (35, 35, 35), 3, cv2.LINE_AA)
             cv2.polylines(corridor_view, [outline], True, corridor_color, 1, cv2.LINE_AA)
+            if local_lane:
+                # Camera-only guidance projects paired left and right edges at the same depths.
+                count = len(corridor) // 2
+                center = (corridor[:count] + corridor[::-1][:count]) * .5
+                _polyline(corridor_view, center, C_CENTER, 2)
+                guidance = r.road_guidance
+                if guidance.center_ground is not None and len(guidance.center_ground) == count:
+                    depths = guidance.center_ground[:, 0]
+                    point = tuple(round(np.interp(guidance.lookahead_m, depths, col)) for col in center.T)
+                    cv2.circle(corridor_view, point, 6, (30, 30, 30), -1, cv2.LINE_AA)
+                    cv2.circle(corridor_view, point, 4, C_CENTER, -1, cv2.LINE_AA)
             # Road guidance already carries current pavement support. Legacy
             # motion envelopes retain their separate geometry; detected
             # foreground objects remain unobscured for every source.
@@ -97,13 +146,14 @@ class Renderer:
                          if road_guidance else
                          f"低速曲率预览 {r.prediction.corridor_preview_distance_m:.1f} m"
                          f" · 非{r.prediction.horizon_s:g}秒位移")
+                if local_lane:
+                    label = (f'{kind} · 预瞄 {r.road_guidance.lookahead_m:g} m'
+                             f' · 可见 {r.road_guidance.distance_m:.1f} m')
                 if road_guidance and r.road_guidance.partially_visible:
                     label += " · 部分可见"
                 if unverified:
                     label += " · 路面未确认"
-                self.tp.panel(out, (8, H-38, min(W-8, 490), H-8),
-                              [(16, H-35, label, 17, (80, 220, 255))], alpha=.65)
-        if L["corridor"]:
+        if L["corridor"] and view_aspect is None:
             self._stop_position(out, r)
         if L["edges"]:
             if g.visible_edge_px is not None:_polyline(out,g.visible_edge_px,C_EDGE,2)
@@ -118,22 +168,35 @@ class Renderer:
             # foreground blade as if its hidden scene had been observed.
             selected = cv2.resize((hidden > 0).astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST)
             cv2.copyTo(img, selected, out)
-        if L["bev"]:
+        if view_aspect is not None:
+            out, r = _live_view(out, r, view_aspect)
+            H, W = out.shape[:2]
+            if L["corridor"]:
+                self._stop_position(out, r)
+        occupied = []
+        if label:
+            rect = (8, H-38, min(W-8, 490), H-8)
+            self.tp.panel(out, rect, [(16, H-35, label, 17, (80, 220, 255))], alpha=.65)
+            occupied.append(rect)
+        if L["bev"] and W >= 236 and H >= 266:
             bev = self.draw_bev(r, (220, 250))
             bh, bw = bev.shape[:2]
-            x0, y0 = W - bw - 8, 125
+            x0, y0 = W - bw - 8, min(125, H - bh - 8)
             out[y0:y0 + bh, x0:x0 + bw] = cv2.addWeighted(bev, 0.85, out[y0:y0 + bh, x0:x0 + bw], 0.15, 0)
+            occupied.append((x0, y0, x0 + bw, y0 + bh))
         if L["hud"]:
-            self._hud(out, r, total_ms)
+            occupied.append(self._hud(out, r, total_ms, y0=40 if view_aspect is not None else 68))
         else:
             turn = r.vehicle_turn
             y = H - 64
             text = f"{turn_label(r)} {fmt(turn.angle_deg)}  {turn.direction_text}"
-            self.tp.panel(out, (16, y, 660, y + 34), [(26, y + 4, text, 20, DIR_COLOR[turn.direction])], alpha=.75)
-        self._banner(out, r)
+            self.tp.panel(out, (16, y, 560, y + 30), [(24, y + 4, text, 16, DIR_COLOR[turn.direction])], alpha=.75)
+        banner = self._banner(out, r, live=view_aspect is not None)
+        if banner:
+            occupied.append(banner)
         # 目标标签最后绘制，防止距离被信息面板或转向示意遮住。
         if L["obstacles"]:
-            self._obstacles(out, r)
+            self._obstacles(out, r, occupied)
             self._signal(out, r)
             self._bypass(out, r)
         return out
@@ -168,10 +231,10 @@ class Renderer:
             cv2.line(out, bar[0], bar[1], color, 4, cv2.LINE_AA)
             from ..planning.advisory import stop_place_text
             text = "停车位置：" + stop_place_text(stop)
-            tw = self.tp.text_width(text, 18)+16
+            tw = self.tp.text_width(text, 16)+14
             x = int(np.clip((bar[0][0]+bar[1][0])/2-tw/2, 4, W-tw-4))
-            y = int(np.clip(min(bar[0][1], bar[1][1])-34, 4, H-70))
-            self.tp.panel(out, (x, y, x+tw, y+28), [(x+8, y+3, text, 18, WHITE)], alpha=.72)
+            y = int(np.clip(min(bar[0][1], bar[1][1])-30, 4, H-64))
+            self.tp.panel(out, (x, y, x+tw, y+25), [(x+7, y+3, text, 16, WHITE)], alpha=.72)
 
     def _bypass(self, out, r):
         """Free road beside a standing object straight ahead: the band a vehicle needs, and its measured width."""
@@ -203,11 +266,11 @@ class Renderer:
         text = f"{side}侧空闲约 {space.width_m:.1f} m" + ("，可绕行" if r.advisory.state == "PASS" else "")
         if hazard:
             text = f"{side}侧空闲约 {space.width_m:.1f} m，" + ("减速绕行" if blocker.clear_kind == "bypass" else "稍作避让")
-        tw = self.tp.text_width(text, 18)+16
+        tw = self.tp.text_width(text, 16)+14
         x1, y1, x2, y2 = blocker.box
         x = int(np.clip(x1-tw-10 if space.side == "left" else x2+10, 4, W-tw-4))
-        y = int(np.clip(y2-80, 4, H-70))
-        self.tp.panel(out, (x, y, x+tw, y+28), [(x+8, y+3, text, 18, color)], alpha=.72)
+        y = int(np.clip(y2-70, 4, H-64))
+        self.tp.panel(out, (x, y, x+tw, y+25), [(x+7, y+3, text, 16, color)], alpha=.72)
 
     def _signal(self, out, r):
         signal = getattr(r, "signal", None)
@@ -229,10 +292,10 @@ class Renderer:
             x1 = min(l.box[0] for l in relevant)
             y2 = max(l.box[3] for l in relevant)
             text = "信号灯：" + (signal.note or COLOR_TEXT[signal.state])
-            tw = min(W-8, self.tp.text_width(text, 17)+16)
+            tw = min(W-8, self.tp.text_width(text, 15)+14)
             x = int(np.clip(x1, 4, W-tw-4))
             y = int(y2+8)
-            self.tp.panel(out, (x, y, x+tw, y+27), [(x+8, y+3, text, 17, LAMP_COLOR.get(signal.state, WHITE))], alpha=.75)
+            self.tp.panel(out, (x, y, x+tw, y+24), [(x+7, y+3, text, 15, LAMP_COLOR.get(signal.state, WHITE))], alpha=.75)
 
     def _motion(self,out,r):
         m = r.motion
@@ -275,9 +338,9 @@ class Renderer:
                 else:                                   # 由路宽模型推算的边界画成点
                     cv2.circle(out, ((p[0] + q[0]) // 2, (p[1] + q[1]) // 2), 2, C_EDGE, -1)
 
-    def _obstacles(self, out, r):
+    def _obstacles(self, out, r, reserved=()):
         H, W = out.shape[:2]
-        occupied = []
+        occupied = list(reserved)
         boxes = [o.box for o in r.obstacles if all(math.isfinite(v) for v in o.box)]
 
         def overlap(a, b):
@@ -287,6 +350,8 @@ class Renderer:
             if not all(math.isfinite(v) for v in ob.box):
                 continue
             x1, y1, x2, y2 = (int(v) for v in ob.box)
+            if x2 < 0 or y2 < 0 or x1 >= W or y1 >= H:
+                continue
             col = (70, 70, 255) if ob.in_corridor else (0, 200, 255) if ob.zone in ("near", "truncated") else GRAY
             cv2.rectangle(out, (x1, y1), (x2, y2), col, 2)
             lab = f"{CLS_TEXT.get(ob.cls, ob.cls)} #{ob.track_id if ob.track_id is not None else '-'}  {ob.score:.2f}"
@@ -295,31 +360,34 @@ class Renderer:
             if math.isfinite(ob.ttc_s) and ob.ttc_s < 10:
                 lab += f"  TTC {ob.ttc_s:.1f}s"
             distance = ob.distance_display_text
-            width = min(W, max(self.tp.text_width(lab, 16), self.tp.text_width(distance, 21)) + 14)
-            candidates = [(x1, y1 - 60), (x1, y2 + 4), (x2 + 6, y1 - 60), (x1 - width - 6, y1 - 60)]
-            candidates += [(x1, y1 - 60 - n * 60) for n in range(1, len(occupied) + 2)]
-            rects = [(max(0, min(x, W - width)), max(0, min(y, H - 56))) for x, y in candidates]
+            width = min(W, max(self.tp.text_width(lab, 14), self.tp.text_width(distance, 18)) + 12)
+            candidates = [(x1, y1 - 50), (x1, y2 + 4), (x2 + 6, y1 - 50), (x1 - width - 6, y1 - 50)]
+            candidates.extend((x1, bottom + 4) for _, _, _, bottom in reserved)
+            candidates += [(x1, y1 - 50 - n * 50) for n in range(1, len(occupied) + 2)]
+            rects = [(max(0, min(x, W - width)), max(0, min(y, H - 46))) for x, y in candidates]
 
             def cost(pos):
                 x, y = pos
-                rect = (x, y, x + width, y + 56)
+                rect = (x, y, x + width, y + 46)
                 label_overlap = sum(overlap(rect, (a - 3, b - 3, c + 3, d + 3)) for a, b, c, d in occupied)
                 box_overlap = sum(overlap(rect, box) for box in boxes)
                 return label_overlap * 10000 + box_overlap * 5 + abs(x - x1) + abs(y - (y1 - 60))
 
             lx, ly = min(rects, key=cost)
-            occupied.append((lx, ly, lx + width, ly + 56))
+            occupied.append((lx, ly, lx + width, ly + 46))
             anchor = (max(0, min(W - 1, (x1 + x2) // 2)), max(0, min(H - 1, y2 if ly >= y2 else y1)))
-            edge = (max(lx, min(lx + width, anchor[0])), max(ly, min(ly + 56, anchor[1])))
+            edge = (max(lx, min(lx + width, anchor[0])), max(ly, min(ly + 46, anchor[1])))
             cv2.line(out, anchor, edge, col, 1, cv2.LINE_AA)
-            self.tp.panel(out, (lx, ly, lx + width, ly + 56),
-                          [(lx + 7, ly + 2, lab, 16, col), (lx + 7, ly + 25, distance, 21, WHITE)], alpha=.78)
+            self.tp.panel(out, (lx, ly, lx + width, ly + 46),
+                          [(lx + 6, ly + 2, lab, 14, col), (lx + 6, ly + 22, distance, 18, WHITE)], alpha=.78)
 
-    def _hud(self, out, r: FrameResult, total_ms):
+    def _hud(self, out, r: FrameResult, total_ms, y0=68):
         turn, a = r.vehicle_turn, r.advisory
-        x0, y0, pw, ph = 8, 68, 462, 152
+        x0, pw, ph = 8, 400, 126
         ms = f"{total_ms:.0f}" if total_ms is not None else f"{r.timing_ms.get('pipeline', 0):.0f}"
-        if turn.source.startswith("steering_wheel_"):
+        if turn.source == 'carla_front_wheel':
+            status = turn.note
+        elif turn.source.startswith("steering_wheel_"):
             group = r.shown_turn_corridor_group
             road_guidance = group in ("pavement", "wiper")
             low_speed_road = (road_guidance and (turn.status == "low_speed_road_tracking"
@@ -340,23 +408,29 @@ class Renderer:
                       if turn.valid else "等待道路参考")
         else:
             status = "跟踪中" if turn.valid else turn.note
+        advice = f"建议：{getattr(a, 'tip', '') or STATE_TEXT[a.state]}"
+        advice_color = STATE_COLOR[a.state]
+        if turn.source == 'carla_front_wheel':
+            advice = f'车辆：{a.tip}'
+            advice_color = STATE_COLOR[{'ok': 'CRUISE', 'stop': 'STOP'}.get(a.tip_level, 'SLOW')]
         items = [
-            (x0 + 96, y0 + 6, turn.direction_text, 28, DIR_COLOR[turn.direction]),
-            (x0 + 96, y0 + 44, f"{turn_label(r)} {fmt(turn.angle_deg)}", 20, WHITE),
-            (x0 + 96, y0 + 78, status, 17, WHITE),
-            (x0 + 10, y0 + 106, f"建议：{getattr(a, 'tip', '') or STATE_TEXT[a.state]}", 18, STATE_COLOR[a.state]),
-            (x0 + 10, y0 + 130, f"帧 {r.frame_idx}  t={r.t_s:.2f}s  处理 {ms} ms  左正右负", 15, GRAY),
+            (x0 + 78, y0 + 5, turn.direction_text, 22, DIR_COLOR[turn.direction]),
+            (x0 + 78, y0 + 34, f"{turn_label(r)} {fmt(turn.angle_deg)}", 16, WHITE),
+            (x0 + 78, y0 + 60, status, 14, WHITE),
+            (x0 + 8, y0 + 82, advice, 14, advice_color),
+            (x0 + 8, y0 + 104, f"帧 {r.frame_idx}  t={r.t_s:.2f}s  处理 {ms} ms  左正右负", 12, GRAY),
         ]
         self.tp.panel(out, (x0, y0, x0 + pw, y0 + ph), items)
-        cx, cy, radius = x0 + 46, y0 + 48, 34
+        cx, cy, radius = x0 + 38, y0 + 42, 27
         cv2.circle(out, (cx, cy), radius, (90, 90, 90), 2, cv2.LINE_AA)
         if turn.valid:
             angle = math.radians(math.remainder(turn.angle_deg, 360.0))
             tip = (int(cx - radius * math.sin(angle)), int(cy - radius * math.cos(angle)))
-            cv2.arrowedLine(out, (cx, cy + radius // 2), tip, DIR_COLOR[turn.direction], 5,
+            cv2.arrowedLine(out, (cx, cy + radius // 2), tip, DIR_COLOR[turn.direction], 4,
                             cv2.LINE_AA, tipLength=.35)
+        return x0, y0, x0 + pw, y0 + ph
 
-    def _banner(self, out, r: FrameResult):
+    def _banner(self, out, r: FrameResult, live: bool = False):
         turn = r.vehicle_turn
         if turn.valid and turn.confidence >= .5:
             return
@@ -365,13 +439,24 @@ class Renderer:
         txt = straight_motion_warning(turn) or motion_evidence_warning(r) or txt
         if turn.valid and turn.confidence_reason:
             txt = f"单侧路缘建议置信度较低：{turn.confidence_reason}"
-        if not turn.valid and r.advisory.state == "WAIT":
+        if turn.source == 'carla_front_wheel':
+            txt = turn.note
+        elif not turn.valid and r.advisory.state == "WAIT":
             txt = "停车等待中，暂不提供方向盘建议"      # standing still on purpose is not a fault
         elif not turn.valid and r.advisory.state == "PASS":
             txt = "障碍物旁有路：减速绕行" if "绕行起步" not in r.advisory.reason else "前车未动，旁侧有路：可绕行起步"
-        tw = self.tp.text_width(txt, 22) + 24
-        x0 = min(480, max(8, out.shape[1] - tw - 8))
-        self.tp.panel(out, (x0, 70, x0 + tw, 106), [(x0 + 12, 74, txt, 22, (0, 200, 255))], alpha=.7)
+        if live:
+            tw = min(self.tp.text_width(txt, 16) + 20, out.shape[1] - 16)
+            x0 = (out.shape[1] - tw) // 2
+            rect = (x0, 6, x0 + tw, 34)
+            items = [(x0 + 10, 9, txt, 16, (0, 200, 255))]
+        else:
+            tw = self.tp.text_width(txt, 22) + 24
+            x0 = min(480, max(8, out.shape[1] - tw - 8))
+            rect = (x0, 70, x0 + tw, 106)
+            items = [(x0 + 12, 74, txt, 22, (0, 200, 255))]
+        self.tp.panel(out, rect, items, alpha=.7)
+        return rect
 
     def draw_bev(self, r: FrameResult, size=(220, 250)) -> np.ndarray:
         """Render the same angle and definition as the main panel and CSV."""
@@ -389,13 +474,14 @@ class Renderer:
             _polyline(img, pts, DIR_COLOR[turn.direction], 2)
             tip = tuple(np.rint(pts[-1]).astype(int))
             cv2.arrowedLine(img, (cx, cy), tip, DIR_COLOR[turn.direction], 4, cv2.LINE_AA, tipLength=.25)
-        meaning = ("传感器观测，左正右负" if turn.source == "steering_wheel_sensor" else
+        meaning = ("CARLA 前轮，左正右负" if turn.source == 'carla_front_wheel' else
+                   "传感器观测，左正右负" if turn.source == "steering_wheel_sensor" else
                    "雨刷短时道路推算，左正右负" if getattr(turn, "corridor_source", "") == "wiper_road_guidance" else
                    "道路引导建议，左正右负" if getattr(turn, "corridor_source", "") == "visible_road_guidance" else
                    "走廊转角建议，左正右负" if turn.source == "steering_wheel_corridor" else
                    "模型估计，左正右负" if turn.source == "steering_wheel_kinematic" else
                    "道路参考，非前轮角" if turn.source == "road_preview_heading" else "左正右负，直行归零")
-        self.tp.panel(img, (0, 0, bw, 26), [(6, 3, turn_label(r), 16, WHITE)], alpha=0.)
-        self.tp.panel(img, (0, bh-52, bw, bh), [(6, bh-49, f"{fmt(turn.angle_deg)}  {turn.direction_text}", 17, WHITE),
-                      (6, bh-25, meaning, 13, GRAY)], alpha=0.)
+        self.tp.panel(img, (0, 0, bw, 23), [(6, 3, turn_label(r), 14, WHITE)], alpha=0.)
+        self.tp.panel(img, (0, bh-46, bw, bh), [(6, bh-43, f"{fmt(turn.angle_deg)}  {turn.direction_text}", 15, WHITE),
+                      (6, bh-22, meaning, 12, GRAY)], alpha=0.)
         return img

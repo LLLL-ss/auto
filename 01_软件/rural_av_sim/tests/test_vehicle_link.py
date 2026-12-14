@@ -12,6 +12,7 @@ import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +24,92 @@ from ruralav.vehicle.mapping import steer_units, target_from_result
 from ruralav.vehicle.transport import (DryRunTransport, HttpRelayTransport, SendResult, TcpTransport, UdpTransport,
                                        create_transport, describe_link)
 from tools import sim_vehicle
+
+
+def test_live_throttle_floor_reaches_auto_remote_and_typed_controls():
+    link = VehicleLink(load_config(), DryRunTransport())
+    link.connection = 'dry_run'
+    saved = []
+    values = dict(floor=187, cruise=187, slow=197)
+    link.configure_throttle(values, saved.append)
+    assert saved == [{'throttle': values}]
+    assert link.controller.floor == 187 and link.controller.throttle_for == dict(cruise=187, slow=197)
+    for typed in ('Y180', 'AT+Y186', '!Y150'):
+        with pytest.raises(ValueError):
+            link.send_manual(typed)
+    assert link.remote('faster') == ['AT+Y190']
+    assert link.remote('faster') == ['AT+Y187']
+    assert link.remote('faster') == []
+    assert link.remote('release') == ['AT+Y254']
+    with pytest.raises(RuntimeError):
+        link.configure_throttle(values, saved.append)
+    assert len(saved) == 1
+
+
+def test_park_complete_unlocks_settings_and_traffic_polling_does_not_lock_them():
+    from ruralav.vehicle.controller import DriveTarget
+    link = VehicleLink(load_config(), DryRunTransport(), clock=lambda: 0.)
+    link.connection = 'dry_run'
+    c = link.controller
+    assert link.snapshot()['can_adjust_throttle']
+    link.set_auto(True)
+    for i in range(80):
+        t = i / 20
+        c.set_target(DriveTarget('cruise', 0., '正常'), t)
+        if c.poll(t):
+            c.sent(t)
+    assert c.motion == 'rolling' and not link.snapshot()['can_adjust_throttle']
+    c.disengage(4.)
+    assert not link.snapshot()['can_adjust_throttle']
+    for i in range(80, 140):
+        if cmd := c.poll(i / 20):
+            if cmd.kind == 'status' and c.gear == 'N':
+                assert link.snapshot()['can_adjust_throttle']
+            c.sent(i / 20)
+    assert c.gear == 'N' and link.snapshot()['can_adjust_throttle']
+
+
+def test_live_control_uses_operator_floor_without_loosening_raw_or_reverse_commands():
+    cfg = load_config()
+    cfg['vehicle']['live_camera'] = True
+    cfg['vehicle']['throttle']['active_min'] = 120
+    link = VehicleLink(cfg, DryRunTransport())
+    link.connection = 'dry_run'
+    assert link.controller.active_min == 120 and link.controller.floor == 170
+    link.configure_throttle(dict(floor=120, cruise=120, slow=130), lambda _: None)
+    with pytest.raises(ValueError):
+        link.configure_throttle(dict(floor=119, cruise=120, slow=130), lambda _: None)
+    for text in ('Y120', '!Y120'):
+        with pytest.raises(ValueError, match='下限 170'):
+            link.send_manual(text)
+    link.send_manual('Y180')
+    link.remote('reverse')
+    assert link.remote('faster') == ['AT+Y170']
+    assert link.remote('faster') == []
+
+
+def test_throttle_rejects_invalid_changes_without_persisting_or_touching_the_controller():
+    link = VehicleLink(load_config(), DryRunTransport())
+    link.connection = 'dry_run'
+    before = link.options['throttle'].copy()
+    saved = []
+    values = dict(floor=187, cruise=187, slow=197)
+    for invalid in [dict(floor=169), dict(floor=201), dict(floor=True), dict(cruise=186),
+                    dict(slow=185), dict(slow=254), dict(active_min=141), dict(floor=180.)]:
+        with pytest.raises(ValueError):
+            link.configure_throttle({**values, **invalid}, saved.append)
+    def failed_write(_):
+        raise OSError('disk full')
+    with pytest.raises(OSError):
+        link.configure_throttle(values, failed_write)
+    link.set_auto(True)
+    with pytest.raises(RuntimeError):
+        link.configure_throttle(values, saved.append)
+    link.emergency_stop()
+    with pytest.raises(RuntimeError):
+        link.configure_throttle(values, saved.append)
+    assert not saved and link.options['throttle'] == before and link.controller.floor == before['floor']
+    assert link.controller.estop_latched
 
 
 def free_port(kind=socket.SOCK_STREAM):
@@ -185,11 +272,173 @@ def test_advisory_states_map_to_drive_modes_and_unknown_states_brake():
              for state in ("CRUISE", "SLOW", "PASS", "LOST", "WAIT", "STOP")}
     # "可绕行" tells the driver to check behind and steer round the obstacle: neither is in the steering
     # suggestion, so automatic output brakes and waits.
-    assert modes == {"CRUISE": "cruise", "SLOW": "slow", "PASS": "hold", "LOST": "coast", "WAIT": "hold",
+    assert modes == {"CRUISE": "cruise", "SLOW": "slow", "PASS": "hold", "LOST": "hold", "WAIT": "hold",
                      "STOP": "estop"}
     target = target_from_result(frame(0, 0., "SOMETHING_NEW"), vehicle, 15.)
     assert target.mode == "hold"
     assert target_from_result(frame(0, 0., "WAIT"), vehicle, 15.).reason == "停车等待"
+
+
+def test_lost_road_evidence_brakes_instead_of_coasting_with_no_steering_target():
+    vehicle = load_config()["vehicle"]
+    target = target_from_result(frame(1889, 420.203, "LOST", valid=False, kmh=10.), vehicle, 15.)
+
+    assert target.mode == "hold"
+    assert target.steer_units is None
+    assert target.reason == "道路依据不足"
+
+
+def carla_config():
+    return load_config(Path(__file__).resolve().parents[3] / 'CARLA' / 'client_carla.yaml')
+
+
+def test_carla_fast_polls_allow_render_stall_but_still_detect_outage(tmp_path):
+    now = 0.
+    link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path, clock=lambda: now)
+    reply = 'STA CARLA=1 NAV=1 HIT=0 GUIDE=-8 V=30'
+    link._consume_reply(reply, visible=True)
+    link.set_auto(True)
+    for now in (.3, .5, .74, .95, 1.17):
+        link._consume_reply('', visible=False, query_completed=True)
+    now = 1.4
+    link._consume_reply(reply, visible=True)
+    assert link.snapshot()['engaged']
+    for now in (1.7, 1.9, 2.1, 3.1):
+        link._consume_reply('', visible=False, query_completed=True)
+    assert link.connection == 'lost' and not link.snapshot()['engaged']
+    link.close()
+
+
+def test_carla_route_steering_replaces_lost_visual_target_only_when_route_is_valid(tmp_path):
+    link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
+    link.connection = "online"
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
+    link.set_auto(True)
+    link.update(frame(0, 0., "LOST", valid=False), live=True)
+
+    state = link.snapshot()
+    assert state["mode"] == "cruise"
+    assert state["reason"] == "道路依据不足"
+    assert state["steer_target"] == -8
+    assert state["steer_missing"] is False
+    link.update(frame(1, .05, 'SLOW', angle=45.), live=True)
+    assert link.snapshot()['mode'] == 'slow' and link.snapshot()['steer_target'] == -8
+    assert link.snapshot()['steer_wheel_deg'] == 45.
+    link.update(frame(2, .1, 'CRUISE', valid=False), live=True)
+    assert link.snapshot()['mode'] == 'cruise' and link.snapshot()['steer_target'] == -8
+    link.close()
+
+
+def test_carla_route_in_reply_cannot_activate_navigation_in_regular_profile():
+    link = VehicleLink(fast_config(), Recorder())
+    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=-8', visible=True)
+    link.update(frame(0, 0., 'LOST', valid=False))
+    assert link.snapshot()['mode'] == 'hold' and link.snapshot()['steer_target'] is None
+
+
+def test_carla_measured_zero_speed_allows_start_only_with_live_route_and_no_stop(tmp_path):
+    link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
+    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=3 V=0', visible=True)
+    link.set_auto(True)
+    for idx, (source, state, expected) in enumerate([
+            ('osd_csv_causal', 'CRUISE', 'hold'), ('live_operator', 'CRUISE', 'hold'),
+            ('carla_telemetry', 'CRUISE', 'cruise'), ('carla_telemetry', 'LOST', 'cruise'),
+            ('carla_telemetry', 'WAIT', 'hold'), ('carla_telemetry', 'STOP', 'estop')]):
+        current = frame(idx, idx * .05, state, kmh=0.)
+        current.prediction.speed_source = source
+        link.update(current)
+        assert link.snapshot()['mode'] == expected
+    link.close()
+
+
+def test_carla_navigation_never_overrides_wait_or_stop_advisories(tmp_path):
+    link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
+    link.connection = "online"
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
+    link.set_auto(True)
+    link.update(frame(0, 0., "WAIT", valid=False), live=True)
+
+    assert link.snapshot()["mode"] == "hold"
+    assert link.snapshot()["steer_target"] is None
+    link.update(frame(1, .05, 'STOP', valid=False), live=True)
+    assert link.snapshot()['mode'] == 'estop'
+    link.update(frame(2, .1, 'CRUISE', valid=False), live=False)
+    assert link.snapshot()['mode'] == 'hold'
+    link.close()
+
+
+def test_carla_route_fallback_requires_fresh_valid_navigation_and_steer(tmp_path):
+    now = [10.]
+    link = VehicleLink(carla_config(), Recorder(), clock=lambda: now[0], log_dir=tmp_path)
+    link.connection = "online"
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=0 HIT=0 GUIDE=-8", visible=True)
+    link.set_auto(True)
+    link.update(frame(0, 0., "LOST", valid=False), live=True)
+    assert link.snapshot()["mode"] == "hold" and link.snapshot()["steer_target"] is None
+
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=1 HIT=0", visible=True)
+    link.update(frame(1, .05, "LOST", valid=False), live=True)
+    assert link.snapshot()["mode"] == "hold" and link.snapshot()["steer_target"] is None
+
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
+    link.update(frame(2, .1, "LOST", valid=False), live=True)
+    assert link.snapshot()["mode"] == "cruise" and link.snapshot()["steer_target"] == -8
+
+    now[0] += 2.6
+    link.update(frame(3, .15, "LOST", valid=False), live=True)
+    state = link.snapshot()
+    assert state["mode"] == "hold" and state["steer_target"] is None
+    assert state["reply_age_s"] > 2.5
+    link._consume_reply('STA CARLA=1 NAV=1 GUIDE=-8', visible=True)
+    link.update(frame(4, .2, 'CRUISE', angle=30.))
+    assert link.snapshot()['mode'] == 'hold' and link.snapshot()['steer_target'] is None
+    link.close()
+
+
+def test_fresh_carla_collision_latches_emergency_stop_once_and_stale_status_cannot_restart(tmp_path):
+    transport = Recorder(reply=("STA G=D Y=182 X=0 T=R4 V=1.0 UPPER=1 CTRL=NET "
+                               "CARLA=1 NAV=1 HIT=0 GUIDE=-8"))
+    link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["usable"])
+        link.set_auto(True)
+        for i in range(10):
+            link.update(frame(i, i * .05, "CRUISE", angle=45.), live=True)
+            time.sleep(.05)
+        transport.reply = ("STA G=D Y=182 X=0 T=R4 V=1.0 UPPER=1 CTRL=NET "
+                           "CARLA=1 NAV=1 HIT=1 GUIDE=-8")
+        link.query_status()
+        assert wait_for(lambda: link.snapshot()["collision_latched"])
+        assert wait_for(lambda: "AT+B1" in transport.texts())
+        assert link.snapshot()["last_reply"].endswith("HIT=1 GUIDE=-8")
+        assert link.snapshot()["estop_latched"]
+        count = transport.texts().count("AT+B1")
+        for i in range(10, 20):
+            link.update(frame(i, i * .05, "CRUISE", angle=45.), live=True)
+            time.sleep(.05)
+        assert transport.texts().count("AT+B1") == count
+        assert link.snapshot()["estop_latched"] and not link.snapshot()["engaged"]
+        assert "碰撞锁止" in link.snapshot()["note"]
+        with pytest.raises(RuntimeError, match="碰撞锁止"):
+            link.set_auto(True)
+
+        # A collision counter only clears after CARLA restarts and reports a fresh zero.
+        link.reset_emergency()
+        assert link.snapshot()["estop_latched"] and link.snapshot()["collision_latched"]
+        transport.reply = ("STA G=N Y=254 X=200 T=M V=0.0 UPPER=1 CTRL=NET "
+                           "CARLA=1 NAV=1 HIT=0 GUIDE=-8")
+        link.query_status()
+        assert wait_for(lambda: link.snapshot()["collision_hits"] == 0)
+        link.reset_emergency()
+        assert not link.snapshot()["estop_latched"] and not link.snapshot()["collision_latched"]
+    finally:
+        link.close()
 
 
 def test_a_recorded_car_that_stands_still_is_not_followed_with_the_throttle_on():
@@ -197,11 +446,12 @@ def test_a_recorded_car_that_stands_still_is_not_followed_with_the_throttle_on()
     from ruralav.vehicle.mapping import recorded_speed_kmh
 
     vehicle = load_config()["vehicle"]
-    for state, advice in (("CRUISE", "正常"), ("SLOW", "减速"), ("LOST", "道路依据不足")):
+    for state, advice in (("CRUISE", "正常"), ("SLOW", "减速")):
         target = target_from_result(frame(0, 0., state, angle=45., kmh=0.), vehicle, 15.)
         assert target.mode == "hold" and target.reason == f"画面车速为 0（行驶建议：{advice}）"
         assert target.steer_units == pytest.approx(3.)             # the suggestion itself is passed on unchanged
     # Braking modes stay what they are, with their own reason.
+    assert target_from_result(frame(0, 0., 'LOST', kmh=0.), vehicle, 15.).reason == '道路依据不足'
     assert target_from_result(frame(0, 0., "WAIT", kmh=0.), vehicle, 15.) == \
         target_from_result(frame(0, 0., "WAIT", kmh=30.), vehicle, 15.)
     assert target_from_result(frame(0, 0., "STOP", kmh=0.), vehicle, 15.).mode == "estop"
@@ -334,8 +584,9 @@ class Recorder:
     """
     kind, confirms_delivery = "tcp", True
 
-    def __init__(self, fail_after=None):
+    def __init__(self, fail_after=None, reply="STA 测试"):
         self.sent, self.polls, self.fail_after, self.closed = [], [], fail_after, False
+        self.reply = reply
 
     def describe(self):
         return "测试链路"
@@ -347,7 +598,7 @@ class Recorder:
         return SendResult(True)
 
     def read_reply(self):
-        return "STA 测试" if self.sent else ""
+        return self.reply if self.sent else ""
 
     def close(self):
         self.closed = True
@@ -361,6 +612,111 @@ def fast_config(**timing):
     cfg["vehicle"]["timing"].update({"command_interval_s": .02, "watchdog_s": .4, "video_gap_s": .4, **timing})
     cfg["vehicle"]["transport"]["return_delay_s"] = .05
     return cfg
+
+
+def test_tcp_listener_that_accepts_but_does_not_return_vehicle_status_is_not_connected(tmp_path):
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    listener.settimeout(.5)
+    valid_status = threading.Event()
+    stop = threading.Event()
+    received = []
+
+    def serve():
+        try:
+            conn, _ = listener.accept()
+        except (OSError, socket.timeout):
+            return
+        with conn:
+            conn.settimeout(.05)
+            while not stop.is_set():
+                try:
+                    data = conn.recv(4096)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    return
+                if not data:
+                    return
+                received.append(data)
+                if valid_status.is_set() and b"AT+STA" in data:
+                    conn.sendall(b"STA G=N UPPER=1 CTRL=NET\r\n")
+                else:
+                    conn.sendall(b"OK\r\n")
+
+    server = threading.Thread(target=serve, daemon=True)
+    server.start()
+    cfg = fast_config(status_interval_s=.15)
+    cfg["vehicle"]["transport"].update(
+        kind="tcp", host="127.0.0.1", port=listener.getsockname()[1], dry_run=False, timeout_s=.2)
+    link = VehicleLink(cfg, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["connection"] == "unreachable")
+        state = link.snapshot()
+        assert not state["usable"] and "AT+STA" in state["error"]
+        assert received and all(packet.startswith(b"AT+STA") for packet in received)
+        with pytest.raises(RuntimeError):
+            link.set_auto(True)
+        valid_status.set()
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["connection"] == "online")
+        assert link.snapshot()["server_control"] is True
+    finally:
+        link.close()
+        stop.set()
+        listener.close()
+        server.join(timeout=1.)
+
+
+def test_udp_receiver_without_status_reply_is_not_reported_as_connected(tmp_path):
+    receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    receiver.bind(("127.0.0.1", 0))
+    receiver.settimeout(.1)
+    cfg = fast_config(status_interval_s=.15)
+    cfg["vehicle"]["transport"].update(
+        kind="udp", host="127.0.0.1", port=receiver.getsockname()[1], dry_run=False)
+    link = VehicleLink(cfg, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["connection"] == "unreachable")
+        state = link.snapshot()
+        assert not state["usable"] and "AT+STA" in state["error"]
+        with pytest.raises(RuntimeError):
+            link.set_auto(True)
+        packets = []
+        while True:
+            try:
+                packets.append(receiver.recvfrom(256)[0])
+            except socket.timeout:
+                break
+        assert packets and all(packet == b"AT+STA\r" for packet in packets)
+    finally:
+        link.close()
+        receiver.close()
+
+
+def test_error_returned_with_a_send_is_shown_and_does_not_confirm_connection(tmp_path):
+    class RejectingStatus(Recorder):
+        def send(self, command):
+            super().send(command)
+            if command.kind == "status":
+                return SendResult(True, "ERR AT+STA 串口未连接")
+            return SendResult(True)
+
+    transport = RejectingStatus()
+    link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["connection"] == "unreachable")
+        state = link.snapshot()
+        assert not state["usable"]
+        assert state["error"] == "车载服务端拒绝指令：串口未连接"
+        assert any(kind == "ERR" and detail == "ERR AT+STA 串口未连接"
+                   for _, kind, _, _, detail in state["events"])
+    finally:
+        link.close()
 
 
 def feed(link, seconds, state="CRUISE", angle=0., t0=0., fps=20., valid=True, kmh=None):
@@ -388,6 +744,24 @@ def test_link_checks_status_on_connect_and_sends_nothing_else_until_auto_output(
         link.close()
     assert transport.texts() == ["AT+STA"] and transport.closed
     assert link.snapshot()["connection"] == "idle"
+
+
+def test_latest_vehicle_status_wins_over_the_servers_initial_unknown_summary(tmp_path):
+    link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
+    link._consume_reply("STA G=? Y=? X=? T=M SER=SIM UPPER=1 CTRL=NET\r\n"
+                        "STA G=N Y=254 X=200 T=M V=0.0 SER=SIM UPPER=1 CTRL=NET", visible=True)
+    assert link.snapshot()["last_reply"] == "STA G=N Y=254 X=200 T=M V=0.0 SER=SIM UPPER=1 CTRL=NET"
+    link.close()
+
+
+def test_server_control_permissions_are_kept_when_vehicle_status_has_no_permission_fields(tmp_path):
+    link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
+    link._consume_reply("STA G=? UPPER=0 CTRL=LOCAL\r\nSTA G=N Y=254 X=200 T=M V=0.0", visible=True)
+    state = link.snapshot()
+    assert state["server_control"] is False
+    assert "STA G=N Y=254" in state["last_reply"]
+    assert "未开启上位机控制权限" in state["server_control_reason"]
+    link.close()
 
 
 def test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record(tmp_path):
@@ -432,6 +806,46 @@ def test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record(tmp_pa
     assert braking[0] in ("等待画面结果", "建立初始状态：松油门并刹车") and "超时" in braking[1]
 
 
+def test_server_permission_denial_is_visible_and_prevents_client_controls(tmp_path):
+    transport = Recorder(reply="STA G=N UPPER=0 CTRL=LOCAL")
+    link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["server_control"] is False)
+        state = link.snapshot()
+        assert not state["can_control"] and "未开启上位机控制权限" in state["server_control_reason"]
+        with pytest.raises(RuntimeError, match="未开启上位机控制权限"):
+            link.set_auto(True)
+        with pytest.raises(RuntimeError, match="未开启上位机控制权限"):
+            link.remote("faster")
+        with pytest.raises(RuntimeError, match="未开启上位机控制权限"):
+            link.send_manual("Y200")
+        assert link.controller.engaged is False
+        assert not [text for text in transport.texts() if text != "AT+STA"]
+    finally:
+        link.close()
+
+
+def test_permission_revocation_stops_auto_output_without_client_reparking(tmp_path):
+    transport = Recorder(reply="STA G=N UPPER=1 CTRL=NET")
+    link = VehicleLink(fast_config(status_interval_s=0.), transport, log_dir=tmp_path)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["server_control"] is True)
+        link.set_auto(True)
+        feed(link, 2.4, angle=45.)
+        assert link.snapshot()["motion"] == "rolling"
+        count = len(transport.texts())
+        transport.reply = "STA G=D UPPER=0 CTRL=LOCAL"
+        link.query_status()
+        assert wait_for(lambda: link.snapshot()["server_control"] is False)
+        assert not link.snapshot()["engaged"]
+        feed(link, .5, angle=45., t0=2.4)
+        assert transport.texts()[count:] == ["AT+STA"]
+    finally:
+        link.close()
+
+
 def test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle(tmp_path):
     """The recorded car is parked or its speed cannot be read: the advice is "正常", the suggestion is missing."""
     transport = Recorder()
@@ -473,7 +887,7 @@ def test_the_vehicle_brakes_as_soon_as_the_recorded_car_stands_still_and_starts_
     try:
         t = feed(link, 2.4, angle=45., kmh=20.)
         state = link.snapshot()
-        assert state["motion"] == "rolling" and state["mode"] == "cruise" and state["throttle"] == 185
+        assert state["motion"] == "rolling" and state["mode"] == "cruise" and state["throttle"] == 180
         mark = len(transport.sent)
         t = feed(link, .4, angle=45., t0=t, kmh=0.)          # the recorded car has stopped; a suggestion is still there
         state = link.snapshot()
@@ -592,7 +1006,7 @@ def test_emergency_stop_pressed_during_a_link_outage_reaches_the_vehicle_when_th
     link.set_auto(True)
     try:
         feed(link, 3.)
-        assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 185
+        assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 180
         transport.down = True                        # the link drops ...
         link.emergency_stop()                        # ... and Esc is pressed before the periodic query notices
         assert wait_for(lambda: link.snapshot()["connection"] == "lost")
@@ -610,11 +1024,14 @@ def test_emergency_stop_pressed_during_a_link_outage_reaches_the_vehicle_when_th
         transport.down = False                       # the link is back; nobody clicks "连接"
         assert wait_for(lambda: transport.texts()[mark:] == ["AT+B1"])
         assert wait_for(lambda: not link.snapshot()["busy"])
+        assert wait_for(lambda: link.snapshot()["connection"] == "online")
+        assert wait_for(lambda: transport.texts()[mark:] == ["AT+B1", "AT+B1"])
+        assert wait_for(lambda: not link.snapshot()["estop_pending"])
         state = link.snapshot()
         assert state["connection"] == "online" and state["motion"] == "estop" and not state["estop_pending"]
         assert state["estop_latched"] and state["note"] == "人工急停：已发送 AT+B1"
         time.sleep(.4)
-        assert transport.texts()[mark:] == ["AT+B1"]                      # once
+        assert transport.texts()[mark:] == ["AT+B1", "AT+B1"]             # repeat after a confirmed recovery
     finally:
         link.close()
 
@@ -665,8 +1082,11 @@ def test_emergency_stop_restarts_a_sender_that_had_stopped_on_an_error(tmp_path)
         del link.controller.poll                     # the error was a passing one
         link.emergency_stop()
         assert wait_for(lambda: transport.texts() == ["AT+STA", "AT+B1", "AT+B1"])
+        assert wait_for(lambda: link.snapshot()["connection"] == "online")
+        assert wait_for(lambda: not link.snapshot()["estop_pending"])
         state = link.snapshot()
         assert link._thread.is_alive() and state["connection"] == "online" and state["motion"] == "estop"
+        assert transport.texts().count("AT+B1") >= 3        # retry after the valid status response confirms recovery
     finally:
         link.close()
 
@@ -709,7 +1129,7 @@ def test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked(tmp_path)
     assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]
     feed(link, 3., t0=12 / 20.)                      # playback starts: frames 12..71, throttle settled
     state = link.snapshot()
-    assert state["motion"] == "rolling" and state["throttle"] == 185
+    assert state["motion"] == "rolling" and state["throttle"] == 180
     mark = len(transport.sent)
     link.update(frame(72, 72 / 20.), live=False)     # one more frame, shown with playback paused
     assert wait_for(lambda: transport.texts()[mark:] == ["AT+Y254", "AT+X200"])
@@ -865,7 +1285,7 @@ def cruising(transport, tmp_path, **timing):
     assert wait_for(lambda: link.snapshot()["usable"])
     link.set_auto(True)
     t = feed(link, 3.)
-    assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 185
+    assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 180
     return link, t
 
 
@@ -901,7 +1321,7 @@ def test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_r
         t, back = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "online")
         state = link.snapshot()
         assert back and state["error"] == "" and not state["engaged"]          # auto output stays off
-        assert any(detail == "链路恢复：已连接" for *_, detail in state["events"])
+        assert any(detail.startswith("链路恢复：已连接") for *_, detail in state["events"])
         # It was cruising when it stopped answering and may have gone on doing so: it is parked first.
         t, parked = keep_feeding(link, t, lambda: link.snapshot()["note"] == "已停车并挂空挡")
         state = link.snapshot()
@@ -922,8 +1342,8 @@ def test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_any
     link.set_auto(True)
     try:
         t = feed(link, 3.)
-        assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 185
-        transport.down = True                        # the vehicle goes on in drive gear at throttle 185
+        assert link.snapshot()["motion"] == "rolling" and link.snapshot()["throttle"] == 180
+        transport.down = True                        # the vehicle goes on in drive gear at throttle 180
         t, lost = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "lost")
         assert lost and not link.snapshot()["engaged"]
         mark = len(transport.sent)
@@ -1017,7 +1437,7 @@ def test_an_answer_handed_back_with_the_next_command_counts_as_an_answer(tmp_pat
 
         def send(self, command):
             super().send(command)
-            reply, self.unread = self.unread, "STA G=D 中继" if command.kind == "status" else ""
+            reply, self.unread = self.unread, "STA G=D UPPER=1 CTRL=NET 中继" if command.kind == "status" else ""
             return SendResult(True, reply)
 
         def read_reply(self):
@@ -1029,72 +1449,12 @@ def test_an_answer_handed_back_with_the_next_command_counts_as_an_answer(tmp_pat
         seen = set()
         keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=2.)
         state = link.snapshot()
-        assert seen == {"online"} and state["engaged"] and state["last_reply"] == "STA G=D 中继"
-        assert not any(kind == "ERR" for _, kind, *_ in state["events"])
+        assert seen == {"online"} and state["engaged"] and state["last_reply"] == "STA G=D UPPER=1 CTRL=NET 中继"
+        assert state["error"] == ""   # the delayed STA clears the initial unconfirmed response
+        assert any(kind == "ERR" and "未收到有效的 AT+STA" in detail
+                   for _, kind, _, _, detail in state["events"])
     finally:
         link.close()
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="relies on Windows reporting ICMP port-unreachable on the socket")
-def test_a_udp_peer_that_never_answers_is_missed_when_its_program_closes_and_found_again_when_it_restarts(tmp_path):
-    """The operator's own set-up: commands go by UDP to a program that only displays them (yunweb's UDP port)."""
-
-    def listen(port=0):
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.bind(("127.0.0.1", port))
-        sock.settimeout(.05)
-        return sock
-
-    def drain(sock):
-        got = []
-        while True:
-            try:
-                got.append(sock.recvfrom(256)[0])
-            except (socket.timeout, OSError):
-                return got
-
-    receiver = listen()
-    port = receiver.getsockname()[1]
-    cfg = fast_config(status_interval_s=.2)
-    cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=port, dry_run=False)
-    link = VehicleLink(cfg, log_dir=tmp_path)
-    link.connect()
-    try:
-        assert link.snapshot()["connection"] == "checking"           # not "sent" before the check has passed
-        assert wait_for(lambda: link.snapshot()["connection"] == "sent")
-        link.set_auto(True)
-        t = feed(link, 3.)
-        assert link.snapshot()["motion"] == "rolling" and b"AT+C200\r" in drain(receiver)
-        receiver.close()                             # the program is shut while the vehicle cruises
-        gone = time.monotonic()
-        t, missed = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "unreachable")
-        assert missed and time.monotonic() - gone < 1.5
-        state = link.snapshot()
-        assert "端口" in state["error"] and not state["engaged"] and not state["usable"]
-        link.emergency_stop()                        # nobody receives it: it stays "not delivered" and is retried
-        seen = set()
-        t, _ = keep_feeding(link, t, lambda: seen.add(link.snapshot()["connection"]), timeout=1.)
-        assert seen == {"unreachable"}               # not shown as sent again between two checks
-        state = link.snapshot()
-        assert state["estop_pending"] and state["estop_latched"] and "尚未送达" in state["note"]
-        # The closed port is reported once for the queries; each refused attempt of the stop is listed.
-        refusals = [command for _, kind, command, _, detail in state["events"] if kind == "ERR" and "端口" in detail]
-        assert refusals.count("") == 1 and set(refusals) == {"", "AT+B1"}
-        receiver = listen(port)                      # the program is started again
-        t, back = keep_feeding(link, t, lambda: link.snapshot()["connection"] == "sent")
-        assert back and wait_for(lambda: not link.snapshot()["busy"])
-        time.sleep(.3)
-        received = drain(receiver)
-        # The stop arrives with its repeats; the vehicle was cruising when the program closed, and the stop,
-        # not the parking sequence, is what follows the outage.
-        assert received.count(b"AT+B1\r") >= 3 and b"AT+STA\r" in received
-        assert not {b"AT+Y254\r", b"AT+X200\r", b"AT+B249\r"} & set(received)
-        state = link.snapshot()
-        assert not state["engaged"] and state["estop_latched"] and not state["estop_pending"]
-        assert state["motion"] == "estop"
-    finally:
-        link.close()
-        receiver.close()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="relies on Windows reporting ICMP port-unreachable on the socket")
@@ -1138,27 +1498,41 @@ def test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_deliver
     receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     receiver.bind(("127.0.0.1", 0))
     receiver.settimeout(.05)
+    stop = threading.Event()
+    arrivals = []
+
+    def answer_status():
+        while not stop.is_set():
+            try:
+                data, addr = receiver.recvfrom(256)
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            arrivals.append(data)
+            if data.startswith(b"AT+STA"):
+                receiver.sendto(b"STA G=N UPPER=1 CTRL=NET\r\n", addr)
+
+    responder = threading.Thread(target=answer_status, daemon=True)
+    responder.start()
     cfg = fast_config(command_interval_s=.1)
     cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=receiver.getsockname()[1], dry_run=False)
     link = VehicleLink(cfg, log_dir=tmp_path)
     link.connect()
     try:
-        assert wait_for(lambda: link.snapshot()["connection"] == "sent")
+        assert wait_for(lambda: link.snapshot()["connection"] == "online")
         link.emergency_stop()
         assert wait_for(lambda: link.snapshot()["motion"] == "estop" and not link.snapshot()["busy"])
         time.sleep(.3)
-        arrivals = []
-        while True:
-            try:
-                arrivals.append(receiver.recvfrom(64)[0])
-            except socket.timeout:
-                break
+        assert wait_for(lambda: arrivals.count(b"AT+B1\r") >= 3)
         assert arrivals.count(b"AT+B1\r") == 3
         stops = [stamp for stamp, kind, command, *_ in link.snapshot()["events"] if kind == "TX" and command == "AT+B1"]
         assert len(stops) == 3                       # each one is in the record
     finally:
         link.close()
+        stop.set()
         receiver.close()
+        responder.join(timeout=1.)
     assert VehicleLink(fast_config(), log_dir=tmp_path).controller.estop_repeat == 3       # rehearsal of UDP
     assert VehicleLink(fast_config(estop_repeat=1), log_dir=tmp_path).controller.estop_repeat == 1
     for kind in ("tcp", "http_relay"):
