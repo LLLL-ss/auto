@@ -80,10 +80,25 @@ def menu() -> int:
 
 
 def cleanup_dialog(parent=None) -> None:
+    from PyQt5.QtCore import QThread, pyqtSignal
     from PyQt5.QtWidgets import (
         QDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
         QSpinBox, QVBoxLayout,
     )
+
+    class CacheWorker(QThread):
+        completed = pyqtSignal(object)
+        failed = pyqtSignal(str)
+
+        def __init__(self, operation, *args):
+            super().__init__(dialog)
+            self.operation, self.args = operation, args
+
+        def run(self):
+            try:
+                self.completed.emit(self.operation(*self.args))
+            except Exception as exc:  # noqa: BLE001 - report worker errors in the dialog
+                self.failed.emit(str(exc))
 
     dialog = QDialog(parent)
     dialog.setWindowTitle('清理运行数据与测试缓存')
@@ -123,13 +138,52 @@ def cleanup_dialog(parent=None) -> None:
     layout.addLayout(buttons)
 
     current_plan = None
+    active_worker = None
+
+    def set_busy(busy: bool, text: str = '') -> None:
+        days.setEnabled(not busy)
+        clean_button.setEnabled(not busy and bool(current_plan and current_plan.files))
+        close_button.setEnabled(not busy)
+        if text:
+            summary.setText(text)
+
+    def worker_failed(message: str) -> None:
+        nonlocal active_worker
+        active_worker = None
+        set_busy(False)
+        summary.setText('操作失败，请重试。')
+        date_label.setText(message)
+
+    def run_worker(operation, args, on_done, busy_text: str) -> None:
+        nonlocal active_worker
+        if active_worker is not None and active_worker.isRunning():
+            return
+        set_busy(True, busy_text)
+        worker = CacheWorker(operation, *args)
+        active_worker = worker
+
+        def completed(value):
+            nonlocal active_worker
+            active_worker = None
+            worker.deleteLater()
+            on_done(value)
+
+        worker.completed.connect(completed)
+        worker.failed.connect(worker_failed)
+        worker.start()
 
     def refresh(*_):
         nonlocal current_plan
-        current_plan = scan_old_files(CACHE_ROOT, days.value())
-        summary.setText(f'符合条件的文件：{len(current_plan.files)} 个\n预计清理：{format_bytes(current_plan.total_bytes)}')
-        date_label.setText(f'修改时间早于 {current_plan.cutoff:%Y-%m-%d %H:%M} 的文件会被纳入。')
-        clean_button.setEnabled(bool(current_plan.files))
+        selected_days = days.value()
+
+        def show_plan(plan):
+            nonlocal current_plan
+            current_plan = plan
+            set_busy(False)
+            summary.setText(f'符合条件的文件：{len(plan.files)} 个\n预计清理：{format_bytes(plan.total_bytes)}')
+            date_label.setText(f'修改时间早于 {plan.cutoff:%Y-%m-%d %H:%M} 的文件会被纳入。')
+
+        run_worker(scan_old_files, (CACHE_ROOT, selected_days), show_plan, '正在后台扫描缓存，请稍候…')
 
     def clean():
         if not current_plan or not current_plan.files:
@@ -143,13 +197,17 @@ def cleanup_dialog(parent=None) -> None:
         )
         if answer != QMessageBox.Yes:
             return
-        result = recycle_old_files(current_plan)
-        detail = f'已移入回收站：{len(result.recycled)} 个文件。'
-        if result.failed:
-            detail += f'\n未能移动：{len(result.failed)} 个文件。可能正在使用。'
-            detail += '\n' + '\n'.join(f'{path.name}：{reason}' for path, reason in result.failed[:5])
-        QMessageBox.information(dialog, '清理完成', detail)
-        refresh()
+        plan = current_plan
+
+        def show_result(result):
+            detail = f'已移入回收站：{len(result.recycled)} 个文件。'
+            if result.failed:
+                detail += f'\n未能移动：{len(result.failed)} 个文件。可能正在使用。'
+                detail += '\n' + '\n'.join(f'{path.name}：{reason}' for path, reason in result.failed[:5])
+            QMessageBox.information(dialog, '清理完成', detail)
+            refresh()
+
+        run_worker(recycle_old_files, (plan,), show_result, '正在后台移入回收站，请稍候…')
 
     days.valueChanged.connect(refresh)
     clean_button.clicked.connect(clean)
