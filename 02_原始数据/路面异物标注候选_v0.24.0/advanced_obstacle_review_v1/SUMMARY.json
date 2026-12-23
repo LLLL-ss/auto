@@ -1,0 +1,11 @@
+{
+  "model": "aws-quick/advanced",
+  "rows": 822,
+  "batches": 206,
+  "original_boxes": 577,
+  "accepted_boxes": 269,
+  "accepted_frames": 159,
+  "test_frames_read": 0,
+  "human_verified": 0,
+  "training_ready": false
+}

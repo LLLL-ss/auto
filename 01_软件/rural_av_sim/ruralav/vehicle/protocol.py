@@ -42,9 +42,9 @@ class Command:
 GEAR_DRIVE = Command("AT+D249", "gear", "挂前进挡")
 GEAR_NEUTRAL = Command("AT+B249", "gear", "挂空挡")
 GEAR_REVERSE = Command("AT+R249", "gear", "挂倒挡")
-START = Command("AT+C200", "start", "起步：松刹车，油门 200", THROTTLE_START)
+START = Command("AT+C200", "start", "松刹车 / 起步：油门 200", THROTTLE_START)
 TAP_BRAKE = Command("AT+B250", "brake", "减速点刹")
-EMERGENCY_STOP = Command("AT+B1", "estop", "急刹并停车")
+EMERGENCY_STOP = Command("AT+B1", "estop", "刹车")
 STEER_CENTER = Command("AT+TM", "steer", "方向回正", 0)
 STATUS = Command("AT+STA", "status", "读取状态")
 # 同一条 AT+STA，由状态机按 status_interval_s 定时发出，用来发现链路中断；记录里据此与人工查询区分。
@@ -68,9 +68,13 @@ def throttle(value: int) -> Command:
 
 
 def brake(value: int) -> Command:
-    """AT+Xb，b 为 0–254；数值越大刹车推杆伸出越长。"""
+    """AT+Bb，数值越小制动力越强；B1、B249、B250 是固定功能命令。"""
     value = _integer(value, 0, VALUE_MAX, "刹车数值")
-    return Command(f"AT+X{value}", "brake", f"刹车 {value}", value)
+    if value == 1:
+        return EMERGENCY_STOP
+    if value in (249, 250):
+        raise ValueError(f"B{value} 是保留指令，不能作为比例刹车值")
+    return Command(f"AT+B{value}", "brake", f"刹车 {value}", value)
 
 
 def steer(units: int) -> Command:
@@ -107,7 +111,7 @@ def raw(text: str, active_min: int = THROTTLE_ACTIVE_MIN) -> Command:
             raise ValueError(f"{text} 的活动油门数值低于软件保护下限 {active_min}，没有发送。"
                              f"确实要发送时在前面加 !（如 !{text[len(PREFIX):]}）")
         return known
-    if not forced and re.fullmatch(r"AT\+(Y|X|TL|TR)\d+", text):
+    if not forced and re.fullmatch(r"AT\+(Y|B|X|TL|TR)\d+", text):
         limit = f"0–{STEER_MAX}" if text[3] == "T" else f"0–{VALUE_MAX}"
         raise ValueError(f"{text} 的数值超出协议范围（{limit}），没有发送。"
                          f"确实要原样发送时在前面加 !（如 !{text[len(PREFIX):]}）")
@@ -121,14 +125,17 @@ def parse(line: str | bytes) -> Command | None:
     text = line.strip()
     if text in _FIXED:
         return _FIXED[text]
-    match = re.fullmatch(r"AT\+(Y|X|TL|TR)(\d{1,3})", text)
+    match = re.fullmatch(r"AT\+(Y|B|X|TL|TR)(\d{1,3})", text)
     if not match:
         return None
     letter, value = match.group(1), int(match.group(2))
     try:
         if letter == "Y":
             return throttle(value)
-        if letter == "X":
+        if letter in ("B", "X"):
+            if letter == "X":
+                _integer(value, 0, VALUE_MAX, "旧格式刹车数值")
+                return Command(f"AT+X{value}", "brake", f"旧格式刹车 {value}", value)
             return brake(value)
         return steer(value if letter == "TL" else -value)
     except ValueError:

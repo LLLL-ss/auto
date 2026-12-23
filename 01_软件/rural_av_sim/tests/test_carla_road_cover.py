@@ -9,17 +9,17 @@ from ruralav.planning.advisory import AdvisoryFSM
 from ruralav.types import Obstacle, RoadGeometry
 
 
-def _scene(shape='circle', size=1.1):
+def _scene(shape='circle', size=1.1, lid_gray=175):
     cam = CameraModel(640, 480, 268.511, 268.511, 320, 240, 0., 0., 1.35)
     square = np.full((128, 128, 3), 235, np.uint8)
     if shape == 'circle':
-        cv2.circle(square, (64, 64), 44, (175, 175, 175), -1)
+        cv2.circle(square, (64, 64), 44, (lid_gray,) * 3, -1)
     elif shape == 'shadow':
         square[:, :64] = 170
     elif shape == 'rock':
         square[:] = 105
     elif shape == 'rectangle':
-        square[20:108, 20:108] = 175
+        square[20:108, 20:108] = lid_gray
     corners = np.float32([[0, 0], [127, 0], [127, 127], [0, 127]])
     x, y = ((corners / 127 - .5) * -size).T
     uv = np.stack(cam.ground_to_image(x + 3.3, y - .4), axis=1).astype(np.float32)
@@ -43,6 +43,14 @@ def test_square_carla_road_cover_is_still_reported_and_slows_down():
     advice = _advice(target)
     assert advice.state == 'SLOW'
     assert '井盖' in advice.reason and 'nan' not in advice.reason
+
+
+@pytest.mark.parametrize('shape,gray,expected', [('circle', 199, 'SLOW'), ('circle', 220, 'STOP'),
+                                                ('rectangle', 199, 'STOP')])
+def test_bright_lid_requires_distinct_circular_contrast(shape, gray, expected):
+    cam, image, target = _scene(shape, lid_gray=gray)
+    review_road_covers(image, [target], cam)
+    assert _advice(target).state == expected
 
 
 @pytest.mark.parametrize('shape', ['rock', 'box', 'shadow', 'rectangle'])
@@ -101,11 +109,12 @@ def test_lane_cover_does_not_clear_another_obstacle(kind):
     assert blocking_obstacle(result, lane, 2., image)[0] == 0
 
 
+@pytest.mark.parametrize('local_lane', [True, False])
 @pytest.mark.parametrize('attribute,value', [('observation_age_s', .1), ('wiper_overlap', .1),
                                                ('wiper_contact_occluded', True), ('detection_source', 'optical_flow')])
-def test_lane_cover_needs_fresh_unobscured_detection(attribute, value):
+def test_cover_needs_fresh_unobscured_detection(attribute, value, local_lane):
     cam, image, target = _scene()
-    target.clear_kind = ''
+    target.clear_kind = original = '' if local_lane else 'blocked'
     setattr(target, attribute, value)
-    review_road_covers(image, [target], cam, local_lane=True)
-    assert not target.carla_road_cover and not target.clear_kind
+    review_road_covers(image, [target], cam, local_lane=local_lane)
+    assert not target.carla_road_cover and target.clear_kind == original

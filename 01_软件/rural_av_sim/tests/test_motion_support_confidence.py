@@ -1,7 +1,7 @@
 """转向建议的置信度计入车辆实测转向对显示角的印证（“置信度较低”提示在弯道里长时间出现，而显示角就是正在行驶的角度）：
 
 - 每帧证据分取道路证据分与实测转向印证分中较高者；道路证据分及其限制项照旧保留；
-- 印证分按显示角与近 0.3 秒实测转向中值的相差分级，尺度随角度增大，测量噪声计入相差，不超过运动观测自身的置信度；
+- 印证分按显示角与配置窗口内的实测转向中值的相差分级，尺度随角度增大，测量噪声计入相差，不超过运动观测自身的置信度；
 - 只认各帧自己的运动观测，至少三个，不沿用；雨刷经过及其恢复期内测到的运动也算，但封顶 0.60；
 - 显示角与实测转向不一致、没有运动观测、或非道路引导模式时，置信度与原先相同；
 - 不改变建议角本身，开关关闭即恢复原行为。
@@ -219,7 +219,7 @@ def test_a_motion_prediction_input_is_not_compared_with_itself():
 
 def test_default_configuration_switches_it_on_and_a_bare_configuration_does_not():
     e = CorridorSteeringEstimator(load_config())
-    assert e.support_enabled and (e.support_window, e.support_guarded_max) == (.3, .6)
+    assert e.support_enabled and (e.support_window, e.support_guarded_max) == (.7, .6)
     assert (e.support_agree, e.support_disagree, e.support_sigmas) == ((3., .1), (12., .4), 2.)
     assert not bend_estimator().support_enabled
     off = load_config(overrides={"steering_wheel": {"corridor_control": {"motion_support": {"enabled": False}}}})

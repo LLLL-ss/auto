@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0018666",
+  "image": "images/云E29415_2_f0018666.jpg",
+  "mask": "masks/云E29415_2_f0018666.png",
+  "image_sha256": "22b3b3ed03ac39546d3a7a6393143ad10f818c56f68647b07fa03aa9c975cef8",
+  "mask_sha256": "b83d6e0536ada2c70e23d1b829a2fc2cd3eea0c0dca7af924fb8087d82b4bf30",
+  "source_manifest": "images/云E29415_2_f0018666.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "18666",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5653452d6e31662c9e6771aa2fdf127762960812c6f8c7703622ed895e32e3a5",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.08,
+      0.3
+    ],
+    [
+      0.22,
+      0.25
+    ],
+    [
+      0.4,
+      0.27
+    ],
+    [
+      0.55,
+      0.33
+    ],
+    [
+      0.65,
+      0.4
+    ],
+    [
+      0.68,
+      0.48
+    ],
+    [
+      0.6,
+      0.62
+    ],
+    [
+      0.45,
+      0.78
+    ],
+    [
+      0.25,
+      0.92
+    ],
+    [
+      0.0,
+      0.98
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving paved road, low light, stone wall and vegetation border excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

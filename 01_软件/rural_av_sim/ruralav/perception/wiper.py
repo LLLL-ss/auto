@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 
+
 @dataclass(frozen=True)
 class WiperObservation:
     mask: np.ndarray
@@ -36,9 +37,6 @@ class WiperOcclusion:
         self.options = cfg.get("wiper", {})
         o = self.options
         self.width, self.height = int(width), int(height)
-        self.exterior_lane_camera = (cfg.get('vehicle', {}).get('carla_local_lane') is True
-                                     and cfg.get('live', {}).get('active') is True
-                                     and (width, height) == (640, 480))
         self.enabled = bool(o.get("enabled", True))
         self.work_width = min(self.width, int(o.get("work_width", 640)))
         self.work_height = max(1, round(self.height*self.work_width/self.width))
@@ -71,6 +69,14 @@ class WiperOcclusion:
         return WiperObservation(np.zeros((self.height, self.width), np.uint8), note=note)
 
     @staticmethod
+    def _row_fraction(values):
+        """Compute per-row occupancy with OpenCV's native reduction."""
+        if values.dtype == np.bool_:
+            values = np.asarray(values, dtype=np.uint8)
+        totals = cv2.reduce(values, 1, cv2.REDUCE_SUM, dtype=cv2.CV_32S).ravel()
+        return totals/values.shape[1]
+
+    @staticmethod
     def _runs(rows):
         selected = np.flatnonzero(rows)
         if not len(selected):
@@ -92,8 +98,9 @@ class WiperOcclusion:
         # otherwise the supposed shoulder can still lie inside the real blade.
         edge = max(2, round(.10*w))
         dark = gray < self.dark
-        body = ((dark.mean(1) >= self.span) & (dark[:, :edge].mean(1) >= .35)
-                & (dark[:, -edge:].mean(1) >= .35))
+        body = ((self._row_fraction(dark) >= self.span)
+                & (self._row_fraction(dark[:, :edge]) >= .35)
+                & (self._row_fraction(dark[:, -edge:]) >= .35))
         while lo > 0 and body[lo-1]:
             lo -= 1
         while hi < h and body[hi]:
@@ -122,7 +129,7 @@ class WiperOcclusion:
         # lower boundary remains unambiguous. Require several almost uniformly
         # black rows across the central span for this one-sided exception;
         # textured forest shade cannot pass merely by being generally dark.
-        opaque = np.mean(gray[original_lo:original_hi, a:b] < 12., axis=1)
+        opaque = self._row_fraction(gray[original_lo:original_hi, a:b] < 12.)
         return bool(lower_support >= .45 and np.count_nonzero(opaque >= .85) >= 3)
 
     def _bottom_strip(self, gray, difference):
@@ -136,9 +143,10 @@ class WiperOcclusion:
         edge = max(2, round(.10*w))
         dark = gray < self.dark
         joint = dark & (difference >= self.drop)
-        supported = ((dark.mean(1) >= .80) & (joint.mean(1) >= .65)
-                     & (joint[:, :edge].mean(1) >= .50)
-                     & (joint[:, -edge:].mean(1) >= .50))
+        supported = ((self._row_fraction(dark) >= .80)
+                     & (self._row_fraction(joint) >= .65)
+                     & (self._row_fraction(joint[:, :edge]) >= .50)
+                     & (self._row_fraction(joint[:, -edge:]) >= .50))
         for run in self._runs(supported):
             lo, hi = int(run[0]), int(run[-1])+1
             if len(run) < max(3, round(.01*h)) or hi != h or lo < .82*h:
@@ -162,7 +170,7 @@ class WiperOcclusion:
         dark = np.uint8(gray < self.dark)
         darker = np.uint8((difference >= self.drop) & (dark > 0))
         soft = np.uint8((gray < min(100., self.dark+40.)) & (difference >= self.drop*.65))
-        changed_area = float(np.mean((dark > 0) & (darker > 0)))
+        changed_area = float(np.count_nonzero((dark > 0) & (darker > 0))/(h*w))
         if changed_area < self.min_changed_area or changed_area > self.max_coverage:
             return None, 0.
         edge = max(2, round(.10*w))
@@ -179,24 +187,24 @@ class WiperOcclusion:
             shear = (lambda image: image) if slope == 0. else (
                 lambda image: cv2.warpAffine(image, transform, (w, h), flags=cv2.INTER_NEAREST))
             d = shear(dark)
-            fraction = d.mean(1)
-            left, right = d[:, :edge].mean(1), d[:, -edge:].mean(1)
+            fraction = self._row_fraction(d)
+            left, right = self._row_fraction(d[:, :edge]), self._row_fraction(d[:, -edge:])
             rows = (fraction >= self.span) & (left >= .35) & (right >= .35)
             if not rows.any():
                 continue
             t = shear(darker)
-            temporal = t.mean(1)
-            changed_left, changed_right = t[:, :edge].mean(1), t[:, -edge:].mean(1)
+            temporal = self._row_fraction(t)
+            changed_left = self._row_fraction(t[:, :edge])
+            changed_right = self._row_fraction(t[:, -edge:])
             rows &= temporal >= self.temporal_fraction
             supported = (changed_left >= .12) & (changed_right >= .12)
             aligned_gray = None
-            if self.exterior_lane_camera:
-                strong = (rows & ~supported & (temporal >= .65) & (fraction >= .98)
-                          & (np.maximum(changed_left, changed_right) >= .50)
-                          & (np.arange(h) - abs(slope)*(w-1)/2. >= .40*h))
-                if strong.any():
-                    aligned_gray = shear(gray)
-                    supported[strong] = (aligned_gray[strong] < 12).mean(axis=1) >= .98
+            strong = (rows & ~supported & (temporal >= .65) & (fraction >= .98)
+                      & (np.maximum(changed_left, changed_right) >= .50)
+                      & (np.arange(h) - abs(slope)*(w-1)/2. >= .40*h))
+            if strong.any():
+                aligned_gray = shear(gray)
+                supported[strong] = self._row_fraction(aligned_gray[strong] < 12.) >= .98
             rows &= supported
             if not rows.any():
                 continue
@@ -226,7 +234,7 @@ class WiperOcclusion:
                 # A bridge beam above the calibrated horizon moves upward as the
                 # car approaches. Reject this candidate before choosing the best
                 # strip so it cannot mask an obstruction lower in the image.
-                if (self.exterior_lane_camera and slope == 0. and hi + 2*self.margin < .40*h
+                if (slope == 0. and hi + 2*self.margin < .40*h
                         and hi-lo <= .04*h):
                     region = slice(lo+1, hi+round(.05*h))
                     reference = gray[region] + difference[region]
@@ -239,7 +247,7 @@ class WiperOcclusion:
                 if best is None or score > best[0]:
                     if s is None:
                         s = shear(soft)
-                    expand = s.mean(1)
+                    expand = self._row_fraction(s)
                     min_lo, max_hi = max(0, lo-self.margin), min(h, hi+self.margin)
                     while lo > min_lo and expand[lo-1] > .52:
                         lo -= 1
@@ -277,18 +285,25 @@ class WiperOcclusion:
             self.reset()
         gray = cv2.cvtColor(cv2.resize(image, (self.work_width, self.work_height)), cv2.COLOR_BGR2GRAY)
         gray = cv2.GaussianBlur(gray, (3, 3), 0.)
-        previous, reference_t = self.previous, self.reference_t
+        previous, previous_t, reference_t = self.previous, self.previous_t, self.reference_t
         self.previous, self.previous_t = gray, t_s
-        self.reference_t = np.full(gray.shape, t_s)
+        # Outside a sweep every reference pixel has this same timestamp.
+        self.reference_t = None
         if previous is None:
             self.last_result = self._empty("等待连续图像判断雨刷遮挡")
             return self.last_result
-        difference = previous.astype(np.int16)-gray.astype(np.int16)
+        # Even frozen pixels are at most as recent as the previous image.
+        # An entirely expired reference gives zero temporal support everywhere.
+        if t_s-previous_t > self.reference_max_age+1e-9:
+            self.last_result = self._empty()
+            return self.last_result
+        difference = np.subtract(previous, gray, dtype=np.int16)
         # A previously clear reference can support a blade paused for a few
         # frames, but its timestamp never renews while the pixel stays hidden.
         # Once expired, an unchanged dark scene has no new temporal evidence.
-        expired = t_s-reference_t > self.reference_max_age+1e-9
-        difference[expired] = 0
+        if reference_t is not None:
+            expired = t_s-reference_t > self.reference_max_age+1e-9
+            difference[expired] = 0
         mask, confidence = self._strip(gray, difference)
         if mask is None:
             self.last_result = self._empty()
@@ -297,9 +312,12 @@ class WiperOcclusion:
         # A blade may remain in place for two or three consecutive frames.
         # Preserve the original reference time as well as its gray value, so
         # repeated dark frames cannot keep an old shadow active indefinitely.
-        retain = (mask > 0) & ~expired
+        retain = mask > 0
+        if reference_t is not None:
+            retain &= ~expired
         self.previous[retain] = previous[retain]
-        self.reference_t[retain] = reference_t[retain]
+        self.reference_t = np.full(gray.shape, t_s)
+        self.reference_t[retain] = previous_t if reference_t is None else reference_t[retain]
         coverage = float(np.count_nonzero(full)/full.size)
         self.last_result = WiperObservation(full, coverage, confidence, True,
                                             "检测到当前雨刷遮挡；遮挡区域不作为直接观测证据")

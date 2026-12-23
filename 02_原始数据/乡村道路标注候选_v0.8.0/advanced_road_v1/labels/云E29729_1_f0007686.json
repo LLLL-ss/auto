@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0007686",
+  "image": "images/云E29729_1_f0007686.jpg",
+  "mask": "masks/云E29729_1_f0007686.png",
+  "image_sha256": "fae5e1b4dcfaf1fa3af61472687331646d30a7886bf2d619e19d70665b1c4ebc",
+  "mask_sha256": "949b81e62720382da10967138901e1e91145722fbaddf67d3fe03a4a9616b3a0",
+  "source_manifest": "images/云E29729_1_f0007686.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "7686",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "71a5759f5b0b5222cc38e1155f36eee01a87eefedb54b3dbaade6a2428645a11",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.1,
+      0.33
+    ],
+    [
+      0.25,
+      0.27
+    ],
+    [
+      0.4,
+      0.25
+    ],
+    [
+      0.52,
+      0.27
+    ],
+    [
+      0.6,
+      0.33
+    ],
+    [
+      0.63,
+      0.4
+    ],
+    [
+      0.58,
+      0.47
+    ],
+    [
+      0.45,
+      0.52
+    ],
+    [
+      0.3,
+      0.56
+    ],
+    [
+      0.15,
+      0.58
+    ],
+    [
+      0.0,
+      0.58
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved two-lane road curving right, guardrail marks edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0006588",
+  "image": "images/云E29415_1_f0006588.jpg",
+  "mask": "masks/云E29415_1_f0006588.png",
+  "image_sha256": "d662ba27736f7a279e23bc5f05f950b9bfd09bd00e384b12cb0c39818315d872",
+  "mask_sha256": "8259e51dad7bbe0ab46b449601597a146b0af911cc934729f5e50999ca5e7d61",
+  "source_manifest": "images/云E29415_1_f0006588.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "6588",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "7d47fbf5b7ab86888e63d168a0faacbf35eddc5e18fecd6acfcd150b995106bd",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.42,
+      0.37
+    ],
+    [
+      0.52,
+      0.32
+    ],
+    [
+      0.62,
+      0.32
+    ],
+    [
+      0.72,
+      0.37
+    ],
+    [
+      0.8,
+      0.46
+    ],
+    [
+      0.85,
+      0.58
+    ],
+    [
+      0.82,
+      0.7
+    ],
+    [
+      0.7,
+      0.82
+    ],
+    [
+      0.5,
+      0.9
+    ],
+    [
+      0.3,
+      0.92
+    ],
+    [
+      0.15,
+      0.88
+    ],
+    [
+      0.1,
+      0.75
+    ],
+    [
+      0.2,
+      0.62
+    ],
+    [
+      0.32,
+      0.5
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet asphalt curve with crack lines, parked car and cut slope at left/right excluded from polygon",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

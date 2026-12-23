@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0004941",
+  "image": "images/云E29729_1_f0004941.jpg",
+  "mask": "masks/云E29729_1_f0004941.png",
+  "image_sha256": "c9602491fe44311ac21dd96a758102a8a5fb8c59751f50da2e258b27aabb5e68",
+  "mask_sha256": "12e17608393325ae39bbc4d40632ae99dc2926dd73b8c4b169c1700e690cf59f",
+  "source_manifest": "images/云E29729_1_f0004941.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "4941",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "df0024b9342105b8e38b9fd029c04c5e71c5a22ba69adf2315a2db3312c3c57b",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.14,
+      0.35
+    ],
+    [
+      0.34,
+      0.29
+    ],
+    [
+      0.52,
+      0.265
+    ],
+    [
+      0.66,
+      0.27
+    ],
+    [
+      0.78,
+      0.3
+    ],
+    [
+      0.86,
+      0.34
+    ],
+    [
+      1.0,
+      0.36
+    ],
+    [
+      1.0,
+      0.62
+    ],
+    [
+      0.86,
+      0.6
+    ],
+    [
+      0.6,
+      0.58
+    ],
+    [
+      0.3,
+      0.62
+    ],
+    [
+      0.08,
+      0.68
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.93,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "wide two-way paved street with dashed and solid lane markings and arrow, bounded by curb/railing both sides",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

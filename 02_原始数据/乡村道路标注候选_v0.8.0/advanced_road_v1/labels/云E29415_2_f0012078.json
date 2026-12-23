@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0012078",
+  "image": "images/云E29415_2_f0012078.jpg",
+  "mask": "masks/云E29415_2_f0012078.png",
+  "image_sha256": "45c9b88e4d7124a585f4eeb86d77a83c0ef80e8870c73bdaf2787cf3baa42fda",
+  "mask_sha256": "00a666c14a2f8ca4851c72d6f79d2b261e65ac646c55a34db4c4cbc2cafaede8",
+  "source_manifest": "images/云E29415_2_f0012078.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "12078",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2ac70d9edd073ce29d9c08ad47770bff2565143706275b41e31a101c73e11e47",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.05,
+      0.47
+    ],
+    [
+      0.22,
+      0.4
+    ],
+    [
+      0.33,
+      0.345
+    ],
+    [
+      0.4,
+      0.345
+    ],
+    [
+      0.45,
+      0.37
+    ],
+    [
+      0.55,
+      0.42
+    ],
+    [
+      0.63,
+      0.52
+    ],
+    [
+      0.6,
+      0.62
+    ],
+    [
+      0.42,
+      0.72
+    ],
+    [
+      0.18,
+      0.82
+    ],
+    [
+      0.0,
+      0.86
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Wet paved straight road with visible crack, flanked by grass shoulder and sheds; excluded shoulder/vegetation/structures.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -25,6 +25,7 @@ from torch.utils.data import Dataset,DataLoader
 from transformers import SegformerForSemanticSegmentation
 
 from tools.turn_scene_experiment import PROJECT,RECORD
+from tools.training_device import training_device
 
 
 def audit(root):
@@ -92,9 +93,9 @@ def evaluate(model,loader,device):
 
 def train(args):
     root=args.dataset.resolve();check=audit(root)
-    random.seed(17);np.random.seed(17);torch.manual_seed(17);torch.cuda.manual_seed_all(17)
+    device = training_device(getattr(args, "device", "auto"), getattr(args, "npu_index", 0))
+    random.seed(17);np.random.seed(17);torch.manual_seed(17)
     torch.set_num_threads(4);cv2.setNumThreads(2)
-    device='cuda' if torch.cuda.is_available() else 'cpu'
     base=PROJECT/'models/segformer-b0-finetuned-cityscapes-1024-1024'
     out=args.output.resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -151,4 +152,6 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--epochs',type=int,default=12)
     p.add_argument('--dataset',type=Path,default=RECORD/'dataset')
     p.add_argument('--output',type=Path,default=PROJECT/'models/segformer-b0-turn-scenes-20261108')
+    p.add_argument("--device", choices=("auto", "cuda", "cpu", "npu"), default="auto")
+    p.add_argument("--npu-index", type=int, default=0)
     train(p.parse_args())

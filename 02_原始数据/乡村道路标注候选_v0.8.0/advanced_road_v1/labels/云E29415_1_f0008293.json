@@ -1,0 +1,49 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0008293",
+  "image": "images/云E29415_1_f0008293.jpg",
+  "mask": "masks/云E29415_1_f0008293.png",
+  "image_sha256": "4b0cc72340cab0f894b4b418c7fb03f64e86f2f265cf91e0c7a2720490a0606c",
+  "mask_sha256": "bbaeb69fdcb9441dfb9f94b3cbb3e3cc481c4577dc248a4619e6188dd9b351c9",
+  "source_manifest": "images/云E29415_1_f0008293.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "8293",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c0474e6692765ed317a85120d45471e51ef6a7ea94b625b1fe86e1e04b5152b0",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.42,
+      0.26
+    ],
+    [
+      0.55,
+      0.25
+    ],
+    [
+      1.0,
+      0.34
+    ],
+    [
+      1.0,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet paved road widening toward camera, far edge hazy, wipers streaks on surface",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

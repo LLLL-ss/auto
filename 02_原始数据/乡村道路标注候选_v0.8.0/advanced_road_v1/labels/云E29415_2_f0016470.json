@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0016470",
+  "image": "images/云E29415_2_f0016470.jpg",
+  "mask": "masks/云E29415_2_f0016470.png",
+  "image_sha256": "6a63c73ff3e880825ec8dc31ea6caf5c4fc2961c8f03e241a8a6fcd1316c4d3b",
+  "mask_sha256": "e9bec16c04d3392b6c4a356f2e3a9115c9e7d39ac15a884b2626dd6ee546cdc7",
+  "source_manifest": "images/云E29415_2_f0016470.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "16470",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c692d71382d341002bc5834e1a4a563aa28a854c6965d19f85ebd3bd334680a9",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.28,
+      0.3
+    ],
+    [
+      0.46,
+      0.24
+    ],
+    [
+      0.54,
+      0.24
+    ],
+    [
+      0.62,
+      0.29
+    ],
+    [
+      0.72,
+      0.38
+    ],
+    [
+      0.82,
+      0.5
+    ],
+    [
+      0.92,
+      0.62
+    ],
+    [
+      1.0,
+      0.68
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving paved road, stone curb markers both sides excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

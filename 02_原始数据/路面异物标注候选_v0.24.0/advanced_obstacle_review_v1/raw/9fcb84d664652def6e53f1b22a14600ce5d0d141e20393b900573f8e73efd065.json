@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0404",
+    "sample-0405",
+    "sample-0406",
+    "sample-0407"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "9fcb84d664652def6e53f1b22a14600ce5d0d141e20393b900573f8e73efd065",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}, {\"number\": 3, \"class\": \"debris\"}, {\"number\": 4, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}, {\"number\": 3, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me examine the image closely to inspect each numbered box.Let me zoom into each tile for closer inspection.Based on close visual inspection of the four tiles:\n\n**Tile-1**: Box 3 sits on roadside dirt/rocks off the shoulder (not on paved surface). Box 1 is a rock right at the pavement edge, partially intruding onto the road surface. Box 2 is cut off by the black OSD bar at bottom-left edge — object hidden/unresolvable.\n\n**Tile-2**: Box 1 is a clear rock sitting on the paved shoulder/lane edge, brick-sized, clearly visible. Box 2 and Box 3 are tiny distant specks on the road — unresolvable at that size.\n\n**Tile-3**: Only a distant tiny speck far down the road — unresolvable, too small to confirm as an obstacle.\n\n**Tile-4**: Same — a faint distant speck, unresolvable.\n\n```json\n{\"items\":[\n{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.335,0.49,0.425,0.56]}],\"reason\":\"box1 rock at pavement edge; others roadside/occluded\"},\n{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.213,0.595,0.355,0.73]}],\"reason\":\"box1 clear rock on shoulder; others tiny specks\"},\n{\"id\":3,\"accepted\":[],\"reason\":\"only distant unresolvable speck visible\"},\n{\"id\":4,\"accepted\":[],\"reason\":\"only distant unresolvable speck visible\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-97237ed1-mxu0urdx",
+  "created_at": 1797660847,
+  "attempt": 1
+}

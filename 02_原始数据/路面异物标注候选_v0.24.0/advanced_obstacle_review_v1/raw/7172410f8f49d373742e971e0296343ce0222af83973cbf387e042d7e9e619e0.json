@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0006696.jpg",
+    "train/云E29415_1_f0006704.jpg",
+    "train/云E29415_1_f0006712.jpg",
+    "train/云E29415_1_f0006720.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "7172410f8f49d373742e971e0296343ce0222af83973cbf387e042d7e9e619e0",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [{\"number\": 1, \"class\": \"rock\"}], [], []]",
+  "raw_text": "Only tile 2 has a proposed box (number 1). Let me zoom into that region to inspect it closely.The box sits at the edge of the paved shoulder near the curb, on grass/dirt verge beside the road, not on the driving surface. The object inside is a small indistinct grayish patch — not clearly a resolvable brick/football-sized rock, and it's positioned off the paved lane. This looks like a reject case.\n\nLet me check the broader context of tile 2 to confirm the box's position relative to the lane.Confirmed: the box is on the grassy/dirt verge right at the base of the curb, off the paved driving surface, and the object itself is a small indistinct patch — not clearly a resolvable rock of brick/football size. This is a reject.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"box 1 sits on the grass/dirt verge beside the curb, off the paved surface; object is a small indistinct patch, not a clearly resolvable rock\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposals for this tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d2a4b16f-mxtzw4rl",
+  "created_at": 1797659232,
+  "attempt": 1
+}

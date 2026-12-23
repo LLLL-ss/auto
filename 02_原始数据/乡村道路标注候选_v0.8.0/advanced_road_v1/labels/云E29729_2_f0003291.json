@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0003291",
+  "image": "images/云E29729_2_f0003291.jpg",
+  "mask": "masks/云E29729_2_f0003291.png",
+  "image_sha256": "342a2df9e158322baa461c27a4ee23f44529a2001e837e06fc279817b203eaaa",
+  "mask_sha256": "132220ea198c90093ae0a46f0176dafdf9c611c5c0c96eec74bfe1dd44a03ab1",
+  "source_manifest": "images/云E29729_2_f0003291.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "3291",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "6ef303a3f397345f1774a54a577f9dd4888508c11c2e69db169869af053f8e61",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.14,
+      0.4
+    ],
+    [
+      0.3,
+      0.36
+    ],
+    [
+      0.46,
+      0.345
+    ],
+    [
+      0.56,
+      0.35
+    ],
+    [
+      0.56,
+      0.4
+    ],
+    [
+      0.42,
+      0.46
+    ],
+    [
+      0.22,
+      0.55
+    ],
+    [
+      0.08,
+      0.62
+    ],
+    [
+      0.0,
+      0.65
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "Paved road with worn/patched surface and painted edge line; muddy side track excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

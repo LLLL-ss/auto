@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0019199",
+  "image": "images/云E29729_2_f0019199.jpg",
+  "mask": "masks/云E29729_2_f0019199.png",
+  "image_sha256": "bc0286aa5faf5b79b9387512d798392e123a555973f4b8c4dfa72920d42abc3d",
+  "mask_sha256": "0851246506dedabfd563a5729ab1cf897d2a8cd61c902e6bd39de34cecd169db",
+  "source_manifest": "images/云E29729_2_f0019199.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "19199",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "8cceac1223f1b017f0149b3d5adbe3f3c3fbdf9733401802b45a22f94a8dcfc2",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.3,
+      0.48
+    ],
+    [
+      0.38,
+      0.44
+    ],
+    [
+      0.46,
+      0.43
+    ],
+    [
+      0.54,
+      0.46
+    ],
+    [
+      0.6,
+      0.52
+    ],
+    [
+      0.64,
+      0.6
+    ],
+    [
+      0.66,
+      0.72
+    ],
+    [
+      0.62,
+      0.97
+    ],
+    [
+      0.05,
+      0.97
+    ],
+    [
+      0.08,
+      0.78
+    ],
+    [
+      0.16,
+      0.62
+    ],
+    [
+      0.24,
+      0.53
+    ]
+  ],
+  "drivable_confidence": 0.72,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Narrow paved mountain road curving right, guard posts and vegetation on right excluded, shadowed surface.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

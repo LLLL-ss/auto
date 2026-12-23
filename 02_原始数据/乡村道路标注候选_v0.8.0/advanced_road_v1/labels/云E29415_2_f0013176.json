@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0013176",
+  "image": "images/云E29415_2_f0013176.jpg",
+  "mask": "masks/云E29415_2_f0013176.png",
+  "image_sha256": "9e378ca20a85e77dd686cdaba68eeee3ee4a3e6c079ea8692f40cf708a89e8a9",
+  "mask_sha256": "1a48e995362c237e9420aeac4a9aafeaa3ab65f97e6ee74af1c78484d2c5f4e8",
+  "source_manifest": "images/云E29415_2_f0013176.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "13176",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2ac70d9edd073ce29d9c08ad47770bff2565143706275b41e31a101c73e11e47",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.08,
+      0.52
+    ],
+    [
+      0.2,
+      0.46
+    ],
+    [
+      0.3,
+      0.435
+    ],
+    [
+      0.38,
+      0.44
+    ],
+    [
+      0.4,
+      0.5
+    ],
+    [
+      0.33,
+      0.56
+    ],
+    [
+      0.22,
+      0.64
+    ],
+    [
+      0.1,
+      0.74
+    ],
+    [
+      0.0,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.87,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved curving road with white edge line, white guardrail blocks on right excluded, distant barrier/booth visible but not included as road.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

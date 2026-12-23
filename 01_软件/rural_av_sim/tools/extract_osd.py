@@ -1,6 +1,6 @@
 """从行车视频的叠加文字（OSD）读取车速、GPS、转向灯和时间，输出 CSV。
 
-用法：python tools/extract_osd.py 视频... [--hz 2] [--out outputs/osd]
+用法：python tools/extract_osd.py 视频... [--hz 2] [--out ../../测试&运行缓存/运行数据/osd]
 输出列：t_s, frame, speed_kmh, lat, lon, turn, osd_time, gps_ok, raw_speed, raw_gps, raw_turn
 说明：OCR 有误读；GPS 相邻样本隐含速度 > 45 m/s 时判为误读并置空，车速跳变 > 25 km/h 时置空。
 """
@@ -86,7 +86,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("videos", nargs="+")
     ap.add_argument("--hz", type=float, default=2.0, help="采样频率（次/秒）")
-    ap.add_argument("--out", default="outputs/osd")
+    ap.add_argument("--out", default="../../测试&运行缓存/运行数据/osd")
     a = ap.parse_args()
     for v in a.videos:
         run(Path(v), resolve_path(a.out), a.hz)

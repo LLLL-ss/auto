@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0010431",
+  "image": "images/云E29415_2_f0010431.jpg",
+  "mask": "masks/云E29415_2_f0010431.png",
+  "image_sha256": "5b44e3591abb3ac9de0e7c17c112175ee63ce687f7dfd40f87eaa243e8d69446",
+  "mask_sha256": "24d26492e0d01ac36cb22dc2503c183e6d79e2466424f6a0c9fe220bd5f2b8be",
+  "source_manifest": "images/云E29415_2_f0010431.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "10431",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "dabfe3b5353ba8dc935d14923ea2e84dbcd40d1cf8e986d705a9589342dd0b2c",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.1,
+      0.56
+    ],
+    [
+      0.28,
+      0.42
+    ],
+    [
+      0.42,
+      0.34
+    ],
+    [
+      0.48,
+      0.3
+    ],
+    [
+      0.53,
+      0.3
+    ],
+    [
+      0.58,
+      0.34
+    ],
+    [
+      0.68,
+      0.42
+    ],
+    [
+      0.78,
+      0.52
+    ],
+    [
+      0.82,
+      0.62
+    ],
+    [
+      0.5,
+      0.66
+    ],
+    [
+      0.2,
+      0.62
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "straight wet road with double yellow center line, barriers both sides, car ahead",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

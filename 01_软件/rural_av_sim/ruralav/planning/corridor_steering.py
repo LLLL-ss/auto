@@ -1,8 +1,8 @@
 """A steering-wheel recommendation derived from the predicted corridor.
 
 The prediction's metre coordinates are treated as a local vehicle frame. Its
-camera-ground origin is currently assumed to coincide with the rear-axle
-control origin: no measured camera-to-axle transform is available. Pure Pursuit
+camera-ground origin approximates the rear axle, except for a marked lane
+with a configured camera-to-axle distance. Pure Pursuit
 and the steering ratio are low-slip reference models, not a measured wheel
 angle or a vehicle actuator command.
 """
@@ -46,6 +46,8 @@ class CorridorSteeringEstimator:
                 return measured
             return configured if math.isfinite(configured) else measured
 
+        back = _positive(vehicle.get("rear_axle_to_camera_m"))
+        self.camera_offset = back if math.isfinite(back) else 0.
         self.wheelbase, self.ratio = parameter("wheelbase_m"), parameter("steering_ratio")
         if (self.parameters_estimated and math.isfinite(_positive(vehicle.get("wheelbase_m")))
                 and math.isfinite(_positive(vehicle.get("steering_ratio")))):
@@ -140,6 +142,7 @@ class CorridorSteeringEstimator:
         self.turn_target_sign = None
         self.turn_candidate = None
         self.targets = deque()
+        self.paint_rise = deque(maxlen=3)
         self.small_since = self.small_seen = self.exit_since = self.exit_seen = None
         self.small_count = self.exit_count = self.small_side = 0
         self.small_last = self.exit_last = -math.inf
@@ -205,6 +208,23 @@ class CorridorSteeringEstimator:
             return self.ratio*math.degrees(math.atan(self.wheelbase*curvature)), curvature
         self.releasing = False
         return None
+
+    def _paint_entry(self, guidance, prediction, raw, t_s):
+        """A rising, pavement-checked bend and current yaw must agree."""
+        if not (self.entry_enabled and self.measured_now and self.last_motion == t_s
+                and not self.releasing and prediction.motion_observation_age_s == 0.
+                and guidance.vehicle_anchored and not guidance.pavement_unverified
+                and guidance.observation_age_s == 0. and guidance.confidence >= self.low_confidence
+                and self.straight_enter < abs(raw) <= self.max_angle
+                and raw * prediction.yaw_rate_deg_s > 0.):
+            self.paint_rise.clear()
+            return False
+        self.paint_rise.append((t_s, raw))
+        if len(self.paint_rise) < 3:
+            return False
+        (first, a), (_, b), (_, c) = self.paint_rise
+        return (0. < t_s-first <= self.entry_window and a*b > 0. and b*c > 0.
+                and abs(a) < abs(b) < abs(c))
 
     def _entry(self, t_s):
         """Measured turn that is building up faster than the long median reports.
@@ -497,7 +517,7 @@ class CorridorSteeringEstimator:
             self.turn_target_active, self.turn_target_sign, self.turn_candidate = True, sign, None
             return raw
         if (self.turn_target_active is None and self.start_confirm
-                and self.input_source in ("visible_road_guidance", "wiper_road_guidance")):
+                and self.input_source in ("visible_road_guidance", "wiper_road_guidance", "visual_fork")):
             if size <= self.straight_enter:
                 self.turn_target_active = False
             elif self.entering is not None and not guarded and raw*self.entering > 0.:
@@ -689,6 +709,28 @@ class CorridorSteeringEstimator:
         if not math.isfinite(t_s):
             self.reset()
             return self._empty("帧时间无效")
+        # Lost paint requires fresh confirmation. A late obstacle can also
+        # invalidate any other band for this same exposure. Remember the veto
+        # until a new frame so replaying the clear result cannot undo it.
+        if (guidance is not None and not guidance.valid
+                and (guidance.source == "painted_lane" or guidance.enabled and t_s == self.previous_t)):
+            self.reset()
+            self.previous_t = t_s
+            self.input_source = guidance.source
+            return self._empty(guidance.reason)
+        # Paint and junction connectors may start beyond a near gap.
+        # Check fresh support before the duplicate-clock shortcut so a
+        # new veto cannot be hidden by a previously accepted angle.
+        if (guidance is not None and guidance.enabled and guidance.valid
+                and 0. <= guidance.speed_mps <= self.low_min_speed
+                and not (guidance.source in ("visible_road_guidance", "painted_lane", "visual_fork")
+                         and guidance.restart_path_verified and guidance.vehicle_anchored
+                         and not guidance.pavement_unverified and guidance.observation_age_s == 0.
+                         and math.isfinite(guidance.confidence) and guidance.confidence >= self.min_confidence)):
+            self.reset()
+            self.previous_t = t_s
+            self.input_source = guidance.source
+            return self._empty("车头至预瞄点的可通行路面待确认")
         dt = None
         if self.previous_t is not None:
             dt = t_s-self.previous_t
@@ -715,10 +757,21 @@ class CorridorSteeringEstimator:
             return self._empty("缺少轴距或转向比，无法换算方向盘建议角")
         road_guided = guidance is not None and guidance.enabled
         source = guidance.source if road_guided else "motion_prediction"
-        supported_sources = ("visible_road_guidance", "pavement_supported_motion_preview", "wiper_road_guidance", "motion_trend_guidance")
+        # All guidance branches below are observations of the same current
+        # road corridor.  A marked lane is a stronger near-field observation,
+        # while visible-road and motion-supported branches may extend it.  Do
+        # not treat a branch change between these sources as a new start.  The
+        # old list omitted ``painted_lane`` and consequently cleared the
+        # already-confirmed bend whenever lane markings disappeared for one
+        # analysis frame.
+        supported_sources = ("painted_lane", "visual_fork", "visible_road_guidance",
+                             "pavement_supported_motion_preview",
+                             "wiper_road_guidance", "motion_trend_guidance")
         same_guidance_family = source in supported_sources and self.input_source in supported_sources
         if self.input_source is not None and source != self.input_source and not same_guidance_family:
             self.trajectory.reset()
+            self.targets.clear()
+            self.road_targets.clear()
             self.filtered_target = None
             self.last_valid_t = None
             self.low_observations.clear()
@@ -727,6 +780,9 @@ class CorridorSteeringEstimator:
             self.turn_target_sign = None
             self.turn_candidate = None
         self.input_source = source
+        paint_entry = False
+        if source != "painted_lane":
+            self.paint_rise.clear()
         road_only = None
         road_angle = math.nan
         if road_guided:
@@ -734,9 +790,11 @@ class CorridorSteeringEstimator:
                 return self._empty(guidance.reason)
             x, y = guidance.target_x_m, guidance.target_y_m
             if (not math.isfinite(x) or not math.isfinite(y) or x <= .2
-                    or not math.isfinite(guidance.speed_mps) or guidance.speed_mps <= self.low_min_speed):
+                    or not math.isfinite(guidance.speed_mps) or guidance.speed_mps < 0.):
                 return self._empty("道路预瞄目标或车速无效")
-            curvature = 2.*y/(x*x+y*y)
+            # Marking fits are in camera-ground coordinates. Pure pursuit starts at the rear axle.
+            forward = x + self.camera_offset if source in ("painted_lane", "visual_fork") else x
+            curvature = 2.*y/(forward*forward+y*y)
             raw = self.ratio*math.degrees(math.atan(self.wheelbase*curvature))
             road_angle = raw
             road_only = self._road_only(raw, t_s)
@@ -757,7 +815,10 @@ class CorridorSteeringEstimator:
                     self.releasing, measured = False, self.steady
             raw, geometry_share = self._line(raw, x, source, measured)
             raw, road_weight = self._fuse(raw, guidance.lookahead_m, source, measured)
-            self.entering = self._entry(t_s)
+            if source == "painted_lane":
+                paint_entry = self._paint_entry(guidance, prediction, raw, t_s)
+            else:
+                self.entering = self._entry(t_s)
             if self.entering is not None:
                 # Only while the suggestion is behind the turn in progress, and
                 # only when this frame's road target points the same way.
@@ -826,6 +887,11 @@ class CorridorSteeringEstimator:
                     and filter_raw*self.entering > 0.)
         tau = (max(self.tracking_tau, .16) if protected else self.return_tau if quick
                else min(self.tracking_tau, self.entry_tau) if entering else self.tracking_tau)
+        # Reduce lag only. Do not change the measured target, median,
+        # straight-ahead gate, slew limits or actuator range.
+        if (paint_entry and not protected and not returning and not low
+                and filter_raw*observed > 0. and abs(filter_raw) <= abs(observed)):
+            tau = min(tau, self.entry_tau)
         if low_protected:
             tau = max(tau, self.low_tau)
         if self.filtered_target is None:

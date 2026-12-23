@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0708",
+    "sample-0709",
+    "sample-0710",
+    "sample-0711"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "5e22f34c0d73386a8c5e4c53f9022110c716d3d31363fc5d7c32781c73a3c4ca",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [{\"number\": 1, \"class\": \"debris\"}], [], [{\"number\": 1, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom into tile-2 and tile-4 where the cyan boxes are drawn.Both tile-2 and tile-4 show the same dark pile at the edge of the road, spilling from the roadside slope onto the pavement — at the painted shoulder line boundary, slightly intruding into the lane. This matches soil/debris spillage from the embankment. Tile-1 and tile-3 have no proposals (empty).\n\nNow computing normalized bboxes tight to the visible dark mass within each cyan box region.Both show the same dark debris pile at the road edge, spilling from the slope onto the pavement — fits \"debris\" per tile-2's proposed class, and similarly for tile-4.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals, empty box list\"},{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"debris\",\"bbox\":[0.38,0.49,0.44,0.54]}],\"reason\":\"dark soil pile spilling onto shoulder\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals, empty box list\"},{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.33,0.48,0.37,0.53]}],\"reason\":\"dark mass at pavement edge, indistinct\"}]}\n```",
+  "id": "resp_chatcmpl-quick-a4017d7f-mxu13yiv",
+  "created_at": 1797661276,
+  "attempt": 1
+}

@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0002196",
+  "image": "images/云E29415_1_f0002196.jpg",
+  "mask": "masks/云E29415_1_f0002196.png",
+  "image_sha256": "17bce98ec909d2bfc3183b616dfd4120dc9a9f7d032b005a5eb772a5b00bcdf9",
+  "mask_sha256": "cbfe2cf1ca876b9f643c0ad33a856c5fc790d39484104ee7af7ba6b8e9c68ddf",
+  "source_manifest": "images/云E29415_1_f0002196.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "2196",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "9ea032149ac8873bd5f33bfd9754dfb30d878e72dc5091b70b0bb0670ffc76f2",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.38,
+      0.38
+    ],
+    [
+      0.7,
+      0.37
+    ],
+    [
+      1.0,
+      0.42
+    ],
+    [
+      1.0,
+      0.66
+    ],
+    [
+      0.55,
+      0.66
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Hazy wet road surface curving right along hillside cut, foreground dirt/rock excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

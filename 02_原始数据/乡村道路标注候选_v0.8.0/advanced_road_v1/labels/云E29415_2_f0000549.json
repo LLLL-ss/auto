@@ -1,0 +1,101 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0000549",
+  "image": "images/云E29415_2_f0000549.jpg",
+  "mask": "masks/云E29415_2_f0000549.png",
+  "image_sha256": "c4f2f009dcaaf1d71c9cf121e306fbb7e85f4daf68df39a211a2991d6ad76610",
+  "mask_sha256": "0550194df1fc4b16de5ee11e8da9dc7996cabbeeede5151bacb15aa346929c59",
+  "source_manifest": "images/云E29415_2_f0000549.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "549",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2459304f77feae7f45895346e07b89650d5b438fcc397b7c05b0a26ea789351e",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.65
+    ],
+    [
+      0.1,
+      0.55
+    ],
+    [
+      0.22,
+      0.48
+    ],
+    [
+      0.35,
+      0.44
+    ],
+    [
+      0.45,
+      0.43
+    ],
+    [
+      0.52,
+      0.44
+    ],
+    [
+      0.58,
+      0.47
+    ],
+    [
+      0.65,
+      0.52
+    ],
+    [
+      0.75,
+      0.58
+    ],
+    [
+      0.85,
+      0.62
+    ],
+    [
+      0.95,
+      0.65
+    ],
+    [
+      1.0,
+      0.67
+    ],
+    [
+      1.0,
+      0.85
+    ],
+    [
+      0.85,
+      0.83
+    ],
+    [
+      0.65,
+      0.8
+    ],
+    [
+      0.45,
+      0.77
+    ],
+    [
+      0.25,
+      0.76
+    ],
+    [
+      0.08,
+      0.76
+    ],
+    [
+      0.0,
+      0.77
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Clear wet asphalt road curving through hills with oncoming vehicle visible; excludes stone curb and roadside walls/vegetation.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

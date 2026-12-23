@@ -447,7 +447,11 @@ class VisualMotionTracker:
         boxes = [o.box for o in obstacles]
         result = VisualMotion(note="等待连续画面")
         dt = None if self.prev_t is None else t-self.prev_t
-        if self.prev is not None and dt is not None and .005 <= dt <= .25:
+        # Adjacent exposures can be just over 250 ms apart on a slow
+        # analyser. Fit their actual flow within the existing recovery
+        # horizon. The same inlier, coverage and uncertainty gates apply.
+        pair_limit = max(.25, min(.35, self.recovery_s))
+        if self.prev is not None and dt is not None and .005 <= dt <= pair_limit:
             adjacent_masks = dict(previous_occlusion=self.prev_occlusion,
                                   current_occlusion=current_occlusion)
             anchor_dt = None if self.anchor_t is None else t-self.anchor_t

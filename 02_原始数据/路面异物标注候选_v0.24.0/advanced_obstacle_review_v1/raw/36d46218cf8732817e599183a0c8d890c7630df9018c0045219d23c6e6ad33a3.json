@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0013472.jpg",
+    "train/云E29415_1_f0013480.jpg",
+    "train/云E29415_1_f0013488.jpg",
+    "train/云E29415_1_f0013496.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "36d46218cf8732817e599183a0c8d890c7630df9018c0045219d23c6e6ad33a3",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [{\"number\": 1, \"class\": \"rock\"}], [], [{\"number\": 1, \"class\": \"rock\"}]]",
+  "raw_text": "Let me zoom into tile 2 and tile 4 to inspect the cyan boxed regions closely.Both crops show the same scene (moments apart) with a small dark object on the road surface near the edge, at the boundary of a wet/dry patch. Let me zoom in further to assess size and shape more precisely.Both boxes contain the same small dark speck lying along what appears to be a tar-crack line / seam on the road surface, flanked by other similar dark marks continuing along the same line to the left. This looks like a dark patch/crack filler on the pavement, not a resolvable 3D object — it's too small and ambiguous, consistent with \"distant unresolvable specks\" or road surface marking rather than a brick/football-sized rock. I'll reject both.```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no cyan boxes on this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"box 1 marks a tiny dark speck on a crack/seam line in the pavement, same line of marks continues left; too small and unresolved to confirm a brick/football-sized rock, reject\"},{\"id\":3,\"accepted\":[],\"reason\":\"no cyan boxes on this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"box 1 marks the same tiny dark speck on the pavement crack line seen a moment earlier in tile 2; still unresolvable and not clearly a discrete object, reject\"}]}\n```",
+  "id": "resp_chatcmpl-quick-ce999715-mxu030g2",
+  "created_at": 1797659553,
+  "attempt": 1
+}

@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0010431",
+  "image": "images/云E29415_1_f0010431.jpg",
+  "mask": "masks/云E29415_1_f0010431.png",
+  "image_sha256": "1d292b7e1b405cd6ba99190e48a6a01fb4716562588aeed7729a980870a467df",
+  "mask_sha256": "2447ade853c1c23c85aec3012a45c7c8a1b9c52df264908c8f4fa5b7a2f4cd8f",
+  "source_manifest": "images/云E29415_1_f0010431.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "10431",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "cd0de071d0cb7d1bb9e0f28fae42930cbb38f0a1eccc3e3fb6d712c0a47ff82b",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.38,
+      0.33
+    ],
+    [
+      0.55,
+      0.3
+    ],
+    [
+      1.0,
+      0.33
+    ],
+    [
+      1.0,
+      0.62
+    ],
+    [
+      0.75,
+      0.68
+    ],
+    [
+      0.0,
+      0.75
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving right, lane line visible, rain-degraded contrast",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

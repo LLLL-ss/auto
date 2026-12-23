@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_1_f0004941.jpg",
+    "images/云E29729_1_f0005490.jpg",
+    "images/云E29729_1_f0006039.jpg",
+    "images/云E29729_1_f0006588.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "df0024b9342105b8e38b9fd029c04c5e71c5a22ba69adf2315a2db3312c3c57b",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.52],[0.14,0.35],[0.34,0.29],[0.52,0.265],[0.66,0.27],[0.78,0.3],[0.86,0.34],[1.0,0.36],[1.0,0.62],[0.86,0.6],[0.6,0.58],[0.3,0.62],[0.08,0.68],[0.0,0.72]],\"drivable_confidence\":0.93,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"wide two-way paved street with dashed and solid lane markings and arrow, bounded by curb/railing both sides\"},{\"id\":2,\"road_polygon\":[[0.0,0.62],[0.0,0.45],[0.08,0.4],[0.3,0.36],[0.55,0.35],[0.75,0.37],[0.85,0.42],[0.9,0.52],[0.78,0.66],[0.5,0.72],[0.2,0.72],[0.0,0.68]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"junction\",\"notes\":\"open paved intersection area in front of gated building entrance, no lane markings visible\"},{\"id\":3,\"road_polygon\":[],\"drivable_confidence\":0.0,\"scene_quality\":\"invalid\",\"layout\":\"other\",\"notes\":\"view fully blocked by ego vehicle rear hatch/windshield, no road visible\"},{\"id\":4,\"road_polygon\":[[0.0,0.78],[0.0,0.62],[0.22,0.58],[0.45,0.56],[0.6,0.57],[0.68,0.6],[0.62,0.68],[0.4,0.78],[0.15,0.86],[0.0,0.9]],\"drivable_confidence\":0.78,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"narrow curving paved lane between fences, backlit/hazy lighting, cone marks edge\"}]}\n```",
+  "id": "resp_chatcmpl-quick-802a1c15-mxtz61ar",
+  "created_at": 1797658014,
+  "attempt": 1
+}

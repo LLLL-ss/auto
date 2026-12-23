@@ -8,32 +8,110 @@ import math
 import time
 from dataclasses import replace
 
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, pyqtSignal
 from PyQt5.QtGui import QFont, QKeySequence
-from PyQt5.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-                             QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+from PyQt5.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+                             QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                             QMessageBox, QPlainTextEdit, QPushButton,
                              QScrollArea, QSizePolicy,
                              QShortcut, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
-from ..config import load_vehicle_history, record_vehicle_endpoint, resolve_path, save_vehicle_history
+from ..config import carla_live_vehicle, load_vehicle_history, record_vehicle_endpoint, resolve_path, save_vehicle_history
 from ..types import FrameResult, VehicleTurn
 from ..vehicle import protocol
 from ..vehicle.carla_status import MAX_LANE_STATUS_AGE_S, MAX_REPLY_AGE_S, CarlaStatus, parse_carla_status
 from ..vehicle.link import VehicleLink
-from ..vehicle.transport import KIND_TEXT, describe_link
+from ..vehicle.server_update import ServerUpdater
+from ..vehicle.transport import KIND_TEXT, ServerControlApi, describe_link
 from . import theme
 
 GEAR_TEXT = {"?": "未知", "N": "空挡", "D": "前进挡", "R": "倒挡"}
-MOTION_TEXT = {"unknown": "未知", "braked": "刹车", "rolling": "行驶", "estop": "急刹停车"}
+MOTION_TEXT = {"unknown": "未知", "stopped": "停止驱动", "braked": "刹车", "rolling": "行驶", "estop": "刹车"}
 BLOCK_TEXT = {"red": "红灯", "yellow": "黄灯", "obstacle": "障碍物", "offroad": "偏离可行驶区域",
               "collision": "碰撞锁止", "nav": "导航中断"}
+
+
+class FileTransferSignals(QObject):
+    progress = pyqtSignal(int)
+    finished = pyqtSignal(bool, str)
+    listed = pyqtSignal(list)
+
+
+class FileTransferJob(QRunnable):
+    def __init__(self, api, path=None, *, download=None):
+        super().__init__()
+        self.api, self.path, self.download = api, path, download
+        self.signals = FileTransferSignals()
+        self.percent = -1
+
+    def report_progress(self, sent, total):
+        percent = sent * 100 // total
+        if self.percent != percent:
+            self.percent = percent
+            self.signals.progress.emit(percent)
+
+    def run(self):
+        try:
+            if self.download:
+                path = self.api.download_server_file(self.download["name"], resolve_path("../../测试&运行缓存/运行数据/server_received"),
+                                                     self.report_progress, source=self.download["source"])
+            elif self.path:
+                path = self.api.upload_path(self.path, progress=self.report_progress)["path"]
+            else:
+                self.signals.listed.emit(self.api.list_server_files())
+                return
+        except Exception as exc:  # 避免后台任务异常穿过 Qt 的 run() 回调
+            self.signals.finished.emit(False, str(exc))
+        else:
+            self.signals.finished.emit(True, str(path))
+
+
+class UpdateSignals(QObject):
+    progress = pyqtSignal(str)
+    finished = pyqtSignal(bool, str)
+
+
+class ServerUpdateJob(QRunnable):
+    def __init__(self, api):
+        super().__init__()
+        self.api = api
+        self.signals = UpdateSignals()
+
+    def run(self):
+        try:
+            updater = ServerUpdater(self.api.host, self.api.port)
+            message = updater.push(self.signals.progress.emit)
+        except Exception as exc:
+            self.signals.finished.emit(False, str(exc))
+        else:
+            self.signals.finished.emit(True, message)
+
+
+def _motion_text(snapshot: dict) -> str:
+    if snapshot.get("carla_local_lane") or snapshot.get("carla_navigation"):
+        status, _, expired = _fresh_carla_status(snapshot)
+        if expired or status is None or status.speed_kmh is None:
+            return "车速未知"
+        movement = "行驶" if status.speed_kmh >= .1 else "静止"
+        return movement + (" · 制动中" if status.brake else "")
+    if (snapshot["motion"] == "rolling" and not snapshot["dry_run"]
+            and not snapshot.get("carla_navigation") and not snapshot.get("carla_local_lane")
+            and parse_carla_status(snapshot.get("last_reply", "")) is None):
+        return "驱动指令已发，车速未知"
+    return MOTION_TEXT[snapshot["motion"]]
+
+
+def _camera_feedback(snapshot: dict, status: CarlaStatus | None) -> bool:
+    """The route launcher also negotiates camera control. Old NAV=1 is telemetry only."""
+    return bool(snapshot.get('carla_local_lane') or (status and status.local_lane and status.vision_tl14))
 
 
 def _fresh_carla_status(snapshot: dict) -> tuple[CarlaStatus | None, float | None, bool]:
     status = parse_carla_status(snapshot.get("last_reply", ""))
     if status is None:
         return None, None, False
-    local = snapshot.get('carla_local_lane', False)
+    # Repeated status replies must not renew a frozen camera measurement.
+    local = _camera_feedback(snapshot, status)
     try:
         age = float(snapshot.get('lane_status_age_s' if local else 'reply_age_s'))
     except (TypeError, ValueError):
@@ -43,9 +121,9 @@ def _fresh_carla_status(snapshot: dict) -> tuple[CarlaStatus | None, float | Non
     return (status if fresh else None), age if math.isfinite(age) else None, not fresh
 
 
-def _deviation(status: CarlaStatus) -> str:
+def _deviation(status: CarlaStatus, vision=False) -> str:
     if status.local_lane:
-        return '无导航 · 本车道相机跟线'
+        return '无导航 · 实时画面视觉' if vision or status.vision_tl14 else '无导航 · 本车道相机跟线'
     heading, lateral = status.heading_deg, status.lateral_m
     parts = []
     if heading is not None:
@@ -83,7 +161,11 @@ def carla_display_result(result: FrameResult, snapshot: dict) -> FrameResult:
         direction = 'right' if angle > 0 else 'left' if angle < 0 else 'straight'
     turn = VehicleTurn(valid=angle is not None, angle_deg=display_angle,
                        direction=direction, source='carla_front_wheel', note=note,
-                       speed_mps=status.speed_kmh / 3.6 if status and status.speed_kmh is not None else math.nan,
+                       # Keep the simulator speed in the explicit display
+                       # field below.  The turn object is consumed by the
+                       # wheel dial and must not masquerade as a camera speed
+                       # prediction.
+                       speed_mps=math.nan,
                        measurement_kind='measured' if angle is not None else 'unavailable',
                        confidence=float(angle is not None))
     speed = f' · {status.speed_kmh:.1f} km/h' if status and status.speed_kmh is not None else ''
@@ -93,18 +175,24 @@ def carla_display_result(result: FrameResult, snapshot: dict) -> FrameResult:
         tip, level = '碰撞锁止', 'stop'
     elif snapshot.get('estop_latched'):
         tip, level = '急停锁定', 'stop'
+    elif status is None and carla_live_vehicle(snapshot):
+        tip, level = note, 'stop'
     elif status and status.block:
         tip, level = BLOCK_TEXT.get(status.block, '路线阻断'), 'stop'
     elif status and not snapshot.get('engaged'):
         tip = '遥控中' if snapshot.get('remote') else '自动输出关闭'
-    elif snapshot.get('carla_local_lane'):
+    elif _camera_feedback(snapshot, status):
         tip = result.advisory.reason if status and status.local_lane_ready else '等待无导航仿真车端'
         level = result.advisory.tip_level if status and status.local_lane_ready else 'stop'
+    elif snapshot.get('carla_navigation') and snapshot.get('engaged'):
+        tip, level = snapshot.get('reason') or '等待相机控制回报', 'stop'
     elif status and status.route_valid:
         tip = snapshot.get('mode_text', '路线有效')
         level = 'ok' if snapshot.get('mode') == 'cruise' else 'caution'
     advice = replace(result.advisory, tip=tip + speed, tip_detail='', tip_level=level)
-    return replace(result, steering_wheel_turn=turn, advisory=advice)
+    return replace(result, steering_wheel_turn=turn,
+                   carla_speed_kmh=(status.speed_kmh if status and status.speed_kmh is not None else math.nan),
+                   advisory=advice)
 
 
 def carla_measurement_text(snapshot: dict) -> str:
@@ -114,7 +202,7 @@ def carla_measurement_text(snapshot: dict) -> str:
     if status is None:
         return "—"
 
-    parts = [_wheel_text(status), _deviation(status)]
+    parts = [_wheel_text(status), _deviation(status, snapshot.get('carla_live_vision'))]
     if status.yaw_deg is not None:
         parts.append(f"世界航向 {status.yaw_deg:.1f}°")
     if status.speed_kmh is not None:
@@ -136,6 +224,13 @@ def _sent_steer_text(units: int | None, snapshot: dict) -> str:
         if units is None:
             return '—'
         return '回正' if units == 0 else f"向{'左' if units > 0 else '右'} {abs(units)}"
+    if snapshot.get("carla_local_lane") or snapshot.get("carla_navigation"):
+        if expired:
+            return "服务端回报过期"
+        if status is not None:
+            if status.protocol_steer is None:
+                return "服务端转向未知"
+            return f"服务端回报 {protocol.steer(status.protocol_steer).text}（协议指令）"
     if units is None:
         sent = "客户端记录未知"
     else:
@@ -157,14 +252,20 @@ def carla_route_text(snapshot: dict, *, show_command: bool = True) -> str:
     if status.hits is not None and status.hits > 0:
         return f"碰撞锁止 · 累计 {status.hits} 次 · 重启 CARLA 车辆"
 
-    if snapshot.get('carla_local_lane'):
+    if _camera_feedback(snapshot, status):
+        label = '实时画面视觉' if status.vision_tl14 or snapshot.get('carla_live_vision') else '本车道相机跟线'
+        if snapshot.get('remote'):
+            return label + ' · 遥控中，自动输出已暂停'
+        if status.vision_tl14:
+            label += ' · TL14 仿真标尺'
         if not status.local_lane_ready:
-            return '相机跟线暂停 · 等待无导航仿真车端'
-        return '本车道相机跟线 · ' + (snapshot.get('reason') or '等待连续画面')
+            return label + '暂停 · 等待无导航仿真车端'
+        if not snapshot.get('engaged'):
+            return label + ' · 自动输出关闭'
+        return label + ' · ' + (snapshot.get('reason') or snapshot.get('mode_text') or '等待连续画面')
     if snapshot.get("engaged") and snapshot.get('carla_navigation'):
-        text = "CARLA 路线辅助已启用" if status.route_valid else "CARLA 路线辅助暂停：路线无效"
-    else:
-        text = "CARLA 路线有效" if status.route_valid else "CARLA 路线不可用"
+        return '相机控制暂停 · ' + (snapshot.get('reason') or '等待相机控制回报')
+    text = "CARLA 路线有效" if status.route_valid else "CARLA 路线不可用"
     if show_command and status.steer_at is not None:
         text += f" · 路线指令 {protocol.steer(status.steer_at).text}"
     if status.block:
@@ -187,7 +288,7 @@ def steer_detail(s: dict) -> str:
     snapshot 里没有这些字段时只写连续期望值。"""
     wanted = s["steer_target"]
     text = f"{wanted:+.2f}"
-    goal, sent, limit = s.get("steer_goal"), s.get("steer"), s.get("steer_limit")
+    goal, sent, limit = s.get("steer_goal"), s.get("sent_steer", s.get("steer")), s.get("steer_limit")
     if goal is None:
         return text
     limited = wanted if limit is None else max(-limit, min(limit, wanted))
@@ -214,6 +315,7 @@ class ThrottleDialog(QDialog):
         self.setMinimumWidth(368)
         self.gas = options['throttle'].copy()
         mode = ('CARLA · 路线导航' if options.get('carla_navigation') else
+                'CARLA · 实时画面视觉' if options.get('carla_live_vision') else
                 'CARLA · 无导航' if options.get('carla_local_lane') else
                 '普通车辆 · 实时画面' if options.get('live_camera') else '普通车辆 · 通用设置')
         layout = QVBoxLayout(self)
@@ -292,6 +394,14 @@ class VehicleSettingsDialog(QDialog):
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
         self.port.setValue(int(link["port"]))
+        self.control_api_host = QLineEdit(str(link.get("control_api_host", "")))
+        self.control_api_host.setPlaceholderText("直连时默认使用上面的主机")
+        self.control_api_port = QSpinBox()
+        self.control_api_port.setRange(1, 65535)
+        self.control_api_port.setValue(int(link.get("control_api_port", 8090)))
+        self.control_api_host.setToolTip("文件传输和手动遥控使用此地址。中继模式下填写车载服务端 IP")
+        self.had_api_override = bool(self.control_api_host.text()) or self.control_api_port.value() != 8090
+        self.control_api_port.setToolTip("车载服务端 config.ini 的 web_port，默认 8090")
         self.auto_id = QLineEdit(str(link["auto_id"]))
         self.auto_id.setToolTip("yunweb 中继里车辆注册的编号，对应地址中的 /AutoID:编号/")
         self.history = QComboBox()
@@ -315,6 +425,8 @@ class VehicleSettingsDialog(QDialog):
         form.addRow("历史地址", history_row)
         form.addRow("主机", self.host)
         form.addRow("端口", self.port)
+        form.addRow("服务端接口主机", self.control_api_host)
+        form.addRow("服务端接口端口", self.control_api_port)
         form.addRow("车辆编号 AutoID", self.auto_id)
         form.addRow(self.dry_run)
         self.units = QDoubleSpinBox()
@@ -399,10 +511,15 @@ class VehicleSettingsDialog(QDialog):
 
     def values(self) -> dict:
         auto_id = self.auto_id.text().strip()
+        transport = {"kind": self.kind.currentData(), "host": self.host.text().strip(),
+                     "port": self.port.value(), "auto_id": int(auto_id) if auto_id.isdigit() else auto_id,
+                     "dry_run": self.dry_run.isChecked()}
+        api_host = self.control_api_host.text().strip()
+        api_port = self.control_api_port.value()
+        if api_host or api_port != 8090 or self.had_api_override:
+            transport.update(control_api_host=api_host, control_api_port=api_port)
         return {"enabled": self.show_on_start.isChecked(),
-                "transport": {"kind": self.kind.currentData(), "host": self.host.text().strip(),
-                              "port": self.port.value(), "auto_id": int(auto_id) if auto_id.isdigit() else auto_id,
-                              "dry_run": self.dry_run.isChecked()},
+                "transport": transport,
                 "steering": {"units_per_front_wheel_deg": self.units.value(), "max_units": self.max_units.value(),
                              "invert": self.invert.isChecked()},
                 "throttle": {"floor": self.floor.value(), "cruise": self.cruise.value(), "slow": self.slow.value()},
@@ -418,6 +535,7 @@ class VehicleWindow(QWidget):
         self.setStyleSheet(theme.WINDOW_QSS)
         self.setWindowTitle("车辆接入（AT 协议）")
         self.cfg, self.save_settings = cfg, save_settings
+        self.check_auto_source = None
         self.link: VehicleLink | None = None
         self._shown_events = 0
         self._closing_deadline: float | None = None
@@ -440,7 +558,14 @@ class VehicleWindow(QWidget):
         self.throttle_action.triggered.connect(self.choose_throttle)
         self.throttle_button = QToolButton()
         self.throttle_button.setDefaultAction(self.throttle_action)
+        self.calibration = None
+        self.calibration_check = None
+        self.calibration_action = QAction('实车标定', self)
+        self.calibration_action.triggered.connect(self.show_calibration)
+        self.calibration_button = QToolButton()
+        self.calibration_button.setDefaultAction(self.calibration_action)
         row.addWidget(self.link_label, 1)
+        row.addWidget(self.calibration_button)
         row.addWidget(self.throttle_button)
         row.addWidget(self.settings_button)
         root.addLayout(row)
@@ -462,12 +587,38 @@ class VehicleWindow(QWidget):
         row.addWidget(self.disconnect_button)
         row.addWidget(self.state_label, 1)
         root.addLayout(row)
+        transfer_row = QHBoxLayout()
+        self.send_file_button = QPushButton("发送文件…")
+        self.send_file_button.setToolTip("通过车载服务端 API，将文件直接保存到车载服务端接收目录")
+        self.send_file_button.clicked.connect(self.choose_transfer_file)
+        self.send_folder_button = QPushButton("发送文件夹…")
+        self.send_folder_button.setToolTip("保持目录结构和文件名，将整个文件夹发送到车载服务端接收目录")
+        self.send_folder_button.clicked.connect(self.choose_transfer_folder)
+        self.receive_button = QPushButton("接收文件…")
+        self.receive_button.setToolTip("接收车载电脑选中的文件或诊断日志，保存到项目根目录 测试&运行缓存/运行数据/server_received")
+        self.receive_button.clicked.connect(self.choose_server_file)
+        self.transfer_status = QLabel("接收目录为项目根目录 测试&运行缓存/运行数据/server_received")
+        self.transfer_status.setTextFormat(Qt.PlainText)
+        self.transfer_status.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.transfer_status.setMinimumHeight(34)
+        self.transfer_status.setWordWrap(True)
+        transfer_row.addWidget(self.send_file_button)
+        transfer_row.addWidget(self.send_folder_button)
+        transfer_row.addWidget(self.receive_button)
+        self.update_button = QPushButton("更新服务端…")
+        self.update_button.setToolTip("停车并断开后，将本项目中的车载服务端程序推送到已配对的车载电脑")
+        self.update_button.clicked.connect(self.push_server_update)
+        self._update_job = None
+        transfer_row.addWidget(self.update_button)
+        transfer_row.addWidget(self.transfer_status, 1)
+        root.addLayout(transfer_row)
+        self._transfer_job = None
         row = QHBoxLayout()
         self.auto_button = QPushButton("开启自动输出")
         self.auto_button.setObjectName("primaryButton")
         self.auto_button.setCheckable(True)
-        self.auto_button.setToolTip("开启后按画面的方向盘建议转角和行驶建议向车辆发指令；"
-                                    "暂停、播放结束或画面没有转向建议 1 秒后自动刹车，画面车速为 0 时立即刹车")
+        self.auto_tip = '使用与车辆匹配的实时画面自动输出。录像可在演练模式下测试，切换画面后需重新开启。'
+        self.auto_button.setToolTip(self.auto_tip)
         self.auto_button.clicked.connect(self._toggle_auto)
         self.stop_button = QPushButton("急停 AT+B1 (Esc)")
         self.stop_button.setObjectName("emergencyButton")
@@ -481,13 +632,14 @@ class VehicleWindow(QWidget):
         grid.setColumnStretch(1, 1)
         self.vals = {}
         for i, (key, name) in enumerate((("gear", "挡位指令"), ("motion", "状态"),
-                                         ("throttle", "油门 AT+Y"), ("brake", "刹车 AT+X"),
-                                         ("steer", "已发转向指令"), ("target", "画面目标"),
+                                         ("throttle", "油门指令"), ("brake", "刹车指令"),
+                                         ("steer", "转向指令"), ("target", "画面目标"),
                                          ("precision", "视觉转向数值"), ("carla_route", "CARLA 路线"),
                                          ("carla_measurement", "CARLA 最新回包"),
                                          ("note", "当前动作"), ("reply", "车辆回传"), ("count", "指令计数"))):
             grid.addWidget(QLabel(name), i, 0, Qt.AlignTop)
             value = QLabel("—")
+            value.setTextFormat(Qt.PlainText)
             value.setWordWrap(True)
             value.setMinimumHeight(30)
             value.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
@@ -542,16 +694,16 @@ class VehicleWindow(QWidget):
         (("left", "◀ 向左"), ("center", "回正"), ("right", "向右 ▶"), ("status", "查询状态")),
     )
     REMOTE_TIPS = {"drive": "挂前进挡（不在空挡时先回空挡，间隔 0.6 秒）", "reverse": "挂倒挡（先回空挡）",
-                   "neutral": "挂空挡", "start": "起步：空挡自动挂前进挡，倒挡则倒车起步；等待挂挡间隔后发送 C200",
+                   "neutral": "挂空挡", "start": "实车由服务端发送 AT+C200，起步前确认挡位",
                    "faster": "活动油门数值减 10（数值越小驱动力越大，不低于设定的最低油门）",
                    "slower": "活动油门数值加 10（数值越大驱动力越小，不超过 253）",
-                   "release": "松开油门 AT+Y254", "brake": "松油门并刹车（刹车数值同“停车等待”）",
-                   "unbrake": "先松油门，再发送 AT+X0 取消刹车",
-                   "tap": "减速点刹 AT+B250", "left": "向左多打一级（每级同自动输出的 step_units）",
-                   "right": "向右多打一级", "center": "方向回正", "status": "发 AT+STA 读取车辆状态"}
+                   "release": "松开油门 AT+Y254", "brake": "实车由服务端立即发送刹车指令 AT+B1",
+                   "unbrake": "发送 AT+C200 松刹车，同时将油门设为 200",
+                   "tap": "减速点刹 AT+B250", "left": "向左调整一级，右转时逐级减到回正，再点才向左",
+                   "right": "向右调整一级，左转时逐级减到回正，再点才向右", "center": "方向回正", "status": "发 AT+STA 读取车辆状态"}
 
     def _build_remote(self) -> QWidget:
-        """本机遥控器：鼠标点击控制车辆。点任何一个按钮都先暂停自动输出（不走停车序列，车辆保持当前状态）。
+        """本机遥控器：鼠标点击控制车辆。除查询外先暂停自动输出（不走停车序列，车辆保持当前状态）。
         不设键盘快捷键：yunweb.exe 会全局截获方向键，而且误触键盘不该让车动。"""
         box = QWidget()
         box.setObjectName("remoteBox")
@@ -572,13 +724,14 @@ class VehicleWindow(QWidget):
             line = QHBoxLayout()
             for action, text in row:
                 button = QPushButton(text)
-                button.setToolTip(self.REMOTE_TIPS[action] + "。点击即暂停自动输出、改由遥控。")
+                tip = "。不改变控制权或自动输出。" if action == "status" else "。点击即暂停自动输出、改由遥控。"
+                button.setToolTip(self.REMOTE_TIPS[action] + tip)
                 button.setFocusPolicy(Qt.NoFocus)        # 不留焦点：空格 / 回车不会重复触发
                 button.clicked.connect(lambda _=False, a=action: self.remote_action(a))
                 line.addWidget(button)
                 self.remote_buttons[action] = button
             layout.addLayout(line)
-        hint = QLabel("点击任一按钮即暂停自动输出（车辆不停车，按你点的指令走）；要恢复自动驾驶，点“开启自动输出”，"
+        hint = QLabel("除查询外，遥控会暂停自动输出并保留上位机权限。要恢复自动驾驶，点“开启自动输出”，"
                       "车辆会先刹车、重新挂挡起步。急停用上面的红色按钮或 Esc。")
         hint.setWordWrap(True)
         hint.setMinimumHeight(42)
@@ -602,14 +755,61 @@ class VehicleWindow(QWidget):
         return self.cfg["vehicle"]
 
     def set_config(self, cfg: dict) -> None:
-        """新配置只在下次连接时生效；已连接的链路保持原设置。"""
+        """Never feed the new profile's observations to the previous vehicle."""
+        if self.link is not None and self.link.options != cfg['vehicle']:
+            self.stop_source_output('车辆配置已更换', disconnect=True)
         self.cfg = cfg
         self.refresh()
 
+    def stop_source_output(self, reason: str, *, disconnect=False) -> None:
+        """Revoke automatic output before closing a camera or replacing its settings."""
+        link = self.link
+        if link is None or self._closing_deadline is not None:
+            return
+        if disconnect or link.snapshot()['engaged']:
+            self.disconnect_link(reason=reason)
+
+    def _auto_source_error(self, snapshot: dict) -> str:
+        if snapshot['dry_run']:
+            return ''
+        if self.check_auto_source is None:
+            return '' if self.options['transport']['dry_run'] else '等待实时画面'
+        if not carla_live_vehicle(self.link.options) and parse_carla_status(snapshot['last_reply']):
+            return '检测到仿真车端，请使用对应的 CARLA 配置。'
+        return self.check_auto_source(self.link)
+
+    def calibration_available(self):
+        return self.options.get('live_camera') is True and not carla_live_vehicle(self.options)
+
+    def show_calibration(self):
+        if not self.calibration_available():
+            return
+        if self.calibration is None:
+            from .live_calibration import CalibrationWindow
+            self.calibration = CalibrationWindow(self)
+        if not self.calibration.isVisible():
+            self.calibration.reload()
+        self.calibration.showNormal()
+        self.refresh()
+        self.calibration.raise_()
+        self.calibration.activateWindow()
+
     def on_frame(self, result, live: bool = True) -> None:
         """live=False：这一帧是暂停时显示的（逐帧移动、跳转后停住），车辆刹车等待。"""
-        if self.link is not None and self._closing_deadline is None:
-            self.link.update(result, live)
+        if self.link is None or self._closing_deadline is not None:
+            return
+        state = self.link.snapshot()
+        reason = self._auto_source_error(state)
+        if reason:
+            if state['engaged']:
+                self.stop_source_output(reason)
+            return
+        if live and self.check_auto_source and not state['dry_run'] and result.advisory.state != 'STOP':
+            captured = getattr(result, 'lane_capture_time', None)
+            if type(captured) not in (int, float) or not math.isfinite(captured):
+                self.link.hold('等待有采集时刻的实时画面')
+                return
+        self.link.update(result, live)
 
     def hold(self, reason: str) -> None:
         """暂停播放、开始拖动进度条：车辆立即刹车等待，不等看门狗。"""
@@ -618,7 +818,10 @@ class VehicleWindow(QWidget):
 
     def emergency_stop(self) -> None:
         if self.link is not None:
-            self.link.emergency_stop()
+            try:
+                self.link.emergency_stop()
+            except RuntimeError as exc:
+                self.status_text.emit(f"服务端刹车失败：{exc}")
             self.refresh()
 
     def stop_after_error(self) -> bool:
@@ -629,13 +832,19 @@ class VehicleWindow(QWidget):
         link.set_auto(False, "软件内部出错")
         return True
 
-    def shutdown(self) -> None:
+    def shutdown(self) -> bool:
         """关闭软件时调用：停车、挂空挡并断开，最多等待 CLOSE_TIMEOUT_S。"""
         self.timer.stop()
         if self.link is not None:
             self.link.close(CLOSE_TIMEOUT_S)
             self.link = None
         self._closing_deadline = None
+        if self.calibration is not None and not self.calibration.close():
+            self.calibration.showNormal()
+            self.calibration.raise_()
+            self.refresh()
+            return False
+        return True
 
     # ------------------------------------------------------------------ 操作
     def choose_throttle(self) -> None:
@@ -669,7 +878,104 @@ class VehicleWindow(QWidget):
             QMessageBox.critical(self, "保存车辆接入设置失败", str(exc))
         self.refresh()
 
+    def push_server_update(self):
+        if self.link is not None or self._update_job or self._transfer_job:
+            return
+        api = ServerControlApi(self.options["transport"])
+        if not api.configured:
+            QMessageBox.warning(self, "更新服务端", "请在车辆接入设置中填写车载服务端接口主机。")
+            return
+        message = (f"将本项目的车载服务端推送至 {api.host}:{api.port}。\n"
+                   "程序更新会短暂中断车辆接口。请现场确认车辆已停稳、挂空挡并可靠固定。\n"
+                   "已确认安全并开始更新？")
+        if QMessageBox.question(self, "更新服务端", message, QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) != QMessageBox.Yes:
+            return
+        if self.link is not None or self._update_job or self._transfer_job:
+            return
+        job = self._update_job = ServerUpdateJob(api)
+        job.signals.progress.connect(self.transfer_status.setText)
+        job.signals.finished.connect(self._update_finished)
+        self.transfer_status.setToolTip("")
+        self.refresh()
+        QThreadPool.globalInstance().start(job)
+
+    def _update_finished(self, ok, message):
+        self._update_job = None
+        self.transfer_status.setText(message)
+        self.transfer_status.setToolTip(message)
+        self.refresh()
+        notify = QMessageBox.information if ok else QMessageBox.warning
+        notify(self, "服务端更新完成" if ok else "服务端更新未完成", message)
+
+    def choose_transfer_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "选择发送到车载电脑的文件", "", "所有文件 (*)")
+        if path:
+            self._start_file_transfer(path)
+
+    def choose_transfer_folder(self) -> None:
+        path = QFileDialog.getExistingDirectory(self, "选择发送到车载电脑的文件夹", "",
+                                                QFileDialog.ShowDirsOnly)
+        if path:
+            self._start_file_transfer(path)
+
+    def _start_file_transfer(self, path: str) -> None:
+        self._run_transfer(FileTransferJob(ServerControlApi(self.options["transport"]), path), "正在整理文件清单…")
+
+    def choose_server_file(self) -> None:
+        self._run_transfer(FileTransferJob(ServerControlApi(self.options["transport"])), "正在读取车载文件列表…")
+
+    def _run_transfer(self, job, status):
+        for button in (self.send_file_button, self.send_folder_button, self.receive_button):
+            button.setEnabled(False)
+        self.transfer_status.setToolTip("")
+        self.transfer_status.setText(status)
+        job.signals.progress.connect(self._file_transfer_progress)
+        job.signals.finished.connect(self._file_transfer_finished)
+        job.signals.listed.connect(self._select_server_file)
+        self._transfer_job = job
+        self.update_button.setEnabled(False)
+        QThreadPool.globalInstance().start(job)
+
+    def _select_server_file(self, files):
+        api = self._transfer_job.api
+        if not files:
+            self._file_transfer_finished(False, "服务端没有可接收的文件或日志")
+            return
+        labels = []
+        for entry in files:
+            kind = "日志" if entry["source"] == "log" else "文件"
+            labels.append(f"{kind}  {entry['name']}  ({entry['size']:,} 字节)")
+        label, accepted = QInputDialog.getItem(self, "接收车载文件", "选择文件或历史日志", labels, 0, False)
+        if not accepted:
+            self._end_transfer()
+            self.transfer_status.setText("已取消接收")
+            return
+        self._run_transfer(FileTransferJob(api, download=files[labels.index(label)]), "正在接收…")
+
+    def _end_transfer(self):
+        self._transfer_job = None
+        self.update_button.setEnabled(self.link is None and not self._update_job)
+        for button in (self.send_file_button, self.send_folder_button, self.receive_button):
+            button.setEnabled(True)
+
+    def _file_transfer_progress(self, percent: int) -> None:
+        action = "发送" if self._transfer_job.path else "接收"
+        self.transfer_status.setText(f"正在{action} {percent}%")
+
+    def _file_transfer_finished(self, success: bool, detail: str) -> None:
+        action = "发送" if self._transfer_job.path else "接收"
+        self._end_transfer()
+        self.transfer_status.setToolTip(detail)
+        self.transfer_status.setText(f"已保存到 {detail}" if success else f"{action}失败，{detail}")
+        if success:
+            QMessageBox.information(self, f"{action}完成", f"文件已保存到\n{detail}")
+        else:
+            QMessageBox.warning(self, f"{action}失败", detail or "未知错误")
+
     def connect_link(self) -> None:
+        if self._update_job or self._closing_deadline is not None:
+            return
         if self.link is None:
             try:
                 self.link = VehicleLink(self.cfg, log_dir=resolve_path(self.options["log"]["dir"]))
@@ -688,26 +994,38 @@ class VehicleWindow(QWidget):
         self.timer.start()
         self.refresh()
 
-    def disconnect_link(self) -> None:
+    def disconnect_link(self, *, reason='正在停车并断开') -> None:
         """先让状态机停车并挂空挡，完成或超时后由 refresh() 断开；不阻塞界面。"""
         if self.link is None or self._closing_deadline is not None:
             return
+        self._closing_deadline = time.monotonic() + CLOSE_TIMEOUT_S
+        if self.link.snapshot()['engaged']:
+            self.link.hold(reason)
         try:
             self.link.set_auto(False)
-        except RuntimeError:
-            pass
-        self._closing_deadline = time.monotonic() + CLOSE_TIMEOUT_S
+        except RuntimeError as exc:
+            self.log.appendPlainText(f'断开时未确认停车，请检查车辆状态：{exc}')
         self.refresh()
 
     def _toggle_auto(self, checked: bool) -> None:
+        self._auto_error = None
         if self.link is None:
             self.auto_button.setChecked(False)
             return
         try:
+            if checked:
+                reason = ('正在停车并断开' if self._closing_deadline is not None
+                          else self._auto_source_error(self.link.snapshot()))
+                if reason:
+                    raise RuntimeError(reason)
             self.link.set_auto(checked)
         except RuntimeError as exc:
             self.auto_button.setChecked(False)
-            QMessageBox.warning(self, "自动输出", str(exc))
+            # A rejected start must not block the stop button or nest an
+            # event loop while the transport continues to deliver frames.
+            message = f"自动输出切换失败：{exc}"
+            self._auto_error = (self.link, time.monotonic()+5., message)
+            self.log.appendPlainText(message)
         self.refresh()
 
     def _reset_emergency(self) -> None:
@@ -728,6 +1046,18 @@ class VehicleWindow(QWidget):
 
     # ------------------------------------------------------------------ 显示
     def refresh(self) -> None:
+        available = self.calibration_available()
+        self.calibration_action.setVisible(available)
+        self.calibration_button.setVisible(available)
+        panel = self.calibration
+        if panel is not None and not available and (not panel.isVisible() or
+                (panel.discard.isHidden() and panel.close())):
+            panel.deleteLater()
+            self.calibration = panel = None
+        free = self._update_job is None and self._transfer_job is None
+        self.update_button.setEnabled(free and self.link is None)
+        for button in (self.send_file_button, self.send_folder_button, self.receive_button):
+            button.setEnabled(free)
         active = self.options if self.link is None else self.link.options
         gas = active['throttle']
         self.throttle_action.setText(f"最低油门 {gas['floor']}…")
@@ -735,14 +1065,19 @@ class VehicleWindow(QWidget):
         self.throttle_action.setToolTip(tip)
         self.relay_caution.setVisible(active["transport"]["kind"] == "http_relay")
         if self.link is None:
+            if panel is not None and panel.isVisible():
+                panel.update_snapshot(None)
             self.throttle_action.setEnabled(self.save_settings is not None)
             self.link_label.setText(describe_link(self.options["transport"]))
             self._set_state("未连接", "idle")
+            for key in self.vals:
+                self._set_value(key, "—")
+            self.auto_button.setText("开启自动输出")
             for widget in (self.disconnect_button, self.auto_button, self.stop_button, self.reset_button,
                            self.manual, self.manual_button, self.status_button):
                 widget.setEnabled(False)
-            self.connect_button.setEnabled(True)
-            self.settings_button.setEnabled(True)
+            self.connect_button.setEnabled(self._update_job is None)
+            self.settings_button.setEnabled(self._update_job is None)
             self.auto_button.setChecked(False)
             for button in self.remote_buttons.values():
                 button.setEnabled(False)
@@ -751,6 +1086,8 @@ class VehicleWindow(QWidget):
             self.status_text.emit("")
             return
         s = self.link.snapshot()
+        if panel is not None and panel.isVisible():
+            panel.update_snapshot(s)
         closing = self._closing_deadline is not None
         adjustable = (not closing and s['can_adjust_throttle'] and self.save_settings is not None
                       and self.options == active)
@@ -777,19 +1114,30 @@ class VehicleWindow(QWidget):
         self.settings_button.setEnabled(False)
         self.connect_button.setEnabled(not closing and not s["usable"] and s["connection"] != "checking")
         self.disconnect_button.setEnabled(not closing)
-        self.auto_button.setEnabled(not closing and s["can_control"] and not s["estop_latched"])
+        blocked = self._auto_source_error(s) if not s['engaged'] else ''
+        self.auto_button.setEnabled(not closing and not blocked and s["can_control"] and not s["estop_latched"])
+        self.auto_button.setToolTip(blocked or self.auto_tip)
         self.auto_button.setChecked(s["engaged"])
         self.auto_button.setText("自动输出中（点击关闭）" if s["engaged"] else
                                  "开启自动输出（结束遥控）" if s.get("remote") else "开启自动输出")
-        remote_ok = not closing and s["can_control"]
+        remote_ok = not closing and s["can_remote"]
         for button in self.remote_buttons.values():
             button.setEnabled(remote_ok)
-        if s.get("remote"):
-            queued = f"，待发 {s['queued']} 条" if s.get("queued") else ""
+        if not s["usable"]:
+            self.remote_state.setText("连接后可用")
+        elif s.get("report_stale"):
+            self.remote_state.setText("状态回报已过期")
+        elif s.get("human_takeover"):
+            self.remote_state.setText("驾驶员人工接管中")
+        elif not remote_ok:
+            queued = f"，待完成 {s['queued']} 条" if s.get("queued") else ""
+            self.remote_state.setText((s["server_control_reason"] or "遥控不可用") + queued)
+        elif s.get("remote"):
+            queued = f"，待完成 {s['queued']} 条" if s.get("queued") else ""
             self.remote_state.setText(f"遥控中：自动输出已暂停{queued}")
             self.remote_state.setStyleSheet(f"color:{theme.CAUTION};font-weight:bold;")
         else:
-            self.remote_state.setText("自动输出中：点任一按钮即暂停并接管" if s["engaged"] else "就绪：点击即可遥控")
+            self.remote_state.setText("自动输出中，操车会暂停自动输出" if s["engaged"] else "就绪：点击即可遥控")
             self.remote_state.setStyleSheet(f"color:{theme.MUTED};")
         # 链路中断时车辆可能仍按最后一条指令行驶：急停在任何链路状态下都能按，送不出去就一直重试。
         self.stop_button.setEnabled(True)
@@ -802,15 +1150,31 @@ class VehicleWindow(QWidget):
         self._set_value("gear", GEAR_TEXT[s["gear"]])
         # 链路正常时急停在按下后几十毫秒内发出，这期间只说“正在发送”；“尚未送达”留给链路不通的时候。
         pending = "（正在发送急停）" if s["usable"] else "（急停尚未送达）"
-        self._set_value("motion", MOTION_TEXT[s["motion"]] + (pending if s["estop_pending"] else
-                                                              "（急停锁定）" if s["estop_latched"] else ""))
+        motion = _motion_text(s)
+        if s.get("report_stale"):
+            motion = "状态回报已过期"
+        elif s.get("reported_age_s") is not None:
+            motion += f"（服务端回报 {s['reported_age_s']:.1f} 秒前收到）"
+        self._set_value("motion", motion + (pending if s["estop_pending"] else
+                                          "（急停锁定）" if s["estop_latched"] else ""))
         self._set_value("throttle", "—" if s["throttle"] is None else str(s["throttle"]))
-        self._set_value("brake", "—" if s["brake"] is None else str(s["brake"]))
-        self._set_value("steer", _sent_steer_text(steer, s))
+        brake = "—" if s["brake"] is None else str(s["brake"])
+        if s.get("reported_age_s") is not None:
+            if s["motion"] == "estop":
+                brake = "刹车 B1"
+            elif s["brake"] == 0:
+                brake = "已松开（0）"
+        self._set_value("brake", brake)
+        steering = _sent_steer_text(steer, s)
+        if s.get("pending_steer") is not None:
+            steering += " · 待写入 " + _sent_steer_text(s["pending_steer"], s)
+        self._set_value("steer", steering)
         wanted = s["steer_target"]
         absent = "—（没有转向建议，刹车等待）" if s["steer_missing"] else "—（保持上一指令）"
+        mode = s["mode_text"]
+        reason = s["reason"] or ("视觉建议有效" if s.get("carla_live_vision") and wanted is not None else "—")
         self._set_value("target",
-            f"{s['reason'] or '—'} → {s['mode_text']}；转向 " + (absent if wanted is None else f"{wanted:+.2f}")
+            f"{reason} → {mode}；转向 " + (absent if wanted is None else f"{wanted:+.2f}")
             if s["engaged"] else "—")
         if s['carla_navigation']:
             self._set_value('precision', _visual_suggestion_text(s))
@@ -818,8 +1182,16 @@ class VehicleWindow(QWidget):
             self._set_value("precision", steer_detail(s) if s["engaged"] and wanted is not None else "—")
         self._set_value("carla_route", carla_route_text(s))
         self._set_value("carla_measurement", carla_measurement_text(s))
-        self._set_value("note", s["note"])
-        self._set_value("reply", s["last_reply"] or "—")
+        error = getattr(self, "_auto_error", None)
+        if error and error[0] is self.link and time.monotonic() < error[1] and not s["estop_latched"]:
+            s = dict(s, note=error[2])
+        else:
+            self._auto_error = None
+        self._set_value("note", s["server_control_reason"] if s["usable"] and not s["can_control"] else s["note"])
+        reply = s["last_reply"] if s["usable"] and not s.get("report_stale") and s["last_reply"] else "—"
+        if s["usable"] and s.get("brake_pressure_raw") is not None:
+            reply += f"\n刹车压力原始值 {s['brake_pressure_raw']}（{s['brake_pressure_age_s']:.1f} 秒前收到）"
+        self._set_value("reply", reply)
         self._set_value("count", f"已发 {s['sent']}，失败 {s['failed']}" +
                         (f"；记录：{s['log_path']}" if s["log_path"] else ""))
         self._append_events(s)
@@ -855,10 +1227,10 @@ class VehicleWindow(QWidget):
             if status is None:
                 return text + (' · 等待 CARLA 实测' if s.get('carla_navigation') else '')
             if frame_status:
-                if status.hits or status.block or not status.route_valid:
+                if status.hits or status.block or not status.route_valid or (s.get('carla_navigation') and s['engaged']):
                     text += ' · 最新回包 ' + carla_route_text(s, show_command=False)
                 return f'{text} · {frame_status}'
-            parts = [text, 'CARLA 实测 ' + _wheel_text(status), _deviation(status)]
+            parts = [text, 'CARLA 实测 ' + _wheel_text(status), _deviation(status, s.get('carla_live_vision'))]
             if status.speed_kmh is not None:
                 parts.append(f'{status.speed_kmh:.1f} km/h')
             if status.hits or status.block or s['engaged']:
@@ -871,19 +1243,31 @@ class VehicleWindow(QWidget):
             return with_carla(f"车辆：{s['connection_text']}" +
                               ("，急停尚未送达" if s["estop_pending"] else ""))
         mode = "演练" if s["dry_run"] else "实发"
-        if not s["can_control"]:
-            return with_carla(f"车辆（{mode}）：{s['server_control_reason']}")
         if s["estop_pending"]:
             return with_carla(f"车辆（{mode}）：正在发送急停")
         if s["estop_latched"]:
             return with_carla(f"车辆（{mode}）：急停锁定")
-        if not s["engaged"] and not s.get('remote'):
-            return with_carla(f"车辆（{mode}）：已连接，自动输出关闭")
+        if not s["can_control"] or (not s["engaged"] and not s.get('remote')):
+            label = s["server_control_reason"] if not s["can_control"] else "已连接，自动输出关闭"
+            if s.get("reported_age_s") is None:
+                return with_carla(f"车辆（{mode}）：{label}")
+            if s.get("human_takeover"):
+                action = "人工接管"
+            elif s.get("server_upper_enabled") is False:
+                action = "车载服务端未开启上位机控制权限"
+            else:
+                action = "本机遥控" if not s["can_control"] else "已连接，自动输出关闭"
+        else:
+            action = '自动输出' if s['engaged'] else '遥控中，自动输出已暂停'
+        if s.get("report_stale"):
+            return f"车辆（{mode}）{action}：状态回报已过期"
         steer = s["steer"]
-        parts = [GEAR_TEXT[s["gear"]], MOTION_TEXT[s["motion"]]]
+        motion = "刹车 B1" if s["motion"] == "estop" and s.get("reported_age_s") is not None else _motion_text(s)
+        parts = [GEAR_TEXT[s["gear"]], motion]
         if s["throttle"] is not None:
             parts.append(f"Y{s['throttle']}")
         if steer is not None and status is None and not expired and not s.get('carla_navigation'):
             parts.append("回正" if steer == 0 else f"{'左' if steer > 0 else '右'}{abs(steer)}")
-        action = '自动输出' if s['engaged'] else '遥控中，自动输出已暂停'
+        if s["motion"] != "estop" and s["brake"] is not None and s.get("reported_age_s") is not None:
+            parts.append("松刹车" if s["brake"] == 0 else f"刹车 {s['brake']}")
         return with_carla(f"车辆（{mode}）{action}：" + " · ".join(parts))

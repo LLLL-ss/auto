@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_2_f0008864.jpg",
+    "train/云E29415_2_f0008872.jpg",
+    "train/云E29415_2_f0008880.jpg",
+    "train/云E29415_2_f0008888.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "3948431ee793ec2d829c1a0b17fbe2fe766bee2808a848015f8830c1f6c8a8c6",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"rock\"}]]",
+  "raw_text": "Let me look closely at tile 4's cyan box.Let me zoom into tile 4's box region for a closer look.Now I can see box 1 in tile 4 clearly: a dark rock/debris clump sitting at the edge of the paved surface near the guardrail, with scattered smaller debris around it on the pavement — it's at the road edge, not clearly intruding into the main driving lane, and the object itself inside the box looks like a small dark rock/clump, roughly brick-sized or a bit smaller. It's near the shoulder but does appear to sit on the paved surface. Let me check the exact normalized coordinates within tile 4.The object in tile 4's box 1 is a dark rock/clump sitting right at the pavement edge near the guardrail, roughly fist/brick-sized, with it and smaller debris bits clearly on the paved surface (not on the grassy shoulder). It's visible and resolvable, not a shadow or puddle. I'll accept it as a rock.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.878,0.377,0.919,0.424]}],\"reason\":\"dark fist/brick-sized rock clump visible on paved road edge near guardrail, resolvable and on driving surface\"}]}\n```",
+  "id": "resp_chatcmpl-quick-5cf00f2a-mxu0om6z",
+  "created_at": 1797660560,
+  "attempt": 1
+}

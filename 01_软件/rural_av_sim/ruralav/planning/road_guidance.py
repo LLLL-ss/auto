@@ -14,17 +14,74 @@ import cv2
 import numpy as np
 
 from ..types import RoadGeometry, RoadGuidanceOutput
+from ..geometry.camera import CameraModel
 from ..geometry.poly import polyval
 from .prediction import constant_turn
+from .observation import interrupted
 from .verge_confidence import collect as collect_verge_evidence
 from .geometric_reasoning import validated_candidate_score
+
+
+def _median_value(values):
+    """Median of the finite one-dimensional residuals used to rank a road candidate."""
+    values = np.asarray(values)
+    middle = len(values)//2
+    if len(values) % 2:
+        return float(np.partition(values, middle)[middle])
+    return float(np.partition(values, (middle-1, middle))[middle-1:middle+1].mean())
+
+
+def _first_supported_runs(feasible, samples, minimum_length):
+    """Find the first sufficiently long interval for each lateral offset, in order."""
+    padded = np.zeros((feasible.shape[1], len(samples) + 2), bool)
+    padded[:, 1:-1] = feasible.T
+    # Each row starts and ends outside the road, so transitions come in pairs.
+    # Row-major order preserves the tie-break order of the original offsets.
+    columns, boundaries = np.nonzero(padded[:, 1:] != padded[:, :-1])
+    starts, stops = boundaries[::2], boundaries[1::2]
+    lengths = samples[stops - 1] - samples[starts]
+    candidates = []
+    for i in np.flatnonzero((stops - starts >= 3) & (lengths >= minimum_length)):
+        selected = int(columns[2*i])
+        if not candidates or selected != candidates[-1][2]:
+            candidates.append((int(starts[i]), int(stops[i]), selected, float(lengths[i])))
+    return candidates
+
+
+def _level_camera(camera):
+    return (type(camera) is CameraModel and camera.pitch == camera.yaw == 0.
+            and camera.dist is None and camera.H is None and 'ground_to_image' not in vars(camera))
+
+
+def _project(camera, x, y, scale):
+    """Keep CameraModel's double precision and near plane on a level pinhole camera."""
+    if scale != 1.:
+        x, y = x/scale, y/scale
+    if not _level_camera(camera):
+        return camera.ground_to_image(x, y)
+    # The zero-angle rotations reduce exactly to Z=x, X=-y and Y=height.
+    # Preserve multiply-before-divide for the half-pixel rounding boundaries.
+    x, y = np.asarray(x, np.float64), np.asarray(y, np.float64)
+    depth = np.where((x > 1e-6) & np.isfinite(x) & np.isfinite(y), x, np.nan)
+    return camera.cx - camera.fx*y/depth, camera.cy + (float(camera.fy)*camera.height_m)/depth
+
+
+def _crawl_limits(cfg):
+    """A short stop and a long stop must use the same confirmation rules."""
+    road = cfg.get("road_guidance", {})
+    floor = float(road.get("min_speed_mps", .8))
+    if not road.get("crawl", {}).get("enabled", True):
+        return floor, floor
+    low = cfg.get("steering_wheel", {}).get("corridor_control", {}).get("low_speed", {})
+    return floor, max(floor, min(floor+.05, float(low.get("min_speed_mps", .8))))
 
 
 class VisibleRoadGuidance:
     def __init__(self, cfg, cam, selfcal=None, vehicle=None, *, stabilize_extent=True):
         self.options = cfg.get("road_guidance", {})
-        self.confirmation_gap = float(self.options.get("max_gap_s", .15))
-        self.confirmation_window = float(self.options.get("window_s", .30))
+        _, self.stop_threshold = _crawl_limits(cfg)
+        self.confirmation_gap = float(self.options.get("max_gap_s", .35))
+        self.confirmation_window = float(self.options.get("window_s", .70))
         self.cam = cam
         self.height_m = (selfcal or {}).get("cam_height_m", math.nan)
         self.vehicle = vehicle or {}
@@ -44,6 +101,7 @@ class VisibleRoadGuidance:
         self.geometry_dt = None
         self.recovery_confirmed = False
         self.anchor_curvature = None
+        self.low_speed_active = False
 
     def _empty(self, reason, enabled=True):
         self.history.clear()
@@ -52,9 +110,15 @@ class VisibleRoadGuidance:
 
     @staticmethod
     def _normal(points):
-        tangent = np.gradient(points, axis=0)
-        tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
-        return np.column_stack((-tangent[:, 1], tangent[:, 0]))
+        # Unit spacing and first-order endpoint differences, as in np.gradient.
+        if points.dtype.kind in 'iu':
+            points = points.astype(float)
+        tangent = np.empty_like(points)
+        tangent[1:-1] = (points[2:] - points[:-2]) / 2.
+        tangent[0], tangent[-1] = points[1]-points[0], points[-1]-points[-2]
+        dx, dy = tangent.T
+        length = np.maximum(np.sqrt(dx*dx + dy*dy), 1e-9)
+        return np.column_stack((-dy/length, dx/length))
 
     def _scale(self, road, projection):
         try:
@@ -64,6 +128,9 @@ class VisibleRoadGuidance:
         return value if math.isfinite(value) and value > 0 else math.nan
 
     def _section_support(self, pixel, mask, shape):
+        return self._section_support_uv(pixel[:, 0], pixel[:, 1], mask, shape)
+
+    def _section_support_uv(self, u, v, mask, shape):
         """Distinguish a camera side crop from an observed non-road pixel.
 
         Preserve the world-space vehicle width. At least half of each section,
@@ -72,19 +139,26 @@ class VisibleRoadGuidance:
         gap, object hole or vertical near-plane cut remains a hard failure.
         """
         h, w = mask.shape
-        finite = np.isfinite(pixel).all(axis=1)
-        vertical = finite & (pixel[:, 1] >= 0.) & (pixel[:, 1] < h-.5)
-        inside = vertical & (pixel[:, 0] >= 0.) & (pixel[:, 0] < w-.5)
-        observed = np.zeros(len(pixel), bool)
-        ij = np.rint(pixel[inside]).astype(np.int32)
-        observed[inside] = mask[ij[:, 1], ij[:, 0]] >= .5
-        accepted = observed.copy()
-        if self.options.get("allow_side_clipping", True):
-            accepted |= vertical & ~inside
-        seen = inside.reshape(shape)
+        # Both comparisons reject non-finite v. A non-finite u must not count
+        # as an ordinary side crop, even when v lies within the image.
+        vertical = np.isfinite(u) & (v >= 0.) & (v < h-.5)
+        inside = vertical & (u >= 0.) & (u < w-.5)
+        if not mask.size:
+            return np.zeros(shape[:-1], bool), np.zeros(shape, bool)
+        complete = inside.all()
+        if not complete:
+            # Use a safe dummy index for rejected samples and clear it below.
+            u, v = np.where(inside, u, 0.), np.where(inside, v, 0.)
+        values = mask[np.rint(v).astype(np.intp), np.rint(u).astype(np.intp)]
+        observed = values.astype(bool, copy=False) if values.dtype in (np.uint8, bool) else values >= .5
+        if not complete:
+            observed &= inside
         actual = observed.reshape(shape)
+        if complete or not self.options.get("allow_side_clipping", True):
+            return actual.all(axis=-1), actual
+        accepted = observed | (vertical & ~inside)
         valid = (accepted.reshape(shape).all(axis=-1)
-                 & (seen.sum(axis=-1) >= (shape[-1]+1)//2)
+                 & (inside.reshape(shape).sum(axis=-1) >= (shape[-1]+1)//2)
                  & actual[..., shape[-1]//2])
         return valid, actual
 
@@ -100,7 +174,7 @@ class VisibleRoadGuidance:
         h, w = mask.shape
         normal = self._normal(points)
         polygon = np.vstack((points+half*normal, (points-half*normal)[::-1]))
-        pixels = np.column_stack(projection.ground_to_image(*(polygon/scale).T))
+        pixels = np.column_stack(_project(projection, *polygon.T, scale))
         if not np.isfinite(pixels).all():
             return None
         # Rasterise inside the polygon's bounding box (one pixel of margin, so
@@ -113,8 +187,8 @@ class VisibleRoadGuidance:
             return None
         raster = np.zeros((y1-y0, x1-x0), np.uint8)
         cv2.fillPoly(raster, [scaled-[x0, y0]], 1)
-        covered = raster > 0
-        if not covered.any():
+        total = cv2.countNonZero(raster)
+        if not total:
             return None
         hidden_full = None
         if occlusion is not None:
@@ -122,24 +196,32 @@ class VisibleRoadGuidance:
             if blocked.ndim != 2 or not blocked.size:
                 return None
             hidden_full = cv2.resize((blocked > 0).astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
-        clipped = bool(np.any(pixels < 0.) or np.any(pixels[:, 0] >= projection.width-.5)
-                       or np.any(pixels[:, 1] >= projection.height-.5))
-        if check_sections or clipped:
-            sections = points[:, None, :]+normal[:, None, :]*np.linspace(-half, half, 17)[None, :, None]
-            section_px = np.column_stack(projection.ground_to_image(*(sections.reshape(-1, 2)/scale).T))
-            section_px *= [w/projection.width, h/projection.height]
-            cached = getattr(self, "_support_cache", None)
-            if cached is None or cached[0] is not mask:
-                cached = self._support_cache = (mask, mask >= .5)
-            support = cached[1] if hidden_full is None else cached[1] | hidden_full
-            valid, _ = self._section_support(section_px, support, (len(points), 17))
+        if (check_sections or np.any(pixels < 0.) or np.any(pixels[:, 0] >= projection.width-.5)
+                or np.any(pixels[:, 1] >= projection.height-.5)):
+            # Threshold the sampled pixels only. The producer may reuse its
+            # mask buffer, so array identity cannot establish current support.
+            support = mask if hidden_full is None else (mask >= .5) | hidden_full
+            valid = self._width_support(points, normal, np.linspace(-half, half, 17),
+                                        projection, scale, support)
             if not valid.all():
                 return None
         local = mask[y0:y1, x0:x1]
+        if local.dtype == np.uint8 and hidden_full is None:
+            # Integer masks meet the 0.5 threshold exactly at nonzero pixels.
+            # Count misses on the full raster and on its 3x3-eroded interior.
+            unsupported = cv2.inRange(local, 0, 0)
+            holes = cv2.countNonZero(cv2.bitwise_and(unsupported, raster))
+            if (total-holes)/total < .99:
+                return None
+            interior = cv2.erode(raster, None)
+            if cv2.countNonZero(cv2.bitwise_and(unsupported, interior)):
+                return None
+            return polygon, pixels
+        covered = raster > 0
         hidden = None if hidden_full is None else hidden_full[y0:y1, x0:x1]
         visible = covered if hidden is None else covered & ~hidden
-        visible_fraction = float(visible.sum()/covered.sum())
         if occlusion is not None:
+            visible_fraction = float(visible.sum()/covered.sum())
             if (not np.any(covered & hidden)
                     or visible_fraction < float(self.options.get("wiper_bridge_min_visible_fraction", .55))):
                 return None
@@ -151,6 +233,15 @@ class VisibleRoadGuidance:
         if np.any(local[interior] < .5):
             return None
         return polygon, pixels
+
+    def _width_support(self, points, normal, offsets, projection, scale, mask):
+        h, w = mask.shape
+        x = points[:, 0, None] + normal[:, 0, None] * offsets
+        y = points[:, 1, None] + normal[:, 1, None] * offsets
+        u, v = _project(projection, x.ravel(), y.ravel(), scale)
+        valid, _ = self._section_support_uv(
+            u * (w / projection.width), v * (h / projection.height), mask, x.shape)
+        return valid
 
     def _transport(self, projection, scale, transform):
         if (self.tracked_points is None or self.tracked_projection is None
@@ -324,7 +415,7 @@ class VisibleRoadGuidance:
                 or opposite_current_road
                 or not 0. < age <= maximum_age+1e-9
                 or not math.isfinite(speed_mps)
-                or speed_mps <= float(self.options.get("min_speed_mps", .8))):
+                or speed_mps <= self.stop_threshold):
             return None
         half = .5*float(self.vehicle.get("width_m", self.options.get("width_m", 1.8)))+float(self.options.get("margin_m", .25))
         band = self._checked_band(transported, half, projection, scale, mask, occlusion)
@@ -407,10 +498,26 @@ class VisibleRoadGuidance:
         o = self.options
         if not o.get("enabled", True):
             self.anchor_t = self.anchor_curvature = None
+            self.low_speed_active = False
             return self._empty("道路引导已关闭", False)
-        if not math.isfinite(speed_mps) or speed_mps <= float(o.get("min_speed_mps", .8)):
+        # Unknown or physically invalid speed cannot drive the preview target.
+        if not math.isfinite(speed_mps) or speed_mps < 0.:
             self.anchor_t = self.anchor_curvature = None
-            return self._empty("静止、极低速或当前车速缺失，暂停道路引导")
+            self.low_speed_active = False
+            return self._empty("当前车速缺失或无效，暂停道路引导")
+        # A known stop is normal at a red light or after an obstacle. Discard
+        # the moving corridor's confirmation once, then rebuild from this and
+        # subsequent current frames. A long stationary wait therefore retains
+        # guidance only when fresh pavement remains fully supported.
+        # The crawl gate initially reports its display floor at a stop. Start
+        # confirmation there, so expiry does not discard fresh observations.
+        if speed_mps <= self.stop_threshold:
+            if not self.low_speed_active:
+                self.low_speed_active = True
+                self.anchor_t = self.anchor_curvature = None
+                return self._empty("低速或停车后，等待当前道路连续确认")
+        else:
+            self.low_speed_active = False
         cp = road.conf_parts
         if (not road.usable or road.status not in ("ok", "low")
                 or not math.isfinite(road.confidence)
@@ -447,9 +554,7 @@ class VisibleRoadGuidance:
         distance = min(float(progress[-1]), float(o.get("max_distance_m", 25.)))
         samples = np.linspace(0., distance, max(3, int(distance/.20)+1))
         points = np.column_stack([np.interp(samples, progress, points[:, k]) for k in range(2)])
-        tangent = np.gradient(points, axis=0)
-        tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
-        normal = np.column_stack((-tangent[:, 1], tangent[:, 0]))
+        normal = self._normal(points)
         width = float(self.vehicle.get("width_m", o.get("width_m", 1.8)))
         half = .5*width+float(o.get("margin_m", .25))
         if not math.isfinite(half) or half <= 0:
@@ -463,51 +568,56 @@ class VisibleRoadGuidance:
         room = float(road.width)*scale if math.isfinite(road.width) else 0.
         max_shift = min(float(o.get("max_lateral_adjustment_m", 1.8)), .3*room)
         shifts = np.linspace(-max_shift, max_shift, 37) if max_shift > 0 else np.array([0.])
-        sections = (points[:, None, None, :]+normal[:, None, None, :]*
-                    (shifts[None, :, None, None]+offsets[None, None, :, None]))
-        ground = sections.reshape(-1, 2)/scale
-        uv = np.column_stack(projection.ground_to_image(*ground.T))
+        # Bound working memory for the dense pinhole search. Assemble the
+        # entire feasibility matrix before finding runs across tile edges.
+        lateral = shifts[:, None] + offsets[None, :]
         h, w = mask.shape
-        pixel = uv*[w/projection.width, h/projection.height]
-        feasible, supported = self._section_support(pixel, mask, (len(points), len(shifts), len(offsets)))
-        original_supported = supported[:, len(shifts)//2, len(offsets)//2]
-        feasible &= original_supported[:, None]
-        candidates = []
-        minimum_length = float(o.get("min_length_m", 3.))
-        for selected in range(len(shifts)):
-            ids = np.flatnonzero(feasible[:, selected])
-            for run in np.split(ids, np.flatnonzero(np.diff(ids) != 1)+1):
-                if len(run) < 3:
-                    continue
-                first, stop = int(run[0]), int(run[-1])+1
-                length = float(samples[stop-1]-samples[first])
-                if length >= minimum_length:
-                    candidates.append((first, stop, selected, length))
-                    break
+        feasible = np.empty((len(points), len(shifts)), bool)
+        step = max(1, 20_000//lateral.size) if _level_camera(projection) else len(points)
+        for start in range(0, len(points), step):
+            rows = slice(start, start+step)
+            x = points[rows, 0, None, None] + normal[rows, 0, None, None] * lateral
+            y = points[rows, 1, None, None] + normal[rows, 1, None, None] * lateral
+            u, v = _project(projection, x.ravel(), y.ravel(), scale)
+            valid, supported = self._section_support_uv(
+                u * (w / projection.width), v * (h / projection.height), mask, x.shape)
+            original_supported = supported[:, len(shifts)//2, len(offsets)//2]
+            feasible[rows] = valid & original_supported[:, None]
+        candidates = _first_supported_runs(feasible, samples, float(o.get("min_length_m", 3.)))
         if not candidates:
             return self._empty("当前道路连续支持范围过短")
         # Ignore tiny isolated fragments before a usable visible section, but
         # never skip a meaningful supported section to reach across a hole.
         nearest = min(item[0] for item in candidates)
         candidates = [item for item in candidates if samples[item[0]]-samples[nearest] <= .4]
+        previous = self.geometry_points
+        previous_is_monotonic = (previous is not None
+            and np.all(np.diff(previous[:, 0]) > 1e-6))
+
+        # Compare parallel bands over the steering preview. A passing vehicle
+        # can hide a far edge while the whole near path remains visible. Extra
+        # metres beyond that target should not shift the entire path sideways.
+        # Keep the full run for the width and raster checks and for display.
+        preview = float(o.get("preview_distance_m", 8.))
+        travel = speed_mps*float(o.get("lookahead_time_s", 2.))
+        horizon = max(preview, travel-float(np.linalg.norm(points[nearest])))
+
         def candidate_score(item):
             start, end, shift, length = item
             continuity = 0.
-            previous = self.geometry_points
-            if (previous is not None and np.all(np.diff(previous[:, 0]) > 1e-6)):
-                current = points[start:end]+normal[start:end]*shifts[shift]
+            current = points[start:end]+normal[start:end]*shifts[shift]
+            if previous_is_monotonic:
                 overlap = (current[:, 0] >= previous[0, 0]) & (current[:, 0] <= previous[-1, 0])
                 if overlap.sum() >= 3:
                     old_y = np.interp(current[overlap, 0], previous[:, 0], previous[:, 1])
-                    continuity = float(np.median(np.abs(current[overlap, 1]-old_y)))
-            current = points[start:end]+normal[start:end]*shifts[shift]
+                    continuity = _median_value(np.abs(current[overlap, 1]-old_y))
             delta = current[min(5, len(current)-1)]-current[0]
             slope = delta[1]/delta[0] if delta[0] > 1e-6 else 0.
             # A vehicle-centred circular arc has y ~= x*slope/2 near the
             # camera. Penalize lane-width translation, not genuine curvature.
             # This gives road and motion sources the same near-field origin.
             anchor_error = abs(current[0, 1]-.5*current[0, 0]*slope)
-            return (length-.5*abs(shifts[shift])-2.*(samples[start]-samples[nearest])
+            return (min(length, horizon)-.5*abs(shifts[shift])-2.*(samples[start]-samples[nearest])
                     -float(o.get("ego_anchor_weight", 2.))*anchor_error
                     -float(o.get("lateral_continuity_weight", 1.5))*continuity)
         # Cross-sections alone can miss a small interior hole. Ranking such a
@@ -524,8 +634,10 @@ class VisibleRoadGuidance:
                 checked = self._supported_prefix(candidate, half, projection, scale, mask)
                 if (checked is not None and np.ptp(checked[1][1][:, 1]) >=
                         projection.height*float(o.get("min_visible_height_ratio", .08))):
-                    score = validated_candidate_score(candidate_score(item), proposed_length,
-                                                     checked[0], self.geometry_points)
+                    checked_length = float(np.linalg.norm(np.diff(checked[0], axis=0), axis=1).sum())
+                    score = validated_candidate_score(candidate_score(item), min(proposed_length, horizon),
+                                                      checked[0], self.geometry_points)
+                    score -= max(0., checked_length-horizon)
                     validated.append((score, (first, first+len(checked[0]), selected, proposed_length)))
             ranked = [item for _, item in sorted(validated, key=lambda pair: pair[0], reverse=True)]
         for first, stop, selected, _ in ranked:
@@ -538,13 +650,12 @@ class VisibleRoadGuidance:
             return self._empty("引导带内部存在未观测路面或障碍遮挡")
         # One parallel offset for the whole section cannot weave around a
         # local hole. The original reference itself must also stay observed.
-        points = points+normal*shifts[selected]
-        points, normal = points[first:stop], normal[first:stop]
+        points = candidate
         if len(points) < 3:
             return self._empty("当前道路连续支持范围过短")
         adjusted_progress = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
         within = adjusted_progress <= float(o.get("max_distance_m", 25.))+1e-9
-        points, normal = points[within], normal[within]
+        points = points[within]
         extent_smoothed = False
         if self.stabilize_extent:
             points, extent_smoothed = self._stabilize_extent(points, half, projection, scale, mask)
@@ -552,25 +663,23 @@ class VisibleRoadGuidance:
         smoothed = extent_smoothed or lateral_smoothed
         smoothed_length = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
         points = points[smoothed_length <= float(o.get("max_distance_m", 25.))+1e-9]
-        # Width is measured normal to the adjusted path, not the original fit.
-        tangent = np.gradient(points, axis=0)
-        tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-9)
-        normal = np.column_stack((-tangent[:, 1], tangent[:, 0]))
-        sections = points[:, None, :]+normal[:, None, :]*offsets[None, :, None]
-        uv = np.column_stack(projection.ground_to_image(*(sections.reshape(-1, 2)/scale).T))
-        pixel = uv*[w/projection.width, h/projection.height]
-        valid_width, _ = self._section_support(pixel, mask, (len(points), len(offsets)))
-        failures = np.flatnonzero(~valid_width)
-        if len(failures):
-            points, normal = points[:failures[0]], normal[:failures[0]]
+        # The winning prefix has already passed every width and interior
+        # check on this frame. Recompute both whenever its geometry changes.
+        unchanged = np.array_equal(points, checked[0])
+        if not unchanged:
+            valid_width = self._width_support(points, self._normal(points), offsets, projection, scale, mask)
+            failures = np.flatnonzero(~valid_width)
+            if len(failures):
+                points = points[:failures[0]]
         if len(points) < 3:
             return self._empty("调整后的完整车宽缺少当前路面支持")
         length = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
         if length < float(o.get("min_length_m", 3.)):
             return self._empty("当前道路连续支持范围过短")
-        checked = self._supported_prefix(points, half, projection, scale, mask)
-        if checked is None:
-            return self._empty("引导带内部存在未观测路面或障碍遮挡")
+        if not unchanged:
+            checked = self._supported_prefix(points, half, projection, scale, mask)
+            if checked is None:
+                return self._empty("引导带内部存在未观测路面或障碍遮挡")
         points, (polygon, pixels) = checked
         length = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
         if np.ptp(pixels[:, 1]) < projection.height*float(o.get("min_visible_height_ratio", .08)):
@@ -578,9 +687,7 @@ class VisibleRoadGuidance:
         # Select an actually visible target, looking ahead from the nearest
         # observed section. A low-speed 3m target would lie below this camera.
         lengths = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
-        lookahead = min(length, max(float(o.get("preview_distance_m", 8.)),
-                                  speed_mps*float(o.get("lookahead_time_s", 2.))-
-                                  float(np.linalg.norm(points[0]))))
+        lookahead = min(length, max(preview, travel-float(np.linalg.norm(points[0]))))
         target = np.array([np.interp(lookahead, lengths, points[:, k]) for k in range(2)])
         if target[0] <= .2:
             return self._empty("道路预瞄目标不在车头前方")
@@ -597,11 +704,24 @@ class VisibleRoadGuidance:
             and abs(curvature-self.history[-1][1]) <= .007
             and (curvature*self.history[-1][1] >= 0.
                  or max(abs(curvature), abs(self.history[-1][1])) < .003))
-        if self.history and (t_s-self.history[-1][0] > self.confirmation_gap
-                             or abs(curvature-self.history[-1][1]) > .04
-                             or curvature*self.history[-1][1] < 0.
-                             and min(abs(curvature), abs(self.history[-1][1])) > .003):
+        # Confirmation is about the direction of the road, not a fixed
+        # curvature magnitude.  A real bend changes its fitted magnitude as
+        # the vehicle advances and as the visible horizon moves.  Requiring
+        # the magnitude to stay within 0.04 1/m turned those ordinary same-
+        # direction updates into repeated confirmation loss at low analysis
+        # rates.  A reversal still starts a new sequence, as does a time gap.
+        # ``history`` is empty on the first usable frame and after a reset.
+        # Keep the reversal check conditional so confirmation can start from
+        # that frame without indexing an empty deque.
+        direction_reversed = bool(
+            self.history
+            and curvature*self.history[-1][1] < 0.
+            and min(abs(curvature), abs(self.history[-1][1])) > .003
+        )
+        if self.history and (interrupted(t_s, [stamp for stamp, _ in self.history], self.confirmation_gap)
+                             or direction_reversed):
             self.history.clear()
+            recovered = False
         self.history.append((t_s, curvature))
         while self.history and self.history[0][0] < t_s-self.confirmation_window-1e-9:
             self.history.popleft()
@@ -628,15 +748,16 @@ class CrawlSpeedGate:
     0-3 km/h with short stops, and the corridor used to vanish every time the readout
     fell to 2 km/h or less. The guidance now runs from 1 km/h, and a stop of at most
     stop_hold_s after the vehicle last moved is treated as crawling: the corridor is
-    still built from this frame's road only, it is just not switched off. A longer
-    stop (red light, waiting) ends it as before.
+    still built from this frame's road only. The display floor must stay in
+    the range that requires a verified start. A longer stop uses measured
+    speed and rebuilds its confirmation from current pavement.
     """
 
     def __init__(self, cfg):
         options = cfg.get("road_guidance", {})
         crawl = options.get("crawl", {})
         self.enabled = bool(crawl.get("enabled", True))
-        self.floor = float(options.get("min_speed_mps", .8))
+        self.floor, self.hold_speed = _crawl_limits(cfg)
         self.hold = float(crawl.get("stop_hold_s", 5.))
         self.reset()
 
@@ -646,15 +767,16 @@ class CrawlSpeedGate:
 
     def update(self, speed_mps, t_s):
         self.held = False
-        if not math.isfinite(speed_mps) or not math.isfinite(t_s):
+        if not math.isfinite(speed_mps) or speed_mps < 0. or not math.isfinite(t_s):
             self.moving_t = None
             return speed_mps
         if speed_mps > self.floor:
             self.moving_t = t_s
             return speed_mps
-        if (self.enabled and self.moving_t is not None and 0. <= t_s-self.moving_t <= self.hold):
+        if (self.enabled and self.floor < self.hold_speed and self.moving_t is not None
+                and 0. <= t_s-self.moving_t <= self.hold):
             self.held = True
-            return self.floor+.05
+            return self.hold_speed
         self.moving_t = None
         return speed_mps
 

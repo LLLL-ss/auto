@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0000549",
+  "image": "images/云E29729_2_f0000549.jpg",
+  "mask": "masks/云E29729_2_f0000549.png",
+  "image_sha256": "b32dbeec82a416677d7fc23e5baf12012454ae5d3638cbfd0c0ebf0eddd10883",
+  "mask_sha256": "bc99a21d5d9d9a1388aff2f0a7f7f021a1dfa005fa4da609c70273da3626b40e",
+  "source_manifest": "images/云E29729_2_f0000549.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "549",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "bc12da0937067a2ac8ab882bec4f94a60374b8369f123cc0e70e61d5d8c51721",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.3,
+      0.44
+    ],
+    [
+      0.38,
+      0.4
+    ],
+    [
+      0.44,
+      0.38
+    ],
+    [
+      0.52,
+      0.37
+    ],
+    [
+      0.6,
+      0.39
+    ],
+    [
+      0.63,
+      0.42
+    ],
+    [
+      0.6,
+      0.47
+    ],
+    [
+      0.5,
+      0.5
+    ],
+    [
+      0.4,
+      0.58
+    ],
+    [
+      0.28,
+      0.7
+    ],
+    [
+      0.12,
+      0.82
+    ],
+    [
+      0.0,
+      0.88
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right, bordered by grass shoulder and ditch; stack of pipes/culverts on far shoulder not included.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

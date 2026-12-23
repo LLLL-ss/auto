@@ -10,6 +10,7 @@ venv/
 
 # ===== 数据集与原始录像（体积大，只在本地保留） =====
 /datasets/
+/测试&运行缓存/
 /02_原始数据/行车录像/
 # 标注候选：只保留文本类标注与说明，不传图片
 /02_原始数据/**
@@ -26,21 +27,24 @@ venv/
 /01_软件/rural_av_sim/calib/auto/
 /01_软件/rural_av_sim/third_party/*/pretrained/
 /车载服务端/logs/
+/车载服务端/output/
+/07_整理记录/运行日志/
+/车载服务端/文件传输/
+/01_软件/rural_av_sim/configs/live_road_model.json
+/01_软件/rural_av_sim/configs/vehicle_carla_vision_adjustment.json
 /01_软件/rural_av_sim/configs/vehicle_history.json
 /01_软件/rural_av_sim/configs/vehicle_live_adjustment.json
+/01_软件/rural_av_sim/configs/live_samples/
 /01_软件/rural_av_sim/configs/vehicle_carla_adjustment.json
 /01_软件/rural_av_sim/configs/vehicle_carla_lane_adjustment.json
 
 # ===== CARLA 本地预编译运行时和下载分段（不进源码库） =====
-/CARLA/CARLA_1.0.zip
-/CARLA/download_parts/
-/CARLA/range-test/
-/CARLA/range-test-32/
-/CARLA/range_probe.bin
-/CARLA/range_probe.headers
-/CARLA/runtime/
-/CARLA/runtime.extracting/
-/CARLA/PythonAPI/site-packages/
+/09_模拟软件/CARLA*/download_parts/
+/09_模拟软件/CARLA*/range-test*/
+/09_模拟软件/CARLA*/range_probe.*
+/09_模拟软件/CARLA*/runtime/
+/09_模拟软件/CARLA*/runtime.extracting/
+/09_模拟软件/CARLA*/PythonAPI/
 
 # ===== 整理记录里的源码快照（已由 git 历史取代） =====
 /07_整理记录/**/脚本/tree/
@@ -86,3 +90,7 @@ venv/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# 车载本机的更新授权和版本切换目录
+/车载服务端/update.key
+/车载服务端/.updates/

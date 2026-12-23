@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0018650",
+  "image": "images/云E29729_2_f0018650.jpg",
+  "mask": "masks/云E29729_2_f0018650.png",
+  "image_sha256": "1503ddcedfd628333990cbc21feeb8681667462830fd68f443d1b2734a211ade",
+  "mask_sha256": "c09227f541be1a7c32088b8bd649d50193d2ff2726486834a15ac1168efa835a",
+  "source_manifest": "images/云E29729_2_f0018650.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "18650",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "8cceac1223f1b017f0149b3d5adbe3f3c3fbdf9733401802b45a22f94a8dcfc2",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.28,
+      0.47
+    ],
+    [
+      0.36,
+      0.44
+    ],
+    [
+      0.44,
+      0.43
+    ],
+    [
+      0.5,
+      0.46
+    ],
+    [
+      0.54,
+      0.52
+    ],
+    [
+      0.56,
+      0.6
+    ],
+    [
+      0.56,
+      0.72
+    ],
+    [
+      0.5,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ],
+    [
+      0.0,
+      0.72
+    ],
+    [
+      0.1,
+      0.58
+    ],
+    [
+      0.2,
+      0.5
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Narrow paved road curving right, roadside sign and marker posts on right edge excluded, vegetation borders both sides.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

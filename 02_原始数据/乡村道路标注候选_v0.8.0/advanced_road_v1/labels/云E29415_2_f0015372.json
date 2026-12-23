@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0015372",
+  "image": "images/云E29415_2_f0015372.jpg",
+  "mask": "masks/云E29415_2_f0015372.png",
+  "image_sha256": "6d432c48b21234ffeace375b2b3ae53ca584e6f59e428f458f3fc1dd00b30e4b",
+  "mask_sha256": "e90f1b11280188cf7bdf4c92032de4e6b37b703c229fbd2ed141fee858951a15",
+  "source_manifest": "images/云E29415_2_f0015372.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "15372",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "845a6831926268295f22fe86ddb502fca9414251a4d518d42db7d966681385da",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.65
+    ],
+    [
+      0.05,
+      0.55
+    ],
+    [
+      0.25,
+      0.48
+    ],
+    [
+      0.4,
+      0.45
+    ],
+    [
+      0.5,
+      0.44
+    ],
+    [
+      0.55,
+      0.45
+    ],
+    [
+      0.6,
+      0.48
+    ],
+    [
+      0.62,
+      0.55
+    ],
+    [
+      0.6,
+      0.65
+    ],
+    [
+      0.5,
+      0.72
+    ],
+    [
+      0.3,
+      0.78
+    ],
+    [
+      0.1,
+      0.82
+    ],
+    [
+      0.0,
+      0.85
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "paved road under overpass, curb stones mark right edge, clear lane surface",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

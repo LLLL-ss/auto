@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000549",
+  "image": "images/云E29729_1_f0000549.jpg",
+  "mask": "masks/云E29729_1_f0000549.png",
+  "image_sha256": "4818962ec9555f371cae9d5623b537ce00883cb6a1e9f30dd3aae2ec9558bc42",
+  "mask_sha256": "105b585a19903f65f2b6091cf34d5311e09b416d2547f5e2acac6a36edc856f6",
+  "source_manifest": "images/云E29729_1_f0000549.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "549",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "75de541655c083fc89889c029068b554dc793fd6c6050646a5a6e7315dc3aaea",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.32
+    ],
+    [
+      0.42,
+      0.31
+    ],
+    [
+      0.47,
+      0.305
+    ],
+    [
+      0.5,
+      0.305
+    ],
+    [
+      0.54,
+      0.31
+    ],
+    [
+      0.6,
+      0.33
+    ],
+    [
+      0.7,
+      0.45
+    ],
+    [
+      0.72,
+      0.6
+    ],
+    [
+      0.68,
+      0.75
+    ],
+    [
+      0.55,
+      0.9
+    ],
+    [
+      0.3,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight divided road with median barrier, dashed center lane lines, clear far vanishing point under overhead sign",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

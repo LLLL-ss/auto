@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0012240.jpg",
+    "train/云E29415_1_f0012288.jpg",
+    "train/云E29415_1_f0012296.jpg",
+    "train/云E29415_1_f0012304.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "dbb21529f3bf9f6877d4c7a93850f657330dd1d34a93f9f8aed946cfe99b017f",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"rock\"}]]",
+  "raw_text": "Only tile 4 has a proposal (box 1, class \"rock\"). Let me zoom into tile 4 to inspect it closely.Let me zoom wider to see this object's full extent and its relation to the paved road edge.Now I can see clearly: this is a large rock/soil mass on the roadside bank that has slumped down right to the edge of the white lane line, with a visible chunk appearing to intrude slightly over/at the paved edge. It's clearly larger than brick/football size — looks like a boulder/earth slide mass sitting right at the shoulder, touching the white line.\n\nLet me get precise normalized coordinates for the tight box around the visible object within tile 4.Let me verify this box visually against the original tile.This confirms it: a large rock/boulder mass sits right at the road edge, with its base clearly extending onto the paved surface/white line — intruding into the shoulder of the driving lane. It's well larger than brick/football size. I'll tighten the box slightly to the visible rock extent.This box tightly captures the rock. It's confirmed as a large rock/boulder sitting at the road's edge, intruding onto the shoulder/paved area, well larger than brick/football size.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.395,0.28,0.475,0.365]}],\"reason\":\"large boulder mass at roadside slump, base intrudes onto paved shoulder/white line, clearly larger than brick/football size\"}]}\n```",
+  "id": "resp_chatcmpl-quick-310a516c-mxtzyw6j",
+  "created_at": 1797659360,
+  "attempt": 1
+}

@@ -35,6 +35,7 @@ class CarlaMaps(QWidget):
         self.mode.setAccessibleName('驾驶模式')
         self.mode.addItem('路线导航', False)
         self.mode.addItem('无导航跟线', True)
+        self.mode.addItem('实时画面视觉', 'vision')
         self.apply = QPushButton('切换')
         self.apply.setToolTip('停车并重新加载场景。画面恢复后，需手动开启自动输出。')
         for widget in (self.towns, self.mode, self.apply):
@@ -50,13 +51,13 @@ class CarlaMaps(QWidget):
         self.apply.setEnabled(self.selection() != self.current and self.towns.currentData() is not None)
 
     def show_scene(self, state):
-        self.current = state['map_name'], state['local_lane']
+        self.current = state['map_name'], 'vision' if state.get('live_vision') else state['local_lane']
         self.towns.clear()
         for name in state['maps']:
             description = SCENERY.get(name.removesuffix('_Opt'), '')
             self.towns.addItem(f'{name}  ·  {description}' if description else name, name)
         self.towns.setCurrentIndex(self.towns.findData(state['map_name']))
-        self.mode.setCurrentIndex(int(state['local_lane']))
+        self.mode.setCurrentIndex(2 if state.get('live_vision') else int(state['local_lane']))
         self._changed()
         self.towns.setToolTip(f"当前地图 {state['map_name']}，背景车辆 {state['vehicles']} 辆，"
                               f"行人 {state['walkers']} 名。_Opt 是同一城镇的分层版。")

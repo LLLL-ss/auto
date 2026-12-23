@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0002745",
+  "image": "images/云E29415_1_f0002745.jpg",
+  "mask": "masks/云E29415_1_f0002745.png",
+  "image_sha256": "2e14cffe421c937bffec4764fd922ef161f5cf0b63e8ca492f20c56d074d1f6d",
+  "mask_sha256": "f5fb061de074096d2a963236efd640831d69856a5f0f80e0e39c51e294df49b3",
+  "source_manifest": "images/云E29415_1_f0002745.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "2745",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "90f5e8328ee6d19bf3715fcbc0d71420fbdf109dc00836ccd3c4618a8f3510e8",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.08,
+      0.3
+    ],
+    [
+      0.22,
+      0.25
+    ],
+    [
+      0.38,
+      0.27
+    ],
+    [
+      0.46,
+      0.33
+    ],
+    [
+      0.5,
+      0.4
+    ],
+    [
+      0.44,
+      0.47
+    ],
+    [
+      0.33,
+      0.52
+    ],
+    [
+      0.18,
+      0.58
+    ],
+    [
+      0.0,
+      0.66
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving left-to-right, hillside embankment on right, no lane paint visible, low contrast from rain",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

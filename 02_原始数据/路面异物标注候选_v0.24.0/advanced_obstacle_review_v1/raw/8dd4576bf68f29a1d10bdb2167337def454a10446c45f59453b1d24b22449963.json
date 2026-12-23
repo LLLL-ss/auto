@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0656",
+    "sample-0657",
+    "sample-0658",
+    "sample-0659"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "8dd4576bf68f29a1d10bdb2167337def454a10446c45f59453b1d24b22449963",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [{\"number\": 1, \"class\": \"rock\"}], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Looking closely at tile-2's cyan box: it's a tiny mark far down the road near the vanishing point, over the road surface edge — too small/distant to resolve as a brick/football-sized object with confidence.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no cyan box present in tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"distant speck unresolvable, too small to confirm\"},{\"id\":3,\"accepted\":[],\"reason\":\"no cyan box present in tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no cyan box present in tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-59d12eb3-mxu12n3n",
+  "created_at": 1797661261,
+  "attempt": 1
+}

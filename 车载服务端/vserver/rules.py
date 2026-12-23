@@ -1,9 +1,9 @@
 """AT 指令解析与取值检查，依据《自动驾驶实验车控制协议》：
 
   挂前进挡 AT+D249 / 空挡 AT+B249 / 倒挡 AT+R249（换挡间隔 ≥ 500 ms，换挡前先回空挡）
-  起步 AT+C200（松刹车、油门初值 200；油门值须大于 140）
-  油门 AT+Yn（数值越小驱动力越大，254 松油门） / 刹车 AT+Xb
-  点刹 AT+B250 / 急刹停车 AT+B1
+  起步 / 松刹车 AT+C200（松刹车并设置油门初值 200；油门值须大于 140）
+  油门 AT+Yn（数值越小驱动力越大，254 松油门） / 刹车 AT+Bb
+  点刹 AT+B250 / 刹车 AT+B1
   回正 AT+TM / 左 AT+TLt / 右 AT+TRt（t 0–30，通常不超过 15）
   读取状态 AT+STA
 
@@ -43,7 +43,7 @@ GEAR_DRIVE = Cmd("AT+D249", "gear", label="挂前进挡")
 GEAR_NEUTRAL = Cmd("AT+B249", "gear", label="挂空挡")
 GEAR_REVERSE = Cmd("AT+R249", "gear", label="挂倒挡")
 TAP = Cmd("AT+B250", "tap", label="减速点刹")
-ESTOP = Cmd("AT+B1", "estop", label="急刹并停车")
+ESTOP = Cmd("AT+B1", "estop", label="刹车")
 CENTER = Cmd("AT+TM", "steer", 0, "方向回正")
 STATUS = Cmd("AT+STA", "status", label="读取状态")
 _FIXED = {c.text: c for c in (GEAR_DRIVE, GEAR_NEUTRAL, GEAR_REVERSE, TAP, ESTOP, CENTER, STATUS)}
@@ -58,7 +58,9 @@ def throttle(value: int) -> Cmd:
 
 
 def brake(value: int) -> Cmd:
-    return Cmd(f"AT+X{value}", "brake", value, "松开刹车" if value == 0 else f"刹车 {value}")
+    if value in (1, 249, 250):
+        raise ValueError(f"AT+B{value} 是保留指令，不能作为普通刹车值")
+    return Cmd(f"AT+B{value}", "brake", value, "松开刹车" if value == 0 else f"刹车 {value}")
 
 
 def steer(units: int) -> Cmd:
@@ -81,7 +83,7 @@ def parse(line: str, lenient: bool = False) -> Cmd:
         raise ValueError(f"不是 AT 指令（应以 AT+ 开头）：{line.strip()[:40]!r}")
     if text in _FIXED:
         return _FIXED[text]
-    m = re.fullmatch(r"AT\+([CYX])(\d{1,3})", text)
+    m = re.fullmatch(r"AT\+([CYXB])(\d{1,3})", text)
     if m:
         letter, value = m.group(1), int(m.group(2))
         if value > VALUE_MAX:
@@ -97,8 +99,6 @@ def parse(line: str, lenient: bool = False) -> Cmd:
         if value > STEER_MAX:
             raise ValueError(f"{text} 的转向数值超出 0–{STEER_MAX}")
         return steer(value if m.group(1) == "L" else -value)
-    if re.fullmatch(r"AT\+B\d{1,3}", text):
-        raise ValueError(f"{text}：协议里 B 指令只有 B249（空挡）、B250（点刹）、B1（急刹）")
     raise ValueError(f"不是协议中的指令：{text[:40]}")
 
 

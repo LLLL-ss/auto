@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0644",
+    "sample-0645",
+    "sample-0646",
+    "sample-0647"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "57743efa9b2013908d9fa2d494690d19ed80396b3781fadf17d48488309ebd7f",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [{\"number\": 1, \"class\": \"rock\"}], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Looking at tile-3's box 1: it's a small cyan box on the road edge/shoulder near where the dirt slope meets the pavement. The box appears to contain a small dark speck at the pavement edge — too small/unresolvable to confirm as a brick/football-sized rock on the driving surface.The box in tile-3 sits entirely in roadside grass/vegetation at the shoulder edge, off the paved surface, with no resolvable rock visible inside it — just leaves/shadow. This should be rejected.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"empty road, no proposal\"},{\"id\":2,\"accepted\":[],\"reason\":\"empty road, no proposal\"},{\"id\":3,\"accepted\":[],\"reason\":\"box 1 is roadside grass, no rock\"},{\"id\":4,\"accepted\":[],\"reason\":\"empty road, no proposal\"}]}\n```",
+  "id": "resp_chatcmpl-quick-b31fb0f7-mxu12kr4",
+  "created_at": 1797661212,
+  "attempt": 1
+}

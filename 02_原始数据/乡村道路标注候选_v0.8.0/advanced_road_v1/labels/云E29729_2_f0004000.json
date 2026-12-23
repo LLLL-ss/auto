@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0004000",
+  "image": "images/云E29729_2_f0004000.jpg",
+  "mask": "masks/云E29729_2_f0004000.png",
+  "image_sha256": "2a67b7a1bd9d2c8d7a23fcf3e828b0c8932b1171513980bb97ef7ffec18ddbb3",
+  "mask_sha256": "81c6244b0b752f359f9da00f6d4c3ac4d038f0998ed2e0723d100974d75e5b82",
+  "source_manifest": "images/云E29729_2_f0004000.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "4000",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "6ef303a3f397345f1774a54a577f9dd4888508c11c2e69db169869af053f8e61",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.9
+    ],
+    [
+      0.1,
+      0.78
+    ],
+    [
+      0.26,
+      0.7
+    ],
+    [
+      0.4,
+      0.65
+    ],
+    [
+      0.5,
+      0.625
+    ],
+    [
+      0.56,
+      0.62
+    ],
+    [
+      0.6,
+      0.625
+    ],
+    [
+      0.55,
+      0.66
+    ],
+    [
+      0.4,
+      0.72
+    ],
+    [
+      0.22,
+      0.82
+    ],
+    [
+      0.05,
+      0.95
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.87,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight paved road receding to vanishing point with wooden posts marking shoulder edge excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

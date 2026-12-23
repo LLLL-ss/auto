@@ -1,0 +1,89 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0014274",
+  "image": "images/云E29415_1_f0014274.jpg",
+  "mask": "masks/云E29415_1_f0014274.png",
+  "image_sha256": "9c9f530b89f1b197ff44c350a3b2bd08ff166ae8529f00a76f90e91e7c5b9c96",
+  "mask_sha256": "a06e38010dfd5ea893ea8787aa8cf59820dfdabf18d465b6cb8b7ef143483030",
+  "source_manifest": "images/云E29415_1_f0014274.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "14274",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "1abfeb7e8a679ee83d864c24fcd48d1b8474a91452c6f5ae02bc4eaeeaa06e71",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.1,
+      0.44
+    ],
+    [
+      0.22,
+      0.34
+    ],
+    [
+      0.33,
+      0.28
+    ],
+    [
+      0.43,
+      0.255
+    ],
+    [
+      0.5,
+      0.25
+    ],
+    [
+      0.56,
+      0.26
+    ],
+    [
+      0.6,
+      0.29
+    ],
+    [
+      0.6,
+      0.33
+    ],
+    [
+      0.52,
+      0.33
+    ],
+    [
+      0.46,
+      0.35
+    ],
+    [
+      0.4,
+      0.4
+    ],
+    [
+      0.32,
+      0.48
+    ],
+    [
+      0.22,
+      0.58
+    ],
+    [
+      0.1,
+      0.68
+    ],
+    [
+      0.0,
+      0.78
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Wet paved curve, fog reduces distance visibility, bollards mark edge.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

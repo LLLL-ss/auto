@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0007137",
+  "image": "images/云E29415_1_f0007137.jpg",
+  "mask": "masks/云E29415_1_f0007137.png",
+  "image_sha256": "eab4cb91f710e18108bd6420a7c411ec9fcc21c356ff4795ed84d472dd8f1106",
+  "mask_sha256": "b8fde097c76cfed413d9f2f531fa53c0745d773062061757bb35910f09ced880",
+  "source_manifest": "images/云E29415_1_f0007137.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "7137",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5a0240a471601f73dcbcd25039f3d6a58b7cdb05a9be3a399ae6268a3a594ee0",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.3,
+      0.33
+    ],
+    [
+      0.46,
+      0.245
+    ],
+    [
+      0.52,
+      0.24
+    ],
+    [
+      0.6,
+      0.27
+    ],
+    [
+      1.0,
+      0.42
+    ],
+    [
+      1.0,
+      0.58
+    ],
+    [
+      0.58,
+      0.47
+    ],
+    [
+      0.47,
+      0.46
+    ],
+    [
+      0.33,
+      0.52
+    ],
+    [
+      0.1,
+      0.78
+    ],
+    [
+      0.0,
+      0.78
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving left with painted center markings, bounded by curb/vegetation both sides",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

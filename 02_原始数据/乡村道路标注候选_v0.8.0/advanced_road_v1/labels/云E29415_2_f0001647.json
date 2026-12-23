@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0001647",
+  "image": "images/云E29415_2_f0001647.jpg",
+  "mask": "masks/云E29415_2_f0001647.png",
+  "image_sha256": "1206eba183b3ae5d5932f8dea69402450971049bb50482bc9a5fdc46a369c829",
+  "mask_sha256": "64e4c8ef1c8519d6e8727352ebc405d384d7f3bda08a8183a36e51745c1b4221",
+  "source_manifest": "images/云E29415_2_f0001647.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "1647",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "04e1f5f45b2efd192b0ddd6d3cf4c2a801f8bd7bb6e02d5da89849d3eff080ef",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.02,
+      0.38
+    ],
+    [
+      0.3,
+      0.23
+    ],
+    [
+      0.46,
+      0.165
+    ],
+    [
+      0.55,
+      0.16
+    ],
+    [
+      0.62,
+      0.185
+    ],
+    [
+      0.67,
+      0.22
+    ],
+    [
+      0.55,
+      0.3
+    ],
+    [
+      0.35,
+      0.45
+    ],
+    [
+      0.12,
+      0.62
+    ],
+    [
+      0.0,
+      0.68
+    ]
+  ],
+  "drivable_confidence": 0.83,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving right through forest, drainage channel at right edge excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

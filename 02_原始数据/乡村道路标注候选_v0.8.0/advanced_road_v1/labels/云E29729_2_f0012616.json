@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0012616",
+  "image": "images/云E29729_2_f0012616.jpg",
+  "mask": "masks/云E29729_2_f0012616.png",
+  "image_sha256": "22222e4a83ef7b83b3135c3fb3a8ac7bf75fb8973e29120f583ca191413984a4",
+  "mask_sha256": "fb1e0fd6b0aa8d4827ecec4d77a2fc349cd79604f60e6c86332399287f346478",
+  "source_manifest": "images/云E29729_2_f0012616.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "12616",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "061f27d037648d7cf70f539350e0ee49a273a38d37f9e43ab60a209f21e3f6d1",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.32,
+      0.48
+    ],
+    [
+      0.5,
+      0.46
+    ],
+    [
+      0.58,
+      0.47
+    ],
+    [
+      0.5,
+      0.56
+    ],
+    [
+      0.25,
+      0.68
+    ],
+    [
+      0.05,
+      0.78
+    ],
+    [
+      0.0,
+      0.8
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Winding hillside road with concrete barrier blocks on right edge excluded; dirt shoulder on left excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

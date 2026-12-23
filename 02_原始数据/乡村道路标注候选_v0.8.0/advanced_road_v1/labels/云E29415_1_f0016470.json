@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0016470",
+  "image": "images/云E29415_1_f0016470.jpg",
+  "mask": "masks/云E29415_1_f0016470.png",
+  "image_sha256": "00f156416166409d502744e4ea4942ab611c2008d2d7d81f7c51690d448aff77",
+  "mask_sha256": "17ff4c26888537ec50dd7b6ac7809a8cd053ece148017aed9005d895f6c43431",
+  "source_manifest": "images/云E29415_1_f0016470.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "16470",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f99af15b71083800e0e508e87214abb5b7da2ba268078abe52fdfd79833b8ca6",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.1,
+      0.41
+    ],
+    [
+      0.22,
+      0.38
+    ],
+    [
+      0.33,
+      0.37
+    ],
+    [
+      0.4,
+      0.38
+    ],
+    [
+      0.33,
+      0.46
+    ],
+    [
+      0.22,
+      0.56
+    ],
+    [
+      0.08,
+      0.68
+    ],
+    [
+      0.0,
+      0.78
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving two-lane road, left edge cut by frame, rock cutting on right not road",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

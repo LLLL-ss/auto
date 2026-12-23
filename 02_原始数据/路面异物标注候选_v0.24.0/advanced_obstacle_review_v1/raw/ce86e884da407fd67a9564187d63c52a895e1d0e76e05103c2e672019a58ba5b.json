@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0712",
+    "sample-0713",
+    "sample-0714",
+    "sample-0715"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "ce86e884da407fd67a9564187d63c52a895e1d0e76e05103c2e672019a58ba5b",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Looking at each cyan box: all four appear at the same roadside location along the edge of the driving surface where a dirt patch/pull-off meets the pavement — not clearly on the paved lane itself, and the object inside the box is small/unresolvable at this resolution in tiles 1-3, with tile-4 showing a slightly larger dark mass. Let me zoom into each box region for a closer look.Now I can see clearly: in all four tiles, box 1 sits on the roadside shoulder/dirt pull-off, not on the paved travel lane — it's a dark shape (looks like a shadow/dark debris mass at the edge where the dirt track meets the road) positioned just off the pavement edge, not intruding into the driving surface. In tile-4 it's larger/darker but still appears to be at the edge, beside/behind the pale rock on the shoulder, not clearly on the paved lane itself.\n\nGiven the box location — consistently at the shoulder/dirt-road junction, not the paved lane — and ambiguous shape, this reads as roadside shadow/dark debris outside the driving surface in all four tiles. Rejecting per the uncertainty rule.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"dark shape on dirt shoulder, not on paved lane\"},{\"id\":2,\"accepted\":[],\"reason\":\"same shoulder shadow, off paved surface\"},{\"id\":3,\"accepted\":[],\"reason\":\"shoulder shadow at dirt junction, not lane\"},{\"id\":4,\"accepted\":[],\"reason\":\"larger dark mass still on shoulder, not lane\"}]}\n```",
+  "id": "resp_chatcmpl-quick-32462a02-mxu13zm0",
+  "created_at": 1797661278,
+  "attempt": 1
+}

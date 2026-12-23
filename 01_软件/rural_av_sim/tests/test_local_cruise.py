@@ -16,7 +16,7 @@ from ruralav.vehicle.link import VehicleLink
 
 
 PROFILE = Path(__file__).resolve().parents[3] / 'CARLA' / 'client_lane.yaml'
-REPLY = 'STA G=N Y=254 X=200 T=M V=0 SER=SIM UPPER=1 CTRL=NET CARLA=1 NAV=0 HIT=0 BLOCK=none FRAME=12 LANE=1'
+REPLY = 'STA G=N Y=254 X=200 T=M V=0 SER=SIM UPPER=1 CTRL=NET CARLA=1 NAV=0 HIT=0 BLOCK=none FRAME=12 LANE=1 VTL=14'
 
 
 def road_image(curvature=0., sides=(-1, 1)):
@@ -54,6 +54,30 @@ def test_camera_turn_and_direction(bend):
         assert result.steering_wheel_turn.angle_deg * bend < 0
 
 
+def test_shared_camera_steering_confirms_three_fresh_samples_at_4_4_hz():
+    """The real camera and CARLA share a 0.7-second low-speed observation window."""
+    from ruralav.planning.corridor_steering import CorridorSteeringEstimator
+    from ruralav.planning.marked_lane import MarkedLane
+    from ruralav.geometry.camera import CameraModel
+
+    cfg = config.load_config()
+    cam = CameraModel(640, 480, 268.511, 268.511, 320., 240., 0., 0., 1.35, True)
+    lane = MarkedLane(cfg, cam, {})
+    estimator = CorridorSteeringEstimator(cfg)
+    image = road_image(.017)
+    results = []
+    for t in (0., .228, .456):
+        guide = lane.update(image, np.ones((480, 640), np.float32), t, 1.4, False)
+        motion = replace(frame(round(t*100), 'CRUISE').prediction,
+                         valid=True, speed_mps=1.4, raw_speed_mps=1.4,
+                         confidence=.9, motion_observation_status='observed',
+                         yaw_rate_deg_s=-1., yaw_rate_std_deg_s=.05,
+                         speed_source='osd_csv_causal')
+        results.append(estimator.update(motion, t, guide))
+    assert not results[0].valid and not results[1].valid
+    assert results[2].valid and results[2].source == 'steering_wheel_corridor'
+
+
 @pytest.mark.parametrize('image', [None, np.zeros((360, 640, 3), np.uint8), road_image(sides=()),
                                     road_image(sides=(1,)), road_image(sides=(-1,))])
 def test_invalid_camera_frame_clears_confirmation(image):
@@ -64,7 +88,7 @@ def test_invalid_camera_frame_clears_confirmation(image):
     assert follower.update(road_image(), frame(4), 10., True).advisory.state == 'WAIT'
 
 
-@pytest.mark.parametrize('age,playing,index', [(601., True, 3), (float('nan'), True, 3), (-1., True, 3),
+@pytest.mark.parametrize('age,playing,index', [(801., True, 3), (float('nan'), True, 3), (-1., True, 3),
                                               (20., False, 3), (20., True, 2), (20., True, 6)])
 def test_stale_or_discontinuous_video_brakes(age, playing, index):
     follower = LocalCruise()
@@ -131,6 +155,29 @@ def test_camera_preview_and_stop_display(monkeypatch):
     assert np.array_equal(rendered[292], camera[292])
 
 
+def camera_frame(bend=0.):
+    """Feed the link the real shared lane fit and corridor steering output."""
+    from ruralav.geometry.camera import CameraModel
+    from ruralav.planning.marked_lane import MarkedLane
+    from ruralav.planning.corridor_steering import CorridorSteeringEstimator
+
+    cfg = config.load_config(PROFILE)
+    cam = CameraModel(640, 480, 268.511, 268.511, 320., 240., 0., 0., 1.35, True)
+    lane = MarkedLane(cfg, cam, {})
+    image = road_image(bend)
+    for t in (0., .228, .456):
+        guide = lane.update(image, np.ones((480, 640), np.float32), t, .9, False)
+    assert guide.valid
+    result = frame(2)
+    prediction = replace(result.prediction, speed_mps=1.4, raw_speed_mps=1.4,
+                         confidence=.9, motion_observation_status="observed",
+                         yaw_rate_deg_s=-1., yaw_rate_std_deg_s=.05,
+                         speed_source="osd_csv_causal")
+    turn = CorridorSteeringEstimator(cfg).update(prediction, t, guide)
+    result.prediction = prediction
+    return replace(result, t_s=t, road_guidance=guide, steering_wheel_turn=turn)
+
+
 def test_local_link_requires_camera_capture_and_current_mode(tmp_path):
     now = [100.]
     link = VehicleLink(config.load_config(PROFILE), SimpleNamespace(kind='tcp'), clock=lambda: now[0], log_dir=tmp_path)
@@ -139,10 +186,13 @@ def test_local_link_requires_camera_capture_and_current_mode(tmp_path):
         link.set_auto(True)
     link._consume_reply(REPLY, False)
     link.set_auto(True)
-    result = replace(confirmed(LocalCruise(), road_image(.017)), lane_capture_time=99.9)
+    legacy = replace(confirmed(LocalCruise(), road_image(.017)), frame_idx=1, t_s=.2, lane_capture_time=99.9)
+    link.update(legacy)
+    assert link.target.mode == 'hold'
+    result = replace(camera_frame(.017), lane_capture_time=99.9)
     link.update(result)
     assert link.target.mode in ('cruise', 'slow') and link.target.steer_units < 0
-    now[0] += .7
+    now[0] += .81
     link.update(replace(result, frame_idx=3, t_s=.6))
     assert link.target.mode == 'hold'
     link._consume_reply(REPLY + ' GUIDE=-4', False)
@@ -158,10 +208,13 @@ def test_frame_expires_during_shift_before_start_can_be_sent(tmp_path):
     control = link.controller
     control.gear, control.motion, control.throttle, control.steer = 'D', 'braked', 254, 0
     control._t_gear = 99.48
-    sample = confirmed(LocalCruise(), road_image())
+    sample = camera_frame()
+    # The image used a rolling speed, but the current chassis reply is zero.
+    # Supply a verified start corridor to isolate expiry during the shift.
+    sample.road_guidance = replace(sample.road_guidance, restart_path_verified=True)
     link.update(replace(sample, lane_capture_time=99.45))
     assert link.target.mode == 'cruise'
-    now[0] = 100.12
+    now[0] = 100.31
     command = control.poll(now[0])
     assert command is None or command.kind == 'status'
     assert control.watchdog_active
@@ -170,6 +223,19 @@ def test_frame_expires_during_shift_before_start_can_be_sent(tmp_path):
     now[0] += .2
     link.update(replace(sample, frame_idx=3, t_s=.6, lane_capture_time=now[0]))
     assert control.poll(now[0]).kind == 'start'
+
+
+def test_rolling_sample_without_near_ground_cannot_start_after_standstill(tmp_path):
+    link = VehicleLink(config.load_config(PROFILE), SimpleNamespace(kind='tcp'), clock=lambda: 100., log_dir=tmp_path)
+    link._consume_reply(REPLY, False)
+    link.set_auto(True)
+    control = link.controller
+    control.gear, control.motion, control.throttle, control.steer = 'D', 'braked', 254, 0
+    sample = camera_frame()
+    assert sample.prediction.raw_speed_mps > 0. and not sample.road_guidance.restart_path_verified
+    link.update(replace(sample, lane_capture_time=99.9))
+    command = control.poll(100.)
+    assert link.target.mode == 'hold' and (command is None or command.kind == 'status')
 
 
 def test_frozen_status_does_not_extend_speed_lifetime(tmp_path):
@@ -187,7 +253,7 @@ def test_frozen_status_does_not_extend_speed_lifetime(tmp_path):
         link.set_auto(True)
     link._consume_reply(REPLY.replace('FRAME=12', 'FRAME=13'), False)
     link.set_auto(True)
-    link.update(replace(confirmed(LocalCruise(), road_image()), lane_capture_time=now[0]))
+    link.update(replace(camera_frame(), lane_capture_time=now[0]))
     assert link.target.mode == 'cruise'
     link._consume_reply(REPLY, False)
     assert link.target.mode == 'hold'

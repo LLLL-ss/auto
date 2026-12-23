@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0352",
+    "sample-0353",
+    "sample-0354",
+    "sample-0355"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "985a5486dd26b46bc2696fa2f9eef0b3745233c354ef66f376251a79255f957f",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me examine the image closely, particularly the cyan box in tile-4.Let me crop into tile-4's cyan box region to inspect what's there more closely.Looking at tile-4, the cyan numbered box \"1\" is located right at the edge of the guardrail/barrier line, near the right shoulder — not on the paved driving surface itself, and it's a tiny, unresolvable mark at that distance (appears to be on the curb/barrier area, not intruding into the lane). It's too small and ambiguous to confirm a brick/football-sized object clearly on the road.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"box 1 at guardrail edge, not on road\"}]}\n```",
+  "id": "resp_chatcmpl-quick-4ab63739-mxu0s2zs",
+  "created_at": 1797660722,
+  "attempt": 1
+}

@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000256",
+  "image": "images/云E29729_1_f0000256.jpg",
+  "mask": "masks/云E29729_1_f0000256.png",
+  "image_sha256": "ac2577d33b442e451c00bb6409b2787f1c195c06fa1d989259e0035458831812",
+  "mask_sha256": "08280d61b68951eed3cc3fe4ef70be15bac7a5b65c718ef6e93681a45ac24467",
+  "source_manifest": "images/云E29729_1_f0000256.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "256",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "467614ee610e0ee7656017d5227e813a269576fafc3e6b2a79f7d77c1e23134c",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.45
+    ],
+    [
+      0.3,
+      0.33
+    ],
+    [
+      0.55,
+      0.32
+    ],
+    [
+      0.7,
+      0.38
+    ],
+    [
+      1.0,
+      0.48
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "open paved plaza/junction area, landscaped median at left reduces road extent, low contrast asphalt",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

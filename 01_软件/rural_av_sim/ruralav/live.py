@@ -23,8 +23,10 @@ import sys
 import threading
 import time
 from collections import OrderedDict, deque
+from urllib.request import Request, urlopen
 
 import cv2
+import numpy as np
 
 from .config import resolve_path
 
@@ -33,6 +35,74 @@ log = logging.getLogger(__name__)
 PREFIX = "live:"
 _BACKENDS = {"auto": None, "any": "CAP_ANY", "dshow": "CAP_DSHOW", "msmf": "CAP_MSMF",
              "ffmpeg": "CAP_FFMPEG", "v4l2": "CAP_V4L2", "gstreamer": "CAP_GSTREAMER"}
+
+
+class _CarlaMjpegPackets:
+    """Read the local CARLA multipart stream as JPEG packets so frame comments survive."""
+
+    def __init__(self, source, timeout):
+        request = Request(source, headers={"Accept": "multipart/x-mixed-replace"})
+        self.response = urlopen(request, timeout=max(.5, float(timeout)))
+        boundary = self.response.headers.get_param("boundary")
+        if not boundary:
+            self.release()
+            raise OSError("CARLA 相机流缺少 multipart boundary")
+        if isinstance(boundary, str):
+            boundary = boundary.encode("ascii")
+        self.boundary = b"--" + boundary.lstrip(b"-")
+
+    def isOpened(self):
+        return self.response is not None
+
+    def get(self, _property):
+        return 0.
+
+    def set(self, _property, _value):
+        return False
+
+    def _read_exact(self, size):
+        data = bytearray()
+        while len(data) < size and self.response is not None:
+            chunk = self.response.read(size - len(data))
+            if not chunk:
+                break
+            data.extend(chunk)
+        return bytes(data)
+
+    def read(self):
+        if self.response is None:
+            return False, None
+        while True:
+            line = self.response.readline()
+            if not line:
+                return False, None
+            token = line.strip()
+            if token == self.boundary:
+                break
+            if token == self.boundary + b"--":
+                return False, None
+        length = None
+        while True:
+            line = self.response.readline()
+            if line in (b"", b"\r\n", b"\n"):
+                break
+            name, separator, value = line.partition(b":")
+            if separator and name.strip().lower() == b"content-length":
+                try:
+                    length = int(value.strip())
+                except ValueError as exc:
+                    raise OSError("CARLA 相机帧长度无效") from exc
+        if length is None or length < 4:
+            raise OSError("CARLA 相机帧缺少有效 Content-Length")
+        packet = self._read_exact(length)
+        if len(packet) != length:
+            raise OSError("CARLA 相机帧未完整传输")
+        return True, np.frombuffer(packet, dtype=np.uint8).reshape(1, -1)
+
+    def release(self):
+        response, self.response = self.response, None
+        if response is not None:
+            response.close()
 
 
 def is_live(path) -> bool:
@@ -76,16 +146,21 @@ def live_config(cfg: dict, options: dict | None) -> dict:
 
     - 不从“录像”里抽帧估计消失点（没有录像可抽）：用相机档案 / 配置里的地平线，再由 dynamic_horizon 在线修正；
     - 不读某段录像的方向盘传感器 CSV、OSD 车速 CSV（时间对不上）；
-    - 车速用操作员设定值（live.speed_kmh），见 SpeedSource。
+    - 车速取自 SpeedSource，未接入测速的摄像头使用操作员设定值。
     """
     out = copy.deepcopy(cfg)
     out.setdefault("camera", {})["auto_horizon"] = False
+    out["camera"].setdefault("detect_side_opening", True)
     out.setdefault("steering_wheel", {})["sensor_csv"] = None
     out.setdefault("speed", {})["source"] = "constant"
     out.setdefault("prediction", {})["osd_csv"] = None
     live = out.setdefault("live", {})
     live.update(copy.deepcopy(options or {}))
     live["active"] = True
+    # Latest-frame live input has no lookahead frame to move to another
+    # process. Loading and IPC for that unused worker only increases age.
+    if not live.get("pipelined", False):
+        out["frontend_process"] = False
     return out
 
 
@@ -115,6 +190,8 @@ def _fixed_fps(value) -> float:
 class LiveSource:
     live = True
     _last_rec_clock = None
+    _preview_wakeup = None
+    _preview_pending = False
     seek_offset = 0
     frame_count = 0
     duration_s = 0.0
@@ -149,10 +226,11 @@ class LiveSource:
         self.record_note = ""         # 关闭时核对：整段实际帧率与写入帧率相差较大时的说明
         self.recorded = 0
         self.error = ""
-        self.cap = self._open(o)
-        self._carla_packets = (o.get('carla_navigation') is True
-                               and self.source == 'http://127.0.0.1:18080/video'
-                               and self.cap.set(cv2.CAP_PROP_FORMAT, -1))
+        self._carla_packets = self.source == 'http://127.0.0.1:18080/video'
+        self.cap = (_CarlaMjpegPackets(self.source, max(open_timeout, self.frame_timeout))
+                    if self._carla_packets else self._open(o))
+        if self._carla_packets:
+            log.info("CARLA 本机相机按原始 JPEG 包读取")
         img = None
         deadline = time.perf_counter() + open_timeout
         while time.perf_counter() < deadline and not self._stop:
@@ -192,8 +270,12 @@ class LiveSource:
     def _read_frame(self):
         ok, img = self.cap.read()
         if ok and self._carla_packets and img is not None and img.ndim == 2 and img.shape[0] == 1:
-            from .carla_camera import decode_frame
-            img = decode_frame(img)
+            # Even older senders can include scene data in JPEG comments.
+            # Decode only BGR pixels, exactly like a regular camera.
+            try:
+                img = cv2.imdecode(img, cv2.IMREAD_COLOR)
+            except cv2.error:
+                img = None
             ok = img is not None
         return ok, img
 
@@ -224,7 +306,7 @@ class LiveSource:
 
     def _start_recording(self, o: dict, name: str, img) -> None:
         try:
-            folder = resolve_path(o.get("record_dir") or "outputs/live_records")
+            folder = resolve_path(o.get("record_dir") or "../../测试&运行缓存/运行数据/live_records")
             folder.mkdir(parents=True, exist_ok=True)
             stem = f"{name}_{time.strftime('%Y%m%d_%H%M%S')}"
             path = folder / f"{stem}.mp4"
@@ -291,7 +373,8 @@ class LiveSource:
             img, clock, wall = item
             try:
                 self._writer.write(img)
-                self._times_csv.writerow([self._rec_written, f"{clock - self._clock0:.4f}", wall])
+                # A driver can deliver buffered frames less than 0.1 ms apart.
+                self._times_csv.writerow([self._rec_written, f"{clock - self._clock0:.9f}", wall])
             except Exception as exc:      # noqa: BLE001  录像出错不影响实时分析；界面会显示
                 if not self.record_error:
                     self.record_error = f"录像写入出错：{exc}"
@@ -389,6 +472,16 @@ class LiveSource:
                 self._grab_times.append(now)
                 self.error = ""
                 self._cond.notify_all()
+                if self._preview_wakeup is not None and not self._preview_pending:
+                    # Only enqueue a zero-argument Qt event. Keeping registration
+                    # and emission under the same lock makes detach a barrier
+                    # before the GUI deletes its receiver.
+                    self._preview_pending = True
+                    try:
+                        self._preview_wakeup()
+                    except RuntimeError:
+                        # Tearing down the GUI must not interrupt capture.
+                        self._preview_wakeup = None
 
     # ------------------------------------------------------------ 与 VideoSource 相同的接口
     def read(self):
@@ -422,6 +515,23 @@ class LiveSource:
         t = self._times.get(idx)
         return float(t) if t is not None else time.perf_counter() - self._clock0
 
+    def set_preview_wakeup(self, enqueue) -> None:
+        """Register a nonblocking queued notification, or detach it with None."""
+        with self._cond:
+            self._preview_wakeup = None if self._stop else enqueue
+            self._preview_pending = False
+
+    def preview_after(self, sequence: int):
+        """Borrow the newest (sequence, clock, image) read-only, without consuming it."""
+        with self._cond:
+            self._preview_pending = False
+            if not self._stop and self._latest[0] > sequence:
+                return self._latest
+        return None
+
+    def capture_clock(self, idx: int) -> float:
+        return self._clocks.get(idx, math.nan)
+
     def capture_age_ms(self, idx: int) -> float:
         """这一帧从取到至今过了多久（毫秒）：画面延迟。"""
         clock = self._clocks.get(idx)
@@ -446,6 +556,7 @@ class LiveSource:
         """让等待中的 read() 立即返回（退出时用）。"""
         with self._cond:
             self._stop = True
+            self._preview_wakeup = None
             self._cond.notify_all()
 
     def close(self) -> None:

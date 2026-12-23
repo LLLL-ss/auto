@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_1_f0007137.jpg",
+    "images/云E29729_1_f0007686.jpg",
+    "images/云E29729_1_f0008235.jpg",
+    "images/云E29729_1_f0008784.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "71a5759f5b0b5222cc38e1155f36eee01a87eefedb54b3dbaade6a2428645a11",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.12,0.35],[0.28,0.3],[0.42,0.285],[0.5,0.295],[0.56,0.33],[0.6,0.38],[0.63,0.45],[0.58,0.55],[0.42,0.62],[0.22,0.68],[0.0,0.72]],\"drivable_confidence\":0.82,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved driveway/road curving right past gate pillars, unmarked\"},{\"id\":2,\"road_polygon\":[[0.0,0.42],[0.1,0.33],[0.25,0.27],[0.4,0.25],[0.52,0.27],[0.6,0.33],[0.63,0.4],[0.58,0.47],[0.45,0.52],[0.3,0.56],[0.15,0.58],[0.0,0.58]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved two-lane road curving right, guardrail marks edge\"},{\"id\":3,\"road_polygon\":[[0.0,0.52],[0.15,0.48],[0.3,0.46],[0.45,0.47],[0.55,0.52],[0.45,0.62],[0.25,0.68],[0.0,0.72]],\"drivable_confidence\":0.65,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"narrow paved lane along brick wall, partially shadowed/cropped\"},{\"id\":4,\"road_polygon\":[[0.0,0.55],[0.1,0.5],[0.25,0.46],[0.4,0.44],[0.5,0.46],[0.58,0.52],[0.62,0.6],[0.55,0.68],[0.4,0.75],[0.2,0.82],[0.0,0.85]],\"drivable_confidence\":0.75,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"shaded paved road with yellow center line curving right, dappled shadow\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d473676c-mxtz6qd5",
+  "created_at": 1797658046,
+  "attempt": 3
+}

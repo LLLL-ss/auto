@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0009882.jpg",
+    "images/云E29415_1_f0010431.jpg",
+    "images/云E29415_1_f0010980.jpg",
+    "images/云E29415_1_f0011529.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "cd0de071d0cb7d1bb9e0f28fae42930cbb38f0a1eccc3e3fb6d712c0a47ff82b",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[],\"drivable_confidence\":0.0,\"scene_quality\":\"invalid\",\"layout\":\"other\",\"notes\":\"unpaved muddy track, no paved/concrete surface visible\"},{\"id\":2,\"road_polygon\":[[0.0,0.52],[0.38,0.33],[0.55,0.30],[1.0,0.33],[1.0,0.62],[0.75,0.68],[0.0,0.75]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving right, lane line visible, rain-degraded contrast\"},{\"id\":3,\"road_polygon\":[[0.0,0.80],[0.0,0.62],[0.30,0.52],[0.45,0.48],[0.60,0.47],[0.70,0.49],[0.62,0.56],[0.45,0.60],[0.30,0.68],[0.15,0.82]],\"drivable_confidence\":0.82,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"wet paved road curving left with white edge line and bollards\"},{\"id\":4,\"road_polygon\":[[0.0,0.85],[0.0,0.66],[0.30,0.56],[0.48,0.50],[0.62,0.49],[0.75,0.51],[0.65,0.58],[0.45,0.63],[0.25,0.72],[0.08,0.95]],\"drivable_confidence\":0.83,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved road curving left, dashed center line, stone curb edge\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d7f6b8b7-mxtz4kvv",
+  "created_at": 1797657946,
+  "attempt": 1
+}

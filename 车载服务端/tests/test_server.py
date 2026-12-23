@@ -24,6 +24,7 @@ class RecordingDevice:
         self.lines, self.times, self._out = [], [], b""
         self.lock = threading.Lock()
         self.fail = False
+        self.closed = False
 
     def write(self, data):
         if self.fail:
@@ -42,10 +43,10 @@ class RecordingDevice:
         return data
 
     def close(self):
-        pass
+        self.closed = True
 
 
-PARK = ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+PARK = ["AT+Y254", "AT+B1", "AT+TM", "AT+B249"]
 
 
 def make_cfg(tmp_path, **safety):
@@ -65,6 +66,12 @@ def wait_for(cond, timeout=5.):
     return False
 
 
+@pytest.fixture(autouse=True)
+def isolate_received_files(tmp_path, monkeypatch):
+    from vserver import desktop
+    monkeypatch.setattr(desktop, "receive_directory", lambda: tmp_path / "文件传输" / "接收")
+
+
 @pytest.fixture
 def server(tmp_path):
     dev = RecordingDevice()
@@ -72,7 +79,7 @@ def server(tmp_path):
     link = SerialLink("COM9", 115200, opener=lambda p, b: dev)
     core = VehicleServer(cfg, serial=link)
     core.start()
-    assert wait_for(lambda: dev.lines[-4:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"])   # 连上先停车
+    assert wait_for(lambda: dev.lines[-4:] == PARK)   # 连上先停车
     core.dev = dev
     yield core
     core.shutdown(park=False)
@@ -91,8 +98,9 @@ def test_parse_accepts_protocol_commands_and_rejects_the_rest():
     assert rules.parse("at+tl5").value == 5 and rules.parse("AT+TR7").value == -7
     assert rules.parse("AT+C200").kind == "start" and rules.parse("AT+Y254").kind == "throttle"
     assert rules.parse("AT+B1").kind == "estop" and rules.parse("AT+B250").kind == "tap"
+    assert rules.parse("AT+B200").kind == "brake"
     assert rules.parse("TM", lenient=True) is rules.CENTER
-    for bad, why in (("AT+C120", "起步"), ("AT+Y300", "0–254"), ("AT+TL31", "0–30"), ("AT+B7", "B249"),
+    for bad, why in (("AT+C120", "起步"), ("AT+Y300", "0–254"), ("AT+TL31", "0–30"), ("AT+B300", "0–254"),
                      ("TL5", "AT+"), ("AT+FOO", "不是协议")):
         with pytest.raises(ValueError, match=why):
             rules.parse(bad)
@@ -338,6 +346,26 @@ def test_local_takeover_blocks_network_driving_but_answers_status_and_estop(serv
     assert server.dev.lines[-1] == "AT+TM"
 
 
+def test_connect_handback_rechecks_driver_and_pending_commands(server):
+    settle(server)
+    server.take_local()
+    server.motion = "stopped"
+    before = list(server.dev.lines)
+    server.remote("takeover")
+    server.remote("connect_handback")
+    assert server.human_takeover and server.control == "local"
+    server.remote("takeover")
+    server.take_local()
+    with server._lock:
+        manual = server.remote("left")
+        server.remote("connect_handback")
+        assert server.control == "local"
+    settle(server)
+    assert server.dev.lines == before + manual
+    server.remote("connect_handback")
+    assert server.control == "network" and not server.queue
+
+
 def test_takeover_drops_pending_network_commands_but_keeps_vehicle_state(server):
     server.handle_line("AT+D249", "net")
     server.handle_line("AT+C200", "net")
@@ -360,6 +388,49 @@ def test_estop_jumps_the_queue_and_clears_it(server):
     assert sent_after(server, n) == ["AT+B1"] and server.control == "local"
 
 
+def test_manual_takeover_button_stops_auto_commands_without_braking(server):
+    settle(server)
+    count = len(server.dev.lines)
+    server._t_write = server.clock() + 60.
+    server.handle_line("AT+Y190", "net")
+    assert len(server.queue) == 1
+
+    assert server.remote("takeover") == []
+    assert server.control == "local" and not server.queue
+    assert server.human_takeover
+    assert len(server.dev.lines) == count
+    assert "CTRL=LOCAL" in server.status_line()
+    assert server.snapshot()["human_takeover"]
+    server._t_write = server.clock()
+
+
+def test_takeover_cancels_pending_network_estop_but_keeps_local_estop(tmp_path):
+    core = VehicleServer(make_cfg(tmp_path), serial=SerialLink("COM9", 115200, opener=lambda p, b: RecordingDevice()))
+    core._estop = "TCP 127.0.0.1:1234"
+
+    core.remote("takeover")
+
+    assert core._estop is None
+    assert any("待发上位机急刹" in event["detail"] for event in core.events)
+
+    core._estop = "本机"
+    core.take_local()
+    assert core._estop == "本机"
+
+
+def test_human_takeover_disables_automatic_watchdog_braking(server):
+    server.set_options(watchdog_s=.1)
+    server.gear, server.throttle, server.motion = "D", 190, "rolling"
+    server.remote("takeover")
+    time.sleep(.25)
+    assert server.human_takeover and not server.watchdog_fired
+    assert not server.queue
+    assert server.remote("takeover") == []
+    assert not server.human_takeover
+    assert server.control == "network"
+
+
+
 def test_remote_buttons_accumulate_and_clamp(server):
     for _ in range(3):
         server.remote("left")
@@ -378,14 +449,115 @@ def test_remote_buttons_accumulate_and_clamp(server):
     assert server.gear == "R"
 
 
-def test_remote_unbrake_releases_throttle_before_clearing_brake(server):
-    server.remote("brake")
+@pytest.mark.parametrize("side, opposite, button", [("R", "L", "left"), ("L", "R", "right")])
+def test_remote_steering_returns_to_center_before_reversing(server, side, opposite, button):
+    server.send_text(f"T{side}14")
     settle(server)
     count = len(server.dev.lines)
-    assert server.remote("unbrake") == ["AT+Y254", "AT+X0"]
+    expected = [f"AT+T{side}{n}" for n in (12, 10, 8, 6, 4, 2)] + ["AT+TM", f"AT+T{opposite}2"]
+    for command in expected:
+        assert server.remote(button) == [command]
     settle(server)
-    assert server.dev.lines[count:] == ["AT+Y254", "AT+X0"]
-    assert server.brake == 0
+    assert sent_after(server, count) == expected
+    assert f"T={opposite}2 " in server.status_line()
+    server.send_text(f"T{side}1")
+    assert server.remote(button) == ["AT+TM"]
+    settle(server)
+    assert server.snapshot()["vehicle"]["steer"] == 0
+    assert "T=M " in server.status_line()
+
+
+def test_remote_steering_uses_inflight_value_until_write_completes(server, monkeypatch):
+    writing, resume = threading.Event(), threading.Event()
+    original = server.dev.write
+
+    def delayed(data):
+        writing.set()
+        resume.wait(3)
+        original(data)
+
+    monkeypatch.setattr(server.dev, "write", delayed)
+    try:
+        server.send_text("TR14")
+        assert writing.wait(2)
+        assert server.snapshot()["vehicle"]["steer"] == 0
+        assert server.remote("left") == ["AT+TR12"]
+        assert server.remote("left") == ["AT+TR10"]
+    finally:
+        resume.set()
+    settle(server)
+    assert server.dev.lines[-3:] == ["AT+TR14", "AT+TR12", "AT+TR10"]
+
+
+def test_status_reports_driver_and_command_state_without_changing_watchdog(server):
+    server.remote("takeover")
+    assert "HUMAN=1" in server.status_line()
+    assert "MOTION=estop" in server.status_line()
+    server.remote("takeover")
+    assert "HUMAN=0" in server.status_line()
+    server.remote("unbrake")
+    settle(server)
+    assert server.snapshot()["vehicle"]["motion"] == "stopped"
+    assert "MOTION=stopped" in server.status_line()
+
+
+def test_remote_unbrake_uses_protocol_release_command(server):
+    server.remote("brake")
+    settle(server)
+    assert server.dev.lines[-1] == "AT+B1"
+    count = len(server.dev.lines)
+    assert server.remote("unbrake") == ["AT+C200"]
+    settle(server)
+    assert server.dev.lines[count:] == ["AT+C200"]
+    assert server.brake == 0 and server.throttle == 200
+
+
+def test_remote_brake_and_tap_use_distinct_protocol_commands(server):
+    assert server.remote("brake") == ["AT+B1"]
+    settle(server)
+    assert server.dev.lines[-1] == "AT+B1"
+
+    count = len(server.dev.lines)
+    assert server.remote("tap") == ["AT+B250"]
+    settle(server)
+    assert server.dev.lines[count:] == ["AT+B250"]
+
+
+def test_remote_brake_uses_emergency_command_and_tap_bypasses_long_interval(server):
+    settle(server)
+    server.min_interval = 2.
+    server._t_write = server.clock() + 60.
+    count = len(server.dev.lines)
+
+    assert server.remote("brake") == ["AT+B1"]
+    assert wait_for(lambda: server.dev.lines[count:] == ["AT+B1"], .5)
+
+    server.remote("handback")
+    server._t_write = server.clock() + 60.
+    count = len(server.dev.lines)
+    assert server.remote("tap") == ["AT+B250"]
+    assert wait_for(lambda: server.dev.lines[count:] == ["AT+B250"], .5)
+    server._t_write = server.clock()
+
+
+def test_braking_bypasses_long_serial_interval_and_preempts_stale_commands(server):
+    settle(server)
+    server.min_interval = 2.
+    server._t_write = server.clock() + 60.
+    count = len(server.dev.lines)
+
+    server.handle_line("AT+TL4", "net")
+    server.handle_line("AT+X200", "net")
+    assert wait_for(lambda: len(server.dev.lines) > count, .5)
+    assert server.dev.lines[count:] == ["AT+B200"]
+    assert not server.queue
+
+    server._t_write = server.clock() + 60.
+    count = len(server.dev.lines)
+    assert server.remote("park")[1] == "AT+B1"
+    assert wait_for(lambda: "AT+B1" in server.dev.lines[count:], .5)
+    assert server.dev.lines[count:2 + count] == ["AT+Y254", "AT+B1"]
+    server._t_write = server.clock()
 
 
 # ---------------------------------------------------------------- 看门狗
@@ -405,7 +577,7 @@ def test_watchdog_parks_when_the_upper_side_goes_quiet(tmp_path):
         n = len(dev.lines)
         assert wait_for(lambda: core.watchdog_fired, 3.)
         settle(core)
-        assert dev.lines[n:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+        assert dev.lines[n:] == PARK
         assert core.gear == "N"
     finally:
         core.shutdown(park=False)
@@ -483,7 +655,7 @@ def test_serial_down_rejects_driving_and_withholds_status_then_reconnects(tmp_pa
         core.handle_line("AT+TL3", "net", replies.append)
         assert len(replies) == 1 and "串口未连接" in replies[0]   # 不回 STA：上位机会判为车辆不应答
         state["ok"] = True
-        assert wait_for(lambda: core.serial.connected and dev.lines[-4:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"])
+        assert wait_for(lambda: core.serial.connected and dev.lines[-4:] == PARK)
         dev.fail = True                                              # 拔线
         core.handle_line("AT+TL3", "net")
         # 断开后状态改为未知；重连要等 reconnect_s，不在断开的瞬间反复开关
@@ -498,6 +670,16 @@ def test_vehicle_replies_are_forwarded_to_the_upper_side(server):
     server.handle_line("AT+STA", "net", replies.append)
     assert wait_for(lambda: any(r == "STA G=N V=0.0" for r in replies))
     assert replies[0].startswith("STA G=N") and "SER=OK" in replies[0]
+
+
+def test_serial_close_releases_open_device(tmp_path):
+    dev = RecordingDevice()
+    link = SerialLink("COM9", 115200, opener=lambda p, b: dev)
+    core = VehicleServer(make_cfg(tmp_path), serial=link)
+    core.start()
+    assert wait_for(lambda: link.connected)
+    core.shutdown(park=False)
+    assert dev.closed
 
 
 def test_sim_device_reports_state():
@@ -515,6 +697,22 @@ def test_sim_device_smaller_throttle_value_produces_more_drive():
         return dev.speed
 
     assert speed_at(160) > speed_at(170) > speed_at(190) > 0.
+
+
+def test_sim_device_tap_brake_is_a_short_pulse():
+    dev = SimDevice()
+    dev.gear, dev.brake, dev.throttle, dev.speed = "D", 0, 190, 5.
+    dev.write(b"AT+B250\r")
+    assert dev.tap_until > time.monotonic()
+
+    dev._t = time.monotonic() - .1
+    dev._integrate()
+    assert dev.speed < 5.
+
+    dev.tap_until = time.monotonic() - .01
+    dev._t = time.monotonic() - 1.
+    dev._integrate()
+    assert dev.speed > 0.
 
 
 # ---------------------------------------------------------------- 网络（真实套接字）
@@ -576,7 +774,7 @@ def test_upper_side_transports_talk_to_the_server(server, net, kind):
     settle(server)
     t.close()
     got = [x for x in sent_after(server, n) if x != "AT+STA"]
-    assert got == ["AT+Y254", "AT+X200", "AT+D249", "AT+TM", "AT+C200", "AT+TL3", "AT+B1"]
+    assert got == ["AT+Y254", "AT+B200", "AT+D249", "AT+TM", "AT+C200", "AT+TL3", "AT+B1"]
     assert not [e for e in server.events if e["kind"] == "REJ"]
 
 
@@ -588,6 +786,9 @@ def test_full_vehicle_link_drives_through_the_server_without_violations(server, 
     cfg = load_config()
     cfg["vehicle"]["transport"].update(kind="tcp", host="127.0.0.1", port=net.tcp_port, dry_run=False)
     cfg["vehicle"]["log"]["enabled"] = False
+    web = WebServer(Api(server, server.cfg, net), "127.0.0.1", 0)
+    web.start()
+    cfg["vehicle"]["transport"].update(control_api_host="127.0.0.1", control_api_port=web.port)
     link = VehicleLink(cfg)
     link.connect()
     try:
@@ -602,52 +803,70 @@ def test_full_vehicle_link_drives_through_the_server_without_violations(server, 
         assert wait_for(lambda: link.snapshot()["motion"] == "rolling", 5.)
         assert server.motion == "rolling" and server.gear == "D"
         assert not [e for e in server.events if e["kind"] == "REJ"], [e for e in server.events if e["kind"] == "REJ"]
-        link.remote("brake")                                       # 上位机自己的遥控器也能走通
-        assert wait_for(lambda: server.brake == 200, 3.)
+        link.emergency_stop()                                         # 刹车按钮走车载服务端遥控 API
+        assert wait_for(lambda: server.motion == "estop", 3.)
     finally:
         link.close(3.)
+        web.close()
     assert server.gear == "N"                                      # 上位机断开前停车挂空挡
 
 
-def test_live_floor_120_reaches_recording_device_on_standard_protocol(server, net, monkeypatch, tmp_path):
+@pytest.mark.parametrize("floor", [120, 170])
+def test_live_automatic_throttle_reaches_recording_device_on_standard_protocol(
+        server, net, monkeypatch, tmp_path, floor):
     from ruralav import config
-    from ruralav.types import Advisory, FrameResult, PredictionOutput, RoadGeometry, SteeringOutput, VehicleTurn
+    from ruralav.types import (Advisory, FrameResult, PredictionOutput, RoadGeometry,
+                               RoadGuidanceOutput, SteeringOutput, VehicleTurn)
+    from ruralav.planning.corridor_steering import CorridorSteeringEstimator
     from ruralav.vehicle.link import VehicleLink
 
     monkeypatch.setattr(config, 'vehicle_settings_path', lambda: tmp_path / 'vehicle_adjustment.json')
-    config.save_vehicle_settings({'throttle': {'floor': 120, 'cruise': 120, 'slow': 130}}, config.LIVE_VEHICLE_CONFIG)
+    config.save_vehicle_settings({'throttle': {'floor': floor, 'cruise': floor, 'slow': floor + 10}},
+                                 config.LIVE_VEHICLE_CONFIG)
     cfg = config.load_config(config.LIVE_VEHICLE_CONFIG)
     options = cfg['vehicle']
     options['transport'].update(kind='tcp', host='127.0.0.1', port=net.tcp_port, dry_run=False, return_delay_s=.1)
+    web = WebServer(Api(server, server.cfg, net), '127.0.0.1', 0)
+    web.start()
+    options['transport'].update(control_api_host='127.0.0.1', control_api_port=web.port)
     link = VehicleLink(cfg)
     link.connect()
     try:
         assert wait_for(lambda: link.snapshot()['server_control'] is True)
         link.set_auto(True)
-        turn = VehicleTurn(valid=True, angle_deg=0., measurement_kind='suggested', steering_ratio=15.)
+        turn = VehicleTurn(valid=True, angle_deg=0., measurement_kind='suggested', steering_ratio=15.,
+                           source=CorridorSteeringEstimator.SOURCE)
         for i in range(120):
             link.update(FrameResult(i, i / 20., RoadGeometry(), SteeringOutput(), advisory=Advisory('CRUISE'),
-                                    steering_wheel_turn=turn, prediction=PredictionOutput(raw_speed_mps=5.)))
-            if 'AT+Y120' in server.dev.lines:
+                                    steering_wheel_turn=turn,
+                                    prediction=PredictionOutput(raw_speed_mps=5., speed_source='live_operator'),
+                                    road_guidance=RoadGuidanceOutput(valid=True, confidence=.95,
+                                                                     vehicle_anchored=True, restart_path_verified=True),
+                                    lane_capture_time=time.monotonic()))
+            if f'AT+Y{floor}' in server.dev.lines:
                 break
             time.sleep(.05)
         drive = [line for line in server.dev.lines if line.startswith(('AT+C', 'AT+Y')) and line != 'AT+Y254']
-        assert drive == ['AT+C200', 'AT+Y190', 'AT+Y180', 'AT+Y170', 'AT+Y160', 'AT+Y150',
-                         'AT+Y140', 'AT+Y130', 'AT+Y120']
+        expected = (['AT+C200', 'AT+Y190', 'AT+Y180', 'AT+Y170'] if floor == 170 else
+                    ['AT+C200', 'AT+Y190', 'AT+Y180', 'AT+Y170', 'AT+Y160', 'AT+Y150',
+                     'AT+Y140', 'AT+Y130', 'AT+Y120'])
+        assert drive == expected
         assert not [e for e in server.events if e['kind'] == 'REJ']
     finally:
         link.close(3.)
-    assert wait_for(lambda: server.gear == 'N' and server.throttle == 254)
+        web.close()
+    assert wait_for(lambda: server.dev.lines[-4:] == PARK and server.gear == 'N')
 
 
-def test_client_can_drive_only_after_permission_and_explicit_handback(server, net):
+def test_client_can_drive_only_after_permission_and_explicit_handback(server, net, web):
     from ruralav.config import load_config
     from ruralav.types import Advisory, FrameResult, PredictionOutput, RoadGeometry, SteeringOutput, VehicleTurn
     from ruralav.vehicle.link import VehicleLink
 
     server.set_options(allow_upper_machine=False)
     cfg = load_config()
-    cfg["vehicle"]["transport"].update(kind="tcp", host="127.0.0.1", port=net.tcp_port, dry_run=False)
+    cfg["vehicle"]["transport"].update(kind="tcp", host="127.0.0.1", port=net.tcp_port, dry_run=False,
+                                       control_api_host="127.0.0.1", control_api_port=web.port)
     cfg["vehicle"]["log"]["enabled"] = False
     link = VehicleLink(cfg)
     link.connect()
@@ -685,6 +904,7 @@ def web(server, net, tmp_path):
     cfg["_path"] = str(tmp_path / "config.ini")
     api = Api(server, cfg, net)
     w = WebServer(api, "127.0.0.1", 0)
+    w.api = api
     w.start()
     yield w
     w.close()
@@ -699,16 +919,232 @@ def call(port, method, path, body=None):
     return r.status, data
 
 
+@pytest.fixture
+def upper_link(server, net, web):
+    from ruralav.config import load_config
+    from ruralav.vehicle.link import VehicleLink
+
+    cfg = load_config()
+    cfg["vehicle"]["transport"].update(kind="tcp", host="127.0.0.1", port=net.tcp_port, dry_run=False,
+                                       control_api_host="127.0.0.1", control_api_port=web.port, return_delay_s=.05)
+    cfg["vehicle"]["timing"]["status_interval_s"] = .15
+    cfg["vehicle"]["log"]["enabled"] = False
+    link = VehicleLink(cfg)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["can_control"])
+        yield link
+    finally:
+        link.close()
+
+
+def test_upper_buttons_keep_network_through_poll_and_park(server, upper_link):
+    link = upper_link
+    link.set_auto(True)
+    link.remote("status")
+    assert link.snapshot()["engaged"] and not link.snapshot()["remote"]
+    assert link.remote("left") == ["AT+TL2"]
+    assert wait_for(lambda: link.snapshot()["steer"] == 2)
+    assert server.control == "network" and link.snapshot()["can_control"]
+    assert link.snapshot()["remote"] and not link.snapshot()["engaged"]
+    link.set_auto(True)
+    link.set_auto(False)
+    settle(server)
+    assert [x for x in server.dev.lines if x != "AT+STA"][-4:] == PARK
+    assert server.control == "network" and link.snapshot()["can_remote"]
+    link.emergency_stop()
+    assert link.snapshot()["estop_latched"] and link.snapshot()["can_control"]
+    with pytest.raises(RuntimeError, match="急停"):
+        link.remote("unbrake")
+    link.reset_emergency()
+    link.remote("right")
+    link.close()
+    settle(server)
+    assert server.control == "network" and server.gear == "N"
+
+
+def test_upper_auto_off_does_not_transfer_control(server, upper_link):
+    upper_link.set_auto(True)
+    upper_link.set_auto(False)
+    assert server.control == "network" and upper_link.snapshot()["can_control"]
+
+
+def test_upper_cannot_undo_web_control(server, web, upper_link):
+    link = upper_link
+    link.remote("left")
+    assert call(web.port, "POST", "/api/remote", {"action": "center"})[0] == 200
+    assert wait_for(lambda: not link.snapshot()["can_control"] and not link.snapshot()["remote"])
+    assert not link.snapshot()["can_remote"]
+    with pytest.raises(RuntimeError, match="本机"):
+        link.remote("right")
+    with pytest.raises(RuntimeError, match="本机"):
+        link.set_auto(True)
+    server.remote("takeover")
+    link.emergency_stop()
+    settle(server)
+    assert server.human_takeover and server.control == "local"
+    assert [x for x in server.dev.lines if x != "AT+STA"][-1] == "AT+B1"
+    server.remote("handback")
+    assert wait_for(lambda: link.snapshot()["can_remote"])
+    assert not link.snapshot()["engaged"]
+
+
+def test_upper_read_only_operations_preserve_queue_and_owner(server, web):
+    with server._lock:
+        server.handle_line("AT+TL4", "TCP test")
+        server.remote("status")
+        server.send_text("STA")
+        assert server.control == "network"
+        assert [cmd.text for cmd, _ in server.queue] == ["AT+TL4", "AT+STA", "AT+STA"]
+    for path in ("/api/state", "/api/remote/state", "/api/diagnostics"):
+        assert call(web.port, "GET", path)[0] == 200
+    assert server.control == "network"
+
+
+def test_upper_http_commands_use_peer_watchdog_and_respect_local_queue(server, web):
+    from ruralav.vehicle.transport import ServerControlApi
+
+    client = ServerControlApi(dict(host="127.0.0.1", control_api_port=web.port))
+    web_seen = server.web_seen
+    server.set_options(watchdog_s=1.2)
+    for action in ("drive", "start", "faster", "slower", "release", "left", "right", "center"):
+        before = server.clock()
+        result = client.remote(action)
+        assert result["state"]["control"] == "network", action
+        assert server.peer_seen >= before and server.web_seen == web_seen
+    settle(server)
+    assert wait_for(lambda: server.watchdog_fired)
+    settle(server)
+    assert server.control == "network" and server.dev.lines[-4:] == PARK
+    server.remote("left")
+    settle(server)
+    before = list(server.dev.lines)
+    for action in ("right", "park", "handback", "takeover"):
+        with pytest.raises(RuntimeError):
+            client.remote(action)
+    assert server.control == "local" and server.dev.lines == before
+    server.set_options(allow_upper_machine=False)
+    with pytest.raises(RuntimeError):
+        client.remote("drive")
+    assert client.remote("status")["state"]["upper_enabled"] is False
+
+
+def test_upper_rejected_click_updates_owner_without_poll(server, upper_link):
+    link = upper_link
+    with link._lock:
+        link.controller.status_interval = 0
+        server.remote("takeover")
+        with pytest.raises(RuntimeError, match="本机"):
+            link.remote("left")
+        state = link.snapshot()
+        assert state["human_takeover"] and not state["can_remote"] and not state["remote"]
+        assert server.control == "local"
+
+
+def test_upper_old_rejection_cannot_undo_new_handback(server, upper_link, monkeypatch):
+    monkeypatch.setattr(time, "monotonic_ns", lambda: 10**18)
+    with upper_link._lock:
+        server.remote("takeover")
+        errors = []
+        server.handle_line("AT+TL2", "TCP test", errors.append)
+        server.remote("handback")
+        upper_link._consume_reply(server.status_line(), False)
+        upper_link._consume_reply(errors[0], False)
+        assert upper_link.snapshot()["can_control"]
+
+
+def test_upper_http_brake_survives_concurrent_web_takeover(server):
+    with server._lock:
+        before = len(server.dev.lines)
+        server.remote("brake", upper=True)
+        assert server.control == "network"
+        server.remote("takeover")
+    settle(server)
+    assert server.dev.lines[before:] == ["AT+B1"]
+    assert server.control == "local" and server.human_takeover
+
+
+def test_upper_manual_override_cancels_queued_auto_commands(server):
+    with server._lock:
+        server.handle_line("AT+D249", "TCP test")
+        server.handle_line("AT+C200", "TCP test")
+        server.remote("left", upper=True)
+        server.remote("left", upper=True)
+        assert [cmd.text for cmd, _ in server.queue] == ["AT+TL2", "AT+TL4"]
+        server.remote("center")
+        assert [cmd.text for cmd, _ in server.queue] == ["AT+TM"]
+        assert server.control == "local"
+
+
+def test_upper_simulated_status_respects_local_control(server):
+    server.dev.status_line = lambda: "STA G=D SER=SIM UPPER=1 CTRL=NET CARLA=1 FRAME=17"
+    server.remote("takeover")
+    replies = []
+    server.handle_line("AT+STA", "TCP test", replies.append)
+    assert "CTRL=LOCAL" in replies[0] and "HUMAN=1" in replies[0] and "FRAME=17" in replies[0]
+
+
+@pytest.mark.parametrize("interval", [0., .15])
+def test_client_and_web_share_steering_state(server, net, web, interval):
+    from ruralav.config import load_config
+    from ruralav.vehicle.link import VehicleLink
+
+    cfg = load_config()
+    cfg["vehicle"]["transport"].update(kind="tcp", host="127.0.0.1", port=net.tcp_port, dry_run=False,
+                                       control_api_host="127.0.0.1", control_api_port=web.port, return_delay_s=.05)
+    cfg["vehicle"]["timing"]["status_interval_s"] = interval
+    cfg["vehicle"]["log"]["enabled"] = False
+    server.send_text("TR14")
+    settle(server)
+    link = VehicleLink(cfg)
+    link.connect()
+    try:
+        assert wait_for(lambda: link.snapshot()["steer"] == -14)
+        # 本机手工转向已接管，必须先交还，再从同一转角继续调整。
+        with pytest.raises(RuntimeError, match="本机"):
+            link.remote("left")
+        server.remote("handback")
+        link.query_status()
+        assert wait_for(lambda: link.snapshot()["can_control"])
+        settle(server)
+        server.min_interval = .2
+        server._t_write = server.clock()
+        before = len(server.dev.lines)
+        assert link.remote("left") == ["AT+TR12"]
+        assert wait_for(lambda: link.snapshot()["steer"] == -12, 2.)
+        assert link.snapshot().get("pending_steer") is None
+        assert "T=R14 " not in link.snapshot()["last_reply"]
+        assert server.snapshot()["vehicle"]["steer"] == -12
+        if not interval:
+            assert server.dev.lines[before:] == ["AT+TR12"]
+            return
+        assert call(web.port, "POST", "/api/remote", {"action": "center"})[0] == 200
+        assert wait_for(lambda: link.snapshot()["steer"] == 0)
+        server.remote("takeover")
+        assert wait_for(lambda: link.snapshot()["human_takeover"])
+        server.remote("takeover")
+        assert wait_for(lambda: link.snapshot()["can_control"] and not link.snapshot()["human_takeover"])
+    finally:
+        link.close()
+
+
 def test_web_page_state_and_buttons(server, web):
     code, page = call(web.port, "GET", "/")
     assert code == 200 and "车载服务端".encode() in page and b"XMLHttpRequest" in page
     assert (b"allowUpper" in page and "取消刹车".encode() in page
             and "如需客户端控制".encode() in page)
+    assert b'id="takeover"' in page and b"act('takeover')" in page
+    assert b"act('estop')" not in page and "急 停".encode() not in page
     code, data = call(web.port, "GET", "/api/state")
     state = json.loads(data)
     assert code == 200 and state["serial"]["connected"] and state["control"] == "network"
     assert state["throttle_min"] == 170 and state["vehicle"]["carla"] is None
     assert state.get('drive_throttle_min') == 120
+    count = len(server.dev.lines)
+    code, data = call(web.port, "POST", "/api/remote", {"action": "takeover"})
+    assert code == 200 and json.loads(data)["sent"] == []
+    assert len(server.dev.lines) == count
+    server.remote("handback")
     code, data = call(web.port, "POST", "/api/remote", {"action": "left"})
     assert code == 200 and json.loads(data)["sent"] == ["AT+TL2"]
     assert json.loads(call(web.port, "GET", "/api/state")[1])["control"] == "local"
@@ -718,6 +1154,109 @@ def test_web_page_state_and_buttons(server, web):
     assert code == 400
     code, _ = call(web.port, "GET", "/static/../core.py")
     assert code == 404
+
+
+def test_diagnostics_preserve_heartbeats_and_separate_sensor_data(server, web):
+    from vserver import __version__
+
+    server.handle_line("AT+Y100", "test")
+    server._serial_line("2498BrakPressure")
+    server._serial_line("152SteeringWheel")
+    before = (server.peer_seen, server.web_seen, server.event_seq, list(server.dev.lines))
+    code, data = call(web.port, "GET", "/api/remote/state")
+    assert code == 200 and json.loads(data)["state"]["vehicle"]["steer"] == 0
+    for _ in range(2):
+        code, data = call(web.port, "GET", "/api/diagnostics")
+        diag = json.loads(data)
+        assert code == 200 and diag["version"] == __version__
+        assert abs(diag["unix_ms"] - time.time() * 1000) < 3000
+        assert diag["session"].startswith("vserver_")
+        assert diag["raw"]["brake_pressure"]["value"] == 2498
+        assert diag["raw"]["steering_wheel"]["value"] == 152
+        assert diag["raw"]["steering_wheel"]["age_s"] >= 0
+        assert diag["commands"][-1]["kind"] == "REJ"
+        assert "下限" in diag["commands"][-1]["detail"]
+        assert diag["vehicle"]["throttle"] is None
+        assert diag["vehicle"]["brake"] is None
+        assert not diag["human_takeover"] and diag["serial"]["connected"]
+    assert before == (server.peer_seen, server.web_seen, server.event_seq, list(server.dev.lines))
+    server._serial_line("151SteeringWheel")
+    code, data = call(web.port, "GET", "/api/diagnostics?since=" + str(diag["event_seq"]))
+    delta = json.loads(data)
+    assert [e["detail"] for e in delta["events"]] == ["151SteeringWheel"]
+    assert delta["raw"]["brake_pressure"]["value"] == 2498
+    server._serial_state(False, "测试断开")
+    assert json.loads(call(web.port, "GET", "/api/diagnostics")[1])["raw"] == {}
+
+
+def test_diagnostic_page_and_history_survive_heartbeat_traffic(server, web, monkeypatch):
+    code, page = call(web.port, "GET", "/static/diagnostics.html")
+    assert code == 200 and b"/api/diagnostics" in page and b"/api/state" not in page
+    assert b"/static/diagnostics.html" in call(web.port, "GET", "/")[1]
+    now = server.clock()
+    monkeypatch.setattr(server, "clock", lambda: now)
+    server._serial_line("2491BrakePressure")
+    server.handle_line("AT+Y100", "test")
+    for _ in range(401):
+        server.event("RX", "test", "AT+STA", "状态查询")
+    now += 5
+    server._serial_line("152SteeringWheel")
+    diag = json.loads(call(web.port, "GET", "/api/diagnostics")[1])
+    assert diag["commands"][-1] == diag["last_rejection"]
+    assert diag["last_rejection"]["command"] == "AT+Y100"
+    assert diag["events_truncated"] and len(diag["events"]) == 200
+    assert diag["raw"]["brake_pressure"]["age_s"] == 5
+    assert diag["raw"]["steering_wheel"]["age_s"] == 0
+
+
+def test_diagnostics_api_receives_client_file(server, web, tmp_path):
+    from pathlib import Path
+
+    conn = http.client.HTTPConnection("127.0.0.1", web.port, timeout=3)
+    conn.request("POST", "/api/diagnostics/upload?filename=vehicle-test.log", b"frame=12 throttle=170\n",
+                 {"Content-Type": "application/octet-stream"})
+    response = conn.getresponse()
+    result = json.loads(response.read())
+    conn.close()
+
+    assert response.status == 200 and result["bytes"] == len(b"frame=12 throttle=170\n")
+    saved = Path(tmp_path, "文件传输", "接收", result["filename"])
+    assert saved.read_bytes() == b"frame=12 throttle=170\n"
+    assert any(event["kind"] == "INFO" and event["source"] == "诊断上传" for event in server.events)
+
+    conn = http.client.HTTPConnection("127.0.0.1", web.port, timeout=3)
+    conn.request("POST", "/api/diagnostics/upload?filename=vehicle.exe", b"MZ", {
+        "Content-Type": "application/octet-stream"})
+    response = conn.getresponse()
+    assert response.status == 415
+    conn.close()
+
+
+def test_diagnostics_log_download_has_csv_attachment(server, web):
+    conn = http.client.HTTPConnection("127.0.0.1", web.port, timeout=3)
+    conn.request("GET", "/api/log")
+    response = conn.getresponse()
+    data = response.read().decode("utf-8-sig")
+    assert response.status == 200
+    assert response.getheader("Content-Disposition", "").endswith(".csv\"")
+    assert "projected_gear" in data.splitlines()[0]
+    conn.close()
+
+
+def test_folder_upload_does_not_write_vehicle_serial(tmp_path, server, web):
+    from ruralav.vehicle.transport import ServerControlApi
+
+    target = tmp_path / "文件传输" / "接收"
+    source = tmp_path / "folder"
+    source.mkdir()
+    (source / "data.bin").write_bytes(b"calibration")
+    before = list(server.dev.lines)
+    client = ServerControlApi({"host": "127.0.0.1", "control_api_port": web.port})
+
+    client.upload_path(source)
+
+    assert (target / "folder" / "data.bin").read_bytes() == b"calibration"
+    assert server.dev.lines == before
 
 
 def test_web_settings_are_saved_to_config_ini_keeping_comments(server, web, tmp_path):
@@ -759,4 +1298,4 @@ def test_shipped_config_and_real_jinnrun():
     cfg = settings.load()
     assert cfg["network"]["tcp_port"] == 8002 and cfg["network"]["udp_port"] == 8002
     assert cfg["serial"]["port"] == "COM3" and cfg["serial"]["baud"] == 115200
-    assert cfg["network"]["allow_upper_machine"] is False
+    assert cfg["network"]["allow_upper_machine"] is True

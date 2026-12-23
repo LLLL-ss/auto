@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0015921",
+  "image": "images/云E29415_1_f0015921.jpg",
+  "mask": "masks/云E29415_1_f0015921.png",
+  "image_sha256": "5152ca729dd98b2a5c6f49626dbf9948d64b0de5cb0d713006fb3b4211a24564",
+  "mask_sha256": "89ea6de5f3dad970bdf89af65065201711285a5510b0880a682d4bdc5fded420",
+  "source_manifest": "images/云E29415_1_f0015921.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "15921",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "1abfeb7e8a679ee83d864c24fcd48d1b8474a91452c6f5ae02bc4eaeeaa06e71",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.12,
+      1.0
+    ],
+    [
+      0.2,
+      0.78
+    ],
+    [
+      0.3,
+      0.6
+    ],
+    [
+      0.38,
+      0.5
+    ],
+    [
+      0.45,
+      0.43
+    ],
+    [
+      0.5,
+      0.41
+    ],
+    [
+      0.54,
+      0.43
+    ],
+    [
+      0.6,
+      0.5
+    ],
+    [
+      0.68,
+      0.6
+    ],
+    [
+      0.76,
+      0.78
+    ],
+    [
+      0.8,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Wet paved road, oncoming car ahead, bollards and rock wall at edges.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

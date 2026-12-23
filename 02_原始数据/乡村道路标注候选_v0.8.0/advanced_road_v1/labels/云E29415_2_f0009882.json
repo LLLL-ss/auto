@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0009882",
+  "image": "images/云E29415_2_f0009882.jpg",
+  "mask": "masks/云E29415_2_f0009882.png",
+  "image_sha256": "7b67a7e9b2a7e6549785b1bf0bebceb1dc1cc84d21936133e717f1d7605935b0",
+  "mask_sha256": "eeceb1e7a1eb12faf9e6e75333268191953207cf2c1f6f2a4f1910b38f60158b",
+  "source_manifest": "images/云E29415_2_f0009882.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "9882",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "dabfe3b5353ba8dc935d14923ea2e84dbcd40d1cf8e986d705a9589342dd0b2c",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.49
+    ],
+    [
+      0.08,
+      0.4
+    ],
+    [
+      0.2,
+      0.33
+    ],
+    [
+      0.35,
+      0.28
+    ],
+    [
+      0.46,
+      0.25
+    ],
+    [
+      0.5,
+      0.235
+    ],
+    [
+      0.56,
+      0.26
+    ],
+    [
+      0.66,
+      0.32
+    ],
+    [
+      0.74,
+      0.4
+    ],
+    [
+      0.82,
+      0.48
+    ],
+    [
+      0.87,
+      0.56
+    ],
+    [
+      0.6,
+      0.62
+    ],
+    [
+      0.3,
+      0.56
+    ],
+    [
+      0.08,
+      0.52
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving two-lane mountain road, concrete barriers both sides, glare reduces confidence",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

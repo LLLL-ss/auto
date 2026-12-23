@@ -16,24 +16,35 @@ from ..geometry.camera import CameraModel
 from ..geometry.poly import polyval, unit_scale
 from ..types import RoadGeometry, combine_confidence
 from .road_extract import RowScan
+from .quality import MAX_UNOBSERVED_FRACTION, UNOBSERVED_CONFIDENCE_CAP, unobserved_fraction
 
 CONF_TEXT = {"coverage": "有效行覆盖", "bilateral": "双侧边界", "fit": "拟合残差", "inlier": "离群行过多",
              "seg": "分割概率", "range": "可见距离", "temporal": "时间一致性"}
 
 
-def weighted_polyfit(x: np.ndarray, y: np.ndarray, w: np.ndarray, deg: int,
-                     ridge_c3: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
-    """加权最小二乘多项式拟合，返回升幂系数和按残差缩放的协方差；ridge_c3 > 0 时对三次项加零均值先验。"""
-    A = np.vander(x, deg + 1, increasing=True) * w[:, None]
+def _weighted_fit(powers, y, w, ridge_c3=0.):
+    """Retain the weighted system so only the selected curve needs a covariance."""
+    A = powers * w[:, None]
     b = y * w
-    if deg >= 3 and ridge_c3 > 0:
-        row = np.zeros(deg + 1)
+    if A.shape[1] >= 4 and ridge_c3 > 0:
+        row = np.zeros(A.shape[1])
         row[3] = ridge_c3
         A, b = np.vstack([A, row]), np.append(b, 0.0)
     coef, *_ = np.linalg.lstsq(A, b, rcond=None)
+    return coef, A, b
+
+
+def _fit_covariance(coef, A, b, count):
     r = b - A @ coef
-    s2 = float(r @ r) / max(len(x) - (deg + 1), 1)
-    return coef, np.linalg.pinv(A.T @ A) * s2
+    s2 = float(r @ r) / max(count - len(coef), 1)
+    return np.linalg.pinv(A.T @ A) * s2
+
+
+def weighted_polyfit(x: np.ndarray, y: np.ndarray, w: np.ndarray, deg: int,
+                     ridge_c3: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    """加权最小二乘多项式拟合，返回升幂系数和按残差缩放的协方差；ridge_c3 > 0 时对三次项加零均值先验。"""
+    coef, A, b = _weighted_fit(np.vander(x, deg + 1, increasing=True), y, w, ridge_c3)
+    return coef, _fit_covariance(coef, A, b, len(x))
 
 
 def observation_matrix(anchors, deg: int) -> np.ndarray:
@@ -182,8 +193,9 @@ class CenterlineTracker:
             local = x <= self.local_x_max
             if local.sum() < self.min_pts:
                 return self._hold(t, "局部边界不足以支持弯曲路径，未连接远处路口", scan)
-            x, y, ridx = x[local], y[local], ridx[local]
-            coef, cov, z, rel = self._robust_fit(x, y, scan, ridx, hs)
+            if not local.all():
+                x, y, ridx = x[local], y[local], ridx[local]
+                coef, cov, z, rel = self._robust_fit(x, y, scan, ridx, hs)
         ok_in = np.abs(z) <= self.inlier_z
         xin = x[ok_in] if ok_in.sum() >= 2 else x
         if xin.max() - xin.min() < self.min_span:
@@ -255,11 +267,11 @@ class CenterlineTracker:
                     parts["affine_near_extension"] = 1.
         status = "ok" if conf >= self.c_low and accepted else "low"
         reason = note or ("" if status == "ok" else "置信度偏低")
-        inferred = np.mean((scan.weight > 0) & ~(scan.left_ok | scan.right_ok)) / max(np.mean(scan.weight > 0), 1e-9)
+        inferred = unobserved_fraction(scan)
         parts["inferred_fraction"] = max(parts["inferred_fraction"], float(inferred))
         parts["fit_degree"] = self.fit_degree
-        if inferred > .25:
-            status,conf = "low",min(conf,.55)
+        if inferred > MAX_UNOBSERVED_FRACTION:
+            status, conf = "low", min(conf, UNOBSERVED_CONFIDENCE_CAP)
             reason = "近处双侧边界出画，按可见路面约束路径"
         elif parts.get("affine_near_extension"):
             status, conf = "low", min(conf, .6)
@@ -303,32 +315,38 @@ class CenterlineTracker:
         sig = np.sqrt(self.px_noise ** 2 + (self.rel_noise * wpx) ** 2)
         w0 = scan.weight[ridx] / (np.maximum(x, 0.5) * sig / sig.mean())   # 地面横向误差 ≈ 像素误差 × x / f
         u_meas = scan.mid_u[ridx]
-        q, _ = weighted_polyfit(x, y, w0, 2)                    # 二次初值，用于确定三次项先验的强度
+        powers = np.vander(x, self.deg + 1, increasing=True)
+        q, _, _ = _weighted_fit(powers[:, :3], y, w0)          # 二次初值，用于确定三次项先验的强度
         s = float(np.sqrt(np.mean(((y - polyval(q, x)) * w0) ** 2))) + 1e-6
         ridge = s / self.c3_sigma
         candidates = []
         for degree in range(1, self.deg + 1):
             w_rob = np.ones_like(x)
             for _ in range(4):
-                coef, cov = weighted_polyfit(x, y, w0 * w_rob, degree, ridge)
+                coef, A, b = _weighted_fit(powers[:, :degree+1], y, w0 * w_rob, ridge)
                 uf, _ = self.cam.ground_to_image(x * hs, polyval(coef, x) * hs)
                 res = np.where(np.isfinite(uf), uf - u_meas, 10 * sig)
                 z = res / sig
                 a = np.abs(z)
-                w_rob = np.where(a <= self.huber_k, 1.0, self.huber_k / np.maximum(a, 1e-9))
+                new_weights = np.where(a <= self.huber_k, 1.0, self.huber_k / np.maximum(a, 1e-9))
+                # Identical weights would solve exactly the same system again.
+                if np.array_equal(new_weights, w_rob):
+                    break
+                w_rob = new_weights
             # 在图像误差空间用 Huber 损失及 BIC 复杂度惩罚比较。
             # 只有当前观测足以支持时才增加三次项，避免短视距上拟合出 S 弯。
             loss = np.where(a <= self.huber_k, z * z, 2 * self.huber_k * a - self.huber_k ** 2)
             score = float(np.sum(scan.weight[ridx] * loss) + (degree + 1) * np.log(len(x)))
-            if degree < self.deg:
-                padding = self.deg - degree
-                coef = np.pad(coef, (0, padding))
-                cov = np.pad(cov, ((0, padding), (0, padding)))
-                for k in range(degree + 1, self.deg + 1):
-                    cov[k, k] = self.c3_sigma ** 2
-            candidates.append((score, degree, coef, cov, z, res / wpx))
-        _, self.fit_degree, coef, cov, z, rel = min(candidates, key=lambda candidate: candidate[0])
-        return coef, cov, z, rel
+            candidates.append((score, degree, coef, A, b, z, res))
+        _, self.fit_degree, coef, A, b, z, res = min(candidates, key=lambda candidate: candidate[0])
+        cov = _fit_covariance(coef, A, b, len(x))
+        if self.fit_degree < self.deg:
+            padding = self.deg - self.fit_degree
+            coef = np.pad(coef, (0, padding))
+            cov = np.pad(cov, ((0, padding), (0, padding)))
+            for k in range(self.fit_degree + 1, self.deg + 1):
+                cov[k, k] = self.c3_sigma ** 2
+        return coef, cov, z, res / wpx
 
     def _update_width(self, scan: RowScan, hs: float) -> None:
         both = scan.left_ok & scan.right_ok & (scan.weight > 0)

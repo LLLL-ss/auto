@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("RURALAV_CARLA_ROOT", r"E:\CARLA_0.9.16")).expanduser().resolve()
+ROOT = Path(os.environ.get("RURALAV_CARLA_ROOT") or Path(__file__).parent).expanduser().resolve()
 RUNTIME = ROOT / "runtime"
 TARGET = ROOT / "PythonAPI" / "site-packages"
 

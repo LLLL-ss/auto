@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0010980",
+  "image": "images/云E29729_1_f0010980.jpg",
+  "mask": "masks/云E29729_1_f0010980.png",
+  "image_sha256": "f01763d152edf0dc7aa92168187d775114f1924d6f04c3789900d158189fd534",
+  "mask_sha256": "e2e9e35b8c666f2894e8005fb00eb116eacbd70f54082cf83c7d5406362195e1",
+  "source_manifest": "images/云E29729_1_f0010980.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "10980",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "ddceff232a659b6124836785ea38ac57c6cd16764709e16a81a8cca470215c10",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.66
+    ],
+    [
+      0.38,
+      0.57
+    ],
+    [
+      0.5,
+      0.56
+    ],
+    [
+      0.58,
+      0.57
+    ],
+    [
+      0.62,
+      0.62
+    ],
+    [
+      0.5,
+      0.68
+    ],
+    [
+      0.2,
+      0.78
+    ],
+    [
+      0.0,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight wide concrete/paved road with tire wear marks, grassy shoulder and poles excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0017553",
+  "image": "images/云E29729_2_f0017553.jpg",
+  "mask": "masks/云E29729_2_f0017553.png",
+  "image_sha256": "0ce33eed869b238f191e20561bab2cc8d3b05458ebb18f82f4fa1a1a5c13a8b1",
+  "mask_sha256": "60462824bdc3c7b0d52cdb0da717299f934f646273c109ab08d380418afc23ac",
+  "source_manifest": "images/云E29729_2_f0017553.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "17553",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "8cceac1223f1b017f0149b3d5adbe3f3c3fbdf9733401802b45a22f94a8dcfc2",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.09,
+      0.33
+    ],
+    [
+      0.18,
+      0.3
+    ],
+    [
+      0.26,
+      0.3
+    ],
+    [
+      0.34,
+      0.33
+    ],
+    [
+      0.4,
+      0.38
+    ],
+    [
+      0.46,
+      0.44
+    ],
+    [
+      0.52,
+      0.52
+    ],
+    [
+      0.56,
+      0.62
+    ],
+    [
+      0.6,
+      0.78
+    ],
+    [
+      0.58,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Curving paved road, truck occupies right portion blocking far lane; stone wall and vegetation border left/right edges, excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

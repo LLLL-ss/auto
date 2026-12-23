@@ -1,0 +1,10 @@
+# 昇腾云端离线推理。可见卡编号从 0 开始，第二卡用 npu:1。
+device: npu:0
+frontend_process: false
+vehicle:
+  enabled: false
+  transport:
+    dry_run: true
+obstacles:
+  traffic_lights:
+    color_backend: autoware_hsv_fallback

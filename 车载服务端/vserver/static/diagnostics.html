@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>车载服务端 · 只读诊断</title>
+<style>
+body{margin:0 auto;padding:16px;max-width:980px;background:#f2f5f7;color:#18252d;font:14px/1.65 "Microsoft YaHei",sans-serif}
+header,.row{display:flex;flex-wrap:wrap;align-items:center}
+h1{font-size:20px;margin:0 auto 0 0}
+h2{font-size:15px;margin:0 0 6px}
+header>*{margin:4px 12px 4px 0}
+button,a{color:#086775}
+button{padding:6px 12px;border:1px solid #afcdd3;border-radius:5px;cursor:pointer;background:white}
+section{background:white;border:1px solid #d8e0e6;border-radius:6px;margin:12px 0;padding:12px 16px;word-wrap:break-word}
+.row{margin:0 -6px;align-items:stretch}
+.row section{flex:1 1 280px;min-width:0;margin:0 6px 8px}
+.note{font-size:13px;color:#566873}
+#status{color:#145b3c}
+#status.error,#reject,.REJ{color:#92242c}
+.TX{color:#145b3c}.WARN{color:#765000}
+#commands{font:13px/1.6 Consolas,"Microsoft YaHei",monospace}
+#commands div{border-top:1px solid #e8edef;padding:4px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>车载服务端 · 只读诊断</h1>
+  <label><input id="auto" type="checkbox" checked> 每秒刷新</label>
+  <button type="button" id="refresh">立即刷新</button>
+  <a href="/api/log">下载本次 CSV</a>
+  <a href="/api/diagnostics" target="_blank" rel="noopener">查看 JSON</a>
+</header>
+<div id="status" role="status">正在读取服务端状态…</div>
+<div class="note">本页只读取记录。控制心跳由遥控网页或上位机维持。</div>
+<main id="data" style="display:none">
+  <section>
+    <h2 id="session"></h2>
+    <div id="link"></div>
+    <div id="control"></div>
+    <div id="counters"></div>
+    <div id="reject"></div>
+  </section>
+  <div class="row">
+    <section>
+      <h2>下位机回传 · 原始值</h2>
+      <div id="pressure"></div>
+      <div id="wheel"></div>
+      <div id="reply" class="note"></div>
+    </section>
+    <section>
+      <h2>按已写入串口的指令推算</h2>
+      <div id="vehicle"></div>
+      <div id="queue"></div>
+      <div class="note">车辆是否执行需结合下位机回传和现场画面判断。</div>
+    </section>
+  </div>
+  <section>
+    <h2>最近操作与告警 · 最新在前</h2>
+    <p class="note">RX 已接收　TX 已写入串口　REJ 已拒绝　WARN 警告</p>
+    <div id="commands"></div>
+  </section>
+</main>
+<script>
+function el(id){ return document.getElementById(id); }
+function value(v){ return v == null ? '未知' : String(v); }
+function sensor(v){ return v ? v.value + '（' + v.age_s + ' 秒前）' : '暂无回传'; }
+function eventText(e){
+  return [e.t, e.kind, e.source, e.command, e.detail].join('  ');
+}
+function display(s, started){
+  var delta = Math.round(s.unix_ms - (started + Date.now()) / 2);
+  var ser = s.serial, v = s.vehicle, c = s.counters, list = el('commands'), i, row;
+  el('status').className = '';
+  el('status').textContent = '车端时间 ' + s.server_time.replace('T', ' ') +
+    '　相对本机约 ' + (delta > 0 ? '+' : '') + delta + ' ms';
+  el('session').textContent = 'v' + s.version + '　' + (s.session || '日志无法写入');
+  el('link').textContent = (ser.simulated ? '模拟车辆' : ser.port + ' @ ' + ser.baud) +
+    (ser.connected ? ' 已连接' : ' 已断开 ' + ser.message) + '　上位机 ' +
+    (s.peer.online ? '在线 ' : '离线 ') + s.peer.source + '　' + s.network.errors.join('，');
+  el('control').textContent = '控制权 ' + (s.human_takeover ? '驾驶员人工接管' : s.control_text) +
+    '　上位机权限 ' + (s.upper_enabled ? '开' : '关') +
+    '　看门狗 ' + (s.watchdog_s ? s.watchdog_s + ' 秒' : '关闭') + (s.watchdog_fired ? '（已触发）' : '');
+  el('counters').textContent = '接收 ' + c.rx + '　串口写入 ' + c.tx + '　拒绝 ' + c.rejected + '　串口错误 ' + c.serial_errors;
+  el('reject').textContent = s.last_rejection ? '最近拒绝　' + eventText(s.last_rejection) : '';
+  el('pressure').textContent = '刹车压力 ' + sensor(s.raw.brake_pressure);
+  el('wheel').textContent = '方向盘 ' + sensor(s.raw.steering_wheel);
+  el('reply').textContent = '末条回传 ' + (v.reply ? v.reply + '（' + v.reply_age_s + ' 秒前）' : '暂无');
+  var turn = v.steer == null ? '未知' : v.steer === 0 ? '回正' : (v.steer > 0 ? '左 ' : '右 ') + Math.abs(v.steer);
+  var brake = v.motion === 'estop' ? 'B1' : v.brake === 0 ? '已松开（0）' : value(v.brake);
+  el('vehicle').textContent = '挡位 ' + v.gear_text + '　油门 ' + value(v.throttle) +
+    '　刹车 ' + brake + '　转向 ' + turn;
+  el('queue').textContent = '待完成 ' + s.queued + ' 条　正在写入 ' + (s.inflight || '无');
+  list.textContent = s.commands.length ? '' : '暂无操作记录';
+  for (i = s.commands.length - 1; i >= 0; i--){
+    row = document.createElement('div');
+    row.className = s.commands[i].kind;
+    row.textContent = eventText(s.commands[i]);
+    list.appendChild(row);
+  }
+  el('data').style.display = 'block';
+}
+var since = 0;
+function refresh(){
+  if (el('refresh').disabled) return;
+  el('refresh').disabled = true;
+  var started = Date.now(), x = new XMLHttpRequest();
+  x.open('GET', '/api/diagnostics?since=' + since + '&t=' + started, true);
+  x.timeout = 3000;
+  x.onloadend = function(){
+    el('refresh').disabled = false;
+    try {
+      if (x.status !== 200) throw new Error();
+      var s = JSON.parse(x.responseText);
+      display(s, started);
+      since = s.event_seq;
+    } catch (error) {
+      el('data').style.display = 'none';
+      el('status').className = 'error';
+      el('status').textContent = '读取失败，请检查服务端连接和版本' + (x.status ? '（HTTP ' + x.status + '）' : '');
+    }
+  };
+  x.send();
+}
+el('refresh').onclick = refresh;
+refresh();
+setInterval(function(){ if (el('auto').checked) refresh(); }, 1000);
+</script>
+</body>
+</html>

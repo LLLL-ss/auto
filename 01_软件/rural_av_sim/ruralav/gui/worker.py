@@ -9,23 +9,64 @@
 from __future__ import annotations
 
 import logging
+import math
 import queue
+import re
 import threading
 import time
 import traceback
+from bisect import bisect_left, bisect_right
 from collections import deque
+from dataclasses import replace
+from urllib.parse import unquote, urlsplit
 
+import numpy as np
 from PyQt5.QtCore import QThread, pyqtSignal
 from PyQt5.QtGui import QImage
 
-from ..config import carla_live_vehicle
+from ..carla_session import CAMERA_URL
+from ..config import carla_live_vehicle, carla_special_perception
 from ..live import LiveSource, is_live, live_config, parse_source, session_name
 from ..pipeline import Pipeline
 from ..video import VideoSource
 from ..viz.render import DEFAULT_LAYERS, Renderer
-from .vehicle_panel import carla_display_result, _fresh_carla_status
+from .vehicle_panel import _fresh_carla_status, carla_display_result
 
 log = logging.getLogger(__name__)
+
+
+def _control_camera(source) -> str | None:
+    """Identify the opened camera independently of the vehicle profile.
+
+    LiveSource also accepts recordings for analysis. Reading one through
+    VideoCapture gives it a new arrival time but never makes it a camera.
+    """
+    if source == CAMERA_URL:
+        return 'carla'
+    if type(source) is int or re.fullmatch(r'/dev/video[0-9]+', str(source)):
+        return 'camera'
+    try:
+        url = urlsplit(str(source))
+        if url.scheme not in ('rtsp', 'rtsps', 'http', 'https') or not url.hostname:
+            return None
+        path = unquote(url.path).rstrip('/').lower()
+        simulator = urlsplit(CAMERA_URL)
+        if url.port == simulator.port and path == simulator.path:
+            return None  # A simulator alias must never be treated as a physical camera.
+    except ValueError:
+        return None
+    if path.endswith(('.mp4', '.avi', '.mov', '.mkv', '.webm', '.m4v', '.mpg', '.mpeg', '.wmv')):
+        return None
+    return 'camera'
+
+
+def update_carla_speed(speed_source, snapshot: dict) -> None:
+    """Feed the shared visual pipeline only fresh measured CARLA speed."""
+    status, _, expired = _fresh_carla_status(snapshot)
+    if expired or status is None or not status.local_lane_ready or not status.vision_tl14:
+        speed_source.set_carla_speed(None, None)
+        return
+    speed_source.set_carla_speed(status.speed_kmh, status.frame)
 
 
 def to_qimage(img) -> QImage:
@@ -44,6 +85,7 @@ class PlaybackWorker(QThread):
         super().__init__(parent)
         self.cfg, self.path = cfg, str(video_path)
         self.live = is_live(self.path)
+        self.control_camera = None
         self.live_options = dict(live_options or {})
         self.cmds: queue.Queue = queue.Queue()
         self.playing, self.speed, self._quit = False, 1.0, False
@@ -57,8 +99,10 @@ class PlaybackWorker(QThread):
         self._ahead = None
         self._live_stats: dict = {}
         self._view_aspect = None
+        self._dial_key = self._dial_image = None
         self.carla_link = None
         self.carla_live = self.live and carla_live_vehicle(self.cfg.get('vehicle', {}))
+        self.special_perception = self.live and carla_special_perception(self.cfg.get("vehicle", {}))
         self.lane_follower = None
 
     def set_view_aspect(self, aspect: float) -> None:
@@ -92,15 +136,16 @@ class PlaybackWorker(QThread):
                              **self.live_options}
         source = parse_source(self.path)
         if self.cfg.get('vehicle', {}).get('carla_local_lane'):
-            if source != 'http://127.0.0.1:18080/video':
+            if source != CAMERA_URL:
                 raise ValueError('无导航仿真需要本机 CARLA 实时相机')
-            from ..planning.local_cruise import LocalCruise
-            self.lane_follower = LocalCruise()
+            self.live_options['pipelined'] = False
+        elif self.carla_live:
             self.live_options['pipelined'] = False
         name = session_name(self.live_options, source)
         self.status.emit("正在打开实时画面…")
         self.live_options['carla_navigation'] = self.cfg.get('vehicle', {}).get('carla_navigation', False)
         self.src = LiveSource(self.path, self.live_options, name, cancel=lambda: self._quit)
+        self.control_camera = _control_camera(self.src.source)
         return live_config(self.cfg, self.live_options), name
 
     def _meta(self) -> dict:
@@ -109,7 +154,19 @@ class PlaybackWorker(QThread):
         if self.live:
             meta.update(source=self.src.label, record_path=str(self.src.record_path or ""),
                         record_error=self.src.record_error, speed_kmh=self.live_options.get("speed_kmh"))
+        elif getattr(self.src, "recorded_times", None) is not None:
+            meta["recorded_times"] = self.src.recorded_times
         return meta
+
+    def _period(self, *, starting=False) -> float:
+        if self.live or self.speed <= 0:
+            return 0.
+        times = getattr(self.src, "recorded_times", None)
+        if times is None:
+            return 0. if starting else 1. / (self.src.fps * self.speed)
+        if not 0 <= self.cur < len(times) - 1:
+            return 0.
+        return (times[self.cur + 1] - times[self.cur]) / self.speed
 
     def run(self) -> None:
         try:
@@ -134,6 +191,26 @@ class PlaybackWorker(QThread):
                         self.pipe.metric_depth.last_error = str(exc)
                         log.warning("测距预热失败，播放时重试：%s", exc)
                 self.src.seek(0)
+            if self.live and not self._quit:
+                # CUDA graph capture can take seconds. Never feed that time gap to the driving FSM.
+                self.status.emit("正在预热实时视觉模型…")
+                idx, image = self.src.read()
+                if image is not None:
+                    self.pipe.process(idx, self.src.time_of(idx), image)
+                    if getattr(self.pipe, "refiner", None) is not None:
+                        # The first difficult frame must not stall a moving vehicle for CUDA capture.
+                        self.pipe._refiner_predict(image)
+                    # YOLO installs its fixed-shape wrapper after the first
+                    # prediction. Capture it on a fresh, unpublished exposure
+                    # and discard both observations before enabling playback.
+                    graphs = [getattr(getattr(self.pipe, name, None), "inference", None)
+                              for name in ("detector", "hazards")]
+                    if not self._quit and any(g is not None and g.enabled and g.graph is None
+                                              for g in graphs):
+                        idx, image = self.src.read()
+                        if image is not None and not self._quit:
+                            self.pipe.process(idx, self.src.time_of(idx), image)
+                    self.pipe.reset()
             self.rend = Renderer(self.pipe.cfg, self.pipe.cam)
             if self._quit:
                 return
@@ -156,7 +233,9 @@ class PlaybackWorker(QThread):
                 elif self.speed <= 0 or self.live:
                     wait_s = 0.          # 实时画面：处理完立即取最新一帧（read() 自己等相机）
                 else:
-                    wait_s = max(0., self._due - time.perf_counter())
+                    # An unusually long capture gap can exceed the OS wait limit.
+                    # A queued pause, seek or stop always interrupts this wait.
+                    wait_s = min(1., max(0., self._due - time.perf_counter()))
                 try:
                     cmd = self.cmds.get(timeout=wait_s) if wait_s > 0 else self.cmds.get_nowait()
                     self._handle(cmd)
@@ -174,7 +253,7 @@ class PlaybackWorker(QThread):
                         log.warning("实时画面中断：%s", self.src.error)
                     self.ended.emit()
                     continue
-                period = 0.0 if self.speed <= 0 or self.live else 1.0 / (self.src.fps * self.speed)
+                period = self._period()
                 # An expensive frame cannot leave a stale deadline that makes
                 # several later frames rush to catch up. All frames still run.
                 self._due = max(self._due + period, time.perf_counter())
@@ -194,7 +273,7 @@ class PlaybackWorker(QThread):
         elif op == "play":
             if not self.playing:
                 self.emit_times.clear()
-                self._due = time.perf_counter()
+                self._due = time.perf_counter() + self._period(starting=True)
                 self._resync_live()
             self.playing = True
         elif op == "pause":
@@ -203,7 +282,7 @@ class PlaybackWorker(QThread):
         elif op == "toggle":
             if not self.playing:
                 self.emit_times.clear()
-                self._due = time.perf_counter()
+                self._due = time.perf_counter() + self._period(starting=True)
                 self._resync_live()
             self.playing = not self.playing
             if not self.playing:
@@ -211,7 +290,7 @@ class PlaybackWorker(QThread):
         elif op == "speed":
             self.speed = float(cmd[1])
             self.emit_times.clear()
-            self._due = time.perf_counter()
+            self._due = time.perf_counter() + self._period(starting=True)
         elif op == "step":
             self.playing = False
             if cmd[1] > 0:
@@ -220,10 +299,18 @@ class PlaybackWorker(QThread):
             elif not self.live:                # 实时画面不能后退
                 self._seek(self.cur - 1)
         elif op == "jump":
-            # Relative jump in seconds; playback state is kept (a jump while playing keeps playing).
-            frames = 0 if self.live else int(round(float(cmd[1])*self.src.fps))
-            if frames:
-                self._seek(self.cur+frames)
+            if self.live:
+                return
+            delta = float(cmd[1])
+            times = getattr(self.src, "recorded_times", None)
+            if times is None:
+                target = self.cur + int(round(delta * self.src.fps))
+            else:
+                # Across a capture gap, land in the requested direction.
+                t = round(times[self.cur] + delta, 9)
+                target = bisect_left(times, t) if delta >= 0. else bisect_right(times, t) - 1
+            if target != self.cur:
+                self._seek(target)
         elif op == "seek":
             if not self.live:
                 self._seek(int(cmd[1]), cmd[2] if len(cmd) > 2 else None)
@@ -242,15 +329,9 @@ class PlaybackWorker(QThread):
                 self._emit()
         elif op == "layers":
             self.layers.update(cmd[1])
-            if self.last is not None:
+            # The CARLA viewer redraws the exact snapshot currently on screen.
+            if self.last is not None and not getattr(self, 'preview_active', False):
                 self._emit()
-
-    def _sync_carla_speed(self) -> dict:
-        link = self.carla_link
-        snapshot = link.snapshot() if link is not None else {}
-        status, _, _ = _fresh_carla_status(snapshot)
-        self.pipe.speed.set_carla_speed(status.speed_kmh if status else None, status.frame if status else None)
-        return snapshot
 
     def _advance(self) -> bool:
         t0 = time.perf_counter()
@@ -258,6 +339,15 @@ class PlaybackWorker(QThread):
         idx, img = ahead if ahead is not None else self.src.read()
         if img is None:
             return False
+        read_at = time.perf_counter()
+        # The live preview borrows the capture thread's newest JPEG while the
+        # slower CARLA inference pipeline processes its copy. Keep the Qt
+        # image immutable for every in-flight OpenCV/model operation.
+        if self.live and getattr(self, 'preview_active', False):
+            captured = np.asarray(img)
+            if hasattr(self.src, 'capture_clock'):
+                self.pipe.preview_input = (idx, self.src.capture_clock(idx), captured)
+            img = captured.copy()
         # While playing, decode the next frame now: its detector and
         # segmentation run in the front-end process while this frame is
         # finished and drawn. A seek discards it (see _seek).
@@ -269,22 +359,35 @@ class PlaybackWorker(QThread):
             if following[1] is not None:
                 self._ahead = following
                 lookahead = (following[0], self.src.time_of(following[0]), following[1])
-        carla_snapshot = self._sync_carla_speed() if self.carla_live else None
+        if self.carla_live:
+            link = self.carla_link
+            speed_source = getattr(self.pipe, "speed", None)
+            if speed_source is not None:
+                paired = self.control_camera == 'carla' and link is not None
+                update_carla_speed(speed_source, link.snapshot() if paired else {})
+        analysis_at = time.perf_counter()
         r = (self.pipe.process(idx, self.src.time_of(idx), img, lookahead) if lookahead is not None
              else self.pipe.process(idx, self.src.time_of(idx), img))
         if self.lane_follower is not None:
             r = self.lane_follower.update(img, r, self.src.capture_age_ms(idx), self.playing)
+        elif self.live:
+            # The link checks the original capture age, including inference and the Qt queue.
+            r.lane_capture_time = time.monotonic() - self.src.capture_age_ms(idx) / 1000.
         if self._quit:
             return False
         self.cur = idx
-        self.last = (img, r, (time.perf_counter() - t0) * 1e3)
+        finished = time.perf_counter()
+        self.last = (img, r, (finished - t0) * 1e3)
         if self.live:
-            self._live_stats = {"live_latency_ms": self.src.capture_age_ms(idx), "live_dropped": self.src.dropped,
+            self._live_stats = {"live_read_ms": (read_at - t0) * 1e3,
+                                "live_prepare_ms": (analysis_at - read_at) * 1e3,
+                                "live_analysis_ms": (finished - analysis_at) * 1e3,
+                                "live_latency_ms": self.src.capture_age_ms(idx), "live_dropped": self.src.dropped,
                                 "live_grabbed": self.src.grabbed, "live_capture_fps": self.src.capture_fps(),
                                 "live_recorded": self.src.recorded,
                                 "live_record_error": getattr(self.src, "record_error", ""),
                                 "live_record_dropped": getattr(self.src, "record_dropped", 0)}
-        self._emit(carla_snapshot)
+        self._emit()
         return True
 
     def _resync_live(self) -> None:
@@ -302,8 +405,6 @@ class PlaybackWorker(QThread):
             return
         (idx, img), self._ahead = self._ahead, None
         if img is not None and not self._quit:
-            if self.carla_live:
-                self._sync_carla_speed()
             self.pipe.process(idx, self.src.time_of(idx), img)
 
     def _current_seek(self, serial) -> bool:
@@ -330,35 +431,70 @@ class PlaybackWorker(QThread):
         if self._quit or not self._current_seek(serial):
             return
         self._advance()
-        self._due = time.perf_counter()
+        self._due = time.perf_counter() + self._period(starting=True)
         self.status.emit("就绪")
+
+    def _dial(self, display) -> QImage:
+        if not self.special_perception:
+            return to_qimage(self.rend.draw_bev(display, (300, 300)))
+        # The CARLA dial only shows the measured wheel angle and direction.
+        # Share pixels across identical readings. A receiver writing to its
+        # own QImage detaches it without changing the cached image.
+        turn = display.vehicle_turn
+        key = (turn.direction, turn.angle_deg if turn.valid else None)
+        if key != self._dial_key:
+            self._dial_image = to_qimage(self.rend.draw_bev(display, (300, 300)))
+            self._dial_key = key
+        return QImage(self._dial_image)
 
     def _emit(self, carla_snapshot=None) -> None:
         img, r, proc_ms = self.last
         t0 = time.perf_counter()
         display = r
-        if self.carla_live:
+        if self.special_perception:
             if carla_snapshot is None:
                 link = self.carla_link
                 carla_snapshot = link.snapshot() if link is not None else {}
             display = carla_display_result(r, carla_snapshot)
-        vis = self.rend.draw(img, display, self.layers, proc_ms, self._view_aspect)
-        bev = self.rend.draw_bev(display, (300, 300))
+            # The route preview uses the same camera-derived turn as the
+            # controller.  CARLA's measured speed remains in the explicit
+            # display field added by ``carla_display_result``.
+            display = replace(display, steering_wheel_turn=r.steering_wheel_turn)
+        elif self.carla_live:
+            # Keep the camera advice intact. The speed label is display-only
+            # and must expire with the same telemetry used for this stream.
+            if carla_snapshot is None:
+                carla_snapshot = self.carla_link.snapshot() if self.carla_link is not None else {}
+            status, _, _ = _fresh_carla_status(carla_snapshot)
+            display = replace(r, carla_speed_kmh=(status.speed_kmh if status and status.speed_kmh is not None
+                                                   else math.nan))
+        # Send the worker-owned exposure alongside its display result. The viewer
+        # can render the pair independently while inference starts the next frame.
+        preview = getattr(self, 'preview_active', False)
+        vis = None if preview else self.rend.draw(img, display, self.layers, proc_ms, self._view_aspect)
+        bev_image = self._dial(display)
         # Layer toggles and repeated renders are not new video frames.
         if not self.emit_times or getattr(self, "_fps_frame", None) != r.frame_idx:
             self.emit_times.append(time.perf_counter())
             self._fps_frame = r.frame_idx
         n = len(self.emit_times)
         fps = (n - 1) / (self.emit_times[-1] - self.emit_times[0]) if n > 2 else 0.0
-        frame_image, bev_image = to_qimage(vis), to_qimage(bev)
+        times = getattr(self.src, "recorded_times", None)
+        if times is not None and n > 2:
+            # Playback visits consecutive frame numbers. A seek clears emit_times.
+            span = times[r.frame_idx] - times[r.frame_idx - n + 1]
+            ratio = span / (self.emit_times[-1] - self.emit_times[0])
+        else:
+            ratio = fps / (self._live_stats.get("live_capture_fps") or self.src.fps if self.live else self.src.fps)
+        frame_image = None if preview else to_qimage(vis)
         render_ms = (time.perf_counter() - t0) * 1e3
+        if self.live:
+            self._live_stats['live_queued_at'] = time.perf_counter()
         # "playing": whether this picture comes from running playback. A frame shown while paused
         # (single step, a seek that stays paused, a redraw) must not drive a connected vehicle.
         self.frame_ready.emit({"image": frame_image, "bev": bev_image, "result": r, "proc_ms": proc_ms,
-                               "display_result": display,
+                               "display_result": display, "analysis_frame": img if preview else None,
                                "render_ms": render_ms, "total_ms": proc_ms + render_ms,
-                               # 实时画面：相机报 0 帧/秒时 src.fps 只是名义值，比值没有意义——改用实测的取帧帧率
-                               "playback_ratio": fps / (self._live_stats.get("live_capture_fps") or self.src.fps
-                                                        if self.live else self.src.fps),
+                               "playback_ratio": ratio,
                                "fps": fps, "playing": self.playing,
                                "live": self.live, **self._live_stats})

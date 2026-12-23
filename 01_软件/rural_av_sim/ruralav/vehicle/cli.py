@@ -3,7 +3,7 @@
   python main.py vehicle check                         发 AT+STA 检查链路并读取回传
   python main.py vehicle send D249 TL5 STA             逐条发送人工指令（换挡指令自动保持间隔）
   python main.py vehicle demo                          按协议时序走一遍起步、转向、减速、停车、挂空挡
-  python main.py vehicle run 视频 [--start 秒 --end 秒]  边分析录像边输出指令（按视频时间实时进行）
+  python main.py vehicle run 视频 [--start 秒 --end 秒]  按录像时间演练并记录指令，不向车辆发送
   python main.py vehicle setup --transport http_relay --host 127.0.0.1 --port 8080 --live   保存接入设置
 
 链路选项对各子命令通用；不带 --live 时沿用配置（默认演练，不向网络发送）。
@@ -31,7 +31,7 @@ def add_parser(subparsers) -> None:
                               description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     actions = p.add_subparsers(dest="action", required=True)
     for name, text in (("check", "检查链路"), ("send", "发送人工指令"), ("demo", "协议时序演示"),
-                       ("run", "边分析录像边输出指令"), ("setup", "保存接入设置")):
+                       ("run", "边分析录像边演练指令，不向车辆发送"), ("setup", "保存接入设置")):
         s = actions.add_parser(name, help=text)
         s.add_argument("--config")
         s.add_argument("--transport", choices=KINDS, help="发送方式")
@@ -63,6 +63,11 @@ def _link_overrides(a) -> dict:
 def _config(a) -> dict:
     cfg = load_config(a.config)
     cfg["vehicle"]["transport"].update(_link_overrides(a))
+    if a.action == 'run':
+        # File timestamps can never establish fresh physical observations.
+        if a.live:
+            raise settings.ConfigError('录像只能演练指令。请用 live 打开实时摄像头并确认对应车辆。')
+        cfg['vehicle']['transport']['dry_run'] = True
     validate_vehicle(cfg)
     return cfg
 
@@ -190,7 +195,7 @@ def cmd_demo(a) -> int:
 
 def cmd_run(a) -> int:
     from ..pipeline import Pipeline
-    from ..video import VideoSource
+    from ..video import VideoSource, frame_range
 
     cfg = _config(a)
     src = VideoSource(a.video)
@@ -217,8 +222,11 @@ def cmd_run(a) -> int:
         if state["connection"] not in USABLE:
             print(f"链路不可用：{CONNECTION_TEXT[state['connection']]} {state['error']}")
             return 2
-        first = max(0, int(round(a.start * src.fps)))
-        last = src.frame_count if a.end is None else min(src.frame_count, int(round(a.end * src.fps)))
+        first, last = frame_range(src, max(0., a.start), a.end)
+        recorded = getattr(src, "recorded_times", None) is not None
+        if recorded and first >= last:
+            print("指定时间范围内没有录制帧")
+            return 0
         src.seek(first)
         link.set_auto(True)
         wall0, printed, ahead = None, -1., None
@@ -236,8 +244,17 @@ def cmd_run(a) -> int:
                 else:
                     ahead = None
             t = src.time_of(idx)
-            link.update(pipe.process(idx, t, image, lookahead) if lookahead is not None
-                        else pipe.process(idx, t, image))
+            result = (pipe.process(idx, t, image, lookahead) if lookahead is not None
+                      else pipe.process(idx, t, image))
+            if recorded:
+                # Wait before publishing the next dry-run observation. Never give a
+                # file a live capture stamp or rush to catch up after a slow frame.
+                if wall0 is not None:
+                    deadline = wall0 + t
+                    while (remaining := deadline - time.monotonic()) > 0.:
+                        time.sleep(min(remaining, .25))
+                wall0 = time.monotonic() - t
+            link.update(result)
             state = show_events()
             if t - printed >= 1.:
                 printed = t
@@ -246,6 +263,8 @@ def cmd_run(a) -> int:
             if state["connection"] not in USABLE:
                 print(f"链路中断：{state['error']}")
                 return 2
+            if recorded:
+                continue
             # 按视频时间实时进行（从首帧处理完算起）；处理慢于实时就不等待。
             if wall0 is None:
                 wall0 = time.monotonic() - (t - first / src.fps)

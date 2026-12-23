@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0008784",
+  "image": "images/云E29415_2_f0008784.jpg",
+  "mask": "masks/云E29415_2_f0008784.png",
+  "image_sha256": "a6e754a3008584889db16fbaea81f13f0160372b28830b472f352f64a5b4c0bf",
+  "mask_sha256": "03a3b75788ab6fc8f856cef038be1407022959f69ad33714d5036dcd0f07c4d2",
+  "source_manifest": "images/云E29415_2_f0008784.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "8784",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f637fdfe080e461a5c4b86d00d951205422de6431df0ce0aadcddd9ac398bd95",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.0,
+      0.48
+    ],
+    [
+      0.18,
+      0.42
+    ],
+    [
+      0.35,
+      0.38
+    ],
+    [
+      0.5,
+      0.37
+    ],
+    [
+      0.62,
+      0.4
+    ],
+    [
+      0.72,
+      0.45
+    ],
+    [
+      0.8,
+      0.5
+    ],
+    [
+      0.85,
+      0.56
+    ],
+    [
+      0.75,
+      0.58
+    ],
+    [
+      0.55,
+      0.55
+    ],
+    [
+      0.3,
+      0.58
+    ],
+    [
+      0.1,
+      0.68
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet road curving right, guardrail and warning sign on right edge excluded, debris at left edge excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

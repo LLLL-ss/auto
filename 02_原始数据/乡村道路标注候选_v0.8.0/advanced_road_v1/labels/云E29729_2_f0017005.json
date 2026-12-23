@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0017005",
+  "image": "images/云E29729_2_f0017005.jpg",
+  "mask": "masks/云E29729_2_f0017005.png",
+  "image_sha256": "94c0bad2fab902420181d116688f277dbeccc37b8c0b96e8d57dba39ecde901d",
+  "mask_sha256": "cac114ad309618b4aca5cb070296cb07ba480e777caf92793a45d666338731c1",
+  "source_manifest": "images/云E29729_2_f0017005.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "17005",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "8a9e23746e1c5cb8f33595069c890e2727e49ea8cc3785801797571b528e1a0b",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.72
+    ],
+    [
+      0.1,
+      0.6
+    ],
+    [
+      0.28,
+      0.52
+    ],
+    [
+      0.45,
+      0.47
+    ],
+    [
+      0.6,
+      0.45
+    ],
+    [
+      0.72,
+      0.45
+    ],
+    [
+      0.8,
+      0.48
+    ],
+    [
+      0.82,
+      0.55
+    ],
+    [
+      0.65,
+      0.55
+    ],
+    [
+      0.45,
+      0.58
+    ],
+    [
+      0.25,
+      0.65
+    ],
+    [
+      0.05,
+      0.78
+    ],
+    [
+      0.0,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Wide concrete road with grassy shoulder and roadside posts at right excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

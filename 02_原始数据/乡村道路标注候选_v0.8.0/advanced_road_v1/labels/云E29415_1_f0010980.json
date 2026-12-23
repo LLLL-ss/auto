@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0010980",
+  "image": "images/云E29415_1_f0010980.jpg",
+  "mask": "masks/云E29415_1_f0010980.png",
+  "image_sha256": "7011e0010c404dc82271b1cc6bbbfd8a54827bf4f3b2d5fc49bb046e7983afb8",
+  "mask_sha256": "9530c17b719e8eb86152f4c1f185f2fc1fdad52ae3770e078ed95f56a3c5fd7a",
+  "source_manifest": "images/云E29415_1_f0010980.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "10980",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "cd0de071d0cb7d1bb9e0f28fae42930cbb38f0a1eccc3e3fb6d712c0a47ff82b",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.8
+    ],
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.3,
+      0.52
+    ],
+    [
+      0.45,
+      0.48
+    ],
+    [
+      0.6,
+      0.47
+    ],
+    [
+      0.7,
+      0.49
+    ],
+    [
+      0.62,
+      0.56
+    ],
+    [
+      0.45,
+      0.6
+    ],
+    [
+      0.3,
+      0.68
+    ],
+    [
+      0.15,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet paved road curving left with white edge line and bollards",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

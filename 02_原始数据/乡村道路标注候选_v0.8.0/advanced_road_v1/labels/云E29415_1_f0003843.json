@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0003843",
+  "image": "images/云E29415_1_f0003843.jpg",
+  "mask": "masks/云E29415_1_f0003843.png",
+  "image_sha256": "8042f62f30b2cdeee5c2613d45e2986fe11a2558046417272aa1270f8c2a105a",
+  "mask_sha256": "e1e2984f7c2b79d732040e93f964e20e3aadd95004e4e85a363c1412771b9658",
+  "source_manifest": "images/云E29415_1_f0003843.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "3843",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "90f5e8328ee6d19bf3715fcbc0d71420fbdf109dc00836ccd3c4618a8f3510e8",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.45
+    ],
+    [
+      0.1,
+      0.35
+    ],
+    [
+      0.2,
+      0.3
+    ],
+    [
+      0.32,
+      0.28
+    ],
+    [
+      0.4,
+      0.33
+    ],
+    [
+      0.3,
+      0.45
+    ],
+    [
+      0.15,
+      0.58
+    ],
+    [
+      0.0,
+      0.68
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving left with white edge line, parked car on dirt shoulder excluded, low light under tree canopy",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

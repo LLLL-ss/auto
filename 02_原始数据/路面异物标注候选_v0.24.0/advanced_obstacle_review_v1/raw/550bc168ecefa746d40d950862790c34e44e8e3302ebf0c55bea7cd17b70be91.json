@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0720",
+    "sample-0721",
+    "sample-0722",
+    "sample-0723"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "550bc168ecefa746d40d950862790c34e44e8e3302ebf0c55bea7cd17b70be91",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"debris\"}], [{\"number\": 1, \"class\": \"rock\"}], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Looking at each tile: boxes 1/2 in tile-1 and tile-2, and box 1 in tile-2/tile-3 sit on an off-road dirt/soil mound beside the road, not on the paved surface or intruding into the lane — all off-road.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"soil mound is off-road, not on pavement\"},{\"id\":2,\"accepted\":[],\"reason\":\"dirt mound beside road, not intruding lane\"},{\"id\":3,\"accepted\":[],\"reason\":\"soil pile off-road, roadside embankment only\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-a7a34f7f-mxu14bqe",
+  "created_at": 1797661293,
+  "attempt": 1
+}

@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0016470.jpg",
+    "images/云E29415_1_f0017019.jpg",
+    "images/云E29415_1_f0017568.jpg",
+    "images/云E29415_1_f0018117.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "f99af15b71083800e0e508e87214abb5b7da2ba268078abe52fdfd79833b8ca6",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.46],[0.1,0.41],[0.22,0.38],[0.33,0.37],[0.4,0.38],[0.33,0.46],[0.22,0.56],[0.08,0.68],[0.0,0.78]],\"drivable_confidence\":0.75,\"layout\":\"curve\",\"scene_quality\":\"degraded\",\"notes\":\"wet curving two-lane road, left edge cut by frame, rock cutting on right not road\"},{\"id\":2,\"road_polygon\":[[0.0,0.42],[0.08,0.39],[0.2,0.36],[0.33,0.35],[0.45,0.37],[0.55,0.41],[0.62,0.45],[0.7,0.5],[0.65,0.56],[0.5,0.52],[0.35,0.47],[0.2,0.46],[0.05,0.5],[0.0,0.55]],\"drivable_confidence\":0.8,\"layout\":\"curve\",\"scene_quality\":\"degraded\",\"notes\":\"wet asphalt curve with painted centerline, shoulder/markers at right excluded\"},{\"id\":3,\"road_polygon\":[[0.0,0.62],[0.15,0.57],[0.35,0.53],[0.5,0.52],[0.4,0.6],[0.25,0.68],[0.1,0.78],[0.0,0.85]],\"drivable_confidence\":0.4,\"layout\":\"curve\",\"scene_quality\":\"degraded\",\"notes\":\"fog obscures most of road; only near paved strip left of guardrail markers visible, hood edge at bottom excluded\"},{\"id\":4,\"road_polygon\":[[0.0,0.52],[0.1,0.48],[0.3,0.44],[0.5,0.43],[0.68,0.46],[0.8,0.5],[0.88,0.55],[0.78,0.62],[0.6,0.58],[0.4,0.55],[0.2,0.58],[0.05,0.63],[0.0,0.68]],\"drivable_confidence\":0.82,\"layout\":\"curve\",\"scene_quality\":\"good\",\"notes\":\"clear wet paved curve, car on right kept within road edge, vegetation/curb excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d54136db-mxtz4tji",
+  "created_at": 1797657957,
+  "attempt": 1
+}

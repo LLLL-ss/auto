@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0008235",
+  "image": "images/云E29415_2_f0008235.jpg",
+  "mask": "masks/云E29415_2_f0008235.png",
+  "image_sha256": "f30c848501fd4cc09148a8c4a4ef1c39a4f4429ac51de4e00d9c41646a5c8731",
+  "mask_sha256": "dc85131db1f62d3432b32a8fa32d34486e9902f5ea51470069f2c57d247e58e2",
+  "source_manifest": "images/云E29415_2_f0008235.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "8235",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f637fdfe080e461a5c4b86d00d951205422de6431df0ce0aadcddd9ac398bd95",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.58
+    ],
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.3,
+      0.28
+    ],
+    [
+      0.45,
+      0.24
+    ],
+    [
+      0.58,
+      0.27
+    ],
+    [
+      0.72,
+      0.33
+    ],
+    [
+      0.85,
+      0.4
+    ],
+    [
+      0.95,
+      0.48
+    ],
+    [
+      1.0,
+      0.52
+    ],
+    [
+      1.0,
+      0.7
+    ],
+    [
+      0.8,
+      0.58
+    ],
+    [
+      0.55,
+      0.52
+    ],
+    [
+      0.3,
+      0.52
+    ],
+    [
+      0.1,
+      0.6
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet asphalt road curving right, concrete barrier blocks and narrow shoulder strip on right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

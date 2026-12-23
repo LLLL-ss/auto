@@ -5,23 +5,23 @@ import logging
 import copy
 import math
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from pathlib import Path
 from dataclasses import replace
 
 import numpy as np
 
-from .config import apply_camera_profile, resolve_device
+from .config import apply_camera_profile, npu_runtime, resolve_device
 from .geometry.calibration import build_camera, load_calibration, vehicle_params
 from .geometry.horizon import load_or_estimate
 from .perception.centerline import CenterlineTracker
-from .perception.obstacles import ObstacleDetector, assign_zones, build_corridor
+from .perception.obstacles import ObstacleDetector, apply_vehicle_observations, assign_zones
 from .perception.person_review import PersonSemanticReview
 from .perception.ranging import ObstacleRanger
 from .perception.metric_depth import build_metric_depth
 from .perception.road_extract import RoadExtractor
 from .perception.segmentation import build_segmenter, build_refiner, build_turn_specialist
-from .perception.quality import prefer_refinement, needs_refinement
+from .perception.quality import prefer_refinement, needs_refinement, refinement_can_win
 from .perception.motion import VisualMotionTracker, use_motion_direction
 from .perception.surface import PavedSurfaceRecovery
 from .perception.shadow import ShadowPavementReview
@@ -32,6 +32,7 @@ from .frontend_process import FrontEndError, FrontEndProcess, front_detect, fron
 from .perception.road_motion import ground_motion, TurnPathTracker, PathContinuityFilter
 from .perception.turn_geometry import TurnGeometryGuard,prefer_turn_specialist,reversal_amplitude
 from .perception.visible_verge import VisibleVergeTracker
+from .perception.side_opening import SideOpening
 from .perception.preview_verge import preview_road
 from .perception.wiper import WiperOcclusion
 from .perception.traffic_light import TrafficLightRecognizer, split_lights
@@ -50,12 +51,14 @@ from .perception.reference_offset import reference_fraction_from_left
 from .planning.paired_support import paired_over_connector
 from .planning.verge_confidence import with_primary_check
 from .planning.road_guidance import VisibleRoadGuidance, PavementSupportedMotionGuidance, CrawlSpeedGate
-from .planning.guidance_selection import RoadGuidanceSelector, RoadMotionGuidanceSelector, GuidanceRangeFilter
+from .planning.guidance_selection import (RoadGuidanceSelector, RoadMotionGuidanceSelector,
+                                          GuidanceRangeFilter, extend_painted_guidance)
 from .planning.anchored_guidance import VehicleAnchoredGuidance
+from .planning.roaming import VisualRoaming
 from .selfcalib.store import load_selfcal
 from .speed import SpeedSource
 from .types import FrameResult,RoadGeometry
-from .types import VisualMotion
+from .types import VisualMotion, VehicleTurn
 
 log = logging.getLogger(__name__)
 # Current-frame CPU flow can run while the GPU processes this same frame.
@@ -65,6 +68,15 @@ _MOTION_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="visual-moti
 
 # One function, whether the measurement runs on this process's motion thread or in the front-end process.
 _timed_motion = front_motion
+
+
+def _bind_depth_device(index):
+    npu_runtime().set_device(index)
+
+
+def _read_depth(model, image, fx):
+    # Return only host memory. Device work and readback stay on the same thread.
+    return model.submit(image, fx).cpu().numpy()
 
 
 def _frame_ground_transform(transform, observation_dt_s, previous_t, timestamp):
@@ -89,13 +101,200 @@ def _placeable(obstacles):
     return obstacles if len(kept) == len(obstacles) else kept
 
 
-def _guidance_road_and_occlusion(road, evidence, occlusion, obstacles, width, height):
-    """Known object holes remain forbidden even where a blade overlaps them."""
+_SIDE_VEHICLE_CLASSES = frozenset(("car", "truck", "bus", "motorcycle", "bicycle"))
+
+
+def _guidance_scale(road, projection, selfcal_height):
+    """Return the road-ground to metre scale used by visible-road guidance."""
+    if projection is None:
+        return math.nan
+    if getattr(road, "unit", "h") == "m":
+        return 1.0
+    try:
+        value = float(selfcal_height) / float(projection.height_m)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return math.nan
+    return value if math.isfinite(value) and value > 0. else math.nan
+
+
+def _road_reference(road):
+    """Choose a monotonic centre path in the same ground coordinates as ``road``."""
+    for name in ("ref_ground", "center_ground"):
+        value = getattr(road, name, None)
+        if value is None:
+            continue
+        points = np.asarray(value, dtype=float)
+        if (points.ndim == 2 and points.shape[1:] == (2,) and len(points) >= 3
+                and np.isfinite(points).all() and np.all(np.diff(points[:, 0]) > 1e-6)):
+            return points
+    return None
+
+
+def _obstacle_contact_ground(obstacle, projection):
+    """Project the visible contact span of a detection into camera-ground coordinates."""
+    if projection is None:
+        return None
+    try:
+        x1, _y1, x2, y2 = (float(value) for value in obstacle.box)
+        if not (x2 > x1 and y2 > 0.):
+            return None
+        xs, ys = projection.image_to_ground(
+            np.asarray([x1, (x1 + x2) * .5, x2], dtype=float),
+            np.asarray([y2, y2, y2], dtype=float))
+    except (AttributeError, TypeError, ValueError, IndexError):
+        return None
+    values = np.column_stack((xs, ys))
+    values = values[np.isfinite(values).all(axis=1)]
+    return values if len(values) == 3 and np.all(values[:, 0] > 0.) else None
+
+
+def _road_pixel_span(road, row):
+    """Interpolate the measured road span at an image row, when available."""
+    rows = getattr(road, "rows_v", None)
+    left = getattr(road, "left_u", None)
+    right = getattr(road, "right_u", None)
+    if rows is None or left is None or right is None:
+        return None
+    rows, left, right = (np.asarray(value, dtype=float) for value in (rows, left, right))
+    valid = (np.isfinite(rows) & np.isfinite(left) & np.isfinite(right)
+             & (right > left))
+    if np.count_nonzero(valid) < 2:
+        return None
+    rows, left, right = rows[valid], left[valid], right[valid]
+    if not rows.min() <= row <= rows.max():
+        return None
+    order = np.argsort(rows)
+    rows, left, right = rows[order], left[order], right[order]
+    return float(np.interp(row, rows, left)), float(np.interp(row, rows, right))
+
+
+def _side_vehicle_outside_guidance(obstacle, road, projection, vehicle=None, selfcal_height=math.nan):
+    """Whether a fresh passing vehicle is wholly outside the current guidance path.
+
+    This is deliberately a conservative pre-classification. It runs before the
+    full guidance polygon exists, so only a detector-backed vehicle whose
+    ground-contact span is clearly outside the fitted centre path is ignored.
+    Any stale, central, or ambiguous object remains a hard road occlusion.
+    """
+    if (getattr(obstacle, "cls", "") not in _SIDE_VEHICLE_CLASSES
+            or getattr(obstacle, "detection_source", "detector") != "detector"
+            or float(getattr(obstacle, "observation_age_s", 0.)) != 0.
+            or getattr(obstacle, "wiper_contact_occluded", False)
+            or getattr(obstacle, "carla_road_cover", False)):
+        return False
+    try:
+        x1, y1, x2, bottom = map(float, obstacle.box)
+    except (TypeError, ValueError):
+        return False
+    if not (all(map(math.isfinite, (x1, y1, x2, bottom))) and x1 < x2 and y1 < bottom and bottom > 0.):
+        return False
+    # A queue can hide our pavement and leave the parallel lane as the
+    # only road fit. Never discard an occluder across the optical axis.
+    if x1 <= getattr(projection, "cx", math.nan) <= x2:
+        return False
+    span = _road_pixel_span(road, bottom)
+    if span is not None:
+        left, right = span
+        margin = max(3., .015*(right-left))
+        if x1-margin <= left <= x2+margin or x1-margin <= right <= x2+margin:
+            return False
+    # A contact inside the fitted bend takes precedence over a straight-line
+    # image gate and over conflicting verge pixels. Test the whole footprint.
+    path_camera = getattr(road, "path_camera", None) or projection
+    reference = _road_reference(road)
+    contact = _obstacle_contact_ground(obstacle, path_camera)
+    if reference is not None and contact is not None:
+        scale = _guidance_scale(road, path_camera, selfcal_height)
+        if not math.isfinite(scale):
+            return False
+        x, y = contact.T
+        if x.min() >= reference[0, 0]-.5/scale and x.max() <= reference[-1, 0]+.5/scale:
+            delta = y - np.interp(x, *reference.T)
+            half = (.5*float((vehicle or {}).get("width_m", 1.8)) + .55) / scale
+            return bool(delta.min() > half or delta.max() < -half)
+    if span is None or right-left < max(12., .03*float(getattr(projection, "width", 0.) or 0.)):
+        return False
+    return x2 < left-margin or x1 > right+margin
+
+
+def _guidance_obstacles(road, obstacles, projection, vehicle=None, selfcal_height=math.nan, scraps=None):
+    """Return objects that may remove pavement support for a visible corridor."""
+    scraps = scraps or set()
+    return [ob for ob in obstacles
+            if id(ob) not in scraps
+            and not getattr(ob, "carla_road_cover", False)
+            and not _side_vehicle_outside_guidance(ob, road, projection, vehicle, selfcal_height)]
+
+
+def _anchor_obstacles(obstacles, guidance, corridor, markings, marked, image, lane_pixels, scraps, contacts=None):
+    """Union current motion, measured lane and planned path before display clipping."""
+    from .perception.obstacles import _box_in_corridor, _box_in_parametric_corridor
+    boxes = []
+    paint = markings.band if markings is not None else None
+    planned = guidance.polygon_px if guidance.valid else None
+    for ob in obstacles:
+        if getattr(ob, "carla_road_cover", False):
+            continue
+        a, _, b, bottom = ob.box
+        separated = marked is not None and marked.valid and id(ob) in markings.separated
+        if separated:
+            # A proven empty corner applies only to the measured stripe.
+            # An independent path toward the flank still sees its contact span.
+            left, right = (contacts[id(ob)] if contacts is not None and id(ob) in contacts
+                           else markings.contact_span(ob, image, lane_pixels))
+            trimmed = left > a or right < b
+            if (ob.in_corridor or trimmed) and corridor is not None and len(corridor) >= 4:
+                ob.in_corridor = _box_in_parametric_corridor(corridor, left, right, bottom, trimmed=trimmed)
+            if planned is not None and planned is not paint and len(planned) >= 4:
+                ob.in_corridor |= _box_in_parametric_corridor(planned, left, right, bottom, trimmed=trimmed)
+            if not ob.in_corridor:
+                continue
+        for polygon in (paint, planned):
+            if polygon is not None and len(polygon) >= 4:
+                ob.in_corridor |= _box_in_corridor(polygon, a, b, bottom, ob.zone == "truncated")
+        if id(ob) in scraps:
+            continue
+        # A new pedestrian, cut-in or lead must also clip a carried path when
+        # neither prediction nor a new polygon is available. _blocked checks
+        # the actual anchored band, including its blend at the vehicle nose.
+        boxes.append(ob.box)
+    return boxes
+
+
+def _local_lane_center_px(center_ground, width, height):
+    """Project only the current camera-lane estimate into its display image."""
+    if center_ground is None:
+        return None
+    points = np.asarray(center_ground, dtype=np.float64)
+    if points.ndim != 2 or points.shape[1] != 2 or len(points) < 2:
+        return None
+    forward, left = points.T
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        pixels = np.column_stack((320. - 268.511 * left / forward,
+                                  240. + 268.511 * 1.35 / forward))
+    visible = (np.isfinite(points).all(axis=1) & np.isfinite(pixels).all(axis=1)
+               & (forward > 0.) & (pixels[:, 0] >= 0.) & (pixels[:, 0] < width)
+               & (pixels[:, 1] >= 0.) & (pixels[:, 1] < height))
+    if np.count_nonzero(visible) < 2:
+        return None
+    return pixels[visible]
+
+
+def _guidance_road_and_occlusion(road, evidence, occlusion, obstacles, width, height,
+                                 projection=None, vehicle=None, selfcal_height=math.nan,
+                                 scraps=None):
+    """Known object holes remain forbidden even where a blade overlaps them.
+
+    A fresh vehicle wholly outside the current fitted path is a passing flank.
+    It remains visible to obstacle and display logic, but cannot turn the
+    pavement support of the ego path into a one-frame hole.
+    """
     support = np.asarray(road.support_mask)
     support = (evidence >= .5).astype(np.uint8) if support.ndim != 2 or not support.size else support.copy()
     allowed = None if occlusion is None else occlusion.copy()
     h, w = support.shape
-    for obstacle in obstacles:
+    blocking = _guidance_obstacles(road, obstacles, projection, vehicle, selfcal_height, scraps)
+    for obstacle in blocking:
         if not all(math.isfinite(value) for value in obstacle.box):
             continue
         x1, y1, x2, y2 = obstacle.box
@@ -109,6 +308,28 @@ def _guidance_road_and_occlusion(road, evidence, occlusion, obstacles, width, he
             bb, dd = np.clip([int(b*mh/h), int(math.ceil(d*mh/h))], 0, mh)
             allowed[bb:dd, aa:cc] = 0
     return replace(road, support_mask=support), allowed
+
+
+def _review_near_pavement(pavement, review):
+    """Recheck a small enclosed uncertainty on this exposure with the larger road model."""
+    h, w = pavement.shape
+    y0, y1 = int(.68*h), int(.87*h)
+    x0, x1 = int(.36*w), int(.64*w)
+    band = pavement[y0:y1, x0:x1]
+    y, x = np.nonzero(band < .5)
+    if (not len(x) or len(x) > .0005*h*w or np.ptp(x) > .03*w or np.ptp(y) > .04*h
+            or x.min() < 3 or y.min() < 3 or x.max()+3 >= band.shape[1] or y.max()+3 >= band.shape[0]
+            or not np.all(band >= .3)):
+        return pavement
+    # Never interpolate across a gap. The independent model must see
+    # the whole patch and its surrounding ring as pavement now.
+    second = review()
+    area = np.s_[y0+y.min()-3:y0+y.max()+4, x0+x.min()-3:x0+x.max()+4]
+    if second is None or second.shape != pavement.shape or not np.all(second[area] >= .98):
+        return pavement
+    result = pavement.copy()
+    result[y+y0, x+x0] = second[y+y0, x+x0]
+    return result
 
 
 class Pipeline:
@@ -144,6 +365,7 @@ class Pipeline:
         self.center_display = DisplayCenterline()
         self.mask_display = DisplayMaskStabilizer(self.cfg)
         self._refined_frame = None
+        self._expect_refinement = False
         self._front_jobs: dict = {}
         self._front_next: int | None = None
         self.calib = load_calibration(self.cfg)
@@ -154,6 +376,12 @@ class Pipeline:
         self.vehicle = vehicle_params(self.calib)
         self.ranger = ObstacleRanger(self.cfg, self.cam, self.calib, self.selfcal)
         self.metric_depth = build_metric_depth(self.cfg, self.device)
+        self._depth_pool = self._depth_job = None
+        if (self.metric_depth and self.device.startswith("npu:")
+                and self.cfg.get("parallel_npu_depth", False)):
+            self._depth_pool = ThreadPoolExecutor(
+                max_workers=1, thread_name_prefix="metric-depth", initializer=_bind_depth_device,
+                initargs=(int(self.device.split(":")[1]),))
         self.horizon_v = self.cam.horizon_v()
         self.tracker = CenterlineTracker(self.cfg, self.cam)
         self.turn_path = TurnPathTracker(self.cfg,self.cam)
@@ -164,11 +392,14 @@ class Pipeline:
                                if self.cfg.get("motion_tracking",{}).get("enabled",True) else None)
         self.steer = SteeringEstimator(self.cfg, self.cam, self.vehicle)
         self.fsm = AdvisoryFSM(self.cfg)
+        self.side_opening = SideOpening() if self.cfg["camera"].get("detect_side_opening") else None
         self.speed = SpeedSource(self.cfg, video_path)
         self.local_camera = None
-        if self.cfg.get('vehicle', {}).get('carla_local_lane') and self.cfg.get('live', {}).get('active'):
-            from .perception.local_lane import LaneCamera
-            self.local_camera = LaneCamera()
+        self.marked_lane = None
+        if self.cfg["road_guidance"]["enabled"]:
+            from .planning.marked_lane import MarkedLane
+            self.marked_lane = MarkedLane(self.cfg, self.visible_verge.cam, self.vehicle,
+                                          offset_m=self.ranger.offset)
         self.predictor = MotionPredictor(self.cfg, self.cam, self.selfcal, self.vehicle)
         self.road_preview = RoadPreviewEstimator(self.cfg, self.cam, self.selfcal)
         self.steering_wheel = SteeringWheelEstimator(self.cfg, video_path, self.vehicle)
@@ -187,9 +418,12 @@ class Pipeline:
         self.road_guidance = VisibleRoadGuidance(self.cfg, self.cam, self.selfcal, self.vehicle, stabilize_extent=False)
         self.crawl_gate = CrawlSpeedGate(self.cfg)
         self.road_guidance_primary = VisibleRoadGuidance(self.cfg, self.cam, self.selfcal, self.vehicle, stabilize_extent=False)
-        self.guidance_selector = RoadGuidanceSelector()
-        self.guidance_source_selector = RoadMotionGuidanceSelector()
-        self.guidance_range = GuidanceRangeFilter(self.cfg, height)
+        self.roaming = (VisualRoaming(self.road_guidance_primary, self.visible_verge.cam)
+                        if self.side_opening and self.marked_lane else None)
+        guidance_gap = float(self.cfg.get("road_guidance", {}).get("max_gap_s", .35))
+        self.guidance_selector = RoadGuidanceSelector(guidance_gap)
+        self.guidance_source_selector = RoadMotionGuidanceSelector(guidance_gap)
+        self.guidance_range = GuidanceRangeFilter(self.cfg, height, guidance_gap)
         self.pavement_motion_guidance = PavementSupportedMotionGuidance(self.cfg, self.cam, self.selfcal, self.vehicle, stabilize_extent=False)
         # Road branches may project with the stable verge camera while the motion
         # branch uses the live camera; the anchor stage matches the source polygon.
@@ -209,6 +443,7 @@ class Pipeline:
         self.vehicle_cls = set(o.get("vehicle_classes") or [])
         self.last_idx: int | None = None
         self.previous_road_prob = None
+        self.previous_surface_image = None
         self.road_failures = 0
         c = self.cfg["camera"]
         self.dyn = bool(c.get("dynamic_horizon", True)) and not self.cam.calibrated   # 标定后以实测俯仰为准
@@ -240,9 +475,12 @@ class Pipeline:
             "detector": str(self.cfg["obstacles"]["weights"]) if self.detector else "关闭",
             "obstacle_tracking": self.detector.describe() if self.detector else None,
             "hazard_detector": self.hazards.describe() if getattr(self, "hazards", None) else None,
-            "traffic_lights": ({"source": "general detector class 'traffic light' + lamp colour/shape in the box",
+            "traffic_lights": ({"source": "general detector class 'traffic light' + shared lamp classifier",
                                 "decision": "for going straight; multi-frame confirmation",
                                 "stop_position": "lead vehicle, stop line or crosswalk in the band straight ahead; estimated",
+                                "color_backend": getattr(self.lights, "color_backend", "legacy"),
+                                "autoware_color": (self.lights.autoware_color.describe()
+                                                    if getattr(self.lights, "autoware_color", None) else None),
                                 "config": self.cfg["obstacles"].get("traffic_lights", {})}
                                if getattr(self, "lights", None) else None),
             "person_review": self.person_review.describe(),
@@ -273,7 +511,8 @@ class Pipeline:
                     "parameters_estimated": self.steering_wheel.parameters_estimated},
                 "kinematic_formula": "atan(wheelbase * yaw_rate_rad_s / speed_mps) * steering_ratio",
                 "corridor_formula": "steering_ratio * atan(wheelbase * 2*y_target/(x_target^2+y_target^2))",
-                "corridor_origin_assumption": "camera ground origin approximates vehicle tracking origin; no measured extrinsic lever arm",
+                "corridor_origin_assumption": "camera ground origin; painted_lane adds rear_axle_to_camera_m to target x when available",
+                "marked_lane_projection": bool(self.marked_lane and self.marked_lane.detector),
                 "model_filter": "current visible road target + bounded smooth entry; conflicting old direction withheld",
                 "confidence_definition": ("median over confidence_window_s of the frame evidence; frame evidence = the higher of "
                                           "the road evidence score and the support of the displayed angle by the measured turn "
@@ -318,7 +557,10 @@ class Pipeline:
 
     def reset(self) -> None:
         """跳转或后退后清空所有时域状态。"""
+        self._drain_depth()
         self._drain_front()
+        self._refined_frame = None
+        self._expect_refinement = False
         if getattr(self, "_remote", None) is not None:
             try:
                 self._remote.reset()
@@ -350,11 +592,15 @@ class Pipeline:
         self.road_guidance.reset()
         self.crawl_gate.reset()
         self.road_guidance_primary.reset()
+        if getattr(self, 'roaming', None):
+            self.roaming.reset()
         self.guidance_selector.reset()
         self.guidance_source_selector.reset()
         self.guidance_range.reset()
         self.pavement_motion_guidance.reset()
         self.anchored_guidance.reset()
+        if getattr(self, "marked_lane", None):
+            self.marked_lane.reset()
         self.predictor.reset()
         self.wiper.reset()
         if getattr(self, "shadow_review", None) is not None:
@@ -365,6 +611,8 @@ class Pipeline:
             self.mask_display.reset()
         self.wiper_support.reset()
         self.fsm.reset()
+        if getattr(self, "side_opening", None):
+            self.side_opening.reset()
         self.ranger.reset()
         if self.detector:
             self.detector.reset()
@@ -379,6 +627,7 @@ class Pipeline:
         self.person_review.reset()
         self.last_idx = self.last_t = None
         self.previous_road_prob = None
+        self.previous_surface_image = None
         self.road_failures = 0
         self.prev_straight = False
         self._set_horizon(self.v0)
@@ -389,6 +638,32 @@ class Pipeline:
     def _front_segment(self, img, obstacles):
         return front_segment(self.segmenter, img, obstacles, self.person_review.enabled,
                              getattr(self, "surface_recovery", None) is not None)
+
+    def _drain_depth(self):
+        # If road fitting aborted before readback, discard that observation.
+        # No prior exposure can queue ahead of a new one after a seek.
+        if getattr(self, "_depth_job", None) is not None:
+            wait([self._depth_job])
+            self._depth_job = None
+
+    def _submit_depth(self, img, obstacles):
+        """Start one measurement for this exposure. Never carry a failed handle forward."""
+        self._drain_depth()
+        if not (self.metric_depth and self.ranger.method == "hybrid"
+                and any(ob.detection_source == "detector" for ob in obstacles)):
+            return None, 0.
+        started = time.perf_counter()
+        try:
+            if getattr(self, "_depth_pool", None) is not None:
+                handle = self._depth_job = self._depth_pool.submit(
+                    _read_depth, self.metric_depth, img.copy(), self.cam.fx)
+            else:
+                handle = self.metric_depth.submit(img, self.cam.fx)
+        except (RuntimeError, ValueError) as exc:
+            self.metric_depth.last_error = str(exc)
+            log.warning("当前帧深度推理失败，退回几何观测：%s", exc)
+            handle = None
+        return handle, (time.perf_counter() - started) * 1e3
 
     def _start_remote(self) -> None:
         """Run the image-only front end in its own process (see frontend_process)."""
@@ -464,15 +739,20 @@ class Pipeline:
 
     def close(self) -> None:
         """Stop the front-end process, if any. The pipeline must not be used afterwards."""
+        pool, self._depth_pool = getattr(self, "_depth_pool", None), None
+        if pool is not None:
+            pool.shutdown(wait=True)
+            self._depth_job = None
         remote, self._remote = getattr(self, "_remote", None), None
         self._front_jobs = {}
         if remote is not None:
             remote.close()
 
-    def _refiner_predict(self, img):
+    def _refiner_predict(self, img, pending=None):
         """The larger model's road probability for this frame, computed at most once per frame."""
         if getattr(self, "_refined_frame", None) is None:
-            self._refined_frame = self.refiner.collect(self.refiner.submit(img))
+            handle = self.refiner.submit(img) if pending is None else pending
+            self._refined_frame = self.refiner.collect(handle)
         return self._refined_frame[0].copy()
 
     def _refiner_surface(self):
@@ -512,6 +792,8 @@ class Pipeline:
         lane = self.local_camera.estimate(img)
         speed, source = self.speed.observed_at(t)
         guidance = guidance_for(lane, speed) if lane.valid else None
+        center_px = (_local_lane_center_px(guidance.center_ground, self.W, self.H)
+                     if guidance is not None else None)
         mask = (prob >= self.cfg['segmentation']['prob_threshold']).astype(np.uint8)
         for ob in obstacles:
             x1, y1, x2, y2 = ob.box
@@ -522,7 +804,8 @@ class Pipeline:
                             confidence=guidance.confidence if guidance else 0.,
                             reason=REASONS.get(lane.reason, '本车道相机跟线'),
                             coef=-np.array([lane.offset_m, lane.slope, lane.quadratic]) if lane.valid else None,
-                            x_near=2.25, x_far=lane.extent_m, width=3.5, support_mask=mask)
+                            x_near=2.25, x_far=lane.extent_m, width=3.5, support_mask=mask,
+                            center_px=center_px)
         tm['road'] = (time.perf_counter() - started) * 1000.
         planned = time.perf_counter()
         corridor = guidance.polygon_px if guidance else None
@@ -549,6 +832,8 @@ class Pipeline:
         """Process one frame. `lookahead` = (idx+1, time, image) of the next frame, if the
         caller has already decoded it: its image-only work then runs on another
         thread while this frame is finished. Results do not depend on it."""
+        # Drop ndarray subclasses (including annotations on old JPEG replays).
+        img = np.asarray(img)
         if self.last_idx is not None and idx != self.last_idx + 1:
             self.reset()
         previous_frame_t = self.last_t
@@ -584,6 +869,13 @@ class Pipeline:
                 log.warning("第 %d 帧有 %d 个目标框的坐标不是有限数值，已忽略（此后不再逐帧提示）", idx, tm["boxes_dropped"])
         # Light housings come from the detector's forward pass but are not obstacles.
         obstacles, light_boxes = split_lights(placeable)
+        # Publish the same camera detections before road fitting and ranging.
+        # One tuple pairs immutable coordinates with their original exposure.
+        preview = getattr(self, 'preview_input', None)
+        if preview is not None and preview[0] == idx:
+            observed = tuple((ob.cls, ob.score, tuple(ob.detector_box if ob.detector_box is not None else ob.box))
+                             for ob in obstacles if ob.detection_source == 'detector')
+            self.preview_output = (preview[1], preview[2], observed)
         self._front_next = idx+1
         if lookahead is not None:
             self.prefetch(*lookahead)
@@ -624,6 +916,18 @@ class Pipeline:
                         raise
                 prob = shadow.apply(prob, patch, t)
                 tm["shadow_recovered_fraction"] = shadow.last_fraction
+        # Enqueue the same exposure's optional GPU review while optical
+        # flow is still in flight. The frame-local handle is only consumed
+        # if road quality requires it. Join the tracker even on failure.
+        pending_review = None
+        if (getattr(self, "_expect_refinement", False) and self.refiner is not None
+                and self._refined_frame is None and not wiper.active):
+            try:
+                pending_review = self.refiner.submit(img)
+            except BaseException:
+                if motion_future is not None:
+                    motion_future.result()
+                raise
         t2 = time.perf_counter()
         motion_start = time.perf_counter()
         tm["motion_ahead"] = int(motion_ahead is not None)
@@ -672,7 +976,7 @@ class Pipeline:
                     lost = loss.suspect(prob, (self.W, self.H), [o.box for o in obstacles], occlusion)
                     if lost is not None:
                         if loss.wants_model(t):
-                            loss.observe(self._refiner_predict(img), t)
+                            loss.observe(self._refiner_predict(img, pending_review), t)
                             tm["loss_model"] = 1
                         prob = loss.apply(prob, lost, t)
                         tm["loss_recovered_fraction"] = loss.last_fraction
@@ -687,9 +991,36 @@ class Pipeline:
             self.person_review.update([], None, (self.W, self.H), t)
         mark_obstacles(obstacles, occlusion)
         tm["person_review"] = (time.perf_counter() - review_start) * 1e3
-        if getattr(self, 'local_camera', None) is not None:
-            tm.update(detect=detect_ms, segment=segment_ms)
-            return self._lane_frame(idx, t, img, prob, obstacles, signal, wiper, occlusion, tm)
+        # Detector membership is final. Overlap depth with CPU road fitting
+        # unless a scheduled segmentation readback would queue behind it.
+        defer_depth = pending_review is not None
+        if not defer_depth:
+            depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
+        selfcal_height = (self.selfcal or {}).get("cam_height_m", math.nan)
+        # A passing flank can leave the image faster than the tracker
+        # contracts. Keep its ID, but use this exposure for the footprint,
+        # range, pavement exclusions, advisory and the displayed rectangle.
+        apply_vehicle_observations(obstacles, self.W, self.H)
+        scraps, covers = set(), set()
+        # The same two-exposure check applies to every calibrated camera.
+        # It never changes an object's class, distance or corridor occupancy.
+        previous_image = getattr(self, "previous_surface_image", None)
+        self.previous_surface_image = None
+        if self.cam.calibrated and not wiper.active and occlusion is None:
+            self.previous_surface_image = img.copy()
+            if (previous_image is not None and motion.valid and previous_frame_t is not None
+                    and any(ob.cls == "object" for ob in obstacles)):
+                from .perception.hazards import pavement_cover, pavement_patch
+                dt = t-previous_frame_t
+                speed, _ = self.speed.observed_at(t)
+                if (.05 <= dt <= .35 and abs(motion.observation_dt_s-dt) <= .01
+                        and .8 < speed <= 3. and abs(motion.yaw_rate_deg_s) < 6.):
+                    warp = ego_ground_homography(self.cam, 1., speed*dt, math.radians(motion.yaw_rate_deg_s)*dt)
+                    scraps = {id(ob) for ob in obstacles
+                              if pavement_patch(img, previous_image, prob, ob, self.cam, warp)}
+                    covers = {id(ob) for ob in obstacles
+                              if pavement_cover(img, previous_image, prob, ob, obstacles, self.cam, warp)}
+                    scraps.update(covers)
         boxes = [o.box for o in obstacles if o.cls in self.vehicle_cls]
         recovery = getattr(self, "surface_recovery", None)
         primary_sidewalk=None
@@ -718,32 +1049,47 @@ class Pipeline:
         specialist_needed=turn_eligible or near_request or (visible_enabled and specialist is not None)
         prior = (copy.deepcopy(self.extractor), copy.deepcopy(self.tracker)) if self.refiner or specialist_needed else None
         turn_prior=prior if specialist_needed else None
+        scan_started = time.perf_counter()
         scan = self.extractor.extract(prob, self.horizon_v, boxes, occlusion_mask=occlusion)
+        track_started = time.perf_counter()
+        tm['road_scan'] = (track_started - scan_started) * 1e3
         if not wiper.active:
             self._adapt_horizon(scan, t)
         self._provide_pitch()
         self.last_t = t
         road = self.tracker.update(scan, t)
+        guidance_obstacles = _guidance_obstacles(
+            road, obstacles, self.cam, self.vehicle, selfcal_height, scraps)
+        tm['road_track'] = (time.perf_counter() - track_started) * 1e3
         refined, adopted = False, False
         refine_ms = 0.0
         if self.refiner and needs_refinement(road,self.refine_conf):
             refined = True
             refine_start = time.perf_counter()
-            refine_prob = protect(self._refiner_predict(img))
+            refine_prob = protect(self._refiner_predict(img, pending_review))
+            if defer_depth:
+                depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
+                defer_depth = False
             if recovery is not None:
                 context = self._refiner_surface()
                 if context is not None:
                     context = exclude(context)
                 refine_prob = protect(recovery.refine(refine_prob, context, img, self.horizon_v, [o.box for o in obstacles]))
-            trial_ex, trial_tr = copy.deepcopy(prior)
-            trial_tr.cam = self.cam
+            trial_ex = copy.deepcopy(prior[0]) if specialist_needed else prior[0]
             trial_scan = trial_ex.extract(refine_prob, self.horizon_v, boxes, occlusion_mask=occlusion)
-            trial_road = trial_tr.update(trial_scan, t)
-            if prefer_refinement(road, trial_road, prob, refine_prob, self.W, self.H,
-                                 self.cfg["segmentation"]["prob_threshold"]):
-                self.extractor, self.tracker = trial_ex, trial_tr
-                scan, road, prob, adopted = trial_scan, trial_road, refine_prob, True
+            # Keep the untouched prior for any subsequent specialist or repair.
+            if refinement_can_win(trial_scan):
+                trial_tr = copy.deepcopy(prior[1]) if specialist_needed else prior[1]
+                trial_tr.cam = self.cam
+                trial_road = trial_tr.update(trial_scan, t)
+                if prefer_refinement(road, trial_road, prob, refine_prob, self.W, self.H,
+                                     self.cfg["segmentation"]["prob_threshold"]):
+                    self.extractor, self.tracker = trial_ex, trial_tr
+                    scan, road, prob, adopted = trial_scan, trial_road, refine_prob, True
             refine_ms = (time.perf_counter() - refine_start) * 1e3
+        self._expect_refinement = (refined and getattr(self, "device", None) == "cuda")
+        tm["refinement_submitted_early"] = int(pending_review is not None)
+        del pending_review
         turn_attempted=turn_adopted=False
         turn_ms=0.
         baseline_status=road.status
@@ -775,20 +1121,8 @@ class Pipeline:
         tm['turn_specialist_attempted']=int(turn_attempted)
         tm['turn_specialist_adopted']=int(turn_adopted)
         tm['turn_specialist_ms']=turn_ms
-        # All current-frame segmentation readbacks have finished. Enqueue
-        # depth now so near-pavement repair, verge/path fitting and corridor
-        # construction can run on the CPU while the GPU measures this frame.
-        # Submitting before the optional models would stall their readbacks.
-        depth_pending = None
-        range_submit_start = time.perf_counter()
-        if (any(ob.detection_source == "detector" for ob in obstacles)
-                and self.metric_depth and self.ranger.method == "hybrid"):
-            try:
-                depth_pending = self.metric_depth.submit(img, self.cam.fx)
-            except (RuntimeError, ValueError) as exc:
-                self.metric_depth.last_error = str(exc)
-                log.warning("当前帧深度推理失败，退回几何观测：%s", exc)
-        range_submit_ms = (time.perf_counter() - range_submit_start) * 1e3
+        if defer_depth:
+            depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
         tm["ranging_submit"] = range_submit_ms
         tm['near_pavement_recovered_fraction']=0.
         if turn_prob is not None and recovery is not None and recovery.near_enabled:
@@ -834,13 +1168,14 @@ class Pipeline:
             # Object bodies are not observed pavement, including when they
             # touch the edge of the view or obscure one verge.
             eh,ew=evidence.shape
-            for ob in obstacles:
+            for ob in guidance_obstacles:
                 x1,y1,x2,y2=ob.box
                 a,c=np.clip([int(x1*ew/self.W)-3,int(x2*ew/self.W)+4],0,ew)
                 b,d=np.clip([int(y1*eh/self.H)-3,int(y2*eh/self.H)+4],0,eh)
                 evidence[b:d,a:c]=0
             evidence = exclude(evidence)
-            road=verge.update(road,motion,primary_paved,evidence,t,[o.box for o in obstacles]+occluded_boxes)
+            road=verge.update(road,motion,primary_paved,evidence,t,
+                              [o.box for o in guidance_obstacles]+occluded_boxes)
             handled=verge.handled
             if handled:
                 from .perception.approach_path import connect_approach
@@ -868,14 +1203,17 @@ class Pipeline:
                            reason=road.reason+"；雨刷区域不作为当前道路观测",
                            conf_parts={**road.conf_parts, "wiper_coverage": wiper.coverage,
                                        "wiper_inferred_fraction": self.wiper_support.inferred_fraction})
+        corridor = None
         if road.path_model=='polyline' and road.usable:
             from .perception.visible_verge import prepare_parametric_corridor
             road,corridor=prepare_parametric_corridor(road,self.cam,self.cfg,self.vehicle)
         elif visible_enabled and road.usable:
             from .perception.obstacles import prepare_polynomial_corridor
             road,corridor=prepare_polynomial_corridor(road,self.cam,self.cfg,self.vehicle)
-        else:
-            corridor=build_corridor(road,self.cam,self.cfg,self.vehicle)
+        # Other cases need no additional projection. The motion predictor
+        # constructs the obstacle corridor after these geometry adjustments.
+        guidance_obstacles = _guidance_obstacles(
+            road, obstacles, self.cam, self.vehicle, selfcal_height, scraps)
         steer = self.steer.update(road, self.speed.at(t), t)
         use_motion_direction(steer,road,motion)
         self.previous_road_prob = prob.copy()
@@ -891,8 +1229,23 @@ class Pipeline:
         preview_paved = primary_paved.copy()
         preview_evidence = exclude(preview_evidence)
         preview_paved = exclude(preview_paved)
+        # A brief segmentation disagreement can erase a locked lane for
+        # three frames. Only recheck during an existing straight approach,
+        # before occupancy masking. Never use this to initiate a restart.
+        lane_model = getattr(self, "marked_lane", None)
+        if (self.refiner is not None and not adopted and not turn_adopted
+                and self.cam.calibrated and not wiper.active and occlusion is None and not obstacles
+                and lane_model is not None and lane_model.locked and lane_model.straight_entry
+                and not lane_model.crossing and not lane_model.boundary_hold
+                and .8 < speed_mps <= 3. and signal is not None and not signal.turning
+                and signal.state == signal.raw_state and signal.state in ("red", "yellow", "green")
+                and signal.observation_age_s == 0.):
+            checked = _review_near_pavement(preview_evidence, lambda: self._refiner_predict(img))
+            tm["near_review_changed"] = int(checked is not preview_evidence)
+            preview_evidence = checked
+        lane_pixels = preview_evidence.copy() if obstacles else None
         ph, pw = preview_evidence.shape
-        for ob in obstacles:
+        for ob in guidance_obstacles:
             x1, y1, x2, y2 = ob.box
             a, c = np.clip([int(x1 * pw / self.W) - 3, int(x2 * pw / self.W) + 4], 0, pw)
             b, d = np.clip([int(y1 * ph / self.H) - 3, int(y2 * ph / self.H) + 4], 0, ph)
@@ -900,17 +1253,23 @@ class Pipeline:
             preview_paved[b:d, a:c] = 0
         preview_camera = self.visible_verge.cam
         preview_geometry = preview_road(road, motion, preview_paved, preview_evidence, preview_camera, self.cfg,
-                                        excluded_boxes=[ob.box for ob in obstacles]+occluded_boxes)
+                                        excluded_boxes=[ob.box for ob in guidance_obstacles]+occluded_boxes)
+        tm['preview_fit'] = (time.perf_counter() - preview_started) * 1e3
         road_turn = self.road_preview.update(preview_geometry, t, speed_mps)
         tm["road_preview"] = (time.perf_counter() - preview_started) * 1e3
         tm["road_preview_verge"] = int(preview_geometry.conf_parts.get("preview_only", 0))
-        prediction, corridor = self.predictor.predict(
+        prediction, predicted_corridor = self.predictor.predict(
             motion, speed_mps, speed_source, t_s=t, wiper_active=wiper.active,
             speed_observation_key=self.speed.observation_key_at(t))
+        if predicted_corridor is not None:
+            corridor = predicted_corridor
+        guidance_started = time.perf_counter()
         preview_guidance_road, preview_guidance_occlusion = _guidance_road_and_occlusion(
-            preview_geometry, preview_evidence, occlusion, obstacles, self.W, self.H)
+            preview_geometry, preview_evidence, occlusion, obstacles, self.W, self.H,
+            projection=preview_camera, vehicle=self.vehicle, selfcal_height=selfcal_height, scraps=scraps)
         primary_guidance_road, primary_guidance_occlusion = _guidance_road_and_occlusion(
-            road, exclude(prob), occlusion, obstacles, self.W, self.H)
+            road, exclude(prob), occlusion, obstacles, self.W, self.H,
+            projection=self.cam, vehicle=self.vehicle, selfcal_height=selfcal_height, scraps=scraps)
         guidance_transform = _frame_ground_transform(
             transform, motion.observation_dt_s, previous_frame_t, t)
         # Crawling and short stops keep the corridor (whole-km/h readout, hairpins, three-point turns).
@@ -923,19 +1282,81 @@ class Pipeline:
             road, primary_guidance, preview_guidance, self.road_guidance_primary, self.road_guidance,
             t, reference_fraction_from_left(self.cfg)))
         guidance = self.guidance_selector.update(primary_guidance, preview_guidance, t, paired_support=paired_support)
+        visible_road = guidance
         supported_motion = self.pavement_motion_guidance.update(
             prediction, t, (preview_evidence >= .5).astype(np.uint8), speed_mps)
         guidance = self.guidance_source_selector.update(guidance, supported_motion, self.cfg, t)
+        markings = getattr(self, "marked_lane", None)
+        marked = None
+        if markings is not None:
+            # Elevated dark structures can trigger the blade detector. Keep its
+            # mask, but interrupt lane samples only when it obscures the road.
+            blocked = wiper.active and (occlusion is None or
+                                        np.any(occlusion[max(0, int(self.horizon_v)):]))
+            marked = markings.update(img, preview_evidence, t, speed_mps, blocked,
+                                     road_pixels=lane_pixels, obstacles=obstacles,
+                                     crossing_signal=signal)
+        contacts, verified_mask = {}, None
+        if marked is not None and marked.valid:
+            if markings.separated:
+                contacts, verified_mask = markings.verified_corners(img, lane_pixels, obstacles)
+            # Join only geometry supported by both bands and this frame's clear pavement.
+            guidance = extend_painted_guidance(
+                guidance, marked, preview_camera, (preview_evidence >= .5).astype(np.uint8),
+                float(self.vehicle.get("width_m", self.cfg["road_guidance"].get("width_m", 1.8))))
+        # Select on the original road class, before any object holes or
+        # sidewalk repairs can turn a wide road into an apparent fork.
+        roaming = getattr(self, 'roaming', None)
+        branch = None
+        if roaming is not None:
+            branch = roaming.update(primary_road, t, speed_mps, signal=signal, obstacles=obstacles,
+                                    marked=marked, lane=markings.lane,
+                                    unmarked_fork=markings.unmarked_fork,
+                                    verified_mask=verified_mask,
+                                    blocked=wiper.active or markings.boundary_hold or bool(occluded_boxes))
+            if branch is not None:
+                guidance = branch
         guidance = self.guidance_range.update(guidance, t)
+        # Determine occupancy before cutting the displayed corridor. An object
+        # which cuts the band must remain a hazard after that band is shortened.
+        assign_zones(obstacles, corridor, self.horizon_v, self.H, self.zone_mid,
+                     self.zone_near, self.cam, parametric=True)
+        anchor_boxes = _anchor_obstacles(obstacles, guidance, corridor, markings, marked,
+                                         img, lane_pixels, scraps, contacts)
+        anchor_mask = (preview_evidence >= .5).astype(np.uint8)
+        if (verified_mask is not None and guidance.valid and guidance.source == 'painted_lane'
+                and not any(ob.in_corridor and id(ob) in contacts for ob in obstacles)):
+            # Only the checked straight band can use these original road pixels.
+            # New paths and the motion estimator retain the complete exclusions.
+            anchor_mask[verified_mask] = lane_pixels[verified_mask] >= .5
+        if (marked is not None and marked.valid and guidance.valid and guidance.source == 'painted_lane'
+                and 0. <= speed_mps <= self.anchored_guidance.restart_speed
+                and obstacles and not wiper.active and not occluded_boxes):
+            # The anchored band can extend just beyond the paint at the bonnet.
+            # Recheck those corners only for the current near-pavement test.
+            markings.anchor_corners(img, lane_pixels, obstacles, anchor_mask)
         guidance = self.anchored_guidance.update(
-            guidance, prediction, t, (preview_evidence >= .5).astype(np.uint8), guidance_speed,
-            boxes=[ob.box for ob in obstacles])
-        assign_zones(obstacles,corridor,self.horizon_v,self.H,self.zone_mid,self.zone_near,self.cam,parametric=True)
+            guidance, prediction, t, anchor_mask, guidance_speed, boxes=anchor_boxes)
+        if branch is not None and (not branch.valid or not roaming.supports(guidance)):
+            # A clipped band or motion fallback cannot inherit the choice.
+            guidance = roaming._wait()
+            corridor = None
+        if getattr(markings, "boundary_hold", False) and marked is not None:
+            # Retain the invalid paint observation through the steering and
+            # advisory gates. A motion-only projection cannot disprove it.
+            guidance = marked
+            corridor = None
+        tm['guidance'] = (time.perf_counter() - guidance_started) * 1e3
+        outside_lane = set()
         range_start = time.perf_counter()
         depth = None
         if depth_pending is not None:
             try:
-                depth = depth_pending.cpu().numpy()
+                if isinstance(depth_pending, Future):
+                    depth = depth_pending.result()
+                    self._depth_job = None
+                else:
+                    depth = depth_pending.cpu().numpy()
                 if occlusion is not None:
                     depth = depth.copy()
                     depth[resized_mask(occlusion, depth.shape)] = np.nan
@@ -945,16 +1366,57 @@ class Pipeline:
                 log.warning("当前帧深度推理失败，退回几何观测：%s", exc)
         self.ranger.update(obstacles, t, depth)
         tm["ranging"] = range_submit_ms + (time.perf_counter() - range_start) * 1e3
-        # Metric ground projection shared by the stop position and the passing space: same origin and
-        # manual scale as obstacle distances.
+        for ob in obstacles:
+            ob.lane_outside = False
+            ob.edge_flank = bool(not ob.in_corridor and
+                                 _side_vehicle_outside_guidance(ob, road, self.cam, self.vehicle, selfcal_height))
+        if (markings is not None
+                and marked is not None and marked.valid):
+            # Use the same pavement-checked lane used for guidance to label a
+            # confirmed flank.  This label is consumed by the no-corridor
+            # emergency fallback below.  It does not relax the normal
+            # in-corridor obstacle checks for a lead vehicle.  Range updates
+            # must happen first because beside_approach only trusts measured
+            # contact points.
+            outside_lane = markings.beside_approach(img, lane_pixels, obstacles)
+            for ob in obstacles:
+                ob.lane_outside = not ob.in_corridor and id(ob) in outside_lane
+            outside_lane = {id(ob) for ob in obstacles if ob.lane_outside}
+        elif marked is not None and not wiper.active and occlusion is None:
+            # During lane reacquisition a receding, clipped side surface can
+            # look like a stationary queue. Keep the original occupancy and
+            # steering veto, and only classify a measured outward movement.
+            departing = markings.departing_flanks(img, primary_road, obstacles, t, speed_mps, prediction)
+            if not guidance.valid:
+                for ob in obstacles:
+                    if id(ob) in departing:
+                        ob.edge_flank = True
+        # Same bumper origin for paint and obstacles. A calibrated ground
+        # projection of paint already gives metres, independently of obstacle scale.
         height = getattr(self.ranger, "height_m", None)
         stop_cam = replace(self.visible_verge.cam, height_m=height) if height else None
         range_offset = float(getattr(self.ranger, "offset", None) or 0.)
         range_scale = float(getattr(self.ranger, "reference_scale", 1.) or 1.)
         if signal is not None:
             signal_start = time.perf_counter()
+            stop_options = {}
+            if marked is not None and signal.state in ("red", "yellow"):
+                if marked.valid:
+                    stop_options["outside_lane"] = outside_lane
+                elif (0. <= speed_mps < .1 and markings.separated and markings.times
+                      and markings.times[-1] == t):
+                    # After a gap the steering fit needs three samples again.
+                    # At rest the current verified paint can still distinguish
+                    # a side car for stop placement. Do not grant approach,
+                    # alter occupancy or suppress the emergency fallback.
+                    stop_options["outside_lane"] = markings.separated.intersection(
+                        markings.beside_approach(img, lane_pixels, obstacles))
             lights.locate_stop(signal, img, stop_cam, obstacles, t, self.vehicle_cls,
-                               offset_m=range_offset, scale=range_scale, road_mask=scan.mask)
+                               offset_m=range_offset, scale=range_scale, road_mask=scan.mask, **stop_options)
+            if (marked is not None and marked.valid
+                    and markings.approach.current is not None):
+                signal.stop = markings.approach.current.reconcile(
+                    signal.stop, markings.camera, range_offset, measured=signal.stop_measured)
             tm["signal"] += (time.perf_counter()-signal_start)*1e3
         bypass = None
         finder = getattr(self, "bypass", None)
@@ -969,23 +1431,81 @@ class Pipeline:
             if assessor is not None and assessor.enabled:
                 # Rocks and debris: small ones are driven past slowly, big ones passed on the free side.
                 spaces = assessor.update(obstacles, free_road, stop_cam, t, offset_m=range_offset, scale=range_scale)
+                # Keep the detection, its range and corridor overlap. The
+                # side-clearance estimate treats a flat plate's far edge
+                # as a vertical top and can otherwise suggest passing it.
+                if covers:
+                    lids = set()
+                    for ob in obstacles:
+                        if (id(ob) in covers and ob.clear_kind and ob.distance_valid
+                                and not ob.distance_conflict and not ob.distance_borrowed):
+                            ob.clear_kind, ob.clear_note = 'low', '连续画面与路面闭合井盖特征一致'
+                            ob.pass_side, ob.pass_width_m = '', math.nan
+                            lids.add(ob.track_id)
+                    spaces = [space for space in spaces if space.track_id not in lids]
+                    if bypass and bypass.track_id in lids:
+                        bypass = None
                 nearest = {o.track_id: o.distance_m for o in obstacles if o.in_corridor}
                 spaces = sorted((s for s in spaces if s.track_id in nearest), key=lambda s: nearest[s.track_id])
                 if spaces and (bypass is None or not bypass.confirmed):
                     bypass = spaces[0]
             tm["bypass"] = (time.perf_counter()-bypass_start)*1e3
         driving_observations = obstacles
-        if self.cfg.get('vehicle', {}).get('carla_navigation') and self.cfg.get('live', {}).get('active'):
-            from .carla_camera import driving_obstacles, lane_signal
-            from .carla_road_cover import review_road_covers
-            review_road_covers(img, obstacles, stop_cam)
-            driving_observations = driving_obstacles(img, obstacles)
-            signal = lane_signal(img, signal)
-        adv = self.fsm.update(road, driving_observations, t, self.cam.calibrated, signal=signal, speed_mps=speed_mps,
-                              # The advice keeps its own notion of moving: a corridor kept while crawling
-                              # or standing does not switch off the rules for a target straight ahead.
+        opening = ""
+        route_note = guidance.reason if branch is not None and guidance.valid else ''
+        if getattr(self, "side_opening", None):
+            opening_mask = getattr(primary_guidance_road, "support_mask", None)
+            if opening_mask is None:
+                opening_mask = scan.mask
+            # The detector distinguishes measured bends from motion-only
+            # projections and owns the three clear frames after a real stop.
+            evidence = marked if marked is not None and marked.valid and guidance.valid else guidance
+            # times is updated only after the projected lane on this
+            # exposure passed the pavement and obstruction checks.
+            reacquiring = None
+            if (not guidance.valid and marked is not None and markings.locked
+                    and markings.times and markings.times[-1] == t):
+                reacquiring = (markings.lane, speed_mps)
+            opening = self.side_opening.update(
+                opening_mask, self.horizon_v / self.H, t, evidence,
+                obstacles=obstacles, width=self.W, height=self.H,
+                lane=markings.lane if markings is not None and evidence is marked else None,
+                image=img if not wiper.active else None,
+                camera=markings.camera if marked is not None else None,
+                signal=signal, reacquiring=reacquiring,
+                visible=visible_road if guidance.valid and guidance.vehicle_anchored else None)
+            approaching_line = (opening and roaming and roaming.can_approach(signal, guidance, speed_mps, self.fsm))
+            if opening and (route_note or approaching_line or (roaming and roaming.through and roaming.supports(guidance))):
+                # This frame has a separately verified route. Keep the
+                # detector latched so a lost path immediately vetoes motion.
+                route_note = route_note or (f'{opening}侧有开口，沿本车道减速接近停止线' if approaching_line
+                                            else f'{opening}侧有开口，本车道连续，减速通过')
+                guidance = replace(guidance, reason=route_note)
+                opening = ''
+            if opening:
+                guidance = replace(guidance, valid=False, polygon_px=None, reason=f"疑似{opening}侧路口，路径待确认")
+                corridor = None
+        control_signal = signal
+        if (marked is not None and marked.valid
+                and signal is not None and signal.state == "yellow" and markings.crossing
+                and markings.yellow_at is not None and 0 <= t-markings.yellow_at <= 4.):
+            # Retain the actual colour in the UI. The stop line was crossed
+            # on green and the current corridor was checked on this frame.
+            signal.note = "黄灯，已在绿灯时通过斑马线，驶离路口"
+            control_signal = None
+        adv = self.fsm.update(road, driving_observations, t, self.cam.calibrated, signal=control_signal, speed_mps=speed_mps,
+                              opening=opening,
+                              # A current, vehicle-anchored corridor remains
+                              # a spatial safety reference while crawling or
+                              # stopped.  Do not route every low-speed frame
+                              # through the no-corridor distance fallback. A
+                              # central object is still handled by the normal
+                              # in-corridor obstacle rule above, while a
+                              # passing flank cannot become a straight-ahead
+                              # blocker solely because speed reached zero.
                               corridor_available=bool(guidance is not None and guidance.valid
-                                                      and (not math.isfinite(speed_mps) or speed_mps > self.fsm.moving)),
+                                                      and guidance.vehicle_anchored
+                                                      and guidance.polygon_ground is not None),
                               # Road evidence of its own: the band was checked on this frame's pavement.
                               corridor_verified=bool(guidance is not None and guidance.valid
                                                      and not guidance.pavement_unverified
@@ -1005,6 +1525,22 @@ class Pipeline:
                 # The FSM is already final; this annotation never feeds back into planning.
                 guidance = replace(guidance, verge_evidence=replace(guidance.verge_evidence, primary_lost=True))
             steering_wheel_turn = self.corridor_steering.update(prediction, t, guidance)
+            if opening:
+                steering_wheel_turn = VehicleTurn(source="steering_wheel_corridor", status="side_opening",
+                                                  note=f"疑似{opening}侧路口")
+        if (guidance.enabled and adv.state in ("CRUISE", "SLOW", "PASS")
+                and (not guidance.valid or not steering_wheel_turn.valid
+                     and not math.isfinite(steering_wheel_turn.vehicle_target_deg))):
+            adv = replace(adv, state="WAIT", reason=guidance.reason if not guidance.valid else steering_wheel_turn.note)
+        if route_note and adv.state == 'CRUISE':
+            adv = replace(adv, state='SLOW', reason=route_note)
+        if getattr(markings, "crosswalk", False):
+            # Shared visual-camera behavior. The speed estimate and actuation
+            # adapter may differ slightly between the two camera sources, but
+            # the crosswalk caution belongs to both profiles.
+            adv = replace(adv, crosswalk=True)
+            if adv.state == "CRUISE":
+                adv = replace(adv, state="SLOW", crosswalk_only=True, reason="前方斑马线，减速观察行人")
         wording = getattr(self, "turn_wording", None)
         if wording is not None and steering_wheel_turn is not None:
             grade = wording.update(steering_wheel_turn.angle_deg, t, steering_wheel_turn.valid)
@@ -1045,9 +1581,12 @@ class Pipeline:
         if getattr(self, "center_display", None) is not None:
             road = replace(road, display_center_px=self.center_display.update(road, t, self.W, self.H, scan.mask))
 
+        if marked is not None and marked.valid:
+            road = replace(road, display_center_px=markings.center_px if guidance.valid else None)
         return FrameResult(idx, t, road, steer, obstacles, adv, tm, display_mask, corridor, self.cam.calibrated,
                            horizon_v=self.horizon_v,motion=motion,prediction=prediction,road_turn=road_turn,
                            steering_wheel_turn=steering_wheel_turn, wiper_mask=occlusion,
                            wiper_active=wiper.active, wiper_coverage=wiper.coverage,
                            wiper_confidence=wiper.confidence, wiper_note=wiper.note,
-                           road_guidance=guidance, signal=signal, bypass=bypass)
+                           road_guidance=guidance, signal=signal, bypass=bypass,
+                           lane_estimate=markings.lane if markings else None)

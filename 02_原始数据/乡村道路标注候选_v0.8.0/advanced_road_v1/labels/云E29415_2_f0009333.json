@@ -1,0 +1,49 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0009333",
+  "image": "images/云E29415_2_f0009333.jpg",
+  "mask": "masks/云E29415_2_f0009333.png",
+  "image_sha256": "46b5e0426890ffb6edfc6775c2fae6df9a399170e1d28073fea04c72f700c11c",
+  "mask_sha256": "9e96bec45d893f3207cf5833fc70afb88ccc477d6d78aea1c8dabe424c6d3d9b",
+  "source_manifest": "images/云E29415_2_f0009333.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "9333",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f637fdfe080e461a5c4b86d00d951205422de6431df0ce0aadcddd9ac398bd95",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.05,
+      1.0
+    ],
+    [
+      0.15,
+      0.62
+    ],
+    [
+      0.35,
+      0.5
+    ],
+    [
+      0.65,
+      0.5
+    ],
+    [
+      0.85,
+      0.62
+    ],
+    [
+      0.95,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "straight wet road with faded lane markings, muddy debris patches on surface, guardrails line both sides excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

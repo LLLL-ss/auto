@@ -133,7 +133,10 @@ class RoadExtractor:
         H, W = prob.shape
         if (H, W) != (self.H, self.W):
             raise ValueError(f"路面概率图尺寸 {(H, W)} 与工作尺寸 {(self.H, self.W)} 不符")
-        prob = np.nan_to_num(prob, nan=0.0, posinf=1.0, neginf=0.0)
+        # Keep an independent snapshot, but avoid three full-frame replacement
+        # masks when the segmenter has returned ordinary finite probabilities.
+        prob = (prob.copy(order="K") if prob.dtype.kind == "f" and np.isfinite(prob).all()
+                else np.nan_to_num(prob, nan=0.0, posinf=1.0, neginf=0.0))
         self.current_prob = prob
         self.occlusion_mask = (cv2.resize((occlusion_mask > 0).astype(np.uint8), (W, H),
                                          interpolation=cv2.INTER_NEAREST).astype(bool)
@@ -176,7 +179,11 @@ class RoadExtractor:
         if not found:
             self.prev_u = None                 # 不让异常的历史位置“卡住”后续帧
             return self._failed("画面下方未检测到路面", mask)
-        road = ((lab == best) & (mask > 0)).astype(np.uint8)
+        # A nonzero component already implies pavement, except for the short
+        # temporary links across a known occlusion in _road_components.
+        road = (lab == best).astype(np.uint8)
+        if self.occlusion_mask is not None:
+            road[self.occlusion_mask] = 0
         return self._scan_rows(road, prob, vh, v_top, v_bot, ref)
 
     def _scan_rows(self, road, prob, vh, v_top, v_bot, ref) -> RowScan:
@@ -184,12 +191,18 @@ class RoadExtractor:
         rows = np.unique(np.linspace(v_top, v_bot, self.n_rows).round().astype(int))[::-1]
         n = len(rows)
         L, R = np.full(n, np.nan), np.full(n, np.nan)
-        lok, rok = np.zeros(n, bool), np.zeros(n, bool)
+        # Extract all horizontal runs in one pass. The scan order remains
+        # bottom-up because disjoint runs depend on the last two midpoints.
+        lines = road[rows]
+        padded = np.zeros((n, W + 2), np.int8)
+        padded[:, 1:-1] = lines
+        row_ids, boundaries = np.nonzero(np.diff(padded, axis=1))
+        offsets = np.searchsorted(row_ids, np.arange(n + 1))
         center, miss = ref, 0
         centers = []
         for i, v in enumerate(rows):
-            line = road[v]
-            if not line.any():
+            start, stop = offsets[i], offsets[i + 1]
+            if start == stop:
                 # A known blade is missing evidence, not the end of the
                 # road. Its short topological link above already required
                 # current pavement immediately on both sides.
@@ -201,8 +214,13 @@ class RoadExtractor:
                     break
                 continue
             miss = 0
-            d = np.diff(np.concatenate(([0], line, [0])).astype(np.int8))
-            st, en = np.flatnonzero(d == 1), np.flatnonzero(d == -1) - 1
+            if stop - start == 2:
+                # A single contiguous interval has no competing edge.
+                L[i], R[i] = boundaries[start], boundaries[start + 1] - 1
+                center = 0.5 * (L[i] + R[i])
+                centers.append((v, center))
+                continue
+            st, en = boundaries[start:stop:2], boundaries[start + 1:stop:2] - 1
             # Continue the local boundary direction through a bend instead of
             # repeatedly snapping to the interval nearest the last midpoint.
             if len(centers) >= 2:
@@ -247,16 +265,13 @@ class RoadExtractor:
         coherent = np.zeros(len(rows), bool)
         ids = np.flatnonzero(both)
         if len(ids) >= 4:
-            widths = R[ids]-L[ids]
-            for j in range(1, len(ids)-1):
-                a,b,c = ids[j-1:j+2]
-                if c-a > 4:
-                    continue
-                ratio = (rows[b]-rows[a])/float(rows[c]-rows[a])
-                lp = L[a] + ratio*(L[c]-L[a])
-                rp = R[a] + ratio*(R[c]-R[a])
-                scale = max(widths[j], 12.)
-                coherent[b] = max(abs(L[b]-lp), abs(R[b]-rp)) < .09*scale + 2.
+            a, b, c = ids[:-2], ids[1:-1], ids[2:]
+            ratio = (rows[b] - rows[a]) / (rows[c] - rows[a])
+            lp = L[a] + ratio * (L[c] - L[a])
+            rp = R[a] + ratio * (R[c] - R[a])
+            scale = np.maximum(R[b] - L[b], 12.)
+            residual = np.maximum(np.abs(L[b] - lp), np.abs(R[b] - rp))
+            coherent[b] = (c - a <= 4) & (residual < .09 * scale + 2.)
             if coherent[ids[1]]:
                 coherent[ids[0]] = True
             if coherent[ids[-2]]:
@@ -291,63 +306,56 @@ class RoadExtractor:
         n = len(rows)
         Lf, Rf, w, mid = L.copy(), R.copy(), np.zeros(n), np.full(n, np.nan)
         lobs, robs = lok.copy(), rok.copy()
-        history = []
-        for i in range(n):
-            if not np.isfinite(L[i]):
-                continue
-            exp_w = float(self.wmodel[0] * rows[i] + self.wmodel[1]) if self.wmodel is not None else None
-            if exp_w is not None and not (2 < exp_w < 3.0 * self.W):      # 路宽模型给出不合理值时不用它补边界
-                exp_w = None
-            if lok[i] and rok[i]:
-                w[i] = 1.0
-                if exp_w and not coherent[i] and abs((R[i] - L[i]) - exp_w) > self.tol * exp_w:
-                    # 比较延续的边界趋势，不能固定保留左侧（右弯时会把路肩当中线）。
-                    if history:
-                        pv, pl, pr = history[-1]
-                        if len(history) >= 2:
-                            av, al, ar = history[-2]
-                            step = (rows[i] - pv) / (pv - av)
-                            pl += np.clip((pl - al) * step, -0.15 * self.W, 0.15 * self.W)
-                            pr += np.clip((pr - ar) * step, -0.15 * self.W, 0.15 * self.W)
-                    elif self.prev_edges is not None:
-                        vr, el, er = self.prev_edges
-                        pl, pr = np.interp(rows[i], vr, el), np.interp(rows[i], vr, er)
-                    else:
-                        # 没有几何依据时不武断补一侧；让后续可信行建立趋势。
-                        w[i] = 0.0
-                        continue
-                    jl, jr = abs(L[i] - pl), abs(R[i] - pr)
-                    if jl <= jr:
-                        Rf[i], robs[i] = L[i] + exp_w, False
-                    else:
-                        Lf[i], lobs[i] = R[i] - exp_w, False
-                    w[i] = 0.4
-            elif lok[i] and exp_w:
-                Rf[i], w[i] = L[i] + exp_w, 0.5
-            elif rok[i] and exp_w:
-                Lf[i], w[i] = R[i] - exp_w, 0.5
-            elif (not lok[i] and not rok[i] and L[i] <= self.edge
-                  and R[i] >= self.W-1-self.edge
-                  and prob[rows[i],int(.5*self.W)] >= self.thr):
-                # Both verges are outside the camera view. These rows prove
-                # pavement around the vehicle, not a measured road midpoint.
-                # Give them a weak near-field constraint rather than fitting
-                # only a distant verge and extrapolating a hook towards it.
-                Lf[i],Rf[i] = L[i],R[i]
-                if self.prev_edges is not None:
-                    vr,el,er = self.prev_edges
-                    prior_mid = .5*(np.interp(rows[i],vr,el)+np.interp(rows[i],vr,er))
-                    estimate = np.clip(prior_mid,.35*self.W,.65*self.W)
+        w[both] = 1.
+        # With both verges out of view, keep the full visible width. The
+        # historical midpoint is only a weak near-field constraint.
+        # Match scalar promotion at thresholds such as 0.7, which cannot be
+        # represented exactly by a float32 probability map.
+        dtype = np.result_type(prob.dtype.type(0), self.thr)
+        confidence = prob[rows, self.W//2].astype(dtype, copy=False)
+        wide = (~lok & ~rok & np.isfinite(L) & (L <= self.edge) & (R >= self.W-1-self.edge)
+                & (confidence >= self.thr))
+        if wide.any():
+            w[wide] = .25
+            if self.prev_edges is None:
+                mid[wide] = .5 * self.W
+            else:
+                vr, el, er = self.prev_edges
+                prior = .5 * (np.interp(rows[wide], vr, el) + np.interp(rows[wide], vr, er))
+                mid[wide] = np.clip(prior, .35*self.W, .65*self.W)
+        if self.wmodel is not None:
+            expected = self.wmodel[0] * rows + self.wmodel[1]
+            known = (expected > 2.) & (expected < 3.*self.W) & np.isfinite(L)
+            left_only, right_only = known & lok & ~rok, known & rok & ~lok
+            Rf[left_only] = L[left_only] + expected[left_only]
+            Lf[right_only] = R[right_only] - expected[right_only]
+            w[left_only | right_only] = .5
+            # Only inconsistent bilateral widths depend on earlier decisions.
+            # Resolve them bottom-up with the same last two trusted rows.
+            unusual = known & both & ~coherent & (np.abs(R-L-expected) > self.tol*expected)
+            for i in np.flatnonzero(unusual):
+                history = np.flatnonzero(w[:i] > 0)
+                if history.size:
+                    p = history[-1]
+                    pl, pr = Lf[p], Rf[p]
+                    if len(history) >= 2:
+                        a = history[-2]
+                        step = (rows[i] - rows[p]) / (rows[p] - rows[a])
+                        pl += np.clip((pl - Lf[a]) * step, -.15*self.W, .15*self.W)
+                        pr += np.clip((pr - Rf[a]) * step, -.15*self.W, .15*self.W)
+                elif self.prev_edges is not None:
+                    vr, el, er = self.prev_edges
+                    pl, pr = np.interp(rows[i], vr, el), np.interp(rows[i], vr, er)
                 else:
-                    estimate = .5*self.W
-                # Symmetric lower-bound width about the inferred midpoint.
-                # The full visible interval is retained for corridor bounds.
-                mid[i] = estimate
-                w[i] = .25
-            if w[i] > 0:
-                history.append((rows[i], Lf[i], Rf[i]))
-                if not np.isfinite(mid[i]):
-                    mid[i] = 0.5 * (Lf[i] + Rf[i])
+                    w[i] = 0.
+                    continue
+                if abs(L[i] - pl) <= abs(R[i] - pr):
+                    Rf[i], robs[i] = L[i] + expected[i], False
+                else:
+                    Lf[i], lobs[i] = R[i] - expected[i], False
+                w[i] = .4
+        centered = (w > 0) & ~np.isfinite(mid)
+        mid[centered] = .5 * (Lf[centered] + Rf[centered])
         if self.occlusion_mask is not None:
             ids = np.flatnonzero(np.isfinite(mid))
             xs = np.clip(np.rint(mid[ids]).astype(int), 0, self.W-1)

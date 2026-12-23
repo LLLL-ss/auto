@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0014811",
+  "image": "images/云E29729_2_f0014811.jpg",
+  "mask": "masks/云E29729_2_f0014811.png",
+  "image_sha256": "ebdc146e8a27f206fd3a2ceb64a805b51f67d1a12b4852a003ced5f52f7896c8",
+  "mask_sha256": "5f6e8c5cad060ad5ce4c26d414daa221be717a6e3ca674dd064a8f9bbb5aa708",
+  "source_manifest": "images/云E29729_2_f0014811.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "14811",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "96fbf7b17da6a360f08386fedd3c6bf0b2ae3a6017a0bb7967760ee8d933375f",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.76
+    ],
+    [
+      0.25,
+      0.63
+    ],
+    [
+      0.5,
+      0.57
+    ],
+    [
+      0.68,
+      0.58
+    ],
+    [
+      0.78,
+      0.65
+    ],
+    [
+      0.65,
+      0.78
+    ],
+    [
+      0.4,
+      0.9
+    ],
+    [
+      0.1,
+      0.98
+    ],
+    [
+      0.0,
+      0.96
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved winding road with shadow patches, guardrail stones on right edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

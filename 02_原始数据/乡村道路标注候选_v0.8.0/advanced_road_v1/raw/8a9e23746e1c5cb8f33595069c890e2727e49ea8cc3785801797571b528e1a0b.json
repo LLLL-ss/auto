@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_2_f0015359.jpg",
+    "images/云E29729_2_f0015908.jpg",
+    "images/云E29729_2_f0016456.jpg",
+    "images/云E29729_2_f0017005.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "8a9e23746e1c5cb8f33595069c890e2727e49ea8cc3785801797571b528e1a0b",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.62],[0.08,0.48],[0.22,0.40],[0.32,0.37],[0.40,0.36],[0.46,0.37],[0.44,0.42],[0.30,0.47],[0.18,0.55],[0.08,0.70],[0.0,0.82]],\"drivable_confidence\":0.78,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"Narrow concrete road curving right with dirt shoulder/pullout at right edge excluded; dappled shade covers surface.\"},{\"id\":2,\"road_polygon\":[[0.0,0.58],[0.0,0.47],[0.12,0.40],[0.30,0.36],[0.50,0.34],[0.70,0.34],[0.85,0.35],[0.85,0.46],[0.60,0.45],[0.35,0.47],[0.15,0.52],[0.0,0.58]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Straight concrete road with visible center crack line, dirt shoulder at left excluded.\"},{\"id\":3,\"road_polygon\":[[0.0,0.72],[0.05,0.60],[0.18,0.52],[0.33,0.47],[0.45,0.44],[0.52,0.46],[0.46,0.52],[0.38,0.58],[0.42,0.62],[0.55,0.63],[0.60,0.68],[0.55,0.78],[0.35,0.85],[0.15,0.85],[0.0,0.80]],\"drivable_confidence\":0.75,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"S-curve concrete road through forest, heavy shadow patches, vegetation encroaching at edges excluded.\"},{\"id\":4,\"road_polygon\":[[0.0,0.72],[0.10,0.60],[0.28,0.52],[0.45,0.47],[0.60,0.45],[0.72,0.45],[0.80,0.48],[0.82,0.55],[0.65,0.55],[0.45,0.58],[0.25,0.65],[0.05,0.78],[0.0,0.82]],\"drivable_confidence\":0.82,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Wide concrete road with grassy shoulder and roadside posts at right excluded.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-41184f7d-mxtzaa5z",
+  "created_at": 1797658212,
+  "attempt": 1
+}

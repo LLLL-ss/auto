@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0008784",
+  "image": "images/云E29415_1_f0008784.jpg",
+  "mask": "masks/云E29415_1_f0008784.png",
+  "image_sha256": "03c64d3e557ab6223594204ad2686db131f9295543ec0de869d2d5c59caf98ea",
+  "mask_sha256": "c7dfa3879cf9a5f0ef556ecfa34c1f26254e573c55f35f8dc7156388aa53fbaf",
+  "source_manifest": "images/云E29415_1_f0008784.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "8784",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c0474e6692765ed317a85120d45471e51ef6a7ea94b625b1fe86e1e04b5152b0",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.02,
+      0.68
+    ],
+    [
+      0.3,
+      0.63
+    ],
+    [
+      0.45,
+      0.62
+    ],
+    [
+      0.55,
+      0.65
+    ],
+    [
+      0.6,
+      0.78
+    ],
+    [
+      0.05,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.55,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "narrow wet road curving left, dark hood shadow occluding lower frame, guardrail posts at right edge excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

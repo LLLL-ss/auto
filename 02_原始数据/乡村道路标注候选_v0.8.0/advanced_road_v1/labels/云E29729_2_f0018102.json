@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0018102",
+  "image": "images/云E29729_2_f0018102.jpg",
+  "mask": "masks/云E29729_2_f0018102.png",
+  "image_sha256": "8f56ad8639decd0bb262fc9fcbe21eb9cb4c9ea2e5bedcc6956f2ae9b0eb1fae",
+  "mask_sha256": "ed74a07cf0a746e8767937f50b0e8f6b8b02e51648554a923e79264226810021",
+  "source_manifest": "images/云E29729_2_f0018102.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "18102",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "8cceac1223f1b017f0149b3d5adbe3f3c3fbdf9733401802b45a22f94a8dcfc2",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.42,
+      0.26
+    ],
+    [
+      0.52,
+      0.26
+    ],
+    [
+      0.58,
+      0.32
+    ],
+    [
+      0.72,
+      0.52
+    ],
+    [
+      0.86,
+      0.72
+    ],
+    [
+      0.95,
+      0.88
+    ],
+    [
+      0.88,
+      0.97
+    ],
+    [
+      0.33,
+      0.97
+    ],
+    [
+      0.3,
+      0.75
+    ],
+    [
+      0.33,
+      0.5
+    ],
+    [
+      0.38,
+      0.34
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight paved road receding to vanishing point, shoulders/dirt and fields excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

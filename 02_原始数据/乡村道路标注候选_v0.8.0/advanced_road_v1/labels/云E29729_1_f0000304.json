@@ -1,0 +1,45 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000304",
+  "image": "images/云E29729_1_f0000304.jpg",
+  "mask": "masks/云E29729_1_f0000304.png",
+  "image_sha256": "b6b9d1058f9d038783b3fda215145aa7a1433e97eab420e977be71a51f417406",
+  "mask_sha256": "44c0fbcb0a251308de9403dbc6222089282c8efef341289919475b72098b89ee",
+  "source_manifest": "images/云E29729_1_f0000304.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "304",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "467614ee610e0ee7656017d5227e813a269576fafc3e6b2a79f7d77c1e23134c",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      1.0,
+      0.5
+    ],
+    [
+      1.0,
+      0.75
+    ],
+    [
+      0.8,
+      0.95
+    ],
+    [
+      0.0,
+      0.95
+    ]
+  ],
+  "drivable_confidence": 0.6,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "crosswalk and paved area partly occluded by barrier/bollard and railing, road surface narrow strip between barrier and camera",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

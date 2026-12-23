@@ -1,12 +1,17 @@
 """“打开实时画面”对话框：选摄像头 / 视频流，设定车速，是否录制。"""
 from __future__ import annotations
 
+import math
+
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLabel,
                              QLineEdit, QMessageBox, QVBoxLayout)
 
 from ..live import parse_source
+from ..speed import operator_speed_kmh
 
 RESOLUTIONS = [("相机默认", None, None), ("640×480", 640, 480), ("1280×720", 1280, 720), ("1920×1080", 1920, 1080)]
+SPEED_HINT = ("普通摄像头按仪表读数手动设速，设为 0 时停车等待。\n"
+              "手动设速无法替代实测车速。缺少实测车速或相机标定时，红黄灯前停车等待。CARLA 使用仿真车速回报。")
 
 
 class LiveDialog(QDialog):
@@ -15,9 +20,9 @@ class LiveDialog(QDialog):
         self.setWindowTitle("打开实时画面")
         o = dict(options or {})
         layout = QVBoxLayout(self)
-        note = QLabel("按摄像头或视频流的当前画面实时分析，不再按录像走。处理跟不上相机时只处理最新一帧，"
-                      "不排队；不能跳转、后退和导出。\n车辆仍要在“车辆接入面板”里手动连接并开启自动输出，"
-                      "再按“开始”才会发指令。")
+        note = QLabel("处理跟不上相机时只分析最新画面。实时画面不支持跳转、后退或导出。\n"
+                      "实际行驶指令需要匹配的实时相机。开始分析后，在车辆接入面板中连接并手动开启自动输出。"
+                      "录像仅供离线分析或演练。")
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
@@ -48,11 +53,11 @@ class LiveDialog(QDialog):
         self.speed.setRange(0., 120.)             # 与主窗口车速框、SpeedSource 的有效范围一致
         self.speed.setDecimals(0)
         self.speed.setSuffix(" km/h")
-        speed = o.get("speed_kmh")
-        self.speed.setValue(float(speed) if isinstance(speed, (int, float)) and speed == speed else 10.)
-        self.speed.setToolTip("实时画面没有 OSD 车速：按车辆仪表填当前车速，开车途中可在主窗口随时改；0 = 停车等待")
+        speed = operator_speed_kmh(o.get("speed_kmh"))
+        self.speed.setValue(speed if math.isfinite(speed) else 0.)
+        self.speed.setToolTip(SPEED_HINT)
         form.addRow("设定车速", self.speed)
-        self.record = QCheckBox("录下原始画面（outputs/live_records，含逐帧时刻），事后可离线复核")
+        self.record = QCheckBox("录下原始画面（测试&运行缓存/运行数据/live_records，含逐帧时刻），事后可离线复核")
         self.record.setChecked(bool(o.get("record", True)))
         form.addRow("", self.record)
         self.pipelined = QCheckBox("重叠处理下一帧（帧率更高，但画面多滞后约一个处理周期）")

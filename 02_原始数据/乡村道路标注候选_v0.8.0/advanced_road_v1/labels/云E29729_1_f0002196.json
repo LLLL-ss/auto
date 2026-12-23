@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0002196",
+  "image": "images/云E29729_1_f0002196.jpg",
+  "mask": "masks/云E29729_1_f0002196.png",
+  "image_sha256": "c40b7463ebdb7785f700e041ac35efbc87dbd40909e23dbb35aa9b20db6a3ff2",
+  "mask_sha256": "8f7a2b1c5d845a36e7f9bb4ed6f0ff05c66e0eb48ba1eed875a17001f40f6bd5",
+  "source_manifest": "images/云E29729_1_f0002196.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "2196",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "75de541655c083fc89889c029068b554dc793fd6c6050646a5a6e7315dc3aaea",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.35
+    ],
+    [
+      0.38,
+      0.33
+    ],
+    [
+      0.46,
+      0.325
+    ],
+    [
+      0.52,
+      0.325
+    ],
+    [
+      0.58,
+      0.33
+    ],
+    [
+      0.68,
+      0.35
+    ],
+    [
+      0.8,
+      0.42
+    ],
+    [
+      0.9,
+      0.55
+    ],
+    [
+      0.95,
+      0.75
+    ],
+    [
+      0.9,
+      0.9
+    ],
+    [
+      0.65,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.87,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight multi-lane road with forward arrow marking, parked vehicles along right curb, median barrier left",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

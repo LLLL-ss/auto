@@ -1,0 +1,109 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0019215",
+  "image": "images/云E29729_1_f0019215.jpg",
+  "mask": "masks/云E29729_1_f0019215.png",
+  "image_sha256": "a00791f3d451b04bdda028e580b6693743286b02c6aa3166eaf4668b1c11802b",
+  "mask_sha256": "0ab62aa97357c62d1879419cec47195a653682f5fc14b07a7da9dc5be444f3b7",
+  "source_manifest": "images/云E29729_1_f0019215.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "19215",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "cecd2ff0a5e93ad0f87cedf65ff042c30e9fc1a7cbdfd230d253ba90cf3d642e",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.43
+    ],
+    [
+      0.15,
+      0.35
+    ],
+    [
+      0.28,
+      0.315
+    ],
+    [
+      0.36,
+      0.305
+    ],
+    [
+      0.42,
+      0.31
+    ],
+    [
+      0.47,
+      0.325
+    ],
+    [
+      0.51,
+      0.345
+    ],
+    [
+      0.55,
+      0.37
+    ],
+    [
+      0.58,
+      0.395
+    ],
+    [
+      0.6,
+      0.41
+    ],
+    [
+      0.615,
+      0.42
+    ],
+    [
+      0.635,
+      0.415
+    ],
+    [
+      0.62,
+      0.385
+    ],
+    [
+      0.56,
+      0.345
+    ],
+    [
+      0.49,
+      0.315
+    ],
+    [
+      0.42,
+      0.3
+    ],
+    [
+      0.35,
+      0.295
+    ],
+    [
+      0.28,
+      0.3
+    ],
+    [
+      0.18,
+      0.33
+    ],
+    [
+      0.07,
+      0.38
+    ],
+    [
+      0.0,
+      0.43
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right toward a slight junction-like widening; stacked materials on roadside excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

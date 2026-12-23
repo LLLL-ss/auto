@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0008293.jpg",
+    "images/云E29415_1_f0008310.jpg",
+    "images/云E29415_1_f0008784.jpg",
+    "images/云E29415_1_f0009333.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "c0474e6692765ed317a85120d45471e51ef6a7ea94b625b1fe86e1e04b5152b0",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.46],[0.42,0.26],[0.55,0.25],[1.0,0.34],[1.0,0.97],[0.0,0.97]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"wet paved road widening toward camera, far edge hazy, wipers streaks on surface\"},{\"id\":2,\"road_polygon\":[[0.0,0.44],[0.45,0.3],[0.62,0.29],[1.0,0.36],[1.0,0.97],[0.0,0.97]],\"drivable_confidence\":0.83,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet straight-to-curve road, slight rightward bend, foggy distance\"},{\"id\":3,\"road_polygon\":[[0.02,0.68],[0.3,0.63],[0.45,0.62],[0.55,0.65],[0.6,0.78],[0.05,0.97],[0.0,0.97]],\"drivable_confidence\":0.55,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"narrow wet road curving left, dark hood shadow occluding lower frame, guardrail posts at right edge excluded\"},{\"id\":4,\"road_polygon\":[[0.05,0.63],[0.4,0.58],[0.55,0.58],[1.0,0.64],[1.0,0.97],[0.0,0.97]],\"drivable_confidence\":0.78,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving right with tire tracks, roadside sign and dirt pile excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-97e16446-mxtz4ba4",
+  "created_at": 1797657934,
+  "attempt": 1
+}

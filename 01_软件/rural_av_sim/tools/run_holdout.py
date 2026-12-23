@@ -1,6 +1,6 @@
 """留出检验：每段视频用同一车辆另一段视频的自标定结果（焦距、FOE、相机高度）整段处理，再做 GPS 角度大小检验。
 
-  python tools/run_holdout.py 视频... [--out outputs/holdout]
+  python tools/run_holdout.py 视频... [--out ../../测试&运行缓存/测试结果/holdout]
 
 需要先运行 tools/self_calibrate.py（逐段结果 calib/selfcal/videos/*.json）。时延（lag_s）取本段自己的估计：
 它只是视觉与 GPS 的时间对齐，与角度大小无关。结果汇总到 <out>/holdout_summary.json。
@@ -24,8 +24,8 @@ from ruralav.config import apply_camera_profile, load_config  # noqa: E402
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("videos", nargs="+")
-    ap.add_argument("--out", default=str(ROOT / "outputs" / "holdout"))
-    ap.add_argument("--osd-dir", default=str(ROOT / "outputs" / "osd"))
+    ap.add_argument("--out", default=str(ROOT.parent.parent / "测试&运行缓存" / "测试结果" / "holdout"))
+    ap.add_argument("--osd-dir", default=str(ROOT.parent.parent / "测试&运行缓存" / "运行数据" / "osd"))
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

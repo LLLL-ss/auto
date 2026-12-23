@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0006034",
+  "image": "images/云E29729_2_f0006034.jpg",
+  "mask": "masks/云E29729_2_f0006034.png",
+  "image_sha256": "5d15d39a5c0007acb4b3db1f3f1b0c8ac83a94d5ecd36d07886573d1c2ca026e",
+  "mask_sha256": "7abc207ce4cbc5438950660e085699f10d1e9ed9a63ef39e7e01b0610cf7742a",
+  "source_manifest": "images/云E29729_2_f0006034.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "6034",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b8b70d063dbfa4b41941a3185d197c98ce6c4815cca2fbb49245b3c7bb0d86a4",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      0.35,
+      0.5
+    ],
+    [
+      0.55,
+      0.53
+    ],
+    [
+      0.6,
+      0.6
+    ],
+    [
+      0.45,
+      0.72
+    ],
+    [
+      0.15,
+      0.85
+    ],
+    [
+      0.0,
+      0.9
+    ]
+  ],
+  "drivable_confidence": 0.87,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right bordered by concrete block barrier and fields; clear dry surface.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

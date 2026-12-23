@@ -15,6 +15,17 @@ from .osd import parse_speed_candidates
 log = logging.getLogger(__name__)
 
 
+def operator_speed_kmh(kmh) -> float:
+    """Validate the operator setting before converting units or updating a spin box."""
+    if isinstance(kmh, bool):
+        return math.nan
+    try:
+        value = float(kmh)
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
+    return value if 0. <= value <= 120. else math.nan
+
+
 class SpeedSource:
     def __init__(self, cfg: dict, video_path=None):
         s = cfg["speed"]
@@ -55,7 +66,12 @@ class SpeedSource:
         if not prediction_path and s["source"] == "osd_csv":
             prediction_path = s.get("osd_csv")
         if not prediction_path and video_path:
-            prediction_path = f"outputs/osd/{Path(video_path).stem}_osd.csv"
+            stem = Path(video_path).stem
+            candidates = (
+                resolve_path("../../测试&运行缓存/运行数据/osd") / f"{stem}_osd.csv",
+                resolve_path("outputs/osd") / f"{stem}_osd.csv",
+            )
+            prediction_path = next((str(item) for item in candidates if item.is_file()), str(candidates[0]))
         if prediction_path and self.prediction_speed_source == "osd_csv":
             p = resolve_path(prediction_path)
             if p.is_file():
@@ -98,12 +114,10 @@ class SpeedSource:
 
     def set_live_kmh(self, kmh) -> float:
         """实时模式：设定当前车速（km/h）。无效值（空、负数、超过 120）= 车速不可用，不给转向建议。"""
-        try:
-            value = float(kmh)
-        except (TypeError, ValueError):
-            value = math.nan
-        if not math.isfinite(value) or not 0. <= value <= 120.:
-            value = math.nan
+        # A queued UI event must not be labelled as measured chassis speed.
+        if not self.live or self._carla:
+            return math.nan
+        value = operator_speed_kmh(kmh)
         with self._live_lock:
             self._live_mps = value / 3.6
         text = "未设定" if not math.isfinite(value) else f"{value:g} km/h"
@@ -112,9 +126,13 @@ class SpeedSource:
 
     def set_carla_speed(self, kmh: float | None, frame: int | None) -> None:
         """One measurement per simulator frame, including a valid zero at rest."""
+        if not self._carla:
+            return
+        valid = (type(frame) is int and frame >= 0 and type(kmh) in (int, float)
+                 and 0. <= kmh < math.inf)
         with self._live_lock:
-            self._live_mps = kmh / 3.6 if kmh is not None else math.nan
-            self._carla_frame = frame
+            self._live_mps = kmh / 3.6 if valid else math.nan
+            self._carla_frame = frame if valid else None
 
     def _live_speed(self) -> float:
         with self._live_lock:
@@ -122,8 +140,8 @@ class SpeedSource:
 
     def at(self, t_s: float) -> float:
         if self.live:
-            v = self._live_speed()
-            return v if math.isfinite(v) else 0. if self._carla else self.const
+            # Pure Pursuit rejects a missing speed. Preserve a measured zero.
+            return self._live_speed()
         if self.t is None:
             return self.const
         return float(np.interp(t_s, self.t, self.v))

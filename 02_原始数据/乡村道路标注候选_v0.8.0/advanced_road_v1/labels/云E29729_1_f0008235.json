@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0008235",
+  "image": "images/云E29729_1_f0008235.jpg",
+  "mask": "masks/云E29729_1_f0008235.png",
+  "image_sha256": "41b1739f0a4a1d3b258cca038ee54a346bad5ce5e47ff6325e34ac284547493a",
+  "mask_sha256": "559bb3f45265714439e948bba3d3277d5a4f89f2c87a1c69c6c3efdaa7e930fd",
+  "source_manifest": "images/云E29729_1_f0008235.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "8235",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "71a5759f5b0b5222cc38e1155f36eee01a87eefedb54b3dbaade6a2428645a11",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.15,
+      0.48
+    ],
+    [
+      0.3,
+      0.46
+    ],
+    [
+      0.45,
+      0.47
+    ],
+    [
+      0.55,
+      0.52
+    ],
+    [
+      0.45,
+      0.62
+    ],
+    [
+      0.25,
+      0.68
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.65,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "narrow paved lane along brick wall, partially shadowed/cropped",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

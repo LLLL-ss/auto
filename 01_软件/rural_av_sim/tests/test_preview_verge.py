@@ -69,3 +69,42 @@ def test_existing_parametric_observed_path_has_priority(source):
                         ref_ground=np.array([[3., 0.], [5., .2], [7., .5]]),
                         conf_parts={source: 1.})
     assert preview_road(road, VisualMotion(), paved, paved, cam, load_config()) is road
+
+
+def test_ordinary_bilateral_road_skips_single_verge_fallback_search(monkeypatch):
+    """A fully observed, nearby straight road already supplies the steering path."""
+    cam, pavement = curved_pavement(1.)
+    xs = np.linspace(3., 28., 100)
+    reference = np.column_stack((xs, np.zeros_like(xs)))
+    road = RoadGeometry(status="ok", confidence=.9, unit="m", width=4., coef=np.array([0., 0., 0.]),
+                        ref_ground=reference, support_mask=np.ones_like(pavement, dtype=np.uint8),
+                        conf_parts={"bilateral": .55, "inferred_fraction": 0.})
+
+    def unexpected_search(*args, **kwargs):
+        raise AssertionError("single-verge fallback should not run on a clear straight road")
+
+    monkeypatch.setattr("ruralav.perception.preview_verge._candidates", unexpected_search)
+    assert preview_road(road, VisualMotion(), pavement, pavement, cam, load_config()) is road
+
+
+@pytest.mark.parametrize(("heading_deg", "search_expected"), [(14.5, False), (15.5, True)])
+def test_bilateral_path_fast_path_has_an_observable_heading_boundary(monkeypatch, heading_deg,
+                                                                      search_expected):
+    cam, pavement = curved_pavement(1.)
+    xs = np.linspace(3., 28., 100)
+    reference = np.column_stack((xs, np.tan(np.radians(heading_deg))*xs))
+    road = RoadGeometry(status="ok", confidence=.9, unit="m", width=4., coef=np.zeros(3),
+                        ref_ground=reference,
+                        support_mask=np.ones_like(pavement, dtype=np.uint8),
+                        conf_parts={"bilateral": .55, "inferred_fraction": 0.})
+    searched = []
+
+    def scan_contour(*args, **kwargs):
+        searched.append(True)
+        return []
+
+    monkeypatch.setattr("ruralav.perception.preview_verge._candidates", scan_contour)
+    monkeypatch.setattr("ruralav.perception.preview_verge._local_candidates", scan_contour)
+    result = preview_road(road, VisualMotion(), pavement, pavement, cam, load_config())
+    assert result is road
+    assert bool(searched) is search_expected

@@ -1,0 +1,49 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0008310",
+  "image": "images/云E29415_1_f0008310.jpg",
+  "mask": "masks/云E29415_1_f0008310.png",
+  "image_sha256": "33433340bcea763344fd376c3e737fa7e4d33e8e22b715a8dce8a13d039f7cc4",
+  "mask_sha256": "b81b7078cc5453884f2d1660af3d6cd121a774a55b78429cdea5868679dd5f26",
+  "source_manifest": "images/云E29415_1_f0008310.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "8310",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c0474e6692765ed317a85120d45471e51ef6a7ea94b625b1fe86e1e04b5152b0",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.44
+    ],
+    [
+      0.45,
+      0.3
+    ],
+    [
+      0.62,
+      0.29
+    ],
+    [
+      1.0,
+      0.36
+    ],
+    [
+      1.0,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.83,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet straight-to-curve road, slight rightward bend, foggy distance",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

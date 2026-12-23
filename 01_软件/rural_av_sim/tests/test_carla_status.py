@@ -71,3 +71,23 @@ def test_carla_reply_distinguishes_protocol_steer_from_route_guidance():
     assert status is not None
     assert status.protocol_steer == 4
     assert status.steer_at == -8
+
+
+def test_legacy_navigation_profile_requires_the_camera_only_vtl14_handshake():
+    from pathlib import Path
+    from ruralav import config
+    from ruralav.vehicle.carla_status import parse_carla_status
+    from ruralav.vehicle.link import VehicleLink
+    from ruralav.vehicle.transport import DryRunTransport
+
+    profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
+    link = VehicleLink(config.load_config(profile), DryRunTransport())
+    try:
+        old = parse_carla_status(
+            "STA G=N Y=254 X=200 T=M V=0 SER=SIM UPPER=1 CTRL=NET CARLA=1 NAV=1 HIT=0 BLOCK=none FRAME=1 VTL=14")
+        camera_only = parse_carla_status(
+            "STA G=N Y=254 X=200 T=M V=0 SER=SIM UPPER=1 CTRL=NET CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none FRAME=2 VTL=14")
+        assert not link._camera_status_ready(old)
+        assert link._camera_status_ready(camera_only)
+    finally:
+        link.close()

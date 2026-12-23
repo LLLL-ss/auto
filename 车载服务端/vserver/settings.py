@@ -33,7 +33,7 @@ DEFAULTS = {
                "simulate": False},
     "rules": {"enforce": True, "throttle_min": 170, "drive_throttle_min": 120,
               "steer_warn": 15, "gear_interval_s": 0.5},
-    "safety": {"watchdog_s": 2.0, "brake_hold": 200, "park_on_start": True, "park_on_exit": True},
+    "safety": {"watchdog_s": 2.0, "park_on_start": True, "park_on_exit": True},
     "log": {"dir": "logs"},
 }
 

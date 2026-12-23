@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_2_f0009882.jpg",
+    "images/云E29415_2_f0010431.jpg",
+    "images/云E29415_2_f0010980.jpg",
+    "images/云E29415_2_f0011529.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "dabfe3b5353ba8dc935d14923ea2e84dbcd40d1cf8e986d705a9589342dd0b2c",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.49],[0.08,0.4],[0.2,0.33],[0.35,0.28],[0.46,0.25],[0.5,0.235],[0.56,0.26],[0.66,0.32],[0.74,0.4],[0.82,0.48],[0.87,0.56],[0.6,0.62],[0.3,0.56],[0.08,0.52]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet curving two-lane mountain road, concrete barriers both sides, glare reduces confidence\"},{\"id\":2,\"road_polygon\":[[0.1,0.56],[0.28,0.42],[0.42,0.34],[0.48,0.3],[0.53,0.3],[0.58,0.34],[0.68,0.42],[0.78,0.52],[0.82,0.62],[0.5,0.66],[0.2,0.62]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"straight wet road with double yellow center line, barriers both sides, car ahead\"},{\"id\":3,\"road_polygon\":[[0.12,0.55],[0.3,0.42],[0.42,0.35],[0.48,0.31],[0.52,0.31],[0.57,0.35],[0.66,0.42],[0.76,0.5],[0.8,0.6],[0.5,0.64],[0.22,0.6]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"straight wet road, debris pile across lane ahead, barriers both sides\"},{\"id\":4,\"road_polygon\":[[0.1,0.62],[0.22,0.52],[0.33,0.46],[0.42,0.42],[0.5,0.4],[0.58,0.42],[0.66,0.46],[0.74,0.52],[0.8,0.6],[0.78,0.72],[0.45,0.74],[0.12,0.72]],\"drivable_confidence\":0.8,\"scene_quality\":\"degraded\",\"layout\":\"junction\",\"notes\":\"wet village road with gate/junction ahead, buildings and vegetation both sides, animal near left edge\"}]}\n```",
+  "id": "resp_chatcmpl-quick-5ba5c6ce-mxtz7v15",
+  "created_at": 1797658099,
+  "attempt": 1
+}

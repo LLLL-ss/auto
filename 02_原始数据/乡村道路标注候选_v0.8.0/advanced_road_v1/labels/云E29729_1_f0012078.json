@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0012078",
+  "image": "images/云E29729_1_f0012078.jpg",
+  "mask": "masks/云E29729_1_f0012078.png",
+  "image_sha256": "c20e8d3eca6eb998a1efec8398f0a60a19e027bf15c99c9ea2f6a44a0adf1be7",
+  "mask_sha256": "4d0e72ba3b25f5d237e2228831603ff50780b092559dd8e8d343b477089c776a",
+  "source_manifest": "images/云E29729_1_f0012078.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "12078",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b55af749935543befd829940a02aa829c926dbeb0f3914ebfcfd4c1f1988e257",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.47
+    ],
+    [
+      0.12,
+      0.4
+    ],
+    [
+      0.28,
+      0.34
+    ],
+    [
+      0.4,
+      0.31
+    ],
+    [
+      0.52,
+      0.3
+    ],
+    [
+      0.62,
+      0.32
+    ],
+    [
+      0.68,
+      0.38
+    ],
+    [
+      0.6,
+      0.46
+    ],
+    [
+      0.45,
+      0.55
+    ],
+    [
+      0.3,
+      0.68
+    ],
+    [
+      0.15,
+      0.82
+    ],
+    [
+      0.0,
+      0.92
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved two-lane road curving left, clear asphalt with visible center line, cut slope on right.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

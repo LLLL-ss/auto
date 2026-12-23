@@ -1,0 +1,49 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0009333",
+  "image": "images/云E29415_1_f0009333.jpg",
+  "mask": "masks/云E29415_1_f0009333.png",
+  "image_sha256": "5234554bf7dee07df29becb1d3c178062eb2cda38b3a2e4898015d6f5a82b7b4",
+  "mask_sha256": "d6e5d05db19e0b5dc11d403e2167fd5ab25e558e34e92e653c0848b8915d6b20",
+  "source_manifest": "images/云E29415_1_f0009333.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "9333",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c0474e6692765ed317a85120d45471e51ef6a7ea94b625b1fe86e1e04b5152b0",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.05,
+      0.63
+    ],
+    [
+      0.4,
+      0.58
+    ],
+    [
+      0.55,
+      0.58
+    ],
+    [
+      1.0,
+      0.64
+    ],
+    [
+      1.0,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving right with tire tracks, roadside sign and dirt pile excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

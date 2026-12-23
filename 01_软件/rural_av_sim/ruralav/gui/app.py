@@ -46,7 +46,7 @@ def _startup_failed(exc: Exception) -> int:
 
 
 def run_gui(video: str | None = None, config: str | None = None, live: dict | None = None,
-            connect_vehicle: bool = False, autoplay_live: bool = False) -> int:
+            connect_vehicle: bool = False, autoplay_live: bool = False, calibration: bool = False) -> int:
     """live：直接打开实时画面（main.py live），键同配置的 live 段；给出的值覆盖上次保存的选择。"""
     from PyQt5.QtCore import Qt
     from PyQt5.QtGui import QFont
@@ -67,6 +67,8 @@ def run_gui(video: str | None = None, config: str | None = None, live: dict | No
     # its last command.
     reporter = ErrorReporter(win).install()
     win.show()
+    if calibration:
+        win.vehicle.show_calibration()
     if connect_vehicle:
         # Connection sends AT+STA for a status check. Automatic control remains a separate manual action.
         from PyQt5.QtCore import QTimer

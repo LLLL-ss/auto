@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0002194",
+  "image": "images/云E29729_2_f0002194.jpg",
+  "mask": "masks/云E29729_2_f0002194.png",
+  "image_sha256": "fe2476e2b8442309da91b6df3afb524bf14d83303f9ff0f15535de02a4684a73",
+  "mask_sha256": "813267d9ee30a6f988caacca3499b6c74dadac49d3764af1136eaa817e6c761a",
+  "source_manifest": "images/云E29729_2_f0002194.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "2194",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "bc12da0937067a2ac8ab882bec4f94a60374b8369f123cc0e70e61d5d8c51721",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.3,
+      0.55
+    ],
+    [
+      0.38,
+      0.48
+    ],
+    [
+      0.46,
+      0.43
+    ],
+    [
+      0.52,
+      0.41
+    ],
+    [
+      0.58,
+      0.42
+    ],
+    [
+      0.63,
+      0.46
+    ],
+    [
+      0.66,
+      0.52
+    ],
+    [
+      0.6,
+      0.6
+    ],
+    [
+      0.52,
+      0.72
+    ],
+    [
+      0.42,
+      0.88
+    ],
+    [
+      0.3,
+      1.0
+    ],
+    [
+      0.18,
+      1.0
+    ],
+    [
+      0.26,
+      0.8
+    ],
+    [
+      0.28,
+      0.65
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight shaded paved road with wooden post fence on right shoulder; fence and vegetation excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

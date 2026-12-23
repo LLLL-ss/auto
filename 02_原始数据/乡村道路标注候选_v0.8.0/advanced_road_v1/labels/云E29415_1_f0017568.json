@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0017568",
+  "image": "images/云E29415_1_f0017568.jpg",
+  "mask": "masks/云E29415_1_f0017568.png",
+  "image_sha256": "85ecf1a4164da2c848ffce758564c4e57c56a6354a30fedae7fb0fc449b6ae52",
+  "mask_sha256": "45f30dad9ae39676105fcc8ce45f31be0ee45bd4250cf52727b7455e25e37c08",
+  "source_manifest": "images/云E29415_1_f0017568.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "17568",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f99af15b71083800e0e508e87214abb5b7da2ba268078abe52fdfd79833b8ca6",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.15,
+      0.57
+    ],
+    [
+      0.35,
+      0.53
+    ],
+    [
+      0.5,
+      0.52
+    ],
+    [
+      0.4,
+      0.6
+    ],
+    [
+      0.25,
+      0.68
+    ],
+    [
+      0.1,
+      0.78
+    ],
+    [
+      0.0,
+      0.85
+    ]
+  ],
+  "drivable_confidence": 0.4,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "fog obscures most of road; only near paved strip left of guardrail markers visible, hood edge at bottom excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

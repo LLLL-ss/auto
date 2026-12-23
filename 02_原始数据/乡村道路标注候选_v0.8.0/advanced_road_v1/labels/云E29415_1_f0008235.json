@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0008235",
+  "image": "images/云E29415_1_f0008235.jpg",
+  "mask": "masks/云E29415_1_f0008235.png",
+  "image_sha256": "1fd0f1156e02f72ea34708b9e6da3dba438802c3a0ad72f66de62edd5e2c3785",
+  "mask_sha256": "e1b7384b2a7e99b5e120bb0d6432d7c5c835e81dc7f46f0535b31720195ed7f3",
+  "source_manifest": "images/云E29415_1_f0008235.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "8235",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5a0240a471601f73dcbcd25039f3d6a58b7cdb05a9be3a399ae6268a3a594ee0",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.72
+    ],
+    [
+      0.0,
+      0.6
+    ],
+    [
+      0.1,
+      0.58
+    ],
+    [
+      0.28,
+      0.555
+    ],
+    [
+      0.45,
+      0.545
+    ],
+    [
+      0.6,
+      0.545
+    ],
+    [
+      0.75,
+      0.55
+    ],
+    [
+      0.9,
+      0.565
+    ],
+    [
+      1.0,
+      0.58
+    ],
+    [
+      1.0,
+      0.8
+    ],
+    [
+      0.7,
+      0.85
+    ],
+    [
+      0.4,
+      0.88
+    ],
+    [
+      0.15,
+      0.9
+    ],
+    [
+      0.0,
+      0.9
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "paved open junction/apron area in front of barrier and signs, excludes concrete barrier and roadside posts",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

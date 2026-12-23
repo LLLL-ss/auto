@@ -1,0 +1,105 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0018666",
+  "image": "images/云E29415_1_f0018666.jpg",
+  "mask": "masks/云E29415_1_f0018666.png",
+  "image_sha256": "2997d7eab6e89f38f36fe12c172852fe3b1c6815029697919fbc39d2d2c631a8",
+  "mask_sha256": "a9223014ac4d95e666619e53646da4df85e874305d6b7f0ab1649928c0ca6130",
+  "source_manifest": "images/云E29415_1_f0018666.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "18666",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2459304f77feae7f45895346e07b89650d5b438fcc397b7c05b0a26ea789351e",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.06,
+      0.3
+    ],
+    [
+      0.17,
+      0.24
+    ],
+    [
+      0.3,
+      0.21
+    ],
+    [
+      0.4,
+      0.2
+    ],
+    [
+      0.47,
+      0.2
+    ],
+    [
+      0.52,
+      0.22
+    ],
+    [
+      0.58,
+      0.27
+    ],
+    [
+      0.62,
+      0.33
+    ],
+    [
+      0.7,
+      0.37
+    ],
+    [
+      0.82,
+      0.4
+    ],
+    [
+      0.95,
+      0.45
+    ],
+    [
+      1.0,
+      0.47
+    ],
+    [
+      1.0,
+      0.8
+    ],
+    [
+      0.85,
+      0.78
+    ],
+    [
+      0.6,
+      0.76
+    ],
+    [
+      0.4,
+      0.74
+    ],
+    [
+      0.2,
+      0.73
+    ],
+    [
+      0.05,
+      0.72
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Wet paved road curving left, car ahead, rain reduces visibility; excludes curb/wall on left and roadside markers/vegetation on right.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

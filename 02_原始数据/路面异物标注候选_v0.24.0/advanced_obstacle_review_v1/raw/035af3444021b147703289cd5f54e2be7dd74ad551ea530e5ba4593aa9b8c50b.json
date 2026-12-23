@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0017200.jpg",
+    "train/云E29415_1_f0017360.jpg",
+    "train/云E29415_1_f0017520.jpg",
+    "train/云E29415_1_f0017680.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "035af3444021b147703289cd5f54e2be7dd74ad551ea530e5ba4593aa9b8c50b",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], []]",
+  "raw_text": "The proposal lists are empty for all four tiles, and there are no cyan numbered boxes drawn on any of the tiles to inspect. Since there are no proposals to evaluate, there's nothing to accept.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no cyan proposal boxes present on tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no cyan proposal boxes present on tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no cyan proposal boxes present on tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no cyan proposal boxes present on tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-0ff5ea77-mxu05qen",
+  "created_at": 1797659679,
+  "attempt": 1
+}

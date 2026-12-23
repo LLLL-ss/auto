@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0000000",
+  "image": "images/云E29415_1_f0000000.jpg",
+  "mask": "masks/云E29415_1_f0000000.png",
+  "image_sha256": "29ddf59a07e44da6b4e52a209789c19c7a4fdbfcb3ba5be20d680b6e94c7b901",
+  "mask_sha256": "9019625374f6451e324311019584f84e7b878be30adbb394b4aa2d970278dabc",
+  "source_manifest": "images/云E29415_1_f0000000.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "0",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "045100b5eb64e315f332e1fdc9a42be1213a1424952097a0c74e617b6056d92c",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.08,
+      0.38
+    ],
+    [
+      0.18,
+      0.34
+    ],
+    [
+      0.28,
+      0.32
+    ],
+    [
+      0.36,
+      0.31
+    ],
+    [
+      0.4,
+      0.31
+    ],
+    [
+      0.36,
+      0.37
+    ],
+    [
+      0.28,
+      0.45
+    ],
+    [
+      0.18,
+      0.55
+    ],
+    [
+      0.08,
+      0.68
+    ],
+    [
+      0.0,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Wet paved curve, right edge bounded by curb/shoulder strip, misty conditions reduce clarity",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

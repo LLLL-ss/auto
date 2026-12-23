@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_1_f0015921.jpg",
+    "images/云E29729_1_f0016470.jpg",
+    "images/云E29729_1_f0017019.jpg",
+    "images/云E29729_1_f0017568.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "1e26d1fea6e50022b79c301cc4cd86fc23ae215d1e75190b3218127165a7c4fb",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.14,0.36],[0.3,0.32],[0.46,0.3],[0.46,0.37],[0.3,0.4],[0.12,0.46],[0.0,0.56]],\"drivable_confidence\":0.55,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"narrow paved shoulder visible lower-left, heavy shadow obscures most lane, guardrail bounds right edge\"},{\"id\":2,\"road_polygon\":[[0.33,1.0],[0.39,0.64],[0.45,0.5],[0.49,0.44],[0.52,0.44],[0.55,0.5],[0.58,0.64],[0.63,1.0]],\"drivable_confidence\":0.92,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"clear straight paved road receding to vanishing point, grass shoulders excluded\"},{\"id\":3,\"road_polygon\":[[0.15,1.0],[0.27,0.72],[0.37,0.58],[0.45,0.51],[0.49,0.49],[0.52,0.51],[0.56,0.58],[0.6,0.7],[0.57,0.72],[0.53,0.6],[0.47,0.55],[0.42,0.58],[0.33,0.72],[0.25,1.0]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved road curving right, grass median strip at bottom excluded, piled items on right shoulder excluded\"},{\"id\":4,\"road_polygon\":[[0.15,1.0],[0.27,0.72],[0.37,0.58],[0.45,0.51],[0.49,0.49],[0.52,0.51],[0.56,0.58],[0.6,0.7],[0.57,0.72],[0.53,0.6],[0.47,0.55],[0.42,0.58],[0.33,0.72],[0.25,1.0]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"same curving paved road as tile-3, grass median at bottom excluded, stacked slabs on right shoulder excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-25bdf5e4-mxtz6jyg",
+  "created_at": 1797658038,
+  "attempt": 1
+}

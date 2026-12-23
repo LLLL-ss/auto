@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0006800.jpg",
+    "train/云E29415_1_f0006960.jpg",
+    "train/云E29415_1_f0007120.jpg",
+    "train/云E29415_1_f0007280.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "d143bf9916cda4bc36b4798250812c92fc5ed0d0a762ab4040ada79210c72923",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [{\"number\": 1, \"class\": \"rock\"}], [], []]",
+  "raw_text": "Let me zoom into tile 2's cyan box for a closer look.The box in tile 2 contains a brownish-reddish rock/slab sitting right at the edge of the paved road surface, roughly brick-sized. It's clearly on the pavement, not a shadow or puddle. I'll accept it as a rock.\n\nNow let me compute the normalized bbox relative to the tile.Tiles 1, 3, and 4 have no proposed boxes, so each returns an empty accepted list. Tile 2's box 1 is a rock-sized object clearly sitting on the paved road surface — accepted.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposed boxes for this tile\"},{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.688,0.588,0.740,0.634]}],\"reason\":\"brick-sized reddish-brown rock/slab resting on the paved road surface\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposed boxes for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposed boxes for this tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d1bff747-mxtzwcgm",
+  "created_at": 1797659242,
+  "attempt": 1
+}

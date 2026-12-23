@@ -28,17 +28,20 @@ def detector(**options):
     return WiperOcclusion({"wiper": options}, W, H)
 
 
-def test_overhead_beam_does_not_hide_a_new_lower_strip_on_exterior_lane_camera():
+@pytest.mark.parametrize('vehicle', [{}, {'live_camera': True}, {'carla_navigation': True},
+                                     {'carla_local_lane': True},
+                                     {'carla_local_lane': True, 'carla_live_vision': True}])
+def test_overhead_beam_does_not_hide_a_new_lower_strip_on_exterior_lane_camera(vehicle):
     original = np.full((480, 640, 3), 145, dtype=np.uint8)
     approach = original.copy()
     approach[125:142] = 10
     beam = original.copy()
     beam[104:121] = 10
-    cfg = {'vehicle': {'carla_local_lane': True}, 'live': {'active': True}}
-    for config, expected in (({}, True), (cfg, False)):
+    cfg = {'vehicle': vehicle, 'live': {'active': True}}
+    for config in ({}, cfg):
         det = WiperOcclusion(config, 640, 480)
         det.update(approach, 0.)
-        assert det.update(beam, .1).active == expected
+        assert not det.update(beam, .1).active
     det = WiperOcclusion(cfg, 640, 480)
     det.update(original, 0.)
     assert det.update(beam, .1).active
@@ -65,7 +68,7 @@ def test_exterior_opaque_strip_over_an_already_dark_endpoint(center, slope):
     assert not detector.update(clean, .2).active
     ordinary = WiperOcclusion({}, 640, 480)
     ordinary.update(clean, 0.)
-    assert not ordinary.update(blocked, .1).active
+    np.testing.assert_array_equal(ordinary.update(blocked, .1).mask, found.mask)
 
 
 def test_exterior_single_endpoint_needs_an_opaque_strip():

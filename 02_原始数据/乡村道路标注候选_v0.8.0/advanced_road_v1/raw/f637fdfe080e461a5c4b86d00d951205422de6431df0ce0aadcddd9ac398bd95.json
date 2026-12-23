@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_2_f0007686.jpg",
+    "images/云E29415_2_f0008235.jpg",
+    "images/云E29415_2_f0008784.jpg",
+    "images/云E29415_2_f0009333.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "f637fdfe080e461a5c4b86d00d951205422de6431df0ce0aadcddd9ac398bd95",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.52],[0.33,0.3],[0.46,0.26],[0.56,0.31],[0.5,0.45],[0.4,0.58],[0.22,0.75],[0.0,0.85]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"wet paved curve, concrete barrier blocks right edge, road fills left-center frame\"},{\"id\":2,\"road_polygon\":[[0.0,0.58],[0.0,0.42],[0.3,0.28],[0.45,0.24],[0.58,0.27],[0.72,0.33],[0.85,0.4],[0.95,0.48],[1.0,0.52],[1.0,0.7],[0.8,0.58],[0.55,0.52],[0.3,0.52],[0.1,0.6]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"wet asphalt road curving right, concrete barrier blocks and narrow shoulder strip on right excluded\"},{\"id\":3,\"road_polygon\":[[0.0,0.62],[0.0,0.48],[0.18,0.42],[0.35,0.38],[0.5,0.37],[0.62,0.4],[0.72,0.45],[0.8,0.5],[0.85,0.56],[0.75,0.58],[0.55,0.55],[0.3,0.58],[0.1,0.68]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"wet road curving right, guardrail and warning sign on right edge excluded, debris at left edge excluded\"},{\"id\":4,\"road_polygon\":[[0.05,1.0],[0.15,0.62],[0.35,0.5],[0.65,0.5],[0.85,0.62],[0.95,1.0]],\"drivable_confidence\":0.75,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"straight wet road with faded lane markings, muddy debris patches on surface, guardrails line both sides excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-efb2b01a-mxtz53yv",
+  "created_at": 1797657971,
+  "attempt": 1
+}

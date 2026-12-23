@@ -1,0 +1,48 @@
+# 与实时画面共用 default.yaml 的感知、测距、道路引导、转向和行为策略。
+# 仿真相机内外参和引擎盖位置与实车不同。录像由启动器的 --capture 管理。
+# 仿真与模型共用显存。实时取最新帧，无下一帧预取，单进程避免重复加载模型。
+frontend_process: false
+live:
+  name: carla_vision
+  record: false
+camera:
+  detect_side_opening: true
+calibration:
+  file: configs/carla_town10hd_opt_calibration.yaml
+road:
+  horizon_margin_ratio: 0.005
+  roi_bottom_ratio: 0.875
+  scan_rows: 96
+  fit:
+    x_max_h: 40.0
+
+vehicle:
+  enabled: true
+  # 车端使用无地图的本机适配器，客户端使用普通实时视觉，不启用专用跟线器。
+  carla_local_lane: true
+  carla_live_vision: true
+  throttle:
+    active_min: 170
+    floor: 170
+    cruise: 170
+    slow: 180
+    step: 10
+  timing:
+    status_interval_s: 0.2
+    steer_timeout_s: 1.0
+  steering:
+    # 三个仿真入口共用 TL14 换算。限幅、步长和间隔继承共用控制器配置。
+    units_per_front_wheel_deg: 3.214286
+  advisory_map:
+    LOST: hold
+    PASS: hold
+    WAIT: hold
+    STOP: estop
+  transport:
+    kind: tcp
+    host: 127.0.0.1
+    port: 28002
+    control_api_port: 28090
+    return_delay_s: 0.08
+    line_ending: cr
+    dry_run: false

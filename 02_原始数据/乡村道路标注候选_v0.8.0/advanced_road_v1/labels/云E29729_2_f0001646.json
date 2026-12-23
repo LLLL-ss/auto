@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0001646",
+  "image": "images/云E29729_2_f0001646.jpg",
+  "mask": "masks/云E29729_2_f0001646.png",
+  "image_sha256": "0edf0330d49fb4533f097bb3716dcf5e35d737f4398be2d033a10604c9b0060f",
+  "mask_sha256": "5117b96e12c97ea4bff6c943cf2c245ea105ab97ebfa3d02a399e8d75ee40e54",
+  "source_manifest": "images/云E29729_2_f0001646.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "1646",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "bc12da0937067a2ac8ab882bec4f94a60374b8369f123cc0e70e61d5d8c51721",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.7
+    ],
+    [
+      0.08,
+      0.62
+    ],
+    [
+      0.18,
+      0.58
+    ],
+    [
+      0.28,
+      0.57
+    ],
+    [
+      0.36,
+      0.58
+    ],
+    [
+      0.42,
+      0.62
+    ],
+    [
+      0.4,
+      0.7
+    ],
+    [
+      0.3,
+      0.78
+    ],
+    [
+      0.18,
+      0.88
+    ],
+    [
+      0.08,
+      0.96
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving left into vegetation occlusion; warning sign and bushes block view of continuation, not inferred.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

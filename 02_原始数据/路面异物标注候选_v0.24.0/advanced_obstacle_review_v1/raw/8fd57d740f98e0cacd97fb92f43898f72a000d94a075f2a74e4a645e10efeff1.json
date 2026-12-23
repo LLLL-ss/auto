@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0748",
+    "sample-0749",
+    "sample-0750",
+    "sample-0751"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "8fd57d740f98e0cacd97fb92f43898f72a000d94a075f2a74e4a645e10efeff1",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals; only bus and road markers\"},{\"id\":2,\"accepted\":[],\"reason\":\"no proposals; clear empty curve\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals; only roadside concrete posts\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposals; only haystack and road patch\"}]}",
+  "id": "resp_chatcmpl-quick-4274797a-mxu150y2",
+  "created_at": 1797661326,
+  "attempt": 1
+}

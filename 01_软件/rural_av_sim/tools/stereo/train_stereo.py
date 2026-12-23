@@ -77,7 +77,7 @@ def main():
     ap.add_argument("--stage", choices=["synth", "kitti"], required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--data", default="D:/codex_paper/自动驾驶项目/datasets")
-    ap.add_argument("--out-root", default=str(ROOT / "outputs" / "stereo_train"))
+    ap.add_argument("--out-root", default=str(ROOT.parent.parent / "测试&运行缓存" / "测试结果" / "stereo_train"))
     ap.add_argument("--model", choices=list(MODELS), default="fast")
     ap.add_argument("--steps", type=int, default=None)
     ap.add_argument("--batch", type=int, default=4)

@@ -1,6 +1,6 @@
 """相机自标定：从视频光流和 OSD GPS 航向估计等效焦距与行驶方向消失点（FOE）。
 
-  python tools/self_calibrate.py 视频... [--osd-dir outputs/osd] [--jobs 4] [--no-profile] [--force-tracks]
+  python tools/self_calibrate.py 视频... [--osd-dir ../../测试&运行缓存/运行数据/osd] [--jobs 4] [--no-profile] [--force-tracks]
 
 需要先运行 tools/extract_osd.py 得到 <视频名>_osd.csv。每段视频结果写入 calib/selfcal/videos/<视频名>.json，
 同一车辆档案的结果合并写入 calib/selfcal/<档案名>.json（程序打开该车辆视频时自动使用）。
@@ -117,7 +117,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("videos", nargs="+")
     ap.add_argument("--config")
-    ap.add_argument("--osd-dir", default="outputs/osd")
+    ap.add_argument("--osd-dir", default="../../测试&运行缓存/运行数据/osd")
     ap.add_argument("--jobs", type=int, default=4, help="并行计算光流的进程数")
     ap.add_argument("--no-profile", action="store_true", help="只写逐段结果，不合并车辆档案")
     ap.add_argument("--force-tracks", action="store_true", help="忽略光流缓存重新计算")

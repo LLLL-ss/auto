@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0005485",
+  "image": "images/云E29729_2_f0005485.jpg",
+  "mask": "masks/云E29729_2_f0005485.png",
+  "image_sha256": "1dd76b8a854a10c0fc097dd9294a9d2c783ffdbc766079d842da77e5e29d66c9",
+  "mask_sha256": "61540e4a579995b3dea3c6964fb7fcf90e2a54cff19424b47ae533161472d53d",
+  "source_manifest": "images/云E29729_2_f0005485.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "5485",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b8b70d063dbfa4b41941a3185d197c98ce6c4815cca2fbb49245b3c7bb0d86a4",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.22,
+      0.48
+    ],
+    [
+      0.33,
+      0.47
+    ],
+    [
+      0.38,
+      0.49
+    ],
+    [
+      0.33,
+      0.57
+    ],
+    [
+      0.18,
+      0.68
+    ],
+    [
+      0.0,
+      0.78
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "Wet reflective road, oncoming vehicle on road partially occludes lane; rain reduces clarity.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

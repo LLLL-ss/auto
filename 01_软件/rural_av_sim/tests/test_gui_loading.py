@@ -22,6 +22,7 @@ class ControlledWorker(QObject):
 
     def __init__(self, cfg, path, parent=None):
         super().__init__(parent)
+        self.cfg = cfg
         self.path, self.layers, self.playing = path, {}, False
         self.running, self.stopped = False, False
 

@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0018117",
+  "image": "images/云E29415_1_f0018117.jpg",
+  "mask": "masks/云E29415_1_f0018117.png",
+  "image_sha256": "e449827505d5dddea3d4d4b3a55bd3b4f91d6dfc7712ea20d40af46457b978ad",
+  "mask_sha256": "6796ad500d3308dcc7b14fa8843b60f12b5e2af659c4ee4bffd08b0e253e91b7",
+  "source_manifest": "images/云E29415_1_f0018117.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "18117",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f99af15b71083800e0e508e87214abb5b7da2ba268078abe52fdfd79833b8ca6",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.1,
+      0.48
+    ],
+    [
+      0.3,
+      0.44
+    ],
+    [
+      0.5,
+      0.43
+    ],
+    [
+      0.68,
+      0.46
+    ],
+    [
+      0.8,
+      0.5
+    ],
+    [
+      0.88,
+      0.55
+    ],
+    [
+      0.78,
+      0.62
+    ],
+    [
+      0.6,
+      0.58
+    ],
+    [
+      0.4,
+      0.55
+    ],
+    [
+      0.2,
+      0.58
+    ],
+    [
+      0.05,
+      0.63
+    ],
+    [
+      0.0,
+      0.68
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "clear wet paved curve, car on right kept within road edge, vegetation/curb excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

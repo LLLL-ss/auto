@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0014262",
+  "image": "images/云E29729_2_f0014262.jpg",
+  "mask": "masks/云E29729_2_f0014262.png",
+  "image_sha256": "2b4142d8b37b82df6d4d37b3d1c8c9324e94eea4ecf761acd8fa653939c9e6d0",
+  "mask_sha256": "1b2acea8b837b96aed2c3472501434693f3525d618bb608144ffaea706ab6480",
+  "source_manifest": "images/云E29729_2_f0014262.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "14262",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "96fbf7b17da6a360f08386fedd3c6bf0b2ae3a6017a0bb7967760ee8d933375f",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.58
+    ],
+    [
+      0.1,
+      0.52
+    ],
+    [
+      0.28,
+      0.49
+    ],
+    [
+      0.5,
+      0.51
+    ],
+    [
+      0.56,
+      0.58
+    ],
+    [
+      0.5,
+      0.67
+    ],
+    [
+      0.32,
+      0.73
+    ],
+    [
+      0.1,
+      0.78
+    ],
+    [
+      0.0,
+      0.74
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved road curving left with visible lane paint, guard posts at edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

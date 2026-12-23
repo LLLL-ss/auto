@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0019215",
+  "image": "images/云E29415_2_f0019215.jpg",
+  "mask": "masks/云E29415_2_f0019215.png",
+  "image_sha256": "30ab3c026b0f39bec52fc99eab0c8cc5de420a352ded239f8afc7a008c1e40d1",
+  "mask_sha256": "76263d10ffd53d3f15d012e1524d5e1a850e8c8bc97aadcd052532a63db897bb",
+  "source_manifest": "images/云E29415_2_f0019215.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "19215",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5653452d6e31662c9e6771aa2fdf127762960812c6f8c7703622ed895e32e3a5",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.15,
+      0.3
+    ],
+    [
+      0.35,
+      0.24
+    ],
+    [
+      0.55,
+      0.22
+    ],
+    [
+      0.68,
+      0.25
+    ],
+    [
+      0.78,
+      0.33
+    ],
+    [
+      0.82,
+      0.45
+    ],
+    [
+      0.75,
+      0.6
+    ],
+    [
+      0.55,
+      0.78
+    ],
+    [
+      0.3,
+      0.92
+    ],
+    [
+      0.05,
+      0.98
+    ],
+    [
+      0.02,
+      0.6
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved rural road curving right, center line visible, shoulders excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

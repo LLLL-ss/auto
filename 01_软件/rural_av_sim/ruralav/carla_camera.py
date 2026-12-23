@@ -1,16 +1,33 @@
 """Frame-local projections of parked cars for the local CARLA camera."""
+from copy import deepcopy
+from functools import lru_cache
 import struct
 
 import cv2
 import numpy as np
 
 from .types import StopTarget, TrafficSignal
+from .carla_path import decode_path
+from .carla_traffic import decode_traffic, review_traffic
+
+
+LANE_SIGNAL_RANGE_M = 64
+_TRIGGER_RANGE_M = 12
 
 
 class _CarlaFrame(np.ndarray):
     carla_parked_boxes = ()
     carla_parked_motorcycles = ()
     carla_signal = None
+    carla_path = None
+    carla_traffic = None
+
+
+@lru_cache(maxsize=1)
+def _project_path(comment, width, height):
+    # At a stop, successive exposures can carry byte-identical camera-space
+    # waypoints. Cache only the projection, keyed by the entire path and size.
+    return decode_path(comment, width, height)
 
 
 def decode_frame(packet):
@@ -32,10 +49,28 @@ def decode_frame(packet):
             break
         comment = data[offset+4:end]
         offset = end
-        if comment[:12] == b'CARLA-LAMP-1' and len(comment) == 15:
+        if comment[:12] == b'CARLA-PATH-1':
+            try:
+                # Keep the JPEG buffer out of the cache and all mutable arrays frame-local.
+                image.carla_path = deepcopy(_project_path(bytes(comment), width, height))
+            except (IndexError, OverflowError, TypeError, ValueError, struct.error):
+                image.carla_path = None
+        elif comment[:15] == b'CARLA-TRAFFIC-1':
+            try:
+                image.carla_traffic = decode_traffic(comment, width, height)
+            except (IndexError, OverflowError, TypeError, ValueError, struct.error):
+                image.carla_traffic = None
+        elif comment[:12] == b'CARLA-LAMP-1' and len(comment) == 15:
             code, cm = struct.unpack('>BH', comment[12:])
-            if code < 4 and cm <= 1200:
-                image.carla_signal = (('none', 'red', 'yellow', 'green')[code], cm / 100.)
+            # LaneSignals also sends lane-matched green via LAMP-1. Only that
+            # color can arrive beyond the trigger-only range in this format.
+            limit_m = LANE_SIGNAL_RANGE_M if code == 3 else _TRIGGER_RANGE_M
+            if code < 5 and cm <= 100 * limit_m:
+                image.carla_signal = (('none', 'red', 'yellow', 'green', 'unknown')[code], cm / 100.)
+        elif comment[:12] == b'CARLA-LAMP-2' and len(comment) == 15:
+            code, cm = struct.unpack('>BH', comment[12:])
+            if code in (1, 2, 4) and cm <= 100 * LANE_SIGNAL_RANGE_M:
+                image.carla_signal = ({1: 'red', 2: 'yellow', 4: 'unknown'}[code], cm / 100., True)
         elif comment[:12] in (b'CARLA-PARK-1', b'CARLA-MOTO-1') and (len(comment) - 12) % 8 == 0:
             boxes = tuple(
                 (x1, y1, x2, y2) for x1, y1, x2, y2 in struct.iter_unpack('>4H', comment[12:])
@@ -48,16 +83,30 @@ def decode_frame(packet):
     return image
 
 
+class LaneStop(StopTarget):
+    """Distance from the simulated front bumper to this exact lane's stop waypoint."""
+
+
 def lane_signal(image, visual):
     signal = getattr(image, 'carla_signal', None)
     if signal is None:
         return visual
-    state, distance = signal
-    label = {'none': '当前车道无近处信号灯', 'red': '红灯', 'yellow': '黄灯', 'green': '绿灯'}[state]
+    state, distance = signal[:2]
+    lead = getattr(visual, 'stop', None)
+    lead_first = (lead is not None and lead.kind == 'lead_vehicle'
+                  and (not np.isfinite(lead.distance_m) or lead.distance_m <= distance))
+    if state == 'green' and distance > _TRIGGER_RANGE_M and lead_first:
+        return visual
+    label = {'none': '当前车道无近处信号灯', 'red': '红灯', 'yellow': '黄灯',
+             'green': '绿灯', 'unknown': '信号灯状态未知'}[state]
     stop = None
-    if state in ('red', 'yellow'):
-        stop = StopTarget('stop_line', distance, reached=distance == 0.)
-    return TrafficSignal(state=state, raw_state=state, note=f'CARLA 实测 · {label}', stop=stop)
+    if state in ('red', 'yellow', 'unknown'):
+        target = LaneStop if len(signal) == 3 else StopTarget
+        stop = target('stop_line', distance, reached=distance == 0.)
+        if target is LaneStop and lead_first:
+            stop = lead
+    return TrafficSignal(state=state, raw_state=state, note=f'CARLA 实测 · {label}', stop=stop,
+                         stop_measured=isinstance(stop, LaneStop))
 
 
 def _matches(box, parked, *, edge_clipped=False):
@@ -156,6 +205,7 @@ def _parked_motorcycle(obs, boxes, width):
 
 
 def driving_obstacles(image, obstacles):
+    obstacles = review_traffic(image, obstacles)
     boxes = getattr(image, 'carla_parked_boxes', ())
     motorcycles = getattr(image, 'carla_parked_motorcycles', ())
     if not boxes and not motorcycles:

@@ -75,7 +75,7 @@ def test_start_brake_and_emergency_stop_map_to_vehicle_control():
     assert moving["gear"] == 1 and moving["throttle"] == pytest.approx(throttle_fraction(200))
     assert moving["brake"] == 0.0 and not moving["reverse"]
 
-    apply_protocol_command(state, rules.parse("AT+X127"), 1.3)
+    apply_protocol_command(state, rules.parse("AT+B127"), 1.3)
     braking = control_values(state, 1.3)
     assert braking["throttle"] == 0.0 and braking["brake"] == pytest.approx(127 / 254)
 
@@ -350,14 +350,15 @@ def test_reconnect_preserves_watchdog_history_and_neutral(monkeypatch):
 
 
 @pytest.mark.parametrize('block', ['none', 'red', 'yellow', 'obstacle'])
-def test_signal_stop_keeps_independent_parking_projection(block):
+def test_camera_publishes_only_pixels_even_if_annotations_are_available(block):
     from PIL import Image
 
     # A route signal changed while the parked car was still in view in run 15.
     frame = SimpleNamespace(width=4, height=4, raw_data=bytes(64))
-    signals = SimpleNamespace(stops=True, read=lambda lane: ('red', 8.5),
+    signals = SimpleNamespace(stops=True, read=lambda lane, plan: ('red', 8.5),
                               annotate=carla_adapter.LaneSignals.annotate)
-    device = SimpleNamespace(image_module=Image, _lane_signals=signals, _agent=object(),
+    agent = SimpleNamespace(get_local_planner=lambda: SimpleNamespace(get_plan=lambda: ()))
+    device = SimpleNamespace(image_module=Image, _lane_signals=signals, _agent=agent,
                              state=SimpleNamespace(collision_latched=False), _route_error='',
                              _route_block=block, _frames=carla_adapter._FrameHub(), capture_dir=None,
                              vehicle=SimpleNamespace(get_location=lambda: None),
@@ -365,8 +366,8 @@ def test_signal_stop_keeps_independent_parking_projection(block):
                              _parked_cars=SimpleNamespace(annotate=lambda image, jpeg: jpeg+b'CARLA-PARK-1'))
     CarlaSerialDevice._on_image(device, frame)
     _, jpeg = device._frames.after(0)
-    assert b'CARLA-LAMP-1' in jpeg
-    assert (b'CARLA-PARK-1' in jpeg) == (block != 'obstacle')
+    assert jpeg.startswith(b'\xff\xd8') and jpeg.endswith(b'\xff\xd9')
+    assert b'CARLA-' not in jpeg
 
 
 def test_local_lane_stops_on_camera_loss_and_omits_navigation_metadata(map_backend):
@@ -382,7 +383,9 @@ def test_local_lane_stops_on_camera_loss_and_omits_navigation_metadata(map_backe
         tokens = device.status_line().split()
         assert {'CARLA=1', 'LANE=1', 'NAV=0', 'HIT=0', 'FRAME=12'} <= set(tokens)
         assert not any(token.startswith(('GUIDE=', 'YAW=', 'HD=', 'LAT=')) for token in tokens)
-        device.write(b'AT+D249\rAT+C200\rAT+TR3\r')
+        device.write(b'AT+D249\rAT+C200\r')
+        assert wait_until(lambda: bool(device.vehicle.controls) and any(control.throttle > 0 for control in device.vehicle.controls))
+        device.write(b'AT+TR3\r')
         assert wait_until(lambda: any(control.throttle > 0 and control.steer > 0 for control in device.vehicle.controls))
         assert device.vehicle.controls[-1].throttle == pytest.approx(.4)
         assert device.snapshot()['control']['throttle'] == pytest.approx(.4)
@@ -423,6 +426,39 @@ def test_local_lane_accepts_town_variants_without_enabling_navigation(map_backen
         assert snapshot['gear'] == 'N'
     finally:
         device.shutdown()
+
+
+def test_route_preview_is_available_without_advertising_map_control(map_backend, monkeypatch):
+    configured = []
+
+    def configure(device):
+        configured.append(device)
+        device._agent = SimpleNamespace(get_local_planner=lambda: SimpleNamespace(get_plan=lambda: ()))
+
+    monkeypatch.setattr(CarlaSerialDevice, '_configure_navigation', configure)
+    route = CarlaSerialDevice(map_name='Town10HD_Opt', route_enabled=True)
+    try:
+        assert route.route_enabled
+        assert route in configured
+        snapshot = route.snapshot()
+        assert snapshot['route_available'] and snapshot['route_enabled']
+        assert not snapshot['local_lane']
+        assert all(snapshot[key] is None for key in ('heading_deg', 'lateral_m', 'yaw_deg'))
+        tokens = route.status_line().split()
+        assert {'NAV=0', 'LANE=1', 'VTL=14'} <= set(tokens)
+        assert not any(token.startswith(('GUIDE=', 'YAW=', 'HD=', 'LAT=')) for token in tokens)
+    finally:
+        route.shutdown()
+
+    configured.clear()
+    vision = CarlaSerialDevice(map_name='Town10HD_Opt', local_lane=True)
+    try:
+        assert not vision.route_enabled
+        assert not configured
+        assert not vision.snapshot()['route_available']
+        assert vision.status_line().split() == tokens
+    finally:
+        vision.shutdown()
 
 
 @pytest.mark.parametrize('name', ['../Town07', 'Town07/err', 'Town01_Opt?listen', 'Town07.umap', ''])
@@ -546,10 +582,10 @@ def test_planning_does_not_count_unvisited_roads_or_exhaust_nearby_targets(monke
         device.shutdown()
 
 
-def test_collision_sensor_latches_stop_and_reports_carla_pose_and_navigation_state(monkeypatch):
+def test_collision_sensor_still_latches_without_navigation_and_map_pose(monkeypatch):
     monkeypatch.setattr(carla_adapter, "_load_carla", lambda: FakeCarla)
     monkeypatch.setattr(carla_adapter.CarlaSerialDevice, "_configure_navigation",
-                        lambda self: setattr(self, "_agent", object()))
+                        lambda self: setattr(self, "_agent", SimpleNamespace(get_local_planner=lambda: SimpleNamespace(get_plan=lambda: ()))))
     monkeypatch.setattr(carla_adapter.CarlaSerialDevice, "_navigation_control",
                         lambda self: FakeCarla.VehicleControl(throttle=.1, brake=0.0, steer=.2,
                                                               reverse=False, manual_gear_shift=True, gear=1))
@@ -573,8 +609,8 @@ def test_collision_sensor_latches_stop_and_reports_carla_pose_and_navigation_sta
         assert wait_until(lambda: device.vehicle.controls[-1].brake == 1.0)
         status = device.status_line()
         snapshot = device.snapshot()
-        assert "CARLA=1" in status and "NAV=1" in status and "HIT=1" in status
-        assert "YAW=-66.30" in status and "WH=6.40" in status and "HD=8.70" in status
+        assert "CARLA=1" in status and "NAV=0" in status and "LANE=1" in status and "VTL=14" in status and "HIT=1" in status
+        assert "YAW=" not in status and "HD=" not in status and "LAT=" not in status
         assert snapshot["collision_latched"] and snapshot["collision_count"] == 1
         assert "static.prop.trafficcone#42" in snapshot["last_collision"]
         assert device.vehicle.controls[-1].throttle == 0.0
@@ -582,10 +618,10 @@ def test_collision_sensor_latches_stop_and_reports_carla_pose_and_navigation_sta
         device.shutdown()
 
 
-def test_navigation_control_is_the_only_vehicle_control_when_route_mode_is_enabled(monkeypatch):
-    monkeypatch.setattr(carla_adapter, "_load_carla", lambda: FakeCarla)
+@pytest.mark.parametrize('route_enabled', [True, False])
+def test_camera_profiles_apply_only_client_controls(map_backend, monkeypatch, route_enabled):
     monkeypatch.setattr(carla_adapter.CarlaSerialDevice, "_configure_navigation",
-                        lambda self: setattr(self, "_agent", object()))
+                        lambda self: setattr(self, "_agent", SimpleNamespace(get_local_planner=lambda: SimpleNamespace(get_plan=lambda: ()))))
     navigation_calls = []
 
     def navigation_control(self):
@@ -594,15 +630,24 @@ def test_navigation_control_is_the_only_vehicle_control_when_route_mode_is_enabl
                                         reverse=False, manual_gear_shift=True, gear=1)
 
     monkeypatch.setattr(carla_adapter.CarlaSerialDevice, "_navigation_control", navigation_control)
-    device = CarlaSerialDevice(map_name="Town10HD_Opt", stream_port=0, spawn_index=0, route_enabled=True)
+    device = CarlaSerialDevice(spawn_index=0, route_enabled=route_enabled, local_lane=not route_enabled)
     try:
         device._frames.publish(b"frame")
-        device.write(b"AT+D249\rAT+C200\rAT+TR5\r")
-        assert wait_until(lambda: len(navigation_calls) >= 2)
-        moving_controls = [control for control in device.vehicle.controls if control.throttle == .12]
+        # Set steering before releasing the brake so the first moving tick is deterministic.
+        device.write(b"AT+D249\rAT+TR5\rAT+C200\r")
+        assert wait_until(lambda: any(c.throttle > 0 and c.steer for c in device.vehicle.controls))
+        assert not navigation_calls
+        assert device.route_enabled is route_enabled
+        assert (device._agent is not None) is route_enabled
+        moving_controls = [control for control in device.vehicle.controls if control.throttle > 0]
         assert moving_controls
-        assert all(control.steer == .31 for control in moving_controls)
-        assert device._last_control == {"throttle": .12, "brake": 0.0, "steer": .31}
+        expected_steer = .70 * 5 / 30 / 5.25
+        assert all(control.steer == pytest.approx(expected_steer) for control in moving_controls)
+        assert all(control.brake == 0. for control in moving_controls)
+        assert all(control.throttle == pytest.approx(.40) for control in moving_controls)
+        assert device._last_control == {"throttle": moving_controls[-1].throttle,
+                                        "brake": 0.0, "steer": pytest.approx(expected_steer)}
+        assert "VTL=14" in device.status_line()
         assert device.state.steer == -5
     finally:
         device.shutdown()
@@ -632,3 +677,66 @@ def test_navigation_stops_for_lane_lights_and_resumes_after_green():
             assert control.throttle > 0 and control.brake == 0 and device._route_block == 'none'
         else:
             assert control.throttle == 0 and control.brake > 0 and device._route_block == state.lower()
+
+
+def test_local_camera_always_advertises_paired_tl14_scale(map_backend, monkeypatch):
+    monkeypatch.delenv('RURALAV_VISION_TL14', raising=False)
+    device = CarlaSerialDevice(local_lane=True, spawn_index=0)
+    try:
+        assert 'VTL=14' in device.status_line().split()
+        device.state.steer = 14
+        value = control_values(device.state, 0., local_lane=True)
+        assert value['steer'] == pytest.approx(-.70 * 14 / 30 / 5.25)
+        assert 'T=L14' in device.status_line().split()
+        device.state.steer = -14
+        assert control_values(device.state, 0., local_lane=True)['steer'] == -value['steer']
+    finally:
+        device.shutdown()
+    assert steer_fraction(14) == pytest.approx(-.70 * 14 / 30)
+
+
+def test_vision_mkz_approach_to_speed_limit_only_reduces_throttle():
+    state = ProtocolState(gear="D", brake=0, throttle=170, vision_tl14=True)
+    def command(speed):
+        return control_values(state, 1., local_lane=True, speed_kmh=speed)
+    assert command(7.)["throttle"] == carla_adapter.local_lane_throttle(170)
+    assert command(9.)["throttle"] > command(10.)["throttle"] > command(11.)["throttle"]
+    assert command(11.)["brake"] == 0.
+    state.throttle = 254
+    assert command(10.)["throttle"] == 0.
+    state.throttle, state.brake = 170, 200
+    assert command(10.)["throttle"] == 0. and command(10.)["brake"] > 0.
+    state.brake = 0
+    assert command(float("nan"))["brake"] == 1.
+    state.vision_tl14 = False
+    assert command(11.)["throttle"] < carla_adapter.local_lane_throttle(170)
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_vision_bend_tapers_with_steering_only_on_virtual_mkz(side):
+    state = ProtocolState(gear="D", brake=0, throttle=170, vision_tl14=True)
+    def command(angle, speed):
+        state.steer = angle*side
+        return control_values(state, 1., local_lane=True, speed_kmh=speed)
+    assert command(14, 6.)["throttle"] > 0.
+    assert command(8, 8.5)["throttle"] > command(14, 8.5)["throttle"] > 0.
+    assert command(26, 8.5)["brake"] > 0.
+    assert command(26, 8.5)["throttle"] == 0.
+    state.throttle = 254
+    assert command(14, 2.)["throttle"] == 0.
+    state.throttle, state.brake = 170, 200
+    assert command(14, 2.)["throttle"] == 0.
+    state.brake, state.vision_tl14 = 0, False
+    assert command(14, 6.)["throttle"] == 0.
+
+
+def test_live_vision_preserves_small_lens_colour_without_map_data():
+    import io
+    from PIL import Image, JpegImagePlugin
+    frame = SimpleNamespace(width=16, height=16, raw_data=bytes(16*16*4))
+    device = SimpleNamespace(image_module=Image, _lane_signals=None, state=SimpleNamespace(vision_tl14=True),
+                             _frames=carla_adapter._FrameHub(), capture_dir=None)
+    CarlaSerialDevice._on_image(device, frame)
+    _, jpeg = device._frames.after(0)
+    assert JpegImagePlugin.get_sampling(Image.open(io.BytesIO(jpeg))) == 0
+    assert b"CARLA-" not in jpeg

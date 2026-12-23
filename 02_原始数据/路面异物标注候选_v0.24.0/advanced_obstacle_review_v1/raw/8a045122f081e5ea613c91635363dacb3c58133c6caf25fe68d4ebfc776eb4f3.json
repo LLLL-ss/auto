@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0324",
+    "sample-0325",
+    "sample-0326",
+    "sample-0327"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "8a045122f081e5ea613c91635363dacb3c58133c6caf25fe68d4ebfc776eb4f3",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}, {\"number\": 3, \"class\": \"rock\"}, {\"number\": 4, \"class\": \"rock\"}], [], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom in on tile-1's box region to inspect the four candidates closely.All four boxes sit right along the roadside guardrail/rock-wall base, not on the paved travel surface — this is the edge embankment rubble, not debris intruding into the lane. Boxes 3 and 4 are small specks among a debris field at the shoulder edge, box 2 is a rock embedded at the base of the guardrail (off the driving surface), and box 1 is a larger dark rock also sitting at the shoulder/guardrail base, not on the paved lane itself. None of these clearly intrude into the vehicle's driving path — they're all on the roadside embankment. Rejecting all four per the \"roadside rocks\" exclusion rule.\n\n```json\n{\"items\":[\n{\"id\":1,\"accepted\":[],\"reason\":\"rocks at roadside guardrail base, not on lane\"},\n{\"id\":2,\"accepted\":[],\"reason\":\"no cyan boxes present\"},\n{\"id\":3,\"accepted\":[],\"reason\":\"no cyan boxes present\"},\n{\"id\":4,\"accepted\":[],\"reason\":\"no cyan boxes present\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-b54bbfd5-mxu0s14d",
+  "created_at": 1797660720,
+  "attempt": 1
+}

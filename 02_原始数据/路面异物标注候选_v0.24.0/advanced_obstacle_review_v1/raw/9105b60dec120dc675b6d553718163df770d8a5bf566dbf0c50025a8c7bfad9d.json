@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0006728.jpg",
+    "train/云E29415_1_f0006736.jpg",
+    "train/云E29415_1_f0006744.jpg",
+    "train/云E29415_1_f0006752.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "9105b60dec120dc675b6d553718163df770d8a5bf566dbf0c50025a8c7bfad9d",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], []]",
+  "raw_text": "{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"}]}",
+  "id": "resp_chatcmpl-quick-bbc442f2-mxtzw81u",
+  "created_at": 1797659236,
+  "attempt": 1
+}

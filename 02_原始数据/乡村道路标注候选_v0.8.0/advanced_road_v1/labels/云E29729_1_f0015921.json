@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0015921",
+  "image": "images/云E29729_1_f0015921.jpg",
+  "mask": "masks/云E29729_1_f0015921.png",
+  "image_sha256": "ae6d38c73ba2aee003171b0fe0a503f5505d21a835d7f70dfe3e92c142a346c7",
+  "mask_sha256": "0a9e47472663b503e119010137ccc4465075a3b3773fedd9516266cb9f22708b",
+  "source_manifest": "images/云E29729_1_f0015921.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "15921",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "1e26d1fea6e50022b79c301cc4cd86fc23ae215d1e75190b3218127165a7c4fb",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.14,
+      0.36
+    ],
+    [
+      0.3,
+      0.32
+    ],
+    [
+      0.46,
+      0.3
+    ],
+    [
+      0.46,
+      0.37
+    ],
+    [
+      0.3,
+      0.4
+    ],
+    [
+      0.12,
+      0.46
+    ],
+    [
+      0.0,
+      0.56
+    ]
+  ],
+  "drivable_confidence": 0.55,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "narrow paved shoulder visible lower-left, heavy shadow obscures most lane, guardrail bounds right edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

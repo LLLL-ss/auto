@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0010422",
+  "image": "images/云E29729_2_f0010422.jpg",
+  "mask": "masks/云E29729_2_f0010422.png",
+  "image_sha256": "5f9682439d50e6334ec3129438742425bb78d5a4c759529c3cf2c23b706ab25b",
+  "mask_sha256": "f238d209307a161813004ea900c6b359644a667fac010ab072f533bc47b4ec5c",
+  "source_manifest": "images/云E29729_2_f0010422.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "10422",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "81c012bf3134d14934ac8ca9b1a73e5d8b1fe480528cafa4c29877ae75cec58e",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.58,
+      0.62
+    ],
+    [
+      0.7,
+      0.55
+    ],
+    [
+      0.82,
+      0.5
+    ],
+    [
+      0.92,
+      0.48
+    ],
+    [
+      1.0,
+      0.47
+    ],
+    [
+      1.0,
+      0.58
+    ],
+    [
+      0.9,
+      0.6
+    ],
+    [
+      0.78,
+      0.65
+    ],
+    [
+      0.65,
+      0.72
+    ],
+    [
+      0.55,
+      0.75
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved road curving right past red soil embankment, embankment and vegetation excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

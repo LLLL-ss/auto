@@ -37,5 +37,11 @@ def _isolated_vehicle_settings(monkeypatch, _vehicle_settings_dir):
     monkeypatch.setattr(config, "vehicle_history_path", lambda: _vehicle_settings_dir / "vehicle_history.json")
     yield
     for name in ("vehicle_adjustment.json", "vehicle_carla_adjustment.json", "vehicle_carla_lane_adjustment.json",
-                 "vehicle_live_adjustment.json", "vehicle_history.json"):
+                 "vehicle_carla_vision_adjustment.json", "vehicle_live_adjustment.json", "vehicle_history.json"):
         (_vehicle_settings_dir / name).unlink(missing_ok=True)
+
+
+def pytest_configure(config):
+    if config.option.basetemp is None:
+        project_root = Path(__file__).resolve().parents[3]
+        config.option.basetemp = str(project_root / "测试&运行缓存" / "测试结果" / "pytest-tmp")

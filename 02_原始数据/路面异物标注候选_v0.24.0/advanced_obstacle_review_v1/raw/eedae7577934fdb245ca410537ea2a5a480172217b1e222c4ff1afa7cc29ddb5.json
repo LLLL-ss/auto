@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0804",
+    "sample-0805",
+    "sample-0806",
+    "sample-0807"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "eedae7577934fdb245ca410537ea2a5a480172217b1e222c4ff1afa7cc29ddb5",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"debris\"}, {\"number\": 3, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me examine tile-1 and tile-2 closely to assess boxes 1-3 and 1.Based on visual inspection of the four tiles:\n\n- **Tile-1**: Box 1 (rock) and box 2 (debris) sit on a rock/soil/debris pile at the left edge of the paved road, clearly intruding into the lane — both are brick-sized or larger. Box 3 is on the roadway surface but appears to mark only a faint dark mark/shadow on the pavement with no resolvable solid object — reject as unclear/road marking.\n- **Tile-2**: Box 1 is a clear, solid rock sitting on the paved surface near the lane edge, football-sized or bigger — accept.\n- **Tile-3**, **Tile-4**: No boxes proposed, no items to return.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.0,0.42,0.12,0.62]},{\"number\":2,\"class\":\"debris\",\"bbox\":[0.08,0.48,0.17,0.63]}],\"reason\":\"rock/debris pile intrudes onto paved lane edge\"},{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.33,0.56,0.46,0.74]}],\"reason\":\"solid rock sits on paved road surface\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes proposed\"}]}\n```",
+  "id": "resp_chatcmpl-quick-abb149d4-mxu15kgj",
+  "created_at": 1797661351,
+  "attempt": 1
+}

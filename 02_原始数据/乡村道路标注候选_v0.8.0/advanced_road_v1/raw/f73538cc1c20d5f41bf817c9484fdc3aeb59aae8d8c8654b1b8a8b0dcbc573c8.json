@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0012078.jpg",
+    "images/云E29415_1_f0012627.jpg",
+    "images/云E29415_1_f0013176.jpg",
+    "images/云E29415_1_f0013725.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "f73538cc1c20d5f41bf817c9484fdc3aeb59aae8d8c8654b1b8a8b0dcbc573c8",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.46],[0.30,0.30],[0.47,0.26],[0.56,0.255],[0.67,0.28],[0.73,0.33],[0.46,0.33],[0.30,0.37],[0.14,0.47],[0.0,0.56]],\"drivable_confidence\":0.9,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet two-lane paved road curving right, rain reduces visibility, no vehicles ahead\"},{\"id\":2,\"road_polygon\":[[0.0,0.47],[0.18,0.32],[0.34,0.27],[0.47,0.255],[0.52,0.255],[0.55,0.28],[0.37,0.33],[0.22,0.44],[0.14,0.52],[0.0,0.60]],\"drivable_confidence\":0.9,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"wet straight paved road, curb posts and sidewalk on right excluded\"},{\"id\":3,\"road_polygon\":[[0.0,0.56],[0.08,0.50],[0.22,0.44],[0.35,0.40],[0.44,0.385],[0.49,0.385],[0.55,0.405],[0.50,0.45],[0.40,0.52],[0.25,0.60],[0.08,0.67],[0.0,0.70]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"junction\",\"notes\":\"wet road with small barrier posts ahead marking junction/narrowing, fog reduces visibility\"},{\"id\":4,\"road_polygon\":[[0.0,0.50],[0.20,0.40],[0.38,0.345],[0.50,0.33],[0.58,0.335],[0.63,0.36],[0.42,0.40],[0.25,0.47],[0.10,0.56],[0.0,0.62]],\"drivable_confidence\":0.88,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving right past concrete posts, roadside sign excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-af0b550c-mxtz4k8c",
+  "created_at": 1797657945,
+  "attempt": 1
+}

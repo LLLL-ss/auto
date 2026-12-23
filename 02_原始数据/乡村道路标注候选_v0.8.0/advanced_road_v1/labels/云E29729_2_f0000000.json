@@ -1,0 +1,109 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0000000",
+  "image": "images/云E29729_2_f0000000.jpg",
+  "mask": "masks/云E29729_2_f0000000.png",
+  "image_sha256": "e2564800f5054acd8077fcf017867420b6b81ca9548d8a8167e1474470a6b250",
+  "mask_sha256": "e7ecc669eb4333daa32645ded72499d180160caa13ce9677d403729257640ca4",
+  "source_manifest": "images/云E29729_2_f0000000.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "0",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "cecd2ff0a5e93ad0f87cedf65ff042c30e9fc1a7cbdfd230d253ba90cf3d642e",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.43
+    ],
+    [
+      0.16,
+      0.345
+    ],
+    [
+      0.29,
+      0.31
+    ],
+    [
+      0.36,
+      0.3
+    ],
+    [
+      0.42,
+      0.305
+    ],
+    [
+      0.47,
+      0.32
+    ],
+    [
+      0.51,
+      0.34
+    ],
+    [
+      0.55,
+      0.365
+    ],
+    [
+      0.59,
+      0.39
+    ],
+    [
+      0.615,
+      0.405
+    ],
+    [
+      0.635,
+      0.41
+    ],
+    [
+      0.65,
+      0.4
+    ],
+    [
+      0.63,
+      0.375
+    ],
+    [
+      0.57,
+      0.34
+    ],
+    [
+      0.5,
+      0.31
+    ],
+    [
+      0.43,
+      0.295
+    ],
+    [
+      0.36,
+      0.29
+    ],
+    [
+      0.29,
+      0.295
+    ],
+    [
+      0.19,
+      0.325
+    ],
+    [
+      0.08,
+      0.375
+    ],
+    [
+      0.0,
+      0.43
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Consistent curving paved road surface, grass verge and stacked materials beside road excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

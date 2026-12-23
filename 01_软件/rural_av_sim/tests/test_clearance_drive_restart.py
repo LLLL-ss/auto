@@ -1,0 +1,243 @@
+"""Feed independent live camera observations through the advisory and AT sender."""
+import pytest
+
+from ruralav.config import LIVE_VEHICLE_CONFIG, carla_live_vehicle
+from ruralav.perception.traffic_light import TrafficLightRecognizer
+from ruralav.planning.advisory import AdvisoryFSM
+from ruralav.types import RoadGuidanceOutput, TrafficLamp, TrafficSignal
+from ruralav.vehicle import protocol
+from ruralav.vehicle.link import VehicleLink
+from ruralav.vehicle.transport import DryRunTransport
+from test_camera_stop_stability import PROFILES, profile
+from test_marked_lane import CAM, PAVEMENT
+from test_recovery_link_road_loss import camera_link, report
+from test_shared_drive_reengagement import issue, submit
+from test_signal_camera_recovery import unresolved_pixel
+from test_vehicle_link import fresh_camera_frame
+
+
+@pytest.fixture(params=[None, LIVE_VEHICLE_CONFIG], ids=['camera', 'vehicle'])
+def stopped(request, tmp_path):
+    cfg = profile(request.param)
+    fsm = AdvisoryFSM(cfg)
+    now = 10.
+    link = VehicleLink(cfg, DryRunTransport(), clock=lambda: now, log_dir=tmp_path)
+    link.connection = 'dry_run'
+    link.set_auto(True)
+    c = link.controller
+    c.motion, c.gear, c.throttle, c.steer = 'braked', 'D', 254, 0
+
+    def send(signal=None, *, kmh=0., fault='', advice=None):
+        nonlocal now
+        now += .125
+        frame = fresh_camera_frame(int(now * 8), now, kmh=kmh)
+        frame.lane_capture_time = now - {'stale': .7, 'repeat': .175}.get(fault, .05)
+        frame.prediction.speed_source = 'unavailable' if fault == 'speed' else 'live_operator'
+        frame.road.status = 'ok'
+        frame.road_guidance = RoadGuidanceOutput(valid=True, vehicle_anchored=True,
+                                                 restart_path_verified=fault != 'road')
+        frame.signal = signal or TrafficSignal()
+        if fault == 'dark_lamp':
+            frame.signal.lamps = [TrafficLamp((204, 55, 211, 78), .95, relevant=True)]
+        frame.advisory = fsm.update(frame.road, [], now, True, frame.signal, kmh / 3.6,
+                                    corridor_verified=True)
+        if advice:
+            frame.advisory.state = advice
+        link.update(frame, live=fault != 'paused')
+        cmd = c.poll(now)
+        if cmd:
+            c.sent(now)
+            if cmd.kind != 'status':
+                return cmd
+
+    return link, send
+
+
+def test_single_stationary_amber_vote_clears_only_with_current_road_and_permission(stopped):
+    link, send = stopped
+    assert send(TrafficSignal(raw_state='yellow')) is None
+    for _ in range(7):
+        assert send() is None
+    assert send() is None  # operator zero still holds even after the advisory clears
+    assert link.frame[2] == 'CRUISE' and link.target.mode == 'hold'
+    assert send(kmh=5.) is protocol.START
+    assert link.controller.motion == 'rolling'
+
+
+def test_an_isolated_vote_before_auto_output_does_not_block_the_next_arming(stopped):
+    link, send = stopped
+    link.controller.engaged, link.controller.motion = False, 'unknown'
+    assert send(TrafficSignal(raw_state='yellow')) is None
+    for _ in range(8):
+        assert send(kmh=5.) is None
+    assert link.target.mode == 'cruise'
+    link.set_auto(True)
+    commands = [send(kmh=5.) for _ in range(18)]
+    assert commands[:2] == [protocol.throttle(254), protocol.brake(200)]
+    assert commands.count(protocol.START) == 1
+
+
+@pytest.mark.parametrize('in_flight', [True, False])
+def test_candidate_during_braking_never_uses_the_stationary_exception(stopped, in_flight):
+    link, send = stopped
+    c = link.controller
+    c.motion = 'rolling'
+    if in_flight:
+        link.hold('obstacle')
+        assert c.poll(10.) == protocol.brake(200)
+    cmd = send(TrafficSignal(raw_state='yellow'), advice='WAIT')
+    if in_flight:
+        assert cmd is None
+        c.sent(10.13)
+    else:
+        assert cmd == protocol.brake(200)
+    for _ in range(16):
+        assert send(kmh=5.) is None
+    assert send(TrafficSignal(raw_state='green', state='green'), kmh=5.) is protocol.START
+
+
+@pytest.mark.parametrize('fault', ['stale', 'repeat', 'paused', 'road', 'speed', 'dark_lamp'])
+def test_interrupted_amber_recheck_needs_eight_new_clear_exposures(stopped, fault):
+    link, send = stopped
+    assert send(TrafficSignal(raw_state='yellow')) is None
+    for _ in range(7):
+        assert send() is None
+    assert send(fault=fault, kmh=5.) is None
+    for _ in range(7):
+        assert send(kmh=5.) is None
+    assert link.frame[2] == 'CRUISE'
+    assert send(kmh=5.) is protocol.START
+
+
+@pytest.mark.parametrize('color', ['red', 'yellow'])
+def test_unconfirmed_vote_at_four_kmh_does_not_initiate_braking(stopped, color):
+    link, send = stopped
+    c = link.controller
+    c.motion, c.throttle = 'rolling', c.throttle_for['cruise']
+    assert send(TrafficSignal(raw_state=color), kmh=4.) is None
+    assert send(kmh=4.) is None
+    assert link.target.mode == 'cruise'
+
+
+def test_clear_camera_frames_during_an_outage_do_not_grant_restart(stopped):
+    link, send = stopped
+    assert send(TrafficSignal(raw_state='yellow')) is None
+    link._down('lost', 'no reply')
+    for _ in range(12):
+        assert send(kmh=5.) is None
+    assert link.target.mode == 'hold'
+    assert not link.controller.engaged
+
+
+@pytest.mark.parametrize('shape', ['round', 'arrow_up', 'unknown'])
+def test_a_near_amber_lens_cannot_be_cleared_by_missing_its_housing(stopped, shape):
+    _, send = stopped
+    lamp = TrafficLamp((315., 42., 345., 116.), .89, 'yellow', shape, True, 14.)
+    assert send(TrafficSignal(raw_state='yellow', lamps=[lamp])) is None
+    for _ in range(12):
+        assert send(kmh=5.) is None
+    assert send(TrafficSignal(raw_state='green', state='green'), kmh=5.) is protocol.START
+
+
+@pytest.mark.parametrize('case', ['clear', 'line', 'strong', 'prior_red', 'braking', 'emergency'])
+def test_single_red_pixel_reaches_the_sender_only_after_visual_inspection(stopped, case):
+    link, send = stopped
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    image, lamp = unresolved_pixel(score=.7 if case == 'strong' else .27)
+    if case == 'line':
+        image[312:317] = 225
+    reader.update(image, [], 0.)
+    signal = reader.update(image, [lamp], .2, fx=CAM.fx)
+    reader.locate_stop(signal, image, CAM, [], .2, offset_m=.84, road_mask=PAVEMENT)
+    assert signal.raw_state == 'red' and signal.state == 'none'
+    assert signal.distant_stop_candidate == (case not in ('line', 'strong'))
+    c = link.controller
+    if case == 'prior_red':
+        assert send(TrafficSignal(state='red', raw_state='red')) is None
+    elif case == 'braking':
+        c.motion = 'rolling'
+        link.hold('obstacle')
+        assert c.poll(10.) == protocol.brake(200)
+    elif case == 'emergency':
+        c.emergency_stop(10.)
+        assert send(signal, kmh=5.) is protocol.EMERGENCY_STOP
+        assert send(kmh=5.) is not protocol.START and c.estop_latched
+        return
+    action = send(signal, kmh=5., advice='CRUISE' if case == 'prior_red' else None)
+    if case == 'braking':
+        assert action is None
+        c.sent(10.13)
+        assert send(fault='stale', kmh=5.) is None
+        assert send(kmh=5.) is protocol.START
+    elif case == 'clear':
+        assert action is protocol.START
+    else:
+        assert action is None
+        assert send(kmh=5., advice='CRUISE') is None
+
+
+@pytest.mark.parametrize('raw,state', [('red', 'none'), ('yellow', 'none'), ('red', 'red'),
+                                       ('yellow', 'yellow'), ('unknown', 'unknown')])
+def test_second_or_confirmed_vote_requires_a_current_green_even_after_advisory_release(stopped, raw, state):
+    link, send = stopped
+    assert send(TrafficSignal(raw_state='yellow')) is None
+    assert send(TrafficSignal(raw_state=raw, state=state)) is None
+    for _ in range(16):
+        assert send(kmh=5., advice='CRUISE') is None
+    green = TrafficSignal(raw_state='green', state='green')
+    assert send(green, kmh=5., advice='WAIT') is None
+    assert send(kmh=5., advice='CRUISE') is None
+    assert send(green, kmh=5.) is protocol.START
+
+
+@pytest.mark.parametrize('path', PROFILES)
+@pytest.mark.parametrize('video_time,captured', [(9.9, 10.01), (10.01, 9.9), (10.01, 9.8)])
+def test_green_reprocessed_or_older_than_the_red_cannot_release_a_brake(path, video_time, captured, tmp_path):
+    link = camera_link(path, tmp_path, speed=5.)
+    submit(link, 10., 9.9, TrafficSignal(state='red', raw_state='red'), 'WAIT', kmh=5.)
+    assert issue(link.controller, 10.) is None
+    # A second analysis or a late result can have a new frame number and
+    # still be inside the camera age limit. Both clocks must advance.
+    green = TrafficSignal(state='green', raw_state='green')
+    frame = fresh_camera_frame(1001, video_time, kmh=5.)
+    frame.prediction.speed_source = 'carla_telemetry' if carla_live_vehicle(link.options) else 'live_operator'
+    frame.lane_capture_time = captured
+    frame.signal = green
+    frame.road_guidance = RoadGuidanceOutput(valid=True, vehicle_anchored=True, restart_path_verified=True)
+    link.clock = lambda: 10.125
+    link.update(frame)
+    assert issue(link.controller, 10.125) is None
+    submit(link, 10.25, 10.16, kmh=5.)
+    assert issue(link.controller, 10.25) is None
+    submit(link, 10.375, 10.29, green, kmh=5.)
+    assert issue(link.controller, 10.375) is protocol.START
+
+
+@pytest.mark.parametrize('path', PROFILES)
+@pytest.mark.parametrize('interruption', ['lost', 'candidate', 'held'])
+def test_green_must_still_be_visible_after_the_gear_delay(path, interruption, tmp_path):
+    link = camera_link(path, tmp_path)
+    c = link.controller
+    c.gear = 'N'
+
+    def step(i, signal, advice='CRUISE'):
+        now = 10. + .125 * i
+        link.clock = lambda: now
+        simulated = carla_live_vehicle(link.options)
+        if simulated:
+            report(link, 0., tick=41 + i)
+        submit(link, now, now - .1, signal, advice, kmh=0. if simulated else 5.)
+        return issue(c, now)
+
+    green = TrafficSignal(state='green', raw_state='green')
+    assert step(0, TrafficSignal(state='red', raw_state='red'), 'WAIT') is None
+    assert step(1, green) is protocol.GEAR_DRIVE
+    for i in range(2, 9):
+        # A green observation can outlive its supporting image in the planner.
+        signal = {'lost': TrafficSignal(), 'candidate': TrafficSignal(raw_state='green'),
+                  'held': TrafficSignal(state='green', observation_age_s=(i - 1) * .125)}[interruption]
+        assert step(i, signal) is None
+    assert c.motion == 'braked'
+    assert step(9, green) is protocol.START
+    step(10, TrafficSignal())
+    assert c.motion == 'rolling' and link.target.mode == 'cruise'

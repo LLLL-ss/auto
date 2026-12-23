@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0014823",
+  "image": "images/云E29415_1_f0014823.jpg",
+  "mask": "masks/云E29415_1_f0014823.png",
+  "image_sha256": "7598adc988d5996d018681d089f2f29fb4c55c9ed3ca0d93ca9bdbbbd2b191ea",
+  "mask_sha256": "b3ca232b85de194bb423021029021dc4ca2543a7485684debc33f8982ac232d1",
+  "source_manifest": "images/云E29415_1_f0014823.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "14823",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "1abfeb7e8a679ee83d864c24fcd48d1b8474a91452c6f5ae02bc4eaeeaa06e71",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.3,
+      1.0
+    ],
+    [
+      0.38,
+      0.66
+    ],
+    [
+      0.44,
+      0.46
+    ],
+    [
+      0.48,
+      0.38
+    ],
+    [
+      0.52,
+      0.38
+    ],
+    [
+      0.56,
+      0.46
+    ],
+    [
+      0.63,
+      0.66
+    ],
+    [
+      0.73,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Wet straight paved road with center seam line, bollards both sides.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

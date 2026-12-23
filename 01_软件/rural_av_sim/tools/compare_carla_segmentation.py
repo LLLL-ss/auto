@@ -20,7 +20,7 @@ import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parents[1]
-DEFAULT_CONFIG = ROOT / "CARLA" / "client_carla.yaml"
+DEFAULT_CONFIG = ROOT / "09_模拟软件" / "CARLA" / "client_carla.yaml"
 DEFAULT_INPUT = PROJECT / "outputs" / "carla_check" / "rgb"
 DEFAULT_OUTPUT = PROJECT / "outputs" / "carla_segmentation_compare"
 BACKENDS = ("twinlitenet", "segformer")

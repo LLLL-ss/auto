@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0006039",
+  "image": "images/云E29415_1_f0006039.jpg",
+  "mask": "masks/云E29415_1_f0006039.png",
+  "image_sha256": "cb48940639ee6f54c0c1db24e3ec565f4772056f359c7dd3576a37486a1891ba",
+  "mask_sha256": "488477cc79271907491cafa9571104b302f014969545147ef93efe7d4cc2aef0",
+  "source_manifest": "images/云E29415_1_f0006039.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "6039",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "7d47fbf5b7ab86888e63d168a0faacbf35eddc5e18fecd6acfcd150b995106bd",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.28,
+      0.3
+    ],
+    [
+      0.42,
+      0.22
+    ],
+    [
+      0.48,
+      0.22
+    ],
+    [
+      0.55,
+      0.26
+    ],
+    [
+      0.58,
+      0.35
+    ],
+    [
+      0.52,
+      0.5
+    ],
+    [
+      0.45,
+      0.68
+    ],
+    [
+      0.35,
+      0.88
+    ],
+    [
+      0.15,
+      0.97
+    ],
+    [
+      0.0,
+      0.97
+    ],
+    [
+      0.0,
+      0.82
+    ],
+    [
+      0.1,
+      0.58
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet road with yellow centerline, fog reduces contrast, raised curb and barrier at right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

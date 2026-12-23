@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0002745.jpg",
+    "images/云E29415_1_f0003294.jpg",
+    "images/云E29415_1_f0003843.jpg",
+    "images/云E29415_1_f0004392.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "90f5e8328ee6d19bf3715fcbc0d71420fbdf109dc00836ccd3c4618a8f3510e8",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.08,0.3],[0.22,0.25],[0.38,0.27],[0.46,0.33],[0.5,0.4],[0.44,0.47],[0.33,0.52],[0.18,0.58],[0.0,0.66]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving left-to-right, hillside embankment on right, no lane paint visible, low contrast from rain\"},{\"id\":2,\"road_polygon\":[[0.0,0.45],[0.1,0.33],[0.22,0.25],[0.3,0.21],[0.42,0.19],[0.55,0.18],[0.7,0.17],[0.85,0.16],[1.0,0.15],[1.0,0.3],[0.88,0.32],[0.72,0.35],[0.55,0.4],[0.4,0.48],[0.25,0.58],[0.12,0.68],[0.0,0.78]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving right, scooter and traffic cones on shoulder excluded, curb visible on right edge\"},{\"id\":3,\"road_polygon\":[[0.0,0.45],[0.1,0.35],[0.2,0.3],[0.32,0.28],[0.4,0.33],[0.3,0.45],[0.15,0.58],[0.0,0.68]],\"drivable_confidence\":0.8,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet paved road curving left with white edge line, parked car on dirt shoulder excluded, low light under tree canopy\"},{\"id\":4,\"road_polygon\":[[0.0,0.42],[0.15,0.32],[0.3,0.27],[0.45,0.25],[0.6,0.26],[0.75,0.3],[0.88,0.37],[1.0,0.45],[1.0,0.6],[0.85,0.52],[0.7,0.46],[0.55,0.43],[0.4,0.44],[0.25,0.5],[0.1,0.58],[0.0,0.62]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved road sweeping right with concrete curb blocks lining left shoulder, clear visibility, no markings\"}]}\n```",
+  "id": "resp_chatcmpl-quick-49b71b70-mxtz40k2",
+  "created_at": 1797657920,
+  "attempt": 1
+}

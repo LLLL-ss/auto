@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0420",
+    "sample-0421",
+    "sample-0422",
+    "sample-0423"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "f3b3d53dd1b75ca4acd6560a0a7a8fb7778434d18e1be8b2119c605616bb28b6",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"object\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me look closely at the boxes in tiles 3 and 4.Let me crop in on the boxes in tiles 3 and 4 for a closer look.Now let me assess each:\n\n- **Tile-3 box 1 / Tile-4 box 1**: Same roadside location (dark mass) sitting on the grassy shoulder at the edge of the pavement, not on the paved surface or intruding into the lane — it's off-road vegetation/dirt clump on the verge. Reject.\n- **Tile-4 box 2**: This sits on the paved surface itself, appears as a flat/light-colored patch — looks like road paint/marking or a worn patch rather than a raised physical object, and it's not clearly resolvable as a discrete obstruction. Reject (looks like pavement marking/stain, not object).\n\nLet me get normalized coordinates for completeness in case I need them, though these are all rejects.```json\n{\"items\":[\n{\"id\":1,\"accepted\":[],\"reason\":\"empty road, no proposals\"},\n{\"id\":2,\"accepted\":[],\"reason\":\"empty road, no proposals\"},\n{\"id\":3,\"accepted\":[],\"reason\":\"box 1 is shoulder clump, not on pavement\"},\n{\"id\":4,\"accepted\":[],\"reason\":\"box1 off-road clump; box2 is pavement patch/paint\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-a8a7c36a-mxu0vu96",
+  "created_at": 1797660898,
+  "attempt": 1
+}

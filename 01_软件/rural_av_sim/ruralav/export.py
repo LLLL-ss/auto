@@ -20,7 +20,7 @@ from . import __version__
 from .config import resolve_path
 from .pipeline import Pipeline
 from .types import FrameResult
-from .video import VideoSource
+from .video import VideoSource, frame_range
 from .viz.render import Renderer
 
 log = logging.getLogger(__name__)
@@ -474,8 +474,7 @@ def export_session(cfg: dict, video_path: str | Path, out_dir: str | Path | None
         rend = Renderer(pipe.cfg, pipe.cam)
         e = pipe.cfg["export"]
         write_video = bool(e["video"]) if write_video is None else write_video
-        i0 = int(round(start_s * src.fps))
-        i1 = src.frame_count if end_s is None else min(src.frame_count, int(round(end_s * src.fps)))
+        i0, i1 = frame_range(src, start_s, end_s)
         base = resolve_path(out_dir or e["out_dir"])
         folder = base / f"{Path(video_path).stem}_{time.strftime('%Y%m%d_%H%M%S')}_{i0}-{i1}"
         folder.mkdir(parents=True, exist_ok=False)
@@ -497,7 +496,8 @@ def export_session(cfg: dict, video_path: str | Path, out_dir: str | Path | None
             ta = time.perf_counter()
             idx, img = ahead if ahead is not None else src.read()
             ahead = None
-            if img is None or idx >= i1:
+            # seek() clamps to the last frame even when a recorded range starts past it.
+            if img is None or idx >= i1 or (idx < i0 and getattr(src, "recorded_times", None) is not None):
                 break
             # Decode the next frame first: its detector and segmentation then
             # run in the front-end process while this frame is finished.

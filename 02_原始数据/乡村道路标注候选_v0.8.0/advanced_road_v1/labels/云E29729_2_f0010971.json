@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0010971",
+  "image": "images/云E29729_2_f0010971.jpg",
+  "mask": "masks/云E29729_2_f0010971.png",
+  "image_sha256": "8dd67441de97fc4e510810eb10f4d615ce8d92db51196e52027b41a47dc4d6f4",
+  "mask_sha256": "7c8a34ff161d083b43a4906ab7b30b76c4d2b2e0f942ee2e12011fb660e536eb",
+  "source_manifest": "images/云E29729_2_f0010971.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "10971",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "061f27d037648d7cf70f539350e0ee49a273a38d37f9e43ab60a209f21e3f6d1",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.37,
+      0.3
+    ],
+    [
+      0.45,
+      0.28
+    ],
+    [
+      0.52,
+      0.28
+    ],
+    [
+      0.58,
+      0.3
+    ],
+    [
+      0.62,
+      0.34
+    ],
+    [
+      0.58,
+      0.42
+    ],
+    [
+      0.42,
+      0.56
+    ],
+    [
+      0.1,
+      0.72
+    ],
+    [
+      0.0,
+      0.74
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Narrow two-lane rural road receding to truck; roadside berm/grass and guardrail excluded on right, grass verge excluded on left.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

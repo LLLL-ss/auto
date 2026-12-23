@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import math
+from contextlib import nullcontext
 from types import MethodType, SimpleNamespace as NS
 
 import cv2
@@ -48,6 +50,22 @@ def _use_sdpa(encoder):
     return count
 
 
+def _depth_anchors(decoder, probabilities):
+    """The vendor's get_bins hardcodes CUDA. Cache identical bins on the target."""
+    import torch
+
+    batch = probabilities.shape[0]
+    anchors = decoder._buffers.get("depth_expectation_anchor")
+    if anchors is None or anchors.shape[0] < batch or anchors.device != probabilities.device:
+        if probabilities.is_cuda:
+            decoder.register_depth_expectation_anchor(decoder.num_depth_regressor_anchor, batch)
+        else:
+            bins = torch.linspace(math.log(decoder.min_val), math.log(decoder.max_val),
+                                  decoder.num_depth_regressor_anchor).exp().to(probabilities.device)
+            decoder.register_buffer("depth_expectation_anchor", bins.repeat(batch, 1), persistent=False)
+    return decoder.depth_expectation_anchor[:batch, :, None, None]
+
+
 def _predict_depth_only(decoder, features):
     """Evaluation path of pinned RAFTDepthNormalDPT5 (BSD-2-Clause).
 
@@ -74,9 +92,7 @@ def _predict_depth_only(decoder, features):
     # Same expectation and normal normalization as upstream, without forcing
     # CPU/GPU synchronization for each diagnostic isnan/isinf branch.
     prob = decoder.depth_regressor(feature_map).softmax(dim=1)
-    if "depth_expectation_anchor" not in decoder._buffers:
-        decoder.register_depth_expectation_anchor(decoder.num_depth_regressor_anchor, batch)
-    anchors = decoder.depth_expectation_anchor[:batch, :, None, None]
+    anchors = _depth_anchors(decoder, prob)
     initial_depth = torch.sum(prob * anchors, 1).unsqueeze(1)
     initial_depth = (decoder.clamp(initial_depth) - decoder.max_val) / decoder.regress_scale
     normals = decoder.normal_predictor(feature_map)
@@ -160,6 +176,8 @@ class MetricDepth:
             raise ConfigError("metric_depth.attention 必须为 sdpa 或 eager")
         self.sdpa_blocks = _use_sdpa(self.model.depth_model.encoder) if self.attention == "sdpa" else 0
         self.depth_only = bool(opts.get("depth_only", True))
+        if not self.depth_only and not device.startswith("cuda"):
+            raise ConfigError("非 CUDA 设备运行 Metric3D 需要开启 depth_only")
         self.inference = FixedShapeInference(self._forward, opts.get("cuda_graph", True) and self.depth_only,
                                               "Metric3D")
         self.mean = torch.tensor([123.675, 116.28, 103.53], device=device)[:, None, None]
@@ -192,8 +210,8 @@ class MetricDepth:
                                 cv2.BORDER_CONSTANT, value=[123.675, 116.28, 103.53])
         tensor = torch.from_numpy(rgb.transpose(2, 0, 1).copy()).to(self.device, dtype=torch.float32)
         tensor = ((tensor - self.mean) / self.std)[None]
-        with torch.inference_mode(), torch.autocast(device_type=self.device.split(":")[0],
-                                                   dtype=torch.float16, enabled=self.amp, cache_enabled=False):
+        autocast = torch.autocast("cuda", dtype=torch.float16, cache_enabled=False) if self.amp else nullcontext()
+        with torch.inference_mode(), autocast:
             prediction = self.inference(tensor)
         depth = prediction.float()[..., top:top + rh, left:left + rw]
         depth = F.interpolate(depth, (h, w), mode="bilinear", align_corners=False)[0, 0]
@@ -220,6 +238,8 @@ def build_metric_depth(cfg, device):
         return None
     weights = resolve_path(opts.get("weights", "models/metric3d/metric_depth_vit_small_800k.pth"))
     if not weights.is_file():
+        if device.startswith("npu:"):
+            raise FileNotFoundError(f"昇腾配置已启用 Metric3D，但缺少权重：{weights}")
         log.warning("缺少 Metric3D 权重，使用几何测距；可运行 tools/download_metric3d.py")
         return None
     return MetricDepth(opts, device)

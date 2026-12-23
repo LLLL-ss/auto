@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0000000",
+  "image": "images/云E29415_2_f0000000.jpg",
+  "mask": "masks/云E29415_2_f0000000.png",
+  "image_sha256": "1f5889628e88fd0ee642d480191e685e0309366632e2676dd6895a9de70d27b3",
+  "mask_sha256": "e057143b1cf6e1557f02fcd6ebe3a1cab72e237d75dabaf1ce4c9c64f3f0c882",
+  "source_manifest": "images/云E29415_2_f0000000.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "0",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2459304f77feae7f45895346e07b89650d5b438fcc397b7c05b0a26ea789351e",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.6
+    ],
+    [
+      0.1,
+      0.45
+    ],
+    [
+      0.22,
+      0.35
+    ],
+    [
+      0.35,
+      0.3
+    ],
+    [
+      0.42,
+      0.32
+    ],
+    [
+      0.46,
+      0.4
+    ],
+    [
+      0.44,
+      0.52
+    ],
+    [
+      0.38,
+      0.65
+    ],
+    [
+      0.28,
+      0.78
+    ],
+    [
+      0.15,
+      0.92
+    ],
+    [
+      0.0,
+      0.98
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Flooded paved road curving left bordered by stone curb and tall corn; water pooling on surface but still road.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0010980",
+  "image": "images/云E29415_2_f0010980.jpg",
+  "mask": "masks/云E29415_2_f0010980.png",
+  "image_sha256": "00de1e8d906d0ead10f766353026d3306c6631ec52f6cef7182ec8dd1e672363",
+  "mask_sha256": "ba8c639c8b0d6cc400beee86bf7d7e620b71e9979c662e00987e5884966ecba8",
+  "source_manifest": "images/云E29415_2_f0010980.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "10980",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "dabfe3b5353ba8dc935d14923ea2e84dbcd40d1cf8e986d705a9589342dd0b2c",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.12,
+      0.55
+    ],
+    [
+      0.3,
+      0.42
+    ],
+    [
+      0.42,
+      0.35
+    ],
+    [
+      0.48,
+      0.31
+    ],
+    [
+      0.52,
+      0.31
+    ],
+    [
+      0.57,
+      0.35
+    ],
+    [
+      0.66,
+      0.42
+    ],
+    [
+      0.76,
+      0.5
+    ],
+    [
+      0.8,
+      0.6
+    ],
+    [
+      0.5,
+      0.64
+    ],
+    [
+      0.22,
+      0.6
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "straight wet road, debris pile across lane ahead, barriers both sides",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

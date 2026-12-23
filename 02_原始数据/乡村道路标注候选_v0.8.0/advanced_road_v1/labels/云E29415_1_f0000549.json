@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0000549",
+  "image": "images/云E29415_1_f0000549.jpg",
+  "mask": "masks/云E29415_1_f0000549.png",
+  "image_sha256": "48e5b58256e3321ced60fe8a6737d011895ef9091ebd5f70f58fece7e3a5ac58",
+  "mask_sha256": "791a7d39cc116e56d8f07aa2c7004952f4ed29715ddab4bc9346cdf52177a606",
+  "source_manifest": "images/云E29415_1_f0000549.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "549",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "045100b5eb64e315f332e1fdc9a42be1213a1424952097a0c74e617b6056d92c",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.12,
+      0.32
+    ],
+    [
+      0.28,
+      0.26
+    ],
+    [
+      0.42,
+      0.24
+    ],
+    [
+      0.55,
+      0.26
+    ],
+    [
+      0.46,
+      0.33
+    ],
+    [
+      0.35,
+      0.42
+    ],
+    [
+      0.2,
+      0.52
+    ],
+    [
+      0.08,
+      0.62
+    ],
+    [
+      0.0,
+      0.66
+    ]
+  ],
+  "drivable_confidence": 0.6,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "Worn paved junction area with yellow edge line, surface transitions to dirt/gravel at edges, excluded unpaved patches",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

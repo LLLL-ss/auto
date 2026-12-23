@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0360",
+    "sample-0361",
+    "sample-0362",
+    "sample-0363"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "acd4392bc7753e11d63f29117c8dbc7b402d9cb1dba33cf4b8bbcb5ce34b1aea",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"debris\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me look closely at tile-4's box.Let me zoom into tile-4's cyan box region for a closer look.The crop didn't save since the sandbox call failed. Let me retry.I'll proceed with visual inspection directly from the full image without cropping, since code execution is currently unavailable.\n\nLooking at tile-4, the cyan box (number 1) sits on the paved road surface in the vehicle's lane, spanning roughly the width of the lane at mid-distance. Inside it there's a dark, elongated, irregular horizontal mass across the road — consistent with a debris/mud-rock pile that has slid down from the hillside onto the pavement (there's visible bare dirt/slope above it, suggesting a small landslide debris spill). It's wide enough to be well beyond football/brick size and clearly intrudes into the driving lane.\n\nTiles 1–3 have no proposed boxes, so nothing to evaluate there.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes proposed for this tile\"},{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"debris\",\"bbox\":[0.57,0.35,0.86,0.41]}],\"reason\":\"dark debris pile spans lane on pavement\"}]}\n```",
+  "id": "resp_chatcmpl-quick-fc4cd69a-mxu0shcs",
+  "created_at": 1797660741,
+  "attempt": 1
+}

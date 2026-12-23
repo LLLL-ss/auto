@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0688",
+    "sample-0689",
+    "sample-0690",
+    "sample-0691"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "508d2febbadf6dac358559447aa734261c46fafbf1149894bb2681dad1115d39",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"debris\"}], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom into tile-1 and tile-2 to inspect the boxed regions closely.Now let me assess each box carefully.\n\n**Tile-1 box 1**: Shows dark wood/debris planks lying on the dirt shoulder, clearly off the paved road surface (the paved lane is to the right, this is on the dirt/mud shoulder far left edge). It's not intruding into the driving lane. Reject.\n\n**Tile-2 boxes 1 & 2**: These are small dark rocks/clods on the dirt shoulder area, well left of the paved lane edge, not on the paved surface and quite small — more like pebbles/clods, not clearly brick/football sized, and not intruding into the lane. Reject both.\n\nLet me double check tile-2 scale relative to the road.Confirmed: both tile-1 box 1 and tile-2 boxes 1/2 sit on the dirt/mud shoulder to the left of the paved surface, not on the pavement nor intruding into the driving lane. They're off-road debris/rocks on the shoulder, clearly separated from the traveled way by the dirt-to-pavement edge line. Tiles 3 and 4 have no boxes to evaluate.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"planks on dirt shoulder, not on paved lane\"},{\"id\":2,\"accepted\":[],\"reason\":\"small rocks on shoulder, off paved surface\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes proposed\"}]}\n```",
+  "id": "resp_chatcmpl-quick-002086dd-mxu13t9r",
+  "created_at": 1797661270,
+  "attempt": 1
+}

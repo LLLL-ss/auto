@@ -1,0 +1,10 @@
+# 车端开发板离线回放。校准与车载反馈验收前，不连接底盘。
+device: npu:0
+frontend_process: false
+vehicle:
+  enabled: false
+  transport:
+    dry_run: true
+obstacles:
+  traffic_lights:
+    color_backend: autoware_hsv_fallback

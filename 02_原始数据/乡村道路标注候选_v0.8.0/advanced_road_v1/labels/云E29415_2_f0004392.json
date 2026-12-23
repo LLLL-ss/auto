@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0004392",
+  "image": "images/云E29415_2_f0004392.jpg",
+  "mask": "masks/云E29415_2_f0004392.png",
+  "image_sha256": "31711253b9e16d62b7729d2f9e98dcc4b80e9c735ccb0a33d99313664fcd3279",
+  "mask_sha256": "6cef0954105aa21dad135f96cffaed8ab648e144c0eadd4ef392121c0f21ce67",
+  "source_manifest": "images/云E29415_2_f0004392.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "4392",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "0c80b399232df0eb6d3a57dad26ba85b15947f8723dd44202265d76f6799e22c",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.08,
+      0.5
+    ],
+    [
+      0.18,
+      0.46
+    ],
+    [
+      0.3,
+      0.43
+    ],
+    [
+      0.4,
+      0.42
+    ],
+    [
+      0.46,
+      0.43
+    ],
+    [
+      0.44,
+      0.5
+    ],
+    [
+      0.36,
+      0.58
+    ],
+    [
+      0.25,
+      0.66
+    ],
+    [
+      0.12,
+      0.76
+    ],
+    [
+      0.0,
+      0.84
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet paved road curving left, stone guard blocks and drain channel at right edge excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

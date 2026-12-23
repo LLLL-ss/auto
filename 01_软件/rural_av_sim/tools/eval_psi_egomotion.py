@@ -47,7 +47,7 @@ def main() -> int:
     ap.add_argument("--frames", required=True)
     ap.add_argument("--video", required=True, help="视频文件名或主名（用于找光流缓存和 OSD）")
     ap.add_argument("--selfcal", required=True)
-    ap.add_argument("--osd-dir", default=str(ROOT / "outputs" / "osd"))
+    ap.add_argument("--osd-dir", default=str(ROOT.parent.parent / "测试&运行缓存" / "运行数据" / "osd"))
     ap.add_argument("--out")
     a = ap.parse_args()
     cfg = load_config(None)

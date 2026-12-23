@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_2_f0010971.jpg",
+    "images/云E29729_2_f0011519.jpg",
+    "images/云E29729_2_f0012068.jpg",
+    "images/云E29729_2_f0012616.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "061f27d037648d7cf70f539350e0ee49a273a38d37f9e43ab60a209f21e3f6d1",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.46],[0.37,0.3],[0.45,0.28],[0.52,0.28],[0.58,0.3],[0.62,0.34],[0.58,0.42],[0.42,0.56],[0.1,0.72],[0.0,0.74]],\"drivable_confidence\":0.82,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Narrow two-lane rural road receding to truck; roadside berm/grass and guardrail excluded on right, grass verge excluded on left.\"},{\"id\":2,\"road_polygon\":[[0.0,0.42],[0.42,0.27],[0.5,0.26],[0.56,0.27],[0.6,0.3],[0.68,0.38],[0.78,0.52],[0.68,0.58],[0.38,0.52],[0.0,0.5]],\"drivable_confidence\":0.8,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Straight paved rural road with faint yellow lane paint; roadside planter/shrubs and dirt shoulder excluded.\"},{\"id\":3,\"road_polygon\":[[0.0,0.52],[0.3,0.46],[0.55,0.46],[0.62,0.48],[0.52,0.58],[0.3,0.68],[0.08,0.78],[0.0,0.8]],\"drivable_confidence\":0.75,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Curving road behind concrete jersey-barrier guardrail; barrier and gravel shoulder excluded from polygon.\"},{\"id\":4,\"road_polygon\":[[0.0,0.56],[0.32,0.48],[0.5,0.46],[0.58,0.47],[0.5,0.56],[0.25,0.68],[0.05,0.78],[0.0,0.8]],\"drivable_confidence\":0.78,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Winding hillside road with concrete barrier blocks on right edge excluded; dirt shoulder on left excluded.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-e97ea762-mxtz9zwy",
+  "created_at": 1797658199,
+  "attempt": 1
+}

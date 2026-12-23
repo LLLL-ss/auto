@@ -166,6 +166,7 @@ def test_road_and_person_context_share_one_forward_and_consume_the_current_image
     segmenter = SegFormerRoad.__new__(SegFormerRoad)
     segmenter.half, segmenter.input_size, segmenter.work_size = False, (8, 4), (8, 4)
     segmenter.device = "cpu"
+    segmenter._normalization = None
     segmenter.idx, segmenter.human_idx, segmenter.fixture_idx = [0], [1, 2], [3, 4]
     calls = []
 

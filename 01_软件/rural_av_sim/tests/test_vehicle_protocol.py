@@ -18,7 +18,7 @@ def test_fixed_commands_match_the_protocol_document():
 
 def test_values_and_left_positive_steering():
     assert protocol.throttle(0).wire == b"AT+Y0\r" and protocol.throttle(254).wire == b"AT+Y254\r"
-    assert protocol.brake(200).wire == b"AT+X200\r"
+    assert protocol.brake(200).wire == b"AT+B200\r"
     assert protocol.steer(5).wire == b"AT+TL5\r"
     assert protocol.steer(-12).wire == b"AT+TR12\r"
     assert protocol.steer(0) is protocol.STEER_CENTER
@@ -46,7 +46,7 @@ def test_parse_round_trip_and_rejections():
                     protocol.throttle(185), protocol.brake(0), protocol.steer(7), protocol.steer(-15)):
         assert protocol.parse(command.wire) == command
         assert protocol.parse(command.text + "\r\n") == command
-    for text in ("AT+Y255", "AT+TL31", "AT+X999", "AT+Q1", "D249", "", "AT+Y", "AT+TL-3"):
+    for text in ("AT+Y255", "AT+TL31", "AT+B999", "AT+X999", "AT+Q1", "D249", "", "AT+Y", "AT+TL-3"):
         assert protocol.parse(text) is None
 
 
@@ -70,8 +70,9 @@ def test_a_typed_protocol_command_with_a_value_out_of_range_is_refused_not_sent_
 
 def test_values_in_range_and_other_commands_are_typed_as_before_and_a_mark_sends_as_typed():
     assert protocol.raw("TL30") == protocol.steer(30) and protocol.raw("tr030") == protocol.steer(-30)
-    assert protocol.raw("Y254") == protocol.throttle(254) and protocol.raw("X254") == protocol.brake(254)
-    assert protocol.raw("X0") == protocol.brake(0) and protocol.raw("TL0") == protocol.STEER_CENTER
+    assert protocol.raw("Y254") == protocol.throttle(254) and protocol.raw("B254") == protocol.brake(254)
+    assert protocol.raw("X254").text == "AT+X254" and protocol.raw("X0").text == "AT+X0"
+    assert protocol.raw("TL0") == protocol.STEER_CENTER
     for other in ("D100", "R100", "MAN", "TL", "Y2.5"):        # not the four numeric protocol commands
         assert protocol.raw(other).kind == "raw"
     forced = protocol.raw(" !y300 ")                            # the peer uses another scale: asked for explicitly

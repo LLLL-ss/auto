@@ -1,0 +1,20 @@
+# CARLA 录像离线对照。保持原有仿真启动器和实车参数不变。
+device: cuda
+frontend_process: false
+vehicle:
+  enabled: false
+  transport:
+    dry_run: true
+obstacles:
+  traffic_lights:
+    color_backend: autoware_hsv_fallback
+calibration:
+  file: configs/carla_town10hd_opt_calibration.yaml
+camera:
+  detect_side_opening: true
+road:
+  horizon_margin_ratio: 0.005
+  roi_bottom_ratio: 0.875
+  scan_rows: 96
+  fit:
+    x_max_h: 40.0

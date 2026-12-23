@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_2_f0007600.jpg",
+    "train/云E29415_2_f0007760.jpg",
+    "train/云E29415_2_f0007776.jpg",
+    "train/云E29415_2_f0007784.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "ffae940a269dceec1d68f81356278a8cf006b212c86cb9162450f563bbe8eb7c",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"debris\"}]]",
+  "raw_text": "Let me look closely at tile 4's box before deciding.Tile 4's cyan box sits at the grass/road edge on the left shoulder — it appears to outline a short roadside marker/post, not a gravel or mud pile intruding into the driving lane. There's no visible debris pile in that box; it looks like it's off the paved surface on the grass verge.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no cyan box drawn\"},{\"id\":2,\"accepted\":[],\"reason\":\"no cyan box drawn\"},{\"id\":3,\"accepted\":[],\"reason\":\"no cyan box drawn\"},{\"id\":4,\"accepted\":[],\"reason\":\"box 1 outlines a roadside marker on the grass verge, not a debris pile on the paved surface\"}]}\n```",
+  "id": "resp_chatcmpl-quick-8c57be51-mxu082gn",
+  "created_at": 1797659788,
+  "attempt": 1
+}

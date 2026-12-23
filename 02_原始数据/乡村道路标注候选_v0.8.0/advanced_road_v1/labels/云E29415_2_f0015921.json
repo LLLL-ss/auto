@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0015921",
+  "image": "images/云E29415_2_f0015921.jpg",
+  "mask": "masks/云E29415_2_f0015921.png",
+  "image_sha256": "264e06bb593db3323d7e4a47624227b473a66bc8c2cb866e30a7efb7ec88e6a1",
+  "mask_sha256": "1583fc45fb5a965805fd053442adbec0698e0658c3a802868e56c169a7b56806",
+  "source_manifest": "images/云E29415_2_f0015921.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "15921",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "845a6831926268295f22fe86ddb502fca9414251a4d518d42db7d966681385da",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.58
+    ],
+    [
+      0.08,
+      0.5
+    ],
+    [
+      0.25,
+      0.44
+    ],
+    [
+      0.4,
+      0.4
+    ],
+    [
+      0.55,
+      0.38
+    ],
+    [
+      0.68,
+      0.38
+    ],
+    [
+      0.78,
+      0.4
+    ],
+    [
+      0.85,
+      0.44
+    ],
+    [
+      0.78,
+      0.48
+    ],
+    [
+      0.6,
+      0.5
+    ],
+    [
+      0.42,
+      0.55
+    ],
+    [
+      0.22,
+      0.62
+    ],
+    [
+      0.08,
+      0.68
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving mountain road, vegetation edge excluded, wet glare reduces confidence",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

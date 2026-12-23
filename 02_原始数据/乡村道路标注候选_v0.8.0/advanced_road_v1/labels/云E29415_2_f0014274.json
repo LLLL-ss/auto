@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0014274",
+  "image": "images/云E29415_2_f0014274.jpg",
+  "mask": "masks/云E29415_2_f0014274.png",
+  "image_sha256": "6b7f6a919e02fac4dc812e1af98a14196a0a7739c934a582c7f6357e1581810f",
+  "mask_sha256": "a13259f5ec146a45c7dba392900762c37ef6a4ed33e4b16bb33ae19003f04f26",
+  "source_manifest": "images/云E29415_2_f0014274.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "14274",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "845a6831926268295f22fe86ddb502fca9414251a4d518d42db7d966681385da",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.1,
+      0.42
+    ],
+    [
+      0.22,
+      0.33
+    ],
+    [
+      0.33,
+      0.3
+    ],
+    [
+      0.52,
+      0.3
+    ],
+    [
+      0.63,
+      0.33
+    ],
+    [
+      0.72,
+      0.37
+    ],
+    [
+      0.78,
+      0.37
+    ],
+    [
+      0.8,
+      0.4
+    ],
+    [
+      0.62,
+      0.45
+    ],
+    [
+      0.42,
+      0.47
+    ],
+    [
+      0.25,
+      0.52
+    ],
+    [
+      0.1,
+      0.62
+    ],
+    [
+      0.0,
+      0.68
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet concrete road curving through cut, barrels mark edge, wet sheen reduces contrast",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

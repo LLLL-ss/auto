@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0004937",
+  "image": "images/云E29729_2_f0004937.jpg",
+  "mask": "masks/云E29729_2_f0004937.png",
+  "image_sha256": "8a6aeefa8a109bcf74734c01f84802d5323d453a644e75e1adfaf398c4015c40",
+  "mask_sha256": "2d306c609f1807eb8b864bc4be645c749674830974e9f42e7e336d8a16ab302f",
+  "source_manifest": "images/云E29729_2_f0004937.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "4937",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b8b70d063dbfa4b41941a3185d197c98ce6c4815cca2fbb49245b3c7bb0d86a4",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.33,
+      0.35
+    ],
+    [
+      0.52,
+      0.3
+    ],
+    [
+      0.6,
+      0.32
+    ],
+    [
+      0.58,
+      0.4
+    ],
+    [
+      0.4,
+      0.52
+    ],
+    [
+      0.15,
+      0.6
+    ],
+    [
+      0.0,
+      0.62
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right with shadow patch on surface; verge and stones excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

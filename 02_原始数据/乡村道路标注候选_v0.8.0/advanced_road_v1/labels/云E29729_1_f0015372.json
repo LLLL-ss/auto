@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0015372",
+  "image": "images/云E29729_1_f0015372.jpg",
+  "mask": "masks/云E29729_1_f0015372.png",
+  "image_sha256": "0dc5ef031f91134c1952d3639c149b1389f9222b8cc745ef24b342034b15caab",
+  "mask_sha256": "a33d48e4a9d6b556390f6704001125540f52cd67c48d46af34281e13cfee1cfb",
+  "source_manifest": "images/云E29729_1_f0015372.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "15372",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e8dd0e97b1d4de64d62af54237eb3d49398f3696a0fdf6a80216ae5636ebd032",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.1,
+      0.52
+    ],
+    [
+      0.22,
+      0.5
+    ],
+    [
+      0.34,
+      0.495
+    ],
+    [
+      0.44,
+      0.5
+    ],
+    [
+      0.4,
+      0.56
+    ],
+    [
+      0.28,
+      0.56
+    ],
+    [
+      0.16,
+      0.6
+    ],
+    [
+      0.06,
+      0.66
+    ],
+    [
+      0.0,
+      0.7
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "Paved surface partly in shadow under tree canopy, road edge bounded by vegetation/debris.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

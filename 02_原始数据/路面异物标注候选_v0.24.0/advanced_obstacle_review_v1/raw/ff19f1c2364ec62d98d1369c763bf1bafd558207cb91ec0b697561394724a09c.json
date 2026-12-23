@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0388",
+    "sample-0389",
+    "sample-0390",
+    "sample-0391"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "ff19f1c2364ec62d98d1369c763bf1bafd558207cb91ec0b697561394724a09c",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom into each tile to inspect the boxes closely.Let me wait briefly and retry.I don't have code execution available right now, so I'll inspect the boxes visually directly from the image at full resolution.Based on close visual inspection of each cyan box against the paved road surface:\n\n- **Tile-1, box 1**: small dark speck on the road surface, far too small/unresolvable to confirm as a brick/football-size object — reject.\n- **Tile-2, box 1**: same distant dark speck on the road at similar position — unresolvable, reject.\n- **Tile-3, box 1**: same type of faint dark speck on the road — unresolvable, reject.\n- **Tile-4, box 1**: small dark mark on road, same unresolvable speck — reject.\n- **Tile-4, box 2**: another faint speck near the road edge, even less distinct — reject.\n\nAll five boxes mark the same kind of tiny, low-contrast dark mark on the wet road surface — too small and unresolvable to confidently classify as a rock of brick/football size versus a shadow, tar patch, or surface stain.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"speck unresolvable, too small to confirm\"},{\"id\":2,\"accepted\":[],\"reason\":\"same faint speck, unresolvable size\"},{\"id\":3,\"accepted\":[],\"reason\":\"faint dark mark, unresolvable\"},{\"id\":4,\"accepted\":[],\"reason\":\"both specks unresolvable, too small\"}]}\n```",
+  "id": "resp_chatcmpl-quick-fd6d19b9-mxu0tq65",
+  "created_at": 1797660799,
+  "attempt": 1
+}

@@ -18,8 +18,10 @@ DIRECTION_TEXT = {"left": "左转", "straight": "直行", "right": "右转", "un
 DISTANCE_SOURCE_TEXT = {"ground_calibrated": "地面标定", "ground_selfcal": "自标定估算",
                         "ground_height": "相机高度估算", "height_prior": "类别高度先验",
                         "metric3d": "Metric3D 度量深度", "ground_depth_fused": "地面与深度融合",
-                        "track_predicted": "跟踪推算（非本帧测量）", "unavailable": "无法测距"}
-DISTANCE_ORIGIN_TEXT = {"camera_ground": "相机地面投影点", "vehicle_front": "车头前沿"}
+                        "track_predicted": "跟踪推算（非本帧测量）", "unavailable": "无法测距",
+                        "carla_actor": "CARLA 同帧仿真包围盒"}
+DISTANCE_ORIGIN_TEXT = {"camera_ground": "相机地面投影点", "vehicle_front": "车头前沿",
+                        "ego_body": "自车外包围盒", "actor_envelope": "障碍物外包围盒"}
 # Measured parts of the road confidence and their weights (weighted geometric mean).
 ROAD_CONFIDENCE_WEIGHTS = {"coverage": 1.0, "bilateral": 0.8, "fit": 1.0, "inlier": 0.8, "seg": 0.6, "range": 0.8,
                            "temporal": 1.0}
@@ -206,6 +208,8 @@ class VehicleTurn:
 
     @property
     def direction_text(self) -> str:
+        if self.status == "side_opening":
+            return self.note
         if self.source == 'carla_front_wheel':
             return {'left': '前轮左转', 'right': '前轮右转', 'straight': '前轮 0°', 'unknown': '前轮未知'}[self.direction]
         if self.grade and self.valid:
@@ -292,6 +296,8 @@ class Obstacle:
     detector_width_used: bool = False         # 本帧保留跟踪编号，左右边取自同一检测输入
     detector_box: tuple | None = None         # 当前帧检测框，供 CARLA 投影核对，未经跟踪平滑
     carla_road_cover: bool = False
+    lane_outside: bool = False                # 当前帧经已确认车道标线证实在本车道外
+    edge_flank: bool = False                  # 实时视觉无标线确认时，贴近画面边缘且未覆盖中心的旁车候选
 
     @property
     def distance_caveat(self) -> str:
@@ -342,6 +348,11 @@ class Advisory:
     tip: str = ""
     tip_detail: str = ""
     tip_level: str = ""                       # ok | caution | warn | stop
+    crosswalk: bool = False                  # 当前道路前方连续识别到斑马线
+    crosswalk_only: bool = False             # 仅因斑马线从巡航切换至减速
+    # Index in this frame's obstacles. Never carries across release hysteresis.
+    blocker_index: int | None = None
+    blocker_kind: str = ""                   # corridor | ahead
 
 
 @dataclass
@@ -390,6 +401,10 @@ class TrafficSignal:
     stop: StopTarget | None = None            # 仅红灯 / 黄灯时给出
     right_turn: str = ""                      # 右转是否受红灯限制：allowed（未见右转红色箭头灯）| prohibited（右转箭头红灯）
                                               # | unknown（灯形未看清）| ""（没有红灯）
+    # Keep the old positional arguments intact on Python 3.9 (CANN 8.0.RC3).
+    stop_measured: bool = False               # 本帧米制停车点，缓存和灯径估距不计
+    green_pair_frames: int = 0               # 已确认绿灯期间，连续复核到同一对绿灯的帧数
+    distant_stop_candidate: bool = False    # 仅首帧远端未解红点，当前标定路面已排除近端停车依据
 
 
 @dataclass
@@ -483,6 +498,8 @@ class RoadGuidanceOutput:
         return bool(self.pavement_unverified if self.display_unverified is None else self.display_unverified)
 
     verge_evidence: VergeEvidence | None = None  # 当帧单侧原始观测；仲裁可核对覆盖范围，不使用转角评分
+    restart_path_verified: bool = False        # 本帧重新核对了从近端可见路面至预瞄点的完整车宽和余量
+    restart_path_blocked: bool = False         # 可见近段有缺口。人工设速不代表车辆还在行驶
 
 
 @dataclass
@@ -512,6 +529,10 @@ class FrameResult:
     bypass: BypassSpace | None = None         # 正前方近处有目标时该目标旁的空闲路面；没有目标或未启用为 None
     lane_capture_time: float | None = None
     lane_estimate: object | None = None
+    # Display-only simulator telemetry.  It remains separate from
+    # ``VehicleTurn.speed_mps`` so a measured wheel angle cannot be mistaken
+    # for the camera prediction speed used by the shared controller.
+    carla_speed_kmh: float = math.nan
 
     @property
     def displayed_corridor_px(self):

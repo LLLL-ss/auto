@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0005490",
+  "image": "images/云E29415_2_f0005490.jpg",
+  "mask": "masks/云E29415_2_f0005490.png",
+  "image_sha256": "20278957692b8d4189e065f6fe53e0329badbe7aba64548fc3a94ee4fbf23d55",
+  "mask_sha256": "8f996e1612d24fd8bcd151e9546cf8d7f62ea8a91c5febf144f888cb418de04e",
+  "source_manifest": "images/云E29415_2_f0005490.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "5490",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b2b6430ffc9d55f5d23c59b2ba808454d016c0437bfcc474e0b3ac62266e2394",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.33,
+      0.4
+    ],
+    [
+      0.46,
+      0.38
+    ],
+    [
+      0.56,
+      0.39
+    ],
+    [
+      0.7,
+      0.47
+    ],
+    [
+      0.62,
+      0.7
+    ],
+    [
+      0.38,
+      0.84
+    ],
+    [
+      0.0,
+      0.84
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet straight paved road, rain streaks, far horizon obscured by mist",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

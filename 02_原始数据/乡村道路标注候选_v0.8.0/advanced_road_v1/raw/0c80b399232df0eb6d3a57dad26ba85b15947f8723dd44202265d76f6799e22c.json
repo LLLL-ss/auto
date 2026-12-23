@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_2_f0003294.jpg",
+    "images/云E29415_2_f0003843.jpg",
+    "images/云E29415_2_f0004392.jpg",
+    "images/云E29415_2_f0004941.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "0c80b399232df0eb6d3a57dad26ba85b15947f8723dd44202265d76f6799e22c",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.52],[0.07,0.46],[0.18,0.42],[0.30,0.40],[0.42,0.40],[0.50,0.41],[0.55,0.43],[0.57,0.46],[0.52,0.5],[0.42,0.56],[0.3,0.62],[0.18,0.69],[0.08,0.78],[0.0,0.85]],\"drivable_confidence\":0.85,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet curving two-lane road, stone bollards mark edge, rain reduces contrast\"},{\"id\":2,\"road_polygon\":[[0.0,0.46],[0.1,0.42],[0.22,0.38],[0.34,0.36],[0.46,0.37],[0.55,0.4],[0.6,0.44],[0.58,0.5],[0.5,0.56],[0.38,0.62],[0.22,0.68],[0.08,0.74],[0.0,0.78]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"wet rough paved road curving right, concrete barrier on right excluded\"},{\"id\":3,\"road_polygon\":[[0.0,0.56],[0.08,0.5],[0.18,0.46],[0.3,0.43],[0.4,0.42],[0.46,0.43],[0.44,0.5],[0.36,0.58],[0.25,0.66],[0.12,0.76],[0.0,0.84]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"wet paved road curving left, stone guard blocks and drain channel at right edge excluded\"},{\"id\":4,\"road_polygon\":[[0.0,0.55],[0.1,0.49],[0.22,0.45],[0.35,0.42],[0.48,0.41],[0.58,0.42],[0.62,0.45],[0.55,0.5],[0.42,0.56],[0.28,0.63],[0.14,0.72],[0.0,0.8]],\"drivable_confidence\":0.83,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"straight wet road with oncoming van, stone blocks mark right edge, excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-c462aef6-mxtz525l",
+  "created_at": 1797657968,
+  "attempt": 2
+}

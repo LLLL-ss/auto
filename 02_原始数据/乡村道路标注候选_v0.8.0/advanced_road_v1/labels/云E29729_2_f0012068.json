@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0012068",
+  "image": "images/云E29729_2_f0012068.jpg",
+  "mask": "masks/云E29729_2_f0012068.png",
+  "image_sha256": "160f155f66ef6fb4de5b0817da89a76a3ce3715dbfaaa72b372f055253a361c1",
+  "mask_sha256": "09e6f199d19188a90239433692d0ec93917eeb5709d7f1ead2bbb131cb2b91f3",
+  "source_manifest": "images/云E29729_2_f0012068.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "12068",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "061f27d037648d7cf70f539350e0ee49a273a38d37f9e43ab60a209f21e3f6d1",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.3,
+      0.46
+    ],
+    [
+      0.55,
+      0.46
+    ],
+    [
+      0.62,
+      0.48
+    ],
+    [
+      0.52,
+      0.58
+    ],
+    [
+      0.3,
+      0.68
+    ],
+    [
+      0.08,
+      0.78
+    ],
+    [
+      0.0,
+      0.8
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Curving road behind concrete jersey-barrier guardrail; barrier and gravel shoulder excluded from polygon.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

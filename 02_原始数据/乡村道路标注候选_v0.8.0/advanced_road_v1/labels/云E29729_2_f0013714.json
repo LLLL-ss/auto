@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0013714",
+  "image": "images/云E29729_2_f0013714.jpg",
+  "mask": "masks/云E29729_2_f0013714.png",
+  "image_sha256": "27dcbd9aee03d28e45894814f932892a024af49374c9dd629cb5daa7e027f7c7",
+  "mask_sha256": "8cda8c56363f0769575dc35713efe4ebcaccec9a8b631022058f4dc0a4897ec5",
+  "source_manifest": "images/云E29729_2_f0013714.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "13714",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "96fbf7b17da6a360f08386fedd3c6bf0b2ae3a6017a0bb7967760ee8d933375f",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.18,
+      0.42
+    ],
+    [
+      0.45,
+      0.36
+    ],
+    [
+      0.62,
+      0.35
+    ],
+    [
+      0.78,
+      0.36
+    ],
+    [
+      0.78,
+      0.47
+    ],
+    [
+      0.6,
+      0.46
+    ],
+    [
+      0.35,
+      0.5
+    ],
+    [
+      0.1,
+      0.6
+    ],
+    [
+      0.0,
+      0.66
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved asphalt road curving right, bounded by stone retaining wall on left",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -37,15 +37,19 @@ class ExportWorker(QThread):
 
 
 class ExportDialog(QDialog):
-    def __init__(self, cfg: dict, duration_s: float, cur_s: float, parent=None):
+    def __init__(self, cfg: dict, duration_s: float, cur_s: float, parent=None, *, recorded=False):
         super().__init__(parent)
         self.setWindowTitle("导出车辆转向角度与标注视频")
         f = QFormLayout(self)
         self.start = QDoubleSpinBox()
         self.end = QDoubleSpinBox()
         for sb in (self.start, self.end):
+            # Set precision first. Qt rounds the range as well as the current value.
+            if recorded:
+                sb.setDecimals(9)
             sb.setRange(0, duration_s)
-            sb.setDecimals(1)
+            if not recorded:
+                sb.setDecimals(1)
             sb.setSuffix(" s")
         self.start.setValue(cur_s)
         self.end.setValue(min(duration_s, cur_s + 60))

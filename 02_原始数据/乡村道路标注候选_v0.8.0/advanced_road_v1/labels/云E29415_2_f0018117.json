@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0018117",
+  "image": "images/云E29415_2_f0018117.jpg",
+  "mask": "masks/云E29415_2_f0018117.png",
+  "image_sha256": "c832effd5668d7c4e08277541f755d7cd3eafe5b1ee38d445324b8bb912cbc98",
+  "mask_sha256": "70309d5196ff29a57203aca23e79e7124d025d6b3665bc334d3f710ef6cb8581",
+  "source_manifest": "images/云E29415_2_f0018117.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "18117",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c692d71382d341002bc5834e1a4a563aa28a854c6965d19f85ebd3bd334680a9",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.14,
+      0.4
+    ],
+    [
+      0.3,
+      0.36
+    ],
+    [
+      0.46,
+      0.34
+    ],
+    [
+      0.6,
+      0.35
+    ],
+    [
+      0.74,
+      0.4
+    ],
+    [
+      0.86,
+      0.48
+    ],
+    [
+      1.0,
+      0.56
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wide wet paved road, bright glare, roadside wall excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

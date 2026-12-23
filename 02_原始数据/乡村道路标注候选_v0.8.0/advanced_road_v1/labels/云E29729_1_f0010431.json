@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0010431",
+  "image": "images/云E29729_1_f0010431.jpg",
+  "mask": "masks/云E29729_1_f0010431.png",
+  "image_sha256": "8f11e029ed1e214e3357ba9e3a8e715ccd3afc85ac80bbb3ad1fc6a4ad735530",
+  "mask_sha256": "008c918a011a9de71324d7ad56d197321d4970bb073eaff0f5287c103213abf9",
+  "source_manifest": "images/云E29729_1_f0010431.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "10431",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "ddceff232a659b6124836785ea38ac57c6cd16764709e16a81a8cca470215c10",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.08,
+      0.63
+    ],
+    [
+      0.28,
+      0.5
+    ],
+    [
+      0.4,
+      0.44
+    ],
+    [
+      0.46,
+      0.42
+    ],
+    [
+      0.44,
+      0.47
+    ],
+    [
+      0.36,
+      0.55
+    ],
+    [
+      0.22,
+      0.68
+    ],
+    [
+      0.0,
+      0.85
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Narrow paved rural road with concrete curb edge and yellow centerline, slope/vegetation excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

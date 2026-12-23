@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_1_f0000192.jpg",
+    "images/云E29729_1_f0000224.jpg",
+    "images/云E29729_1_f0000256.jpg",
+    "images/云E29729_1_f0000304.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "467614ee610e0ee7656017d5227e813a269576fafc3e6b2a79f7d77c1e23134c",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.37,0.19],[0.52,0.19],[0.60,0.24],[1.0,0.46],[1.0,0.80],[0.42,0.80],[0.30,0.56],[0.0,0.56]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"junction\",\"notes\":\"wide paved intersection with crosswalks, median, lane markings; sidewalk/curb at right excluded\"},\n{\"id\":2,\"road_polygon\":[[0.0,0.40],[0.38,0.20],[0.52,0.20],[0.62,0.23],[1.0,0.42],[1.0,1.0],[0.0,1.0]],\"drivable_confidence\":0.92,\"scene_quality\":\"good\",\"layout\":\"junction\",\"notes\":\"straight multi-lane road with median and crosswalk approaching signalized junction\"},\n{\"id\":3,\"road_polygon\":[[0.0,0.45],[0.30,0.33],[0.55,0.32],[0.70,0.38],[1.0,0.48],[1.0,1.0],[0.0,1.0]],\"drivable_confidence\":0.75,\"scene_quality\":\"degraded\",\"layout\":\"junction\",\"notes\":\"open paved plaza/junction area, landscaped median at left reduces road extent, low contrast asphalt\"},\n{\"id\":4,\"road_polygon\":[[0.0,0.55],[1.0,0.50],[1.0,0.75],[0.80,0.95],[0.0,0.95]],\"drivable_confidence\":0.6,\"scene_quality\":\"degraded\",\"layout\":\"junction\",\"notes\":\"crosswalk and paved area partly occluded by barrier/bollard and railing, road surface narrow strip between barrier and camera\"}]}\n```",
+  "id": "resp_chatcmpl-quick-2ff18ae3-mxtz5yeo",
+  "created_at": 1797658010,
+  "attempt": 2
+}

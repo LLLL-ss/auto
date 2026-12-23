@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000192",
+  "image": "images/云E29729_1_f0000192.jpg",
+  "mask": "masks/云E29729_1_f0000192.png",
+  "image_sha256": "577e8bad1c17ff9a6e284492bdd23824bfdff35079c9d639eaa4ce0a78250897",
+  "mask_sha256": "b5e35fd6bf05dca433567fe4e5d7b6d2d31cec46cf5b6f917c0aabcda361fdc6",
+  "source_manifest": "images/云E29729_1_f0000192.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "192",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "467614ee610e0ee7656017d5227e813a269576fafc3e6b2a79f7d77c1e23134c",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.37,
+      0.19
+    ],
+    [
+      0.52,
+      0.19
+    ],
+    [
+      0.6,
+      0.24
+    ],
+    [
+      1.0,
+      0.46
+    ],
+    [
+      1.0,
+      0.8
+    ],
+    [
+      0.42,
+      0.8
+    ],
+    [
+      0.3,
+      0.56
+    ],
+    [
+      0.0,
+      0.56
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "wide paved intersection with crosswalks, median, lane markings; sidewalk/curb at right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0008784",
+  "image": "images/云E29729_1_f0008784.jpg",
+  "mask": "masks/云E29729_1_f0008784.png",
+  "image_sha256": "cfb06b528e8469b94b7aa1b85f0c880cfb8b2d4d48f1aee65ecf222daf328975",
+  "mask_sha256": "768460d18b5ae853a94307a1b6b5acc691701fa0fbfb94e339504f603ce68f3c",
+  "source_manifest": "images/云E29729_1_f0008784.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "8784",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "71a5759f5b0b5222cc38e1155f36eee01a87eefedb54b3dbaade6a2428645a11",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      0.1,
+      0.5
+    ],
+    [
+      0.25,
+      0.46
+    ],
+    [
+      0.4,
+      0.44
+    ],
+    [
+      0.5,
+      0.46
+    ],
+    [
+      0.58,
+      0.52
+    ],
+    [
+      0.62,
+      0.6
+    ],
+    [
+      0.55,
+      0.68
+    ],
+    [
+      0.4,
+      0.75
+    ],
+    [
+      0.2,
+      0.82
+    ],
+    [
+      0.0,
+      0.85
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "shaded paved road with yellow center line curving right, dappled shadow",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

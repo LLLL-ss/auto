@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0011529",
+  "image": "images/云E29729_1_f0011529.jpg",
+  "mask": "masks/云E29729_1_f0011529.png",
+  "image_sha256": "1b35aa1c4287daa7ba7826d841006e9bb47524f787ae9fdb30b1db11306a20fa",
+  "mask_sha256": "b9d3cb138ac73ccea7465979c1c90d79da038c534a26081ad9a674edfc814f50",
+  "source_manifest": "images/云E29729_1_f0011529.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "11529",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b55af749935543befd829940a02aa829c926dbeb0f3914ebfcfd4c1f1988e257",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.18,
+      0.38
+    ],
+    [
+      0.38,
+      0.34
+    ],
+    [
+      0.5,
+      0.33
+    ],
+    [
+      0.62,
+      0.335
+    ],
+    [
+      0.72,
+      0.35
+    ],
+    [
+      0.8,
+      0.38
+    ],
+    [
+      0.78,
+      0.46
+    ],
+    [
+      0.6,
+      0.52
+    ],
+    [
+      0.4,
+      0.58
+    ],
+    [
+      0.18,
+      0.66
+    ],
+    [
+      0.0,
+      0.75
+    ]
+  ],
+  "drivable_confidence": 0.86,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Narrow paved rural road curving right, heavy shadow over surface, dense trees both sides.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

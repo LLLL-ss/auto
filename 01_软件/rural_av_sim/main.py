@@ -86,6 +86,7 @@ def main(argv=None) -> int:
     g = sub.add_parser("gui", help="图形界面")
     g.add_argument("video", nargs="?")
     g.add_argument("--config")
+    sub.add_parser('calibration', help='打开实车标定，不启动摄像头或连接车辆')
     pr = sub.add_parser("process", help="批量处理并导出")
     pr.add_argument("videos", nargs="+")
     pr.add_argument("--config")
@@ -115,6 +116,9 @@ def main(argv=None) -> int:
     vehicle_cli.add_parser(sub)
     a = p.parse_args(argv)
     _setup_logging(a.verbose)
+    if a.cmd == 'calibration':
+        from ruralav.gui.app import run_gui
+        return run_gui(None, str(LIVE_VEHICLE_CONFIG), calibration=True)
     if a.cmd is None or a.cmd == "gui":
         if a.cmd is None:
             a.video, a.config = None, None

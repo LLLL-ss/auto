@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0007686",
+  "image": "images/云E29415_2_f0007686.jpg",
+  "mask": "masks/云E29415_2_f0007686.png",
+  "image_sha256": "85c1d08a220e9a46cc710492e6cae727a5e9adda004337aa2d3de46cbf223d0a",
+  "mask_sha256": "4f9b49e8db1260210599d6e3b22113f63c43b6fd8fb0b2cb4d18da458f4718cd",
+  "source_manifest": "images/云E29415_2_f0007686.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "7686",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f637fdfe080e461a5c4b86d00d951205422de6431df0ce0aadcddd9ac398bd95",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.33,
+      0.3
+    ],
+    [
+      0.46,
+      0.26
+    ],
+    [
+      0.56,
+      0.31
+    ],
+    [
+      0.5,
+      0.45
+    ],
+    [
+      0.4,
+      0.58
+    ],
+    [
+      0.22,
+      0.75
+    ],
+    [
+      0.0,
+      0.85
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "wet paved curve, concrete barrier blocks right edge, road fills left-center frame",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

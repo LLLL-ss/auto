@@ -21,10 +21,25 @@ from .occlusion import ShortOcclusionTracker, WeakConfirmation
 from .background_shift import BackgroundShift
 from .track_width import observed_vehicle_edges
 from .classification import ClassConsensus, distinct_detections
-from .inference import FixedShapeInference
+from .inference import FixedShapeInference, detection_rows
 from .occlusion_support import box_overlap, filter_blade_detections
 
 log = logging.getLogger(__name__)
+
+
+def apply_vehicle_observations(obstacles, width, height):
+    """Keep the track ID but use this exposure's measured vehicle footprint."""
+    for ob in obstacles:
+        if (ob.cls not in ("car", "truck", "bus") or ob.detection_source != "detector"
+                or ob.observation_age_s != 0. or ob.detector_box is None):
+            continue
+        try:
+            a, b, c, d = ob.detector_box
+            if 0 <= a < c <= width and 0 <= b < d <= height:
+                ob.box = ob.detector_box
+        except (TypeError, ValueError):
+            # Malformed optional detector coordinates must not drop the track.
+            continue
 
 
 def provisional_obstacles(detections, names, shown, width, height, options):
@@ -42,6 +57,7 @@ def provisional_obstacles(detections, names, shown, width, height, options):
     if not o.get("enabled", True) or not len(detections):
         return []
     minimum = float(o.get("min_conf", .60))
+    fragment_overlap = .6
     bottom, tall = float(o.get("bottom_ratio", .60))*height, float(o.get("height_ratio", .15))*height
     boxes = np.asarray([ob.box for ob in shown], dtype=np.float32).reshape(-1, 4)
     group = lambda name: "vehicle" if name in ("car", "bus", "truck") else name
@@ -64,9 +80,24 @@ def provisional_obstacles(detections, names, shown, width, height, options):
             area = float(np.prod(box[2:]-box[:2]))
             others = np.prod(boxes[:, 2:]-boxes[:, :2], axis=1)
             same = np.array([group(name) in g for g in groups])
-            # Same object (IoU) or a fragment of / container of a shown object of the
-            # same kind. A rider on a motorcycle is a different object and is kept.
-            if np.any(same & ((inter/np.maximum(area+others-inter, 1e-6) >= .3) | (inter >= .6*np.minimum(area, others)))):
+            duplicate = ((inter/np.maximum(area+others-inter, 1e-6) >= .3)
+                         | (inter >= fragment_overlap*np.minimum(area, others)))
+            if group(name) == "vehicle":
+                # A new cut-in can overlap most of a clipped flank, even
+                # at high IoU. Neither overlap test establishes identity
+                # if the new vehicle's centre lies beyond the shown one.
+                center = .5*(box[0]+box[2])
+                duplicate &= (boxes[:, 0] <= center) & (center <= boxes[:, 2])
+                # A cut-in can enter the driving band before crossing the
+                # camera centre. Within one fragment allowance of the axis,
+                # keep a distinct inward extension even if the two centres
+                # still overlap. Extra width at the outer edge does not count.
+                axis = .5*width
+                allowance = (1.-fragment_overlap)*(box[2]-box[0])
+                if box[0]-allowance <= axis <= box[2]+allowance:
+                    duplicate &= (boxes[:, 0] <= max(axis, box[0]+allowance))
+                    duplicate &= (boxes[:, 2] >= min(axis, box[2]-allowance))
+            if np.any(same & duplicate):
                 continue
         out.append(Obstacle(track_id=None, cls=name, score=float(row[4]), box=tuple(float(v) for v in box)))
         boxes = np.vstack((boxes, box[None]))
@@ -168,7 +199,8 @@ class ObstacleDetector:
                                               int(occlusion.get("work_width", 640)),
                                               int(occlusion.get("max_tracks", 8)),
                                               near_hold_s=float(occlusion.get("near_hold_s", .25)))
-        self.device = 0 if device == "cuda" else "cpu"
+        from .inference import prepare_detector
+        self.device = prepare_detector(self.model, device)
         self.half = device == "cuda" and bool(o.get("fp16", True))
         self.precision = ({"quantize": 16 if self.half else 32} if "quantize" in DEFAULT_CFG_DICT
                           else {"half": self.half})
@@ -177,7 +209,8 @@ class ObstacleDetector:
         self.win = float(o["ttc_window_s"])
         self.min_n, self.min_rate = int(o["ttc_min_samples"]), float(o["ttc_min_rate"])
         self.hist: dict[int, deque] = defaultdict(lambda: deque(maxlen=64))
-        self.last_t = self.frame_dt = None
+        self.last_t = None
+        self.exposure_times = deque(maxlen=int(tracker_opts["track_buffer"])+1)
         self.followed = {}
         self.classification = ClassConsensus(cfg)
         self.background_shift = BackgroundShift() if o.get("background_shift", False) else None
@@ -200,23 +233,22 @@ class ObstacleDetector:
         if self.background_shift is not None:
             self.background_shift.reset()
         self.followed = {}
-        self.last_t = self.frame_dt = None
+        self.exposure_times.clear()
+        self.last_t = None
 
     def detect(self, img: np.ndarray, t: float, occlusion_mask=None, *, trace=None) -> list[Obstacle]:
         from ultralytics.engine.results import Boxes
 
         if self.last_t is not None and not 0 < t - self.last_t <= .5:
             self.reset()
-        self.frame_dt = t-self.last_t if self.last_t is not None else None
         self.last_t = t
-        res = self.model.predict(img, conf=self.low_conf, imgsz=self.imgsz, **self.precision,
-                                 max_det=100, classes=self.predict_ids, device=self.device, verbose=False)[0]
+        data = detection_rows(self.model, getattr(self, "inference", None), img, conf=self.low_conf,
+                              imgsz=self.imgsz, **self.precision, max_det=100, classes=self.predict_ids,
+                              device=self.device, verbose=False)
         if self.graph_enabled and self.inference is None:
             self.inference = FixedShapeInference(self.model.predictor.model, label="YOLO")
             self.model.predictor.inference = self.inference
         out: list[Obstacle] = []
-        data = (res.boxes.data.cpu().numpy().astype(np.float32, copy=True)
-                if res.boxes is not None else np.empty((0, 6), np.float32))
         # Keep the detector output distinct from boxes/scores supplied to the tracker.
         raw = data
         light_rows = np.empty((0, 6), np.float32)
@@ -227,14 +259,20 @@ class ObstacleDetector:
         data = distinct_detections(screened, self.names)
         associated = self.weak.update(data)
         if self.reacquire_s > 0:
-            dt = self.frame_dt if self.frame_dt else 1/16
+            # ByteTrack counts frames, including empty ones. Convert the time
+            # limit using actual exposures: a single fast frame must not
+            # resurrect a departed car, nor a slow one discard a recent lead.
+            while self.exposure_times and t-self.exposure_times[0] > self.reacquire_s+1e-9:
+                self.exposure_times.popleft()
+            max_age = len(self.exposure_times)
+            self.exposure_times.append(t)
             for tid in list(self.followed):
                 box, motion, frames = self.followed[tid]
                 self.followed[tid] = (box, motion, frames+1)
-                if frames+1 > max(1, round(self.reacquire_s/dt)):
+                if frames+1 > max_age:
                     del self.followed[tid]
             associated = reacquire_lost(data, associated, self.names, self.tracker, self.strong,
-                                        max(1, round(self.reacquire_s/dt)), self.low_conf, self.followed)
+                                        max_age, self.low_conf, self.followed)
         # Advance exactly once, including empty frames. Recovery never injects
         # a predicted box as a detector observation into ByteTrack.
         if self.background_shift is not None:
@@ -264,6 +302,10 @@ class ObstacleDetector:
                 self.hist.pop(tid, None)
             out.append(ob)
         out = self.classification.update(out, t)
+        # A clipped flank's smoothed rectangle can still cover a newly
+        # visible lead. Correct it before flow recovery and near-box dedup,
+        # keeping the tracker and its scale history independent of this fix.
+        apply_vehicle_observations(out, img.shape[1], H)
         out = (self.recovery.update(img, t, out, occlusion_mask=occlusion_mask) if occlusion_mask is not None
                else self.recovery.update(img, t, out))
         # Where each shown track is now and how fast it moves in the image:
@@ -324,6 +366,7 @@ def assign_zones(obstacles: list[Obstacle], corridor: np.ndarray | None, horizon
         x1, y1, x2, y2 = ob.box
         r = (y2 - horizon_v) / max(img_h - horizon_v, 1.0)
         ob.zone = "truncated" if y2 >= img_h - 3 else "near" if r >= zone_near else "mid" if r >= zone_mid else "far"
+        ob.in_corridor = False
         if corridor is not None and len(corridor) >= 4:
             ob.in_corridor = (_box_in_parametric_corridor(corridor,x1,x2,y2) if parametric else
                              _box_in_corridor(corridor, x1, x2, y2, ob.zone == "truncated"))
@@ -480,17 +523,25 @@ def prepare_polynomial_corridor(road,cam,cfg,vehicle=None):
         conf_parts={**road.conf_parts,'corridor_clipped_points':len(road.ref_ground)-len(ids)}),polygon
 
 
-def _box_in_parametric_corridor(poly,x1,x2,yb):
-    points=np.asarray(poly,float)
-    if not np.isfinite(points).all() or not points[:,1].min()<=yb<=points[:,1].max():return False
-    intersections=[]
-    for a,b in zip(points,np.roll(points,-1,axis=0)):
-        if (a[1]<=yb<b[1]) or (b[1]<=yb<a[1]):
+def _box_in_parametric_corridor(poly, x1, x2, yb, *, trimmed=False):
+    points = np.asarray(poly, float)
+    if not np.isfinite(points).all() or not points[:, 1].min() <= yb <= points[:, 1].max():
+        return False
+    # Half-open edge tests below count shared vertices once, but would
+    # otherwise drop the entire nearest cross-section of the polygon.
+    if yb == points[:, 1].max():
+        yb = math.nextafter(yb, -math.inf)
+    intersections = []
+    for a, b in zip(points, np.roll(points, -1, axis=0)):
+        if (a[1] <= yb < b[1]) or (b[1] <= yb < a[1]):
             intersections.append(float(a[0]+(yb-a[1])*(b[0]-a[0])/(b[1]-a[1])))
     intersections.sort()
-    for a,b in zip(intersections[::2],intersections[1::2]):
-        overlap=min(x2,b)-max(x1,a)
-        if overlap>.25*min(x2-x1,b-a):return True
+    for a, b in zip(intersections[::2], intersections[1::2]):
+        overlap = min(x2, b)-max(x1, a)
+        # Empty padding has already been removed from a verified contact.
+        # Any remaining intersection with the independent path is a hazard.
+        if overlap > (0. if trimmed else .25*min(x2-x1, b-a)):
+            return True
     return False
 
 

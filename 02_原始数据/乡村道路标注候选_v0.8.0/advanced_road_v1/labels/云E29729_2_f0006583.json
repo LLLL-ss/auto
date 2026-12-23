@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0006583",
+  "image": "images/云E29729_2_f0006583.jpg",
+  "mask": "masks/云E29729_2_f0006583.png",
+  "image_sha256": "7e42a3c74262d3d09b648f0c1cfa1dc5c2497d2c89ea0fd0ec239c43f65fa336",
+  "mask_sha256": "8479843e0b1b57a9644214bfc6c3a9bd5684787c3fe41f13bc4a8e9195bd31cf",
+  "source_manifest": "images/云E29729_2_f0006583.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "6583",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "74b544a34f8084b69a66317c69e6f367c89404c2eff7caf02f55748c53fd6fd4",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.33,
+      0.3
+    ],
+    [
+      0.43,
+      0.27
+    ],
+    [
+      0.52,
+      0.27
+    ],
+    [
+      0.62,
+      0.3
+    ],
+    [
+      0.72,
+      0.37
+    ],
+    [
+      0.78,
+      0.42
+    ],
+    [
+      0.6,
+      0.47
+    ],
+    [
+      0.42,
+      0.49
+    ],
+    [
+      0.2,
+      0.49
+    ],
+    [
+      0.0,
+      0.49
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Concrete curved mountain road, shadows across surface, right edge bounded by curb posts.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

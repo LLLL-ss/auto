@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0004388",
+  "image": "images/云E29729_2_f0004388.jpg",
+  "mask": "masks/云E29729_2_f0004388.png",
+  "image_sha256": "b2902827a4e3f25f2165db79b013415f365c3062c37d2f16447a8fdc64f1f957",
+  "mask_sha256": "ff1814f24b316768268e79b4ed79501ac14e647ae03b0b248b59ec029c3030f2",
+  "source_manifest": "images/云E29729_2_f0004388.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "4388",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b8b70d063dbfa4b41941a3185d197c98ce6c4815cca2fbb49245b3c7bb0d86a4",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.3,
+      0.3
+    ],
+    [
+      0.47,
+      0.27
+    ],
+    [
+      0.56,
+      0.28
+    ],
+    [
+      0.62,
+      0.33
+    ],
+    [
+      0.52,
+      0.45
+    ],
+    [
+      0.33,
+      0.6
+    ],
+    [
+      0.0,
+      0.63
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving left, bounded by grass verge and white posts; clear surface, good lighting.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0017019",
+  "image": "images/云E29729_1_f0017019.jpg",
+  "mask": "masks/云E29729_1_f0017019.png",
+  "image_sha256": "c66aeb37f084b326344ab25b7f7b6c78fd05c67a669770bb1c72fb8a5930d510",
+  "mask_sha256": "5b0af1f0d46697169305d1763e1b05f2476bd90752fce0e01976fc331d6836c7",
+  "source_manifest": "images/云E29729_1_f0017019.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "17019",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "1e26d1fea6e50022b79c301cc4cd86fc23ae215d1e75190b3218127165a7c4fb",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.15,
+      1.0
+    ],
+    [
+      0.27,
+      0.72
+    ],
+    [
+      0.37,
+      0.58
+    ],
+    [
+      0.45,
+      0.51
+    ],
+    [
+      0.49,
+      0.49
+    ],
+    [
+      0.52,
+      0.51
+    ],
+    [
+      0.56,
+      0.58
+    ],
+    [
+      0.6,
+      0.7
+    ],
+    [
+      0.57,
+      0.72
+    ],
+    [
+      0.53,
+      0.6
+    ],
+    [
+      0.47,
+      0.55
+    ],
+    [
+      0.42,
+      0.58
+    ],
+    [
+      0.33,
+      0.72
+    ],
+    [
+      0.25,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved road curving right, grass median strip at bottom excluded, piled items on right shoulder excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

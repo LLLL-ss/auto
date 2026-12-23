@@ -223,6 +223,8 @@ class InfoPanel(QWidget):
         grade = getattr(turn, "grade", "") if turn.valid else ""
         carla = turn.source == 'carla_front_wheel'
         self.hint_label.setText(turn.note if carla else GRADE_HINT.get(grade, ""))
+        if turn.status == "side_opening":
+            self.hint_label.setText("转弯路径未确认，请人工接管")
         self.conf.setVisible(not carla)
         self.labels['confidence'].setVisible(not carla)
         headline = getattr(a, "tip", "") or STATE_TEXT[a.state]
@@ -241,7 +243,7 @@ class InfoPanel(QWidget):
         road_reference = turn.source == "road_preview_heading"
         steering_wheel = turn.source in ("steering_wheel_kinematic", "steering_wheel_sensor", "steering_wheel_corridor")
         road_guidance_turn = (turn.source == "steering_wheel_corridor"
-                              and getattr(turn, "corridor_source", "") in ("visible_road_guidance", "pavement_supported_motion_preview", "wiper_road_guidance", "motion_trend_guidance"))
+                              and getattr(turn, "corridor_source", "") in ("painted_lane", "visible_road_guidance", "pavement_supported_motion_preview", "wiper_road_guidance", "motion_trend_guidance"))
         shown_turn_group = getattr(r, "shown_turn_corridor_group", display_group(getattr(turn, "corridor_source", "")))
         pavement_group = shown_turn_group == "pavement"
         motion_trend = shown_turn_group == "motion"
@@ -352,7 +354,14 @@ class InfoPanel(QWidget):
         prediction_reason = prediction.reason if prediction is not None else "等待连续运动与速度观测"
         if prediction_valid and r.displayed_corridor_source == "low_speed_curvature_preview":
             prediction_reason += f"；{prediction.corridor_preview_reason}"
-        if guidance_enabled:
+        if guidance_enabled and guidance.source == 'carla_route':
+            self.labels['path'].setText('导航路线')
+            path_text = (f'CARLA 地图路线<br>预览 {guidance.distance_m:.1f} m'
+                         if guidance_valid else 'CARLA 地图路线暂不可用')
+            path_color = theme.OK if guidance_valid else theme.CAUTION
+            path_tooltip = ('CARLA 地图路线投影到本帧相机画面。预览长度沿路线计算，未来位移单独显示。'
+                            if guidance_valid else guidance.reason)
+        elif guidance_enabled:
             kind = group_text(getattr(guidance, "shown_group", display_group(guidance.source))) or "道路引导"
             path_text = (f"{kind} {guidance.distance_m:.1f} m<br>空间预览 · 非3秒位移"
                          if guidance_valid else "道路引导暂不可用")
@@ -391,6 +400,9 @@ class InfoPanel(QWidget):
             # The advice comes first: while waiting or stopping it is what the driver needs to read.
             reason = f"{a.reason}；{reason}" if a.state in ("STOP", "WAIT", "PASS") else f"{reason}；{a.reason}"
             detailed_reason += f"；{a.reason}"
+        if getattr(a, "crosswalk", False) and "斑马线" not in reason:
+            reason += "；前方斑马线，注意行人"
+            detailed_reason += "；前方斑马线，注意行人"
         self.vals["reason"].setText(reason)
         self.vals["reason"].setToolTip(detailed_reason)
         signal = getattr(r, "signal", None)
@@ -410,7 +422,9 @@ class InfoPanel(QWidget):
             self.vals["signal"].setToolTip(tip + ("\n" + "\n".join(lamps) if lamps else ""))
             if signal.state in ("red", "yellow") and signal.stop is not None:
                 self.vals["stop"].setText(stop_place_text(signal.stop))
-                self.vals["stop"].setToolTip(f"{signal.stop.note}。距离由地面投影估算，起点与目标距离相同，未经实测验证。")
+                from ..planning.visual_stop import VisualStop
+                self.vals["stop"].setToolTip(signal.stop.note if isinstance(signal.stop, VisualStop) else
+                                             f"{signal.stop.note}。距离由地面投影估算，起点与目标距离相同，未经实测验证。")
             else:
                 self.vals["stop"].setText("—")
                 self.vals["stop"].setToolTip("")
@@ -446,7 +460,12 @@ class InfoPanel(QWidget):
         if "total_ms" in d and d.get("live"):
             # 实时画面没有“倍速”：给出分析帧率与相机帧率，以及画面延迟
             latency = d.get("live_latency_ms", float("nan"))
-            self.vals["timing"].setText(f"{d['total_ms']:.0f} ms/帧（含绘制）\n"
+            if 'live_queue_ms' in d and 'live_analysis_ms' in d:
+                # Camera wait and asynchronous drawing are separate from analysis.
+                duration = f"分析 {d['live_analysis_ms']:.0f} ms · 界面排队 {d['live_queue_ms']:.0f} ms"
+            else:
+                duration = f"{d['total_ms']:.0f} ms/帧（含绘制）"
+            self.vals["timing"].setText(f"{duration}\n"
                                       f"分析 {d['fps']:.1f} 帧/秒 · 相机 {d.get('live_capture_fps', 0.):.0f} 帧/秒"
                                       + (f" · 延迟 {latency:.0f} ms" if latency == latency else ""))
         elif "total_ms" in d:

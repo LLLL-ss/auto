@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0002745",
+  "image": "images/云E29729_1_f0002745.jpg",
+  "mask": "masks/云E29729_1_f0002745.png",
+  "image_sha256": "cfa3e4b3c942451317fb5499d3d5b17fa26b32dc890535a2943f6ff42f9ef126",
+  "mask_sha256": "86a85debe0699e849679035ad70707907ab30511d05488ba0670e560b78ba748",
+  "source_manifest": "images/云E29729_1_f0002745.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "2745",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e87f0cce14ebb51588a206608697bc78f49677f3532ee233054fb9cc23ace39f",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      0.34,
+      0.455
+    ],
+    [
+      0.43,
+      0.44
+    ],
+    [
+      0.64,
+      0.44
+    ],
+    [
+      0.72,
+      0.46
+    ],
+    [
+      1.0,
+      0.5
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.93,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight multi-lane road with dashed markings and forward arrow; cars parked at right curb excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

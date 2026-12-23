@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0002743",
+  "image": "images/云E29729_2_f0002743.jpg",
+  "mask": "masks/云E29729_2_f0002743.png",
+  "image_sha256": "000f83e959223ecc413be6fdaf13ec2bde6f8f6f191662c4cc7f2bd1cd04c089",
+  "mask_sha256": "0f83ddd6def93345512ae18836267b94267022b6ed24d750957ad7be77bfdabc",
+  "source_manifest": "images/云E29729_2_f0002743.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "2743",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "6ef303a3f397345f1774a54a577f9dd4888508c11c2e69db169869af053f8e61",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.34
+    ],
+    [
+      0.16,
+      0.27
+    ],
+    [
+      0.3,
+      0.25
+    ],
+    [
+      0.4,
+      0.235
+    ],
+    [
+      0.46,
+      0.24
+    ],
+    [
+      0.5,
+      0.255
+    ],
+    [
+      0.46,
+      0.28
+    ],
+    [
+      0.35,
+      0.33
+    ],
+    [
+      0.2,
+      0.42
+    ],
+    [
+      0.05,
+      0.5
+    ],
+    [
+      0.0,
+      0.52
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved two-lane road curving left-to-right with visible center dashed line and gravel shoulder excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

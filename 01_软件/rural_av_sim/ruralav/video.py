@@ -1,13 +1,69 @@
 """视频读取：顺序读帧、按帧号跳转（自动修正 OpenCV 的跳转偏移）。"""
 from __future__ import annotations
 
+from array import array
+from bisect import bisect_left
+import csv
 import logging
+import math
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 log = logging.getLogger(__name__)
+
+
+def recorded_frame_times(path: str | Path, frame_count: int) -> memoryview | None:
+    """Read the capture clock saved by LiveSource, or use FPS for the entire file."""
+    if frame_count <= 0:
+        return None
+    video = Path(path)
+    table = video.with_name(video.stem + "_times.csv")
+    times = array("d")
+    try:
+        with table.open(encoding="utf-8-sig", newline="") as stream:
+            rows = csv.reader(stream, strict=True)
+            header = next(rows, [])
+            if header not in (["record_frame", "t_s"], ["record_frame", "t_s", "wall_time"]):
+                raise ValueError("缺少录制帧号或采集时间列")
+            for row in rows:
+                if len(row) != len(header) or row[0] != str(len(times)) or len(times) >= frame_count:
+                    raise ValueError("帧号或列数与录制记录不符")
+                stamp = float(row[1])
+                if not times:
+                    origin = stamp
+                # Match the recorder's precision even when subtracting a non-zero origin.
+                relative = round(stamp - origin, 9)
+                if not math.isfinite(stamp) or stamp < 0 or (times and relative <= times[-1]):
+                    raise ValueError("采集时间无效或未递增")
+                times.append(relative)
+        if len(times) != frame_count:
+            raise ValueError("时间表与视频帧数不同")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, csv.Error) as exc:
+        log.warning("录制时间表不可用，整段改用视频帧率：%s（%s）", table, exc)
+        return None
+    return memoryview(times).toreadonly()
+
+
+def frame_time(index: int, fps: float, times: memoryview | None) -> float:
+    if times is None or index < 0:
+        return index / fps
+    if index < len(times):
+        return times[index]
+    # The recorder has no timestamp for the end of the last frame.
+    return times[-1] + (index - len(times) + 1) / fps
+
+
+def frame_range(source, start_s: float, end_s: float | None) -> tuple[int, int]:
+    """Use [start, end) on the capture clock. Keep ordinary video rounding unchanged."""
+    times = getattr(source, "recorded_times", None)
+    if times is not None:
+        return bisect_left(times, start_s), len(times) if end_s is None else bisect_left(times, end_s)
+    stop = source.frame_count if end_s is None else min(source.frame_count, int(round(end_s * source.fps)))
+    return int(round(start_s * source.fps)), stop
 
 
 class VideoSource:
@@ -20,6 +76,7 @@ class VideoSource:
             raise IOError(f"无法打开视频：{self.path}")
         self.fps = float(self.cap.get(cv2.CAP_PROP_FPS)) or 25.0
         self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        self.recorded_times = recorded_frame_times(self.path, self.frame_count)
         self.width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.next_idx = 0                    # 下一次 read() 返回的帧号
@@ -27,7 +84,7 @@ class VideoSource:
 
     @property
     def duration_s(self) -> float:
-        return self.frame_count / self.fps if self.fps else 0.0
+        return self.time_of(self.frame_count) if self.fps else 0.0
 
     def _probe_seek_offset(self) -> int:
         """部分 MP4 用 CAP_PROP_POS_FRAMES 跳转会落在相邻帧上。
@@ -76,7 +133,7 @@ class VideoSource:
         self.next_idx = idx
 
     def time_of(self, idx: int) -> float:
-        return idx / self.fps
+        return frame_time(idx, self.fps, self.recorded_times)
 
     def close(self) -> None:
         self.cap.release()

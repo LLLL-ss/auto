@@ -2,8 +2,8 @@
 
 控制权：
   network  上位机（行车画面分析软件）经 UDP / TCP 发来的指令照常执行（默认）；
-  local    在本机网页上点了任何按钮：本机遥控接管。上位机的行驶指令一律拒绝（回 ERR），AT+STA 照常应答、
-           急停 AT+B1 谁发都执行。点“交还上位机”才恢复。接管时还没发出的上位机指令作废，车辆保持当前状态。
+  local    网页人工接管、操车或关闭授权。上位机的行驶指令一律拒绝（回 ERR），AT+STA 照常应答、
+           刹车 AT+B1 谁发都执行。点“交还上位机”才恢复。接管时还没发出的上位机指令作废，车辆保持当前状态。
 
 看门狗：车辆挂着挡在走（起步后 / 给着油门）时，控制方超过 safety.watchdog_s 没有任何动静
 （上位机没有指令也没有 AT+STA；本机遥控时网页停止刷新，例如浏览器被关掉）——松油门、刹车、回正、挂空挡。
@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import logging
 import math
+import re
 import threading
 import time
 from collections import deque
@@ -26,9 +27,10 @@ from .serial_link import SerialLink, sim_opener
 log = logging.getLogger(__name__)
 
 CONTROL_TEXT = {"network": "上位机", "local": "本机遥控"}
-MOTION_TEXT = {"unknown": "未知", "stopped": "停着", "braked": "刹车", "rolling": "行驶", "estop": "急刹停车"}
+MOTION_TEXT = {"unknown": "未知", "stopped": "停止驱动", "braked": "刹车", "rolling": "行驶", "estop": "刹车"}
 THROTTLE_STEP = 10
 STEER_STEP = 2
+UPPER_HTTP = "上位机HTTP"
 CARLA_REPLY_MAX_AGE_S = 2.5
 
 
@@ -53,10 +55,10 @@ class VehicleServer:
         self.gear_interval = max(float(r["gear_interval_s"]), rules.GEAR_INTERVAL_S)
         self.min_interval = float(s["min_interval_s"])
         self.watchdog_s = float(safety["watchdog_s"])
-        self.brake_hold = int(safety["brake_hold"])
         self.simulated = bool(s.get("simulate"))
         self._lock = threading.RLock()
         self._wake = threading.Condition(self._lock)
+        self._last_stamp = 0
         self.serial = serial or SerialLink(s["port"], s["baud"], s["line_ending"], s["reconnect_s"],
                                            opener=sim_opener if self.simulated else None)
         self.serial.on_line = self._serial_line
@@ -67,6 +69,7 @@ class VehicleServer:
         self.throttle = self.brake = self.steer = None
         self.upper_enabled = bool(cfg["network"].get("allow_upper_machine", False))
         self.control = "network" if self.upper_enabled else "local"
+        self.human_takeover = False
         self.note = "启动中"
         self.queue: deque = deque()          # [(Cmd, 来源)]
         self._estop = None                   # 待发的急停（来源）
@@ -78,11 +81,16 @@ class VehicleServer:
         self.web_seen = -math.inf            # 本机网页最近一次刷新
         self.last_vehicle_reply = ""
         self.last_vehicle_reply_t = -math.inf
+        self.raw_feedback = {}
+        self.recent_commands: deque = deque(maxlen=40)
+        self.last_rejection = None
         self.watchdog_fired = False
         self.counters = {"rx": 0, "tx": 0, "rejected": 0, "serial_errors": 0}
         self.events: deque = deque(maxlen=400)
         self.event_seq = 0
         self._stop = False
+        self.maintenance = False
+        self.exit_parked = False
         self._threads: list[threading.Thread] = []
         self._log_file = self._log = None
         self._open_log()
@@ -93,10 +101,15 @@ class VehicleServer:
             folder = Path(self.cfg["log"]["dir"])
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / f"vserver_{datetime.now():%Y%m%d_%H%M%S}.csv"
-            self._log_file = open(path, "w", newline="", encoding="utf-8-sig")
+            try:
+                self._log_file = open(path, "x", newline="", encoding="utf-8-sig")
+            except FileExistsError:
+                # 快速重启或试运行回滚可能发生在同一秒，保留原诊断日志。
+                path = folder / f"vserver_{datetime.now():%Y%m%d_%H%M%S_%f}.csv"
+                self._log_file = open(path, "x", newline="", encoding="utf-8-sig")
             self._log = csv.writer(self._log_file)
             self._log.writerow(["time", "kind", "source", "command", "detail", "gear", "throttle", "brake", "steer",
-                                "control"])
+                                "control", "motion", "projected_gear", "queue_depth", "inflight", "serial_connected"])
             self.log_path = str(path)
         except OSError as exc:
             self.log_path = f"（日志无法写入：{exc}）"
@@ -106,12 +119,20 @@ class VehicleServer:
         stamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
         with self._lock:
             self.event_seq += 1
-            self.events.append({"id": self.event_seq, "t": stamp, "kind": kind, "source": source,
-                                "command": command, "detail": detail})
+            entry = {"id": self.event_seq, "t": stamp, "kind": kind, "source": source,
+                     "command": command, "detail": detail}
+            self.events.append(entry)
+            # 保留操作记录，避免周期性状态查询和传感器回传挤掉起步指令。
+            if kind == "REJ":
+                self.last_rejection = entry
+            if kind in ("REJ", "WARN") or (kind in ("RX", "TX") and command != "AT+STA"):
+                self.recent_commands.append(entry)
             if self._log is not None:
                 try:
                     self._log.writerow([datetime.now().isoformat(timespec="milliseconds"), kind, source, command, detail,
-                                        self.gear, self.throttle, self.brake, self.steer, self.control])
+                                        self.gear, self.throttle, self.brake, self.steer, self.control, self.motion,
+                                        self._projected_gear, len(self.queue), self.inflight.text if self.inflight else "",
+                                        self.serial.connected])
                     self._log_file.flush()
                 except (OSError, ValueError):
                     pass
@@ -133,11 +154,13 @@ class VehicleServer:
         if self._stop:
             return
         if park and self.cfg["safety"]["park_on_exit"]:
+            errors = self.counters["serial_errors"]
             self.park("服务端退出", source="本机")
             deadline = time.monotonic() + 3.
             while time.monotonic() < deadline:
                 with self._lock:
                     if not self.queue and self._estop is None and self.inflight is None:
+                        self.exit_parked = (self.counters["serial_errors"] == errors and self.parked_for_update())
                         break
                 time.sleep(.02)
         with self._lock:
@@ -170,24 +193,39 @@ class VehicleServer:
             self._answer_status(source, reply)
             return
         if cmd.kind == "estop":
-            self.event("RX", source, cmd.text, "急停：立即执行")
+            self.event("RX", source, cmd.text, "刹车：立即执行")
             self.emergency_stop(source)
             return
         with self._lock:
-            if not self.upper_enabled:
-                self._reject(source, cmd.text, "车载服务端未开启上位机控制权限（请在网页勾选“允许上位机控制”）",
-                             reply)
+            reason = self._upper_denial()
+            if reason:
+                self._reject(source, cmd.text, reason, reply, stamped=True)
                 return
-            if self.control == "local":
-                self._reject(source, cmd.text, "本机遥控中：上位机的行驶指令不执行（在车载服务端网页点“交还上位机”恢复）",
-                             reply)
-                return
-            self.submit(cmd, source, reply, network=True)
+            priority = (cmd.kind == "tap" or
+                        (cmd.kind == "brake" and cmd.value is not None and cmd.value > 0))
+            self.submit(cmd, source, reply, network=True, priority=priority)
 
-    def submit(self, cmd: Cmd, source: str, reply=None, *, network: bool = False) -> str:
+    def parked_for_update(self) -> bool:
+        """Only a completed parking sequence. This is not a speed measurement."""
+        with self._lock:
+            return (self.serial.connected and self.gear == "N" and self.motion in ("estop", "braked")
+                    and self.steer == 0 and self.throttle in (None, rules.VALUE_MAX)
+                    and not self.moving() and not self._queue_depth())
+
+    def _upper_denial(self) -> str:
+        if self.maintenance:
+            return "服务端更新中，暂不接受操车指令"
+        if not self.upper_enabled:
+            return "车载服务端未开启上位机控制权限（请在网页勾选“允许上位机控制”）"
+        if self.control == "local" or self.human_takeover:
+            return "本机遥控中：上位机的行驶指令不执行（在车载服务端网页点“交还上位机”恢复）"
+        return ""
+
+    def submit(self, cmd: Cmd, source: str, reply=None, *, network: bool = False, priority: bool = False,
+               allow_neutral_start: bool = False) -> str:
         """检查并排队。接受返回 ""，拒绝返回原因。"""
         with self._lock:
-            problem = self._check(cmd, network=network)
+            problem = self._check(cmd, network=network, allow_neutral_start=allow_neutral_start)
             if problem and self.enforce:
                 self._reject(source, cmd.text, problem, reply)
                 return problem
@@ -195,19 +233,31 @@ class VehicleServer:
                 self.event("WARN", source, cmd.text, f"{problem}（rules.enforce 关闭：照发）")
             elif cmd.kind == "steer" and abs(cmd.value) > self.steer_warn:
                 self.event("WARN", source, cmd.text, f"转向超过 {self.steer_warn}（协议建议通常不超过 15）")
+            dropped = 0
+            if priority:
+                preserved = []
+                if cmd.kind == "brake":
+                    preserved = [(queued, queued_source) for queued, queued_source in reversed(self.queue)
+                                 if queued.kind == "throttle" and queued.value == rules.VALUE_MAX
+                                 and queued_source == source][:1]
+                    preserved.reverse()
+                dropped = len(self.queue) - len(preserved)
+                self.queue = deque(preserved)
+                self._projected_gear = self.gear
             if cmd.gear is not None:
                 self._projected_gear = cmd.gear
             self.queue.append((cmd, source))
-            self.event("RX", source, cmd.text, cmd.label)
+            detail = cmd.label + (f"（优先执行，作废 {dropped} 条待发指令）" if dropped else "（优先执行）" if priority else "")
+            self.event("RX", source, cmd.text, detail)
             self._wake.notify_all()
         return ""
 
-    def _check(self, cmd: Cmd, *, network: bool = False) -> str:
+    def _check(self, cmd: Cmd, *, network: bool = False, allow_neutral_start: bool = False) -> str:
         if not self.serial.connected:
             return f"串口未连接（{self.serial.message}），指令无法送到车辆"
         if cmd.gear in ("D", "R") and self._projected_gear in ("D", "R") and cmd.gear != self._projected_gear:
             return "换挡前须先挂空挡（协议：切换挡位时先切到空挡，再挂挡）"
-        if cmd.kind == "start" and self._projected_gear == "N":
+        if cmd.kind == "start" and self._projected_gear == "N" and not allow_neutral_start:
             return "空挡下起步：先挂前进挡或倒挡"
         if cmd.kind in ("throttle", "start"):
             released = cmd.kind == "throttle" and cmd.value == rules.VALUE_MAX
@@ -225,13 +275,14 @@ class VehicleServer:
                 return f"活动油门数值不能超过 {rules.THROTTLE_ACTIVE_MAX}（254 为松油门）"
         return ""
 
-    def _reject(self, source: str, text: str, reason: str, reply) -> None:
+    def _reject(self, source: str, text: str, reason: str, reply, *, stamped: bool = False) -> None:
         with self._lock:
             self.counters["rejected"] += 1
         self.event("REJ", source, text, reason)
         if reply is not None:
             try:
-                reply(f"ERR {text} {reason}")
+                suffix = f" STAMP={self._next_stamp()}" if stamped else ""
+                reply(f"ERR {text} {reason}{suffix}")
             except OSError:
                 pass
 
@@ -249,52 +300,97 @@ class VehicleServer:
             return
         if vehicle_status is not None:
             self.event("RX", source, "AT+STA", "读取仿真车辆实时状态")
+            # 仿真设备提供车辆数据，控制权由服务端决定。
+            with self._lock:
+                if self.carla or self.control == "local":
+                    fields = [part for part in vehicle_status.split()
+                              if not part.startswith(("UPPER=", "CTRL=", "HUMAN=", "STAMP="))]
+                    vehicle_status = " ".join(fields) + f" {self._control_fields()} STAMP={self._next_stamp()}"
             self._serial_line(vehicle_status)
             return
         with self._lock:
+            line = self.status_line()
             self.queue.append((rules.STATUS, source))
             self._wake.notify_all()
-            line = self.status_line()
         if reply is not None:
             try:
                 reply(line)
             except OSError:
                 pass
 
+    def _display_motion(self) -> str:
+        # 空挡松刹仍需沿用控制器原有的看门狗判定，界面只描述指令。
+        if self.gear == "N" and self.motion == "rolling":
+            return "stopped"
+        return self.motion
+
+    def _pending_steer(self):
+        target = self._queued("steer")
+        return target if target != self.steer else None
+
+    def _queue_depth(self):
+        return len(self.queue) + (self.inflight is not None) + (self._estop is not None)
+
+    def _next_stamp(self) -> int:
+        # Windows 上连续的状态、拒绝与 HTTP 回报可能在同一个时钟刻度内产生。
+        with self._lock:
+            self._last_stamp = max(time.monotonic_ns(), self._last_stamp + 1)
+            return self._last_stamp
+
+    def _control_fields(self) -> str:
+        return (f"UPPER={int(self.upper_enabled)} CTRL={'LOCAL' if self.control == 'local' else 'NET'} "
+                f"HUMAN={int(self.human_takeover)}")
+
     def status_line(self) -> str:
-        steer = "?" if self.steer is None else "M" if self.steer == 0 else \
-            f"{'L' if self.steer > 0 else 'R'}{abs(self.steer)}"
+        steer = "?" if self.steer is None else rules.steer(self.steer).text[4:]
+        pending = self._pending_steer()
+        target = "?" if pending is None else rules.steer(pending).text[4:]
         return (f"STA G={self.gear} Y={'?' if self.throttle is None else self.throttle} "
                 f"X={'?' if self.brake is None else self.brake} T={steer} "
                 f"SER={'SIM' if self.simulated else 'OK' if self.serial.connected else 'DOWN'} "
-                f"UPPER={1 if self.upper_enabled else 0} CTRL={'LOCAL' if self.control == 'local' else 'NET'}")
+                f"{self._control_fields()} MOTION={self._display_motion()} "
+                f"PENDING_T={target} QUEUED={self._queue_depth()} STAMP={self._next_stamp()}")
 
     # ================================================================ 本机操作
     def emergency_stop(self, source: str) -> None:
-        """急刹 AT+B1：清空队列，排在一切之前立即发出。本机发起的急停同时接管控制权。"""
+        """刹车 AT+B1：清空队列，排在一切之前立即发出。本机发起的刹车同时接管控制权。"""
         with self._lock:
             dropped = len(self.queue)
             self.queue.clear()
             self._estop = source
             self._projected_gear = "?"
             if source == "本机":
+                self.human_takeover = False
                 self.control = "local"
+                self.web_seen = self.clock()
             self._wake.notify_all()
-        self.event("INFO", source, "AT+B1", "急停" + (f"（作废 {dropped} 条待发指令）" if dropped else ""))
+        self.event("INFO", source, "AT+B1", "刹车" + (f"（作废 {dropped} 条待发指令）" if dropped else ""))
 
-    def take_local(self) -> bool:
+    def take_local(self, action: str = "") -> bool:
         """本机遥控接管：上位机的待发指令作废，车辆保持当前状态。返回是否刚刚接管。"""
         with self._lock:
-            if self.control == "local":
-                return False
+            changed = self.control != "local"
             dropped = [c for c, src in self.queue if src != "本机"]
             self.queue = deque((c, src) for c, src in self.queue if src == "本机")
+            # 客户端红色急停和遥控刹车均为人工请求，接管不能吞掉尚未写出的刹车。
+            dropped_estop = self._estop not in (None, "本机", UPPER_HTTP)
+            if dropped_estop:
+                self._estop = None
             self._projected_gear = self._queued_gear()
             self.control = "local"
             self.web_seen = self.clock()
-        self.event("INFO", "本机", "", "本机遥控接管：上位机指令暂停执行，车辆保持当前状态"
-                   + (f"（作废 {len(dropped)} 条上位机待发指令）" if dropped else ""))
-        return True
+        if changed:
+            detail = "本机遥控接管：上位机指令暂停执行，车辆保持当前状态"
+            if action:
+                detail += f"（操作：{action}）"
+            if dropped:
+                detail += f"（作废 {len(dropped)} 条上位机待发指令）"
+            if dropped_estop:
+                detail += "（作废 1 条待发上位机急刹）"
+            self.event("INFO", "本机", "", detail)
+        else:
+            self.event("INFO", "本机", "", "人工接管已确认：保持当前车辆状态")
+        return changed
 
     def hand_back(self) -> None:
         with self._lock:
@@ -304,6 +400,7 @@ class VehicleServer:
             if self.control == "network":
                 return
             self.control = "network"
+            self.human_takeover = False
             self.peer_seen = self.clock()           # 从交还时刻起算看门狗，不因交还前的空档立即停车
         self.event("INFO", "本机", "", "交还上位机控制")
 
@@ -311,7 +408,7 @@ class VehicleServer:
         """停车序列：松油门、刹车、回正、挂空挡（换挡间隔由发送线程保证）。"""
         with self._lock:
             self.queue.clear()
-            for cmd in (rules.throttle(rules.VALUE_MAX), rules.brake(self.brake_hold), rules.CENTER, rules.GEAR_NEUTRAL):
+            for cmd in (rules.throttle(rules.VALUE_MAX), rules.ESTOP, rules.CENTER, rules.GEAR_NEUTRAL):
                 self.queue.append((cmd, source))
             self._projected_gear = "N"
             self._wake.notify_all()
@@ -329,39 +426,72 @@ class VehicleServer:
                 return cmd.value
             if kind == "steer" and cmd.kind == "steer":
                 return cmd.value
+        if kind == "steer" and self.inflight is not None and self.inflight.kind == "steer":
+            return self.inflight.value
         return self.throttle if kind == "throttle" else self.steer
 
     REMOTE = ("drive", "neutral", "reverse", "start", "faster", "slower", "release", "brake", "unbrake", "tap",
-              "left", "right", "center", "status", "park", "estop", "handback")
+              "left", "right", "center", "status", "park", "estop", "takeover", "handback", "connect_handback")
 
-    def remote(self, action: str) -> list[str]:
-        """网页遥控按钮。除“交还上位机”外，点任何按钮都先接管控制权。返回排队的指令文本。"""
+    def remote(self, action: str, *, upper: bool = False) -> list[str]:
+        """网页和上位机共享指令映射。权限检查、接管和入队不可被另一端插入。"""
         if action not in self.REMOTE:
             raise ValueError(f"未知操作：{action}")
-        if action == "handback":
-            self.hand_back()
-            return []
-        if action == "estop":
-            self.emergency_stop("本机")
-            return ["AT+B1"]
-        self.take_local()
-        self.touch_web()
-        if action == "park":
-            self.park("本机点击“停车”")
-            return ["AT+Y254", f"AT+X{self.brake_hold}", "AT+TM", "AT+B249"]
+        source = UPPER_HTTP if upper else "本机"
         with self._lock:
-            cmds = self._remote_cmds(action)
+            if self.maintenance and action not in ("brake", "estop", "status"):
+                raise ValueError("服务端更新中，暂不接受操车指令")
+            if action == "connect_handback":
+                if (self.control == "local" and self.upper_enabled and not self.human_takeover
+                        and self.serial.connected and not self._queue_depth()
+                        and self._display_motion() in ("stopped", "braked")):
+                    self.hand_back()
+                return []
+            if action in ("handback", "takeover"):
+                if upper:
+                    raise ValueError("请在车载服务端操作控制权")
+                if action == "handback" or self.human_takeover:
+                    self.hand_back()
+                else:
+                    self.take_local(action)
+                    self.human_takeover = True
+                return []
+            if upper:
+                if action not in ("status", "brake", "estop"):
+                    reason = self._upper_denial()
+                    if reason:
+                        self._reject(source, action, reason, None)
+                        raise ValueError(reason)
+                self.peer_seen = self.clock()
+            if action in ("estop", "brake"):
+                self.emergency_stop(source)
+                return [rules.ESTOP.text]
             if action == "status":
-                self.queue.append((rules.STATUS, "本机"))
+                self.queue.append((rules.STATUS, source))
                 self._wake.notify_all()
-                return ["AT+STA"]
-        accepted = []
-        for cmd in cmds:
-            problem = self.submit(cmd, "本机")
-            if problem:
-                raise ValueError(problem)
-            accepted.append(cmd.text)
-        return accepted
+                return [rules.STATUS.text]
+            if not upper:
+                self.take_local(action)
+            elif action != "park":
+                # 从自动输出切换到遥控，撤掉未执行的自动驾驶动作，保留连点和保护性指令。
+                self.queue = deque((cmd, src) for cmd, src in self.queue
+                                   if src in (UPPER_HTTP, "本机", "看门狗")
+                                   or cmd.kind in ("status", "estop", "brake", "tap")
+                                   or (cmd.kind == "throttle" and cmd.value == rules.VALUE_MAX))
+                self._projected_gear = self._queued_gear()
+            if action == "park":
+                self.park("上位机请求停车" if upper else "本机点击“停车”", source=source)
+                return ["AT+Y254", rules.ESTOP.text, "AT+TM", "AT+B249"]
+            # HTTP 遥控沿用人工油门下限，不使用自动行驶专用下限。
+            accepted = []
+            for cmd in self._remote_cmds(action):
+                priority = (cmd.kind == "tap" or
+                            (cmd.kind == "brake" and cmd.value is not None and cmd.value > 0))
+                problem = self.submit(cmd, source, priority=priority, allow_neutral_start=action == "unbrake")
+                if problem:
+                    raise ValueError(problem)
+                accepted.append(cmd.text)
+            return accepted
 
     def _remote_cmds(self, action: str) -> list[Cmd]:
         gear = self._queued_gear()
@@ -382,15 +512,18 @@ class VehicleServer:
         if action == "release":
             return [rules.throttle(rules.VALUE_MAX)]
         if action == "brake":
-            return [rules.throttle(rules.VALUE_MAX), rules.brake(self.brake_hold)]
+            return [rules.ESTOP]
         if action == "unbrake":
-            return [rules.throttle(rules.VALUE_MAX), rules.brake(0)]
+            return [rules.start(200)]
         if action == "tap":
             return [rules.TAP]
         if action in ("left", "right"):
             base = self._queued("steer") or 0
             value = base + (STEER_STEP if action == "left" else -STEER_STEP)
-            return [rules.steer(max(-self.steer_warn, min(self.steer_warn, value)))]
+            if base * value < 0:
+                return [rules.CENTER]
+            limit = max(0, min(self.steer_warn, rules.STEER_MAX))
+            return [rules.steer(max(-limit, min(limit, value)))]
         if action == "center":
             return [rules.CENTER]
         return []
@@ -401,14 +534,13 @@ class VehicleServer:
         if cmd.kind == "estop":
             self.emergency_stop("本机")
             return cmd.text
-        self.take_local()
-        self.touch_web()
         if cmd.kind == "status":
-            with self._lock:
-                self.queue.append((cmd, "本机"))
-                self._wake.notify_all()
-            return cmd.text
-        problem = self.submit(cmd, "本机")
+            return self.remote("status")[0]
+        with self._lock:
+            if self.maintenance:
+                raise ValueError("服务端更新中，暂不接受操车指令")
+            self.take_local(cmd.text)
+            problem = self.submit(cmd, "本机")
         if problem:
             raise ValueError(problem)
         return cmd.text
@@ -431,7 +563,11 @@ class VehicleServer:
                     self._estop = None
                 else:
                     cmd, src = self.queue[0]
-                    wait = max(self._t_write + self.min_interval - now,
+                    urgent = (cmd.kind == "estop"
+                              or (cmd.kind == "throttle" and cmd.value == rules.VALUE_MAX)
+                              or cmd.kind == "tap"
+                              or (cmd.kind == "brake" and cmd.value is not None and cmd.value > 0))
+                    wait = max((0. if urgent else self._t_write + self.min_interval - now),
                                (self._t_gear + self.gear_interval - now) if cmd.gear is not None else 0.)
                     if wait > 0:
                         self._wake.wait(min(wait, .05))
@@ -463,11 +599,12 @@ class VehicleServer:
                             self._estop = src
                     time.sleep(.2)
             else:
-                self.event("TX", src, cmd.text, cmd.label)
+                self.event("TX", src, cmd.text, f"{cmd.label}（串口写入成功，未确认车辆执行）")
 
     def _apply(self, cmd: Cmd) -> None:
         if cmd.gear is not None:
             self.gear = cmd.gear
+            self._projected_gear = self._queued_gear()
             if cmd.gear == "N" and self.motion == "rolling":
                 self.motion = "braked" if self.brake else "stopped"
         elif cmd.kind == "start":
@@ -500,7 +637,7 @@ class VehicleServer:
             if self.watchdog_s <= 0:
                 continue
             with self._lock:
-                if not self.moving() or self.watchdog_fired:
+                if self.human_takeover or not self.moving() or self.watchdog_fired:
                     continue
                 seen = self.web_seen if self.control == "local" else self.peer_seen
                 quiet = self.clock() - seen
@@ -517,6 +654,11 @@ class VehicleServer:
     def _serial_line(self, text: str) -> None:
         with self._lock:
             self.last_vehicle_reply, self.last_vehicle_reply_t = text, self.clock()
+            match = re.fullmatch(r"([0-9]{1,10})(BrakPressure|BrakePressure|SteeringWheel)", text.strip())
+            if match:
+                sensor = "steering_wheel" if match.group(2) == "SteeringWheel" else "brake_pressure"
+                self.raw_feedback[sensor] = (int(match.group(1)), datetime.now().isoformat(timespec="milliseconds"),
+                                             self.last_vehicle_reply_t)
             peer = self.peer
         self.event("VEH", "车辆", "", text)
         if peer is not None:
@@ -535,6 +677,8 @@ class VehicleServer:
                 self.queue = deque((c, s) for c, s in self.queue if c.kind == "estop")
                 self.gear, self.motion = "?", "unknown"
                 self.throttle = self.brake = self.steer = None
+                self.raw_feedback.clear()
+                self.last_vehicle_reply, self.last_vehicle_reply_t = "", -math.inf
                 self._projected_gear = "?"
 
     # ================================================================ 状态
@@ -562,30 +706,53 @@ class VehicleServer:
         now = self.clock()
         with self._lock:
             peer_age = None if math.isinf(self.peer_seen) else round(now - self.peer_seen, 1)
+            motion = self._display_motion()
             return {
+                "stamp": self._next_stamp(),
                 "serial": {"port": self.serial.port, "baud": self.serial.baud, "connected": self.serial.connected,
                            "message": self.serial.message, "simulated": self.simulated},
                 "peer": {"source": self.peer[0] if self.peer else "", "age_s": peer_age,
                          "online": peer_age is not None and peer_age < 3.},
                 "vehicle": {"gear": self.gear, "gear_text": rules.GEAR_TEXT.get(self.gear, self.gear),
-                            "motion": self.motion, "motion_text": MOTION_TEXT[self.motion],
+                            "motion": motion, "motion_text": MOTION_TEXT[motion],
+                            "pending_steer": self._pending_steer(),
                             "throttle": self.throttle, "brake": self.brake, "steer": self.steer,
                             "carla": self._carla_measurements(now),
                             "reply": self.last_vehicle_reply,
                             "reply_age_s": None if math.isinf(self.last_vehicle_reply_t)
                             else round(now - self.last_vehicle_reply_t, 1)},
-                "control": self.control, "control_text": CONTROL_TEXT[self.control],
+                "control": self.control, "control_text": "驾驶员人工接管" if self.human_takeover else CONTROL_TEXT[self.control],
+                "human_takeover": self.human_takeover,
                 "upper_enabled": self.upper_enabled,
                 "throttle_min": self.throttle_min,
                 "drive_throttle_min": self.drive_throttle_min,
-                "queued": len(self.queue) + (self.inflight is not None), "watchdog_s": self.watchdog_s, "watchdog_fired": self.watchdog_fired,
+                "queued": self._queue_depth(),
+                "watchdog_s": self.watchdog_s, "watchdog_fired": self.watchdog_fired,
                 "enforce": self.enforce, "counters": dict(self.counters), "log_path": getattr(self, "log_path", ""),
                 "events": [e for e in self.events if e["id"] > since][-200:], "event_seq": self.event_seq,
             }
 
+    def diagnostics(self, since: int = 0) -> dict:
+        """仅取内存快照，不查询设备、不刷新控制方心跳。"""
+        with self._lock:
+            snap = self.snapshot(since)
+            now = self.clock()
+            snap["raw"] = {
+                sensor: {"value": value, "at": at, "age_s": round(max(0., now - received), 3)}
+                for sensor, (value, at, received) in self.raw_feedback.items()
+            }
+            snap["commands"] = list(self.recent_commands)
+            snap["last_rejection"] = self.last_rejection
+            snap["inflight"] = self.inflight.text if self.inflight else None
+            snap["projected_gear"] = self._projected_gear
+            snap["events_truncated"] = bool(snap["events"] and snap["events"][0]["id"] > since + 1)
+            return snap
+
     def set_options(self, watchdog_s=None, enforce=None, allow_upper_machine=None) -> None:
         revoke = False
         with self._lock:
+            if self.maintenance:
+                raise ValueError("服务端更新中，暂不能修改设置")
             if watchdog_s is not None:
                 self.watchdog_s = max(0., min(30., float(watchdog_s)))
             if enforce is not None:
@@ -594,10 +761,12 @@ class VehicleServer:
                 new_value = bool(allow_upper_machine)
                 revoke = self.upper_enabled and not new_value and self.control == "network"
                 self.upper_enabled = new_value
-        if revoke:
-            was_moving = self.moving()
-            self.take_local()
-            if was_moving:
-                self.park("关闭上位机权限：交由本机接管并停车", source="本机")
+                if not new_value:
+                    self.human_takeover = False
+            if revoke:
+                was_moving = self.moving()
+                self.take_local("关闭上位机权限")
+                if was_moving:
+                    self.park("关闭上位机权限：交由本机接管并停车", source="本机")
         self.event("INFO", "本机", "", f"设置：看门狗 {self.watchdog_s:g} 秒，违规指令{'拦截' if self.enforce else '只提示'}，"
                    f"上位机权限{'开启' if self.upper_enabled else '关闭'}")

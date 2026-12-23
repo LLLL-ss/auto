@@ -7,6 +7,7 @@ import logging
 import json
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -83,7 +84,17 @@ def _config_source(path: str | Path | None) -> Path:
     if not path:
         return DEFAULT_CONFIG
     source = Path(path)
-    return source.resolve() if source.exists() else PROJECT_ROOT / source
+    if source.exists():
+        return source.resolve()
+    # Older launcher shortcuts used absolute paths at the project root. Only
+    # redirect those three missing files, before choosing the settings store.
+    project = PROJECT_ROOT.parent.parent
+    if (source.is_absolute() and source.parent == project / "CARLA"
+            and source.name in ("client_lane.yaml", "client_vision.yaml", "client_carla.yaml")):
+        moved = project / "09_模拟软件" / "CARLA" / source.name
+        if moved.is_file():
+            return moved
+    return PROJECT_ROOT / source
 
 
 def _uses_carla_navigation(overlay: dict) -> bool:
@@ -98,8 +109,6 @@ def _uses_local_lane(overlay: dict) -> bool:
 
 def _uses_live_camera(overlay: dict) -> bool:
     vehicle = overlay.get('vehicle', {})
-    if isinstance(vehicle, dict) and type(vehicle.get('live_camera', False)) is not bool:
-        raise ConfigError('vehicle.live_camera 须为布尔值')
     return isinstance(vehicle, dict) and vehicle.get('live_camera') is True
 
 
@@ -107,9 +116,32 @@ def carla_live_vehicle(vehicle: dict) -> bool:
     return vehicle.get('carla_navigation') is True or vehicle.get('carla_local_lane') is True
 
 
+def camera_vision_active(cfg: dict) -> bool:
+    """Live capture timing only. Visual decisions must also run on recordings."""
+    return cfg.get("live", {}).get("active") is True
+
+
+def carla_special_perception(vehicle: dict) -> bool:
+    # The vision client shares the non-navigation adapter, not the lane-only estimator.
+    return carla_live_vehicle(vehicle) and not vehicle.get('carla_live_vision')
+
+
+def carla_lane_detector(cfg: dict) -> bool:
+    # Keep the legacy API for older clients. No mode selects the old lane-only estimator.
+    return False
+
+
 def _profile_overlay(source: Path) -> dict:
     # Passing the default path explicitly must not apply all defaults a second time over saved settings.
-    return {} if source.resolve() == DEFAULT_CONFIG.resolve() else _load_yaml(source)
+    overlay = {} if source.resolve() == DEFAULT_CONFIG.resolve() else _load_yaml(source)
+    vehicle = overlay.get("vehicle", {})
+    if not isinstance(vehicle, dict):
+        raise ConfigError("vehicle 必须为字典")
+    # A quoted flag must never fall through to the physical vehicle's settings.
+    for key in ("live_camera", "carla_navigation", "carla_local_lane", "carla_live_vision"):
+        if type(vehicle.get(key, False)) is not bool:
+            raise ConfigError(f"vehicle.{key} 须为布尔值")
+    return overlay
 
 
 def _profile_settings_path(overlay: dict, *, for_read: bool = False) -> Path:
@@ -118,6 +150,8 @@ def _profile_settings_path(overlay: dict, *, for_read: bool = False) -> Path:
         # Until the first save, inherit the previous camera connection and operator settings.
         return vehicle_settings_path() if for_read and not path.exists() else path
     if _uses_local_lane(overlay):
+        if overlay['vehicle'].get('carla_live_vision') is True:
+            return vehicle_settings_path().with_name('vehicle_carla_vision_adjustment.json')
         return vehicle_settings_path().with_name('vehicle_carla_lane_adjustment.json')
     if _uses_carla_navigation(overlay):
         return carla_vehicle_settings_path()
@@ -204,6 +238,8 @@ def save_vehicle_settings(options: dict, config_path: str | Path | None = None) 
     """
     if not isinstance(options, dict):
         raise ConfigError("车辆接入配置必须为字典")
+    if "carla_live_vision" in options:
+        raise ConfigError("vehicle.carla_live_vision 只能由 CARLA 配置文件启用")
     if "carla_local_lane" in options:
         raise ConfigError("vehicle.carla_local_lane 只能由 CARLA 配置文件启用")
     if "carla_navigation" in options:
@@ -236,6 +272,33 @@ def save_vehicle_settings(options: dict, config_path: str | Path | None = None) 
     validate_vehicle({"vehicle": deep_merge(vehicle, merged)})
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def live_road_model_path() -> Path:
+    return PROJECT_ROOT / "configs" / "live_road_model.json"
+
+
+def load_live_road_model() -> str:
+    """实时相机、录像和仿真共用的分割模型，独立于车辆参数。"""
+    path = live_road_model_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return _load_yaml(DEFAULT_CONFIG)["segmentation"]["backend"]
+    except (OSError, ValueError) as exc:
+        raise ConfigError(f"无法读取道路识别模型设置：{path}") from exc
+    if not isinstance(data, dict) or data.get("backend") not in _CHOICES["segmentation.backend"]:
+        raise ConfigError(f"道路识别模型设置无效：{path}")
+    return data["backend"]
+
+
+def save_live_road_model(backend: str) -> None:
+    if backend not in _CHOICES["segmentation.backend"]:
+        raise ConfigError(f"不支持的道路识别模型：{backend}")
+    path = live_road_model_path()
+    temporary = path.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps({"backend": backend}) + "\n", encoding="utf-8")
     temporary.replace(path)
 
 
@@ -323,7 +386,9 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"车辆接入设置无效：{vehicle_settings}") from exc
     live_settings = live_settings_path()
-    if live_settings.exists():
+    # A saved USB camera name also selects calibration and road overrides.
+    # Never apply those capture settings to a different, simulated camera.
+    if not (carla_navigation or local_lane) and live_settings.exists():
         # “打开实时画面”对话框上次的选择；命令行给的配置文件仍然优先。
         try:
             saved = json.loads(live_settings.read_text(encoding="utf-8"))
@@ -331,11 +396,20 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
                 cfg = deep_merge(cfg, {"live": saved})
         except ValueError:
             pass                    # 只是上次的界面选择：坏了就用默认值，不阻止启动
+    # Select the same model even when a camera is opened in the file viewer.
+    # Explicit experiment profiles and call-site overrides keep precedence.
+    if (not (overrides or {}).get('segmentation', {}).get('backend')
+            and not overlay.get('segmentation', {}).get('backend')
+            and (separate_profile or live_road_model_path().is_file())):
+        cfg["segmentation"]["backend"] = load_live_road_model()
     if overlay:
         explicit_scale = "reference_scale" in overlay.get("obstacles", {}).get("distance", {})
         cfg = deep_merge(cfg, overlay)
     if separate_profile:
         cfg = deep_merge(cfg, {"vehicle": saved_vehicle})
+    # Only the active capture session can supply live observations. Stored
+    # preferences still provide defaults when the next camera is opened.
+    cfg["live"].pop("active", None)
     cfg['vehicle']['carla_navigation'] = carla_navigation
     cfg['vehicle']['carla_local_lane'] = local_lane
     cfg['vehicle']['live_camera'] = live_camera
@@ -357,6 +431,10 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"方向盘设置无效：{wheel_settings}") from exc
     cfg = deep_merge(cfg, overrides)
+    if cfg['vehicle'].get('carla_navigation') is not carla_navigation:
+        raise ConfigError('vehicle.carla_navigation 只能由 CARLA 配置文件启用')
+    if cfg['vehicle'].get('carla_live_vision', False) is not overlay.get('vehicle', {}).get('carla_live_vision', False):
+        raise ConfigError('vehicle.carla_live_vision 只能由 CARLA 配置文件启用')
     if cfg['vehicle'].get('carla_local_lane') is not local_lane:
         raise ConfigError('vehicle.carla_local_lane 只能由 CARLA 配置文件启用')
     if cfg['vehicle'].get('live_camera') is not live_camera:
@@ -365,6 +443,12 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     if os.environ.get("RURALAV_OUTPUT_DIR"):
         cfg["export"]["out_dir"] = os.environ["RURALAV_OUTPUT_DIR"]
     cfg["_config_path"] = str(src)
+    cfg["device"] = _device_name(cfg.get("device", "auto"))
+    # A deployment selects its accelerator once, independently of the camera
+    # or vehicle profile. Explicit YAML/CLI devices keep precedence.
+    if cfg["device"] == "auto" and os.environ.get("RURALAV_DEVICE"):
+        cfg["device"] = _device_name(os.environ["RURALAV_DEVICE"])
+    _apply_device_options(cfg)
     for key in _REQUIRED:
         get(cfg, key)
     for key, choices in _CHOICES.items():
@@ -410,18 +494,26 @@ def validate_vehicle(cfg):
         raise ConfigError("vehicle.transport.host 必须为主机名或 IP 地址")
     if type(link.get("port")) is not int or not 1 <= link["port"] <= 65535:
         raise ConfigError("vehicle.transport.port 必须为 1–65535 的整数")
+    api_host = link.get("control_api_host", "")
+    if not isinstance(api_host, str) or any(c.isspace() for c in api_host):
+        raise ConfigError("vehicle.transport.control_api_host 必须为空或主机名 / IP 地址")
+    api_port = link.get("control_api_port", 8090)
+    if type(api_port) is not int or not 1 <= api_port <= 65535:
+        raise ConfigError("vehicle.transport.control_api_port 必须为 1–65535 的整数")
     carla_navigation = options["carla_navigation"]
     live_camera = options.get('live_camera', False)
     if type(live_camera) is not bool or (live_camera and carla_live_vehicle(options)):
         raise ConfigError('vehicle.live_camera 须为布尔值且不能和 CARLA 模式同时启用')
     if type(options.get('carla_local_lane', False)) is not bool:
         raise ConfigError('vehicle.carla_local_lane 须为布尔值')
+    vision = options.get('carla_live_vision', False)
+    if type(vision) is not bool or (vision and not options.get('carla_local_lane')):
+        raise ConfigError('实时视觉仿真只能使用无导航的本机 CARLA 车端')
+    if carla_live_vehicle(options) and (api_host not in ('', '127.0.0.1') or api_port != 28090):
+        raise ConfigError('CARLA 仿真控制接口仅允许 127.0.0.1:28090')
     if options.get('carla_local_lane'):
         if carla_navigation or (link['kind'], link['host'], link['port']) != ('tcp', '127.0.0.1', 28002):
             raise ConfigError('相机跟线仅用于关闭路线规划的本机 CARLA 适配器 TCP 127.0.0.1:28002')
-        if any(options['advisory_map'].get(state) not in ('hold', 'estop') for state in ('LOST', 'PASS', 'WAIT')) \
-                or options['advisory_map'].get('STOP') != 'estop':
-            raise ConfigError('相机跟线须在丢线、绕行提示、等待或急停时制动')
     if carla_navigation and (link["kind"] != "tcp" or link["host"] != "127.0.0.1" or link["port"] != 28002):
         raise ConfigError("vehicle.carla_navigation 仅允许 TCP 127.0.0.1:28002 的本机 CARLA 适配器")
     auto_id = link.get("auto_id")
@@ -478,8 +570,11 @@ def validate_vehicle(cfg):
     for state, mode in options["advisory_map"].items():
         if state not in ("CRUISE", "SLOW", "LOST", "PASS", "WAIT", "STOP") or mode not in modes:
             raise ConfigError(f"vehicle.advisory_map 的 {state}: {mode} 非法；行驶方式可选：{', '.join(modes)}")
-    if not carla_navigation and options["advisory_map"].get("LOST") == "cruise":
-        raise ConfigError("vehicle.advisory_map.LOST=cruise 仅允许 CARLA 路线导航配置")
+    # The file viewer can open a live camera without switching vehicle profiles.
+    mapping = options["advisory_map"]
+    if (any(mapping.get(state) not in ("hold", "estop") for state in ("LOST", "PASS", "WAIT"))
+            or mapping.get("STOP") != "estop"):
+        raise ConfigError("vehicle.advisory_map 中 LOST、PASS、WAIT 只能用 hold 或 estop，STOP 必须用 estop")
     if not isinstance(options["log"].get("dir"), str) or not options["log"]["dir"].strip():
         raise ConfigError("vehicle.log.dir 必须为目录路径")
 
@@ -866,16 +961,65 @@ def apply_camera_profile(cfg: dict, video_path: str | Path) -> tuple[dict, str]:
     name = Path(video_path).name
     for prof in cfg.get("camera_profiles") or []:
         if any(fnmatch.fnmatch(name, pat) for pat in prof.get("match", [])):
-            over = {k: v for k, v in prof.items() if k not in ("name", "match")}
-            return deep_merge(cfg, over), str(prof.get("name", "?"))
+            # The capture and vehicle have already been selected. A matching
+            # filename must not change their identity or replace live input
+            # with a recording's steering/speed log after live_config().
+            over = {k: v for k, v in prof.items() if k not in ("name", "match", "live", "vehicle")}
+            if camera_vision_active(cfg):
+                over.pop("speed", None)
+                if not cfg["live"].get("pipelined", False):
+                    over.pop("frontend_process", None)
+                for section, key in (("camera", "auto_horizon"), ("steering_wheel", "sensor_csv"),
+                                     ("prediction", "osd_csv")):
+                    if section in over:
+                        over[section] = {k: v for k, v in over[section].items() if k != key}
+            # A camera can select a device only while the deployment is still on auto.
+            if cfg.get("device", "auto") != "auto":
+                over.pop("device", None)
+            elif "device" in over:
+                over["device"] = _device_name(over["device"])
+            merged = deep_merge(cfg, over)
+            _apply_device_options(merged)
+            return merged, str(prof.get("name", "?"))
     return cfg, "默认"
+
+
+def _device_name(value) -> str:
+    name = str(value).strip().lower()
+    if not re.fullmatch(r"auto|cpu|cuda|npu(?::[0-9]+)?", name):
+        raise ConfigError(f"device={value!r} 无效，可选 auto、cpu、cuda、npu 或 npu:编号")
+    return "npu:0" if name == "npu" else name
+
+
+def _apply_device_options(cfg: dict) -> None:
+    """Keep NPU execution compatible after each overlay, preserving model enable flags."""
+    if not isinstance(cfg.get("parallel_npu_depth", False), bool):
+        raise ConfigError("parallel_npu_depth 必须为布尔值")
+    if not cfg.get("device", "auto").startswith("npu:"):
+        return
+    cfg["frontend_process"] = False
+    cfg["segmentation"]["segformer"].update(fp16=False, cuda_graph=False)
+    obstacles = cfg["obstacles"]
+    obstacles.update(fp16=False, cuda_graph=False)
+    obstacles["hazards"].update(cuda_only=False, fp16=False)
+    obstacles["distance"]["metric_depth"].update(
+        cuda_only=False, half=False, attention="eager", depth_only=True, cuda_graph=False)
+
+
+def npu_runtime():
+    """Load the extension only for NPU inference, including the depth worker."""
+    import torch
+    import torch_npu
+
+    runtime = getattr(torch_npu, "npu", None)
+    return torch.npu if runtime is None else runtime
 
 
 def resolve_device(cfg: dict) -> str:
     import torch
     import cv2
 
-    want = str(cfg.get("device", "auto")).lower()
+    want = _device_name(cfg.get("device", "auto"))
     threads = int(cfg.get("torch_threads", 0) or 0)
     if threads > 0:
         torch.set_num_threads(threads)
@@ -884,8 +1028,18 @@ def resolve_device(cfg: dict) -> str:
         cv2.setNumThreads(cv_threads)
     if want == "cpu":
         return "cpu"
+    if want.startswith("npu:"):
+        try:
+            npu = npu_runtime()
+            index = int(want.split(":")[1])
+            if not npu.is_available() or index >= npu.device_count():
+                raise ConfigError(f"未找到可见的昇腾设备 {want}")
+            npu.set_device(index)
+        except (ImportError, OSError, RuntimeError, AttributeError) as exc:
+            raise ConfigError(f"{want} 初始化失败，请核对驱动、CANN、PyTorch 和 torch_npu：{exc}") from exc
+        return f"npu:{index}"
     if torch.cuda.is_available():
         return "cuda"
     if want == "cuda":
-        log.warning("配置要求使用 CUDA，但当前不可用，改用 CPU")
+        raise ConfigError("当前 CUDA 不可用，如允许 CPU 推理请显式选择 auto 或 cpu")
     return "cpu"

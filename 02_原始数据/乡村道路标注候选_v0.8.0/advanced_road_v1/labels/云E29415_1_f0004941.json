@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0004941",
+  "image": "images/云E29415_1_f0004941.jpg",
+  "mask": "masks/云E29415_1_f0004941.png",
+  "image_sha256": "7dc7b011743e1046ab080b517df2817ae3fc8c80826a31045d776ee4cf13d1c1",
+  "mask_sha256": "710c86dbd8350aabec3676be2bd52215413cb3c604ca2148172284da2a9690fc",
+  "source_manifest": "images/云E29415_1_f0004941.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "4941",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "7d47fbf5b7ab86888e63d168a0faacbf35eddc5e18fecd6acfcd150b995106bd",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.37,
+      0.28
+    ],
+    [
+      0.45,
+      0.26
+    ],
+    [
+      0.5,
+      0.27
+    ],
+    [
+      0.5,
+      0.33
+    ],
+    [
+      0.4,
+      0.45
+    ],
+    [
+      0.33,
+      0.63
+    ],
+    [
+      0.18,
+      0.86
+    ],
+    [
+      0.0,
+      0.95
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet paved road receding to small crest, low contrast/foggy, low concrete curb at left excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

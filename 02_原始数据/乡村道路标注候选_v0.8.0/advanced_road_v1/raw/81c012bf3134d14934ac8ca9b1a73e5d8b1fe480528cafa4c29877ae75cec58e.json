@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_2_f0008777.jpg",
+    "images/云E29729_2_f0009325.jpg",
+    "images/云E29729_2_f0009874.jpg",
+    "images/云E29729_2_f0010422.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "81c012bf3134d14934ac8ca9b1a73e5d8b1fe480528cafa4c29877ae75cec58e",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.17,0.30],[0.30,0.26],[0.42,0.28],[0.48,0.30],[0.37,0.38],[0.28,0.47],[0.15,0.52],[0.0,0.55]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"junction\",\"notes\":\"paved road curving left with a side branch/junction merging from right; roadside posts and vegetation excluded\"},{\"id\":2,\"road_polygon\":[[0.0,0.38],[0.2,0.30],[0.38,0.27],[0.5,0.27],[0.62,0.29],[0.72,0.32],[0.78,0.34],[0.75,0.42],[0.6,0.42],[0.45,0.42],[0.3,0.43],[0.15,0.46],[0.0,0.5]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"single paved lane curving right along hillside, shoulder/grass excluded\"},{\"id\":3,\"road_polygon\":[[0.0,0.52],[0.15,0.46],[0.3,0.43],[0.42,0.43],[0.5,0.45],[0.4,0.52],[0.25,0.58],[0.1,0.63],[0.0,0.65]],\"drivable_confidence\":0.8,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved road curving right, bordered by concrete posts and trees which are excluded\"},{\"id\":4,\"road_polygon\":[[0.58,0.62],[0.7,0.55],[0.82,0.5],[0.92,0.48],[1.0,0.47],[1.0,0.58],[0.9,0.6],[0.78,0.65],[0.65,0.72],[0.55,0.75]],\"drivable_confidence\":0.82,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"paved road curving right past red soil embankment, embankment and vegetation excluded\"}]}\n```",
+  "id": "resp_chatcmpl-quick-66f58ab5-mxtz9xu6",
+  "created_at": 1797658196,
+  "attempt": 1
+}

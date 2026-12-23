@@ -20,7 +20,8 @@ import math
 from dataclasses import replace
 
 DISPLAY_GROUP = {"visible_road_guidance": "pavement", "pavement_supported_motion_preview": "pavement",
-                 "wiper_road_guidance": "wiper", "motion_trend_guidance": "motion", "carla_local_lane": "lane"}
+                 "wiper_road_guidance": "wiper", "motion_trend_guidance": "motion", "carla_local_lane": "lane",
+                 "painted_lane": "lane", "visual_fork": "pavement"}
 GROUP_TEXT = {"pavement": "路面确认走廊", "wiper": "雨刷短时道路推算", "motion": "实测运动趋势指引",
               "lane": "本车道相机跟线"}
 

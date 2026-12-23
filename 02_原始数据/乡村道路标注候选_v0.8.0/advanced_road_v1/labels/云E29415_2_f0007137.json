@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0007137",
+  "image": "images/云E29415_2_f0007137.jpg",
+  "mask": "masks/云E29415_2_f0007137.png",
+  "image_sha256": "c495ecb1510059857f2297037e77d7531e4c1659b714a120264cd7af101902f4",
+  "mask_sha256": "86753da8e49a1c35adadd1efb14bbc34dcc179f5de2f03af6bcb3c340c0d63d2",
+  "source_manifest": "images/云E29415_2_f0007137.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "7137",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b2b6430ffc9d55f5d23c59b2ba808454d016c0437bfcc474e0b3ac62266e2394",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.35,
+      0.45
+    ],
+    [
+      0.5,
+      0.42
+    ],
+    [
+      0.68,
+      0.45
+    ],
+    [
+      0.95,
+      0.58
+    ],
+    [
+      1.0,
+      0.7
+    ],
+    [
+      0.85,
+      0.95
+    ],
+    [
+      0.3,
+      1.0
+    ],
+    [
+      0.0,
+      0.92
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet muddy paved curve with puddle and tire tracks, roadside posts",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

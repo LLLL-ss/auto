@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_2_f0002743.jpg",
+    "images/云E29729_2_f0003291.jpg",
+    "images/云E29729_2_f0003840.jpg",
+    "images/云E29729_2_f0004000.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "6ef303a3f397345f1774a54a577f9dd4888508c11c2e69db169869af053f8e61",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.34],[0.16,0.27],[0.3,0.25],[0.4,0.235],[0.46,0.24],[0.5,0.255],[0.46,0.28],[0.35,0.33],[0.2,0.42],[0.05,0.5],[0.0,0.52]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Paved two-lane road curving left-to-right with visible center dashed line and gravel shoulder excluded.\"},{\"id\":2,\"road_polygon\":[[0.0,0.46],[0.14,0.4],[0.3,0.36],[0.46,0.345],[0.56,0.35],[0.56,0.4],[0.42,0.46],[0.22,0.55],[0.08,0.62],[0.0,0.65]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"Paved road with worn/patched surface and painted edge line; muddy side track excluded.\"},{\"id\":3,\"road_polygon\":[[0.0,0.62],[0.1,0.55],[0.28,0.49],[0.46,0.46],[0.56,0.465],[0.62,0.49],[0.58,0.56],[0.46,0.66],[0.3,0.78],[0.12,0.92],[0.0,0.97]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Paved road curving right with concrete edge barriers; stone curb markers excluded from polygon.\"},{\"id\":4,\"road_polygon\":[[0.0,0.9],[0.1,0.78],[0.26,0.7],[0.4,0.65],[0.5,0.625],[0.56,0.62],[0.6,0.625],[0.55,0.66],[0.4,0.72],[0.22,0.82],[0.05,0.95],[0.0,1.0]],\"drivable_confidence\":0.87,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Straight paved road receding to vanishing point with wooden posts marking shoulder edge excluded.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-586b7e1f-mxtz6tiy",
+  "created_at": 1797658051,
+  "attempt": 1
+}

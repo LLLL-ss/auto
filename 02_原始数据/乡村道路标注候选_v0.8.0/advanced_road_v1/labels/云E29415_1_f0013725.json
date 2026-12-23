@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0013725",
+  "image": "images/云E29415_1_f0013725.jpg",
+  "mask": "masks/云E29415_1_f0013725.png",
+  "image_sha256": "94cca0e40bbc54d2852bad292ec00b320b4be93aa85f227addf9114d509788bd",
+  "mask_sha256": "c7bf83893efdb4533e129cd6639027a647c7b3b6a2f8f769ea9fe94406fcb194",
+  "source_manifest": "images/云E29415_1_f0013725.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "13725",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f73538cc1c20d5f41bf817c9484fdc3aeb59aae8d8c8654b1b8a8b0dcbc573c8",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.5
+    ],
+    [
+      0.2,
+      0.4
+    ],
+    [
+      0.38,
+      0.345
+    ],
+    [
+      0.5,
+      0.33
+    ],
+    [
+      0.58,
+      0.335
+    ],
+    [
+      0.63,
+      0.36
+    ],
+    [
+      0.42,
+      0.4
+    ],
+    [
+      0.25,
+      0.47
+    ],
+    [
+      0.1,
+      0.56
+    ],
+    [
+      0.0,
+      0.62
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved road curving right past concrete posts, roadside sign excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

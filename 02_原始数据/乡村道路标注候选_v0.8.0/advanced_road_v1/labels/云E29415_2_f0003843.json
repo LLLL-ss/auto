@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0003843",
+  "image": "images/云E29415_2_f0003843.jpg",
+  "mask": "masks/云E29415_2_f0003843.png",
+  "image_sha256": "cc0be7d2ed67c2ad519a3aac7cec1f1482bd6e05ad0b052c29b9eeebaf7e87be",
+  "mask_sha256": "e4e5162edb21297f041c625031f4392169f41d692c13696a82a71a470bc13166",
+  "source_manifest": "images/云E29415_2_f0003843.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "3843",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "0c80b399232df0eb6d3a57dad26ba85b15947f8723dd44202265d76f6799e22c",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.1,
+      0.42
+    ],
+    [
+      0.22,
+      0.38
+    ],
+    [
+      0.34,
+      0.36
+    ],
+    [
+      0.46,
+      0.37
+    ],
+    [
+      0.55,
+      0.4
+    ],
+    [
+      0.6,
+      0.44
+    ],
+    [
+      0.58,
+      0.5
+    ],
+    [
+      0.5,
+      0.56
+    ],
+    [
+      0.38,
+      0.62
+    ],
+    [
+      0.22,
+      0.68
+    ],
+    [
+      0.08,
+      0.74
+    ],
+    [
+      0.0,
+      0.78
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet rough paved road curving right, concrete barrier on right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0017019",
+  "image": "images/云E29415_2_f0017019.jpg",
+  "mask": "masks/云E29415_2_f0017019.png",
+  "image_sha256": "ede5c55a3bbd44a74dd89b619a1f3a0be440ec1a58165250f3eeb7d20bb55bff",
+  "mask_sha256": "3ccd095eb1260e1d285cfc25a3391298730d3c9967574b625c519284e3395afb",
+  "source_manifest": "images/云E29415_2_f0017019.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "17019",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "c692d71382d341002bc5834e1a4a563aa28a854c6965d19f85ebd3bd334680a9",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.02,
+      0.42
+    ],
+    [
+      0.22,
+      0.28
+    ],
+    [
+      0.4,
+      0.22
+    ],
+    [
+      0.52,
+      0.21
+    ],
+    [
+      0.62,
+      0.24
+    ],
+    [
+      0.74,
+      0.32
+    ],
+    [
+      0.86,
+      0.42
+    ],
+    [
+      1.0,
+      0.5
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "paved area widening ahead near structure, muddy but drivable surface",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

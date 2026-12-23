@@ -17,6 +17,20 @@ from ..types import VehicleTurn
 from .reference_filter import FilterResult
 
 
+def _linked_pixels(mask, pixels, breaks=()):
+    """Read the exact 8-connected links inside their image-clipped bounds."""
+    x, y, width, height = cv2.boundingRect(pixels)
+    region = mask[y:y + height, x:x + width]
+    # A sub-pixel endpoint inside the image can round to its exclusive edge.
+    if not region.size:
+        return region.ravel()
+    local = pixels - np.array([x, y], np.int32)
+    lines = np.split(local, breaks) if len(breaks) else [local]
+    raster = np.zeros(region.shape, np.uint8)
+    cv2.polylines(raster, lines, False, 1, 1, cv2.LINE_8)
+    return region[raster > 0]
+
+
 class _RoadHeadingFilter:
     """Causal display smoothing without actuator acceleration or inertia.
 
@@ -155,9 +169,7 @@ class RoadPreviewEstimator:
             return False
         if not (mask[local_pixel[:, 1], local_pixel[:, 0]] > 0).all():
             return False
-        local_raster = np.zeros((h, w), np.uint8)
-        cv2.polylines(local_raster, [local_pixel], False, 1, 1, cv2.LINE_8)
-        if not (mask[local_raster > 0] > 0).all():
+        if not (_linked_pixels(mask, local_pixel) > 0).all():
             return False
         sample_s = np.linspace(0., hi, max(24, min(600, int(hi / .08) + 1)))
         ground = np.column_stack([np.interp(sample_s, progress, points[:, k]) for k in range(2)])
@@ -168,14 +180,13 @@ class RoadPreviewEstimator:
                   & (pixels[:, 1] >= 0) & (pixels[:, 1] < h))
         if inside.mean() < self.min_support:
             return False
-        raster = np.zeros((h, w), np.uint8)
         indices = np.flatnonzero(inside)
+        if not len(indices):
+            return False
         # Do not connect across a nonfinite or offscreen interval.
-        for ids in np.split(indices, np.flatnonzero(np.diff(indices) != 1) + 1):
-            if len(ids):
-                cv2.polylines(raster, [np.rint(pixels[ids]).astype(np.int32)], False, 1, 1, cv2.LINE_8)
-        observed = raster > 0
-        return bool(observed.any() and np.mean(mask[observed] > 0) >= self.min_support)
+        breaks = np.flatnonzero(np.diff(indices) != 1) + 1
+        observed = _linked_pixels(mask, np.rint(pixels[indices]).astype(np.int32), breaks)
+        return bool(observed.size and np.mean(observed > 0) >= self.min_support)
 
     def update(self, road, t_s, speed_mps=math.nan):
         if not self.options.get("enabled", True):

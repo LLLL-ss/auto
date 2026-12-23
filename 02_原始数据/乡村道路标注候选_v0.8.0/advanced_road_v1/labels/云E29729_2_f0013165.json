@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0013165",
+  "image": "images/云E29729_2_f0013165.jpg",
+  "mask": "masks/云E29729_2_f0013165.png",
+  "image_sha256": "96fa7aa360a3398531f9d3812a7c70d4bfa468ce008f8df903621bd7911c69e2",
+  "mask_sha256": "4761487eba5531a07c43882b66bdd50c37da4e1a0931612b53ffed63a1767f78",
+  "source_manifest": "images/云E29729_2_f0013165.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "13165",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "96fbf7b17da6a360f08386fedd3c6bf0b2ae3a6017a0bb7967760ee8d933375f",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.08,
+      0.3
+    ],
+    [
+      0.22,
+      0.27
+    ],
+    [
+      0.4,
+      0.3
+    ],
+    [
+      0.46,
+      0.37
+    ],
+    [
+      0.44,
+      0.44
+    ],
+    [
+      0.3,
+      0.46
+    ],
+    [
+      0.12,
+      0.47
+    ],
+    [
+      0.0,
+      0.52
+    ]
+  ],
+  "drivable_confidence": 0.55,
+  "scene_quality": "degraded",
+  "layout": "other",
+  "notes": "unpaved muddy track, no asphalt visible, surface heavily rutted",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

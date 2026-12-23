@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0011529",
+  "image": "images/云E29415_2_f0011529.jpg",
+  "mask": "masks/云E29415_2_f0011529.png",
+  "image_sha256": "271bc3a100b27ea16699559b55429e6f2f27fed5109cf3f458da68aee9ee7f58",
+  "mask_sha256": "f9ab198d69a65e0750a589abeeca3587f00db3f9e68df65338c6af9b459c1e8b",
+  "source_manifest": "images/云E29415_2_f0011529.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "11529",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "dabfe3b5353ba8dc935d14923ea2e84dbcd40d1cf8e986d705a9589342dd0b2c",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.1,
+      0.62
+    ],
+    [
+      0.22,
+      0.52
+    ],
+    [
+      0.33,
+      0.46
+    ],
+    [
+      0.42,
+      0.42
+    ],
+    [
+      0.5,
+      0.4
+    ],
+    [
+      0.58,
+      0.42
+    ],
+    [
+      0.66,
+      0.46
+    ],
+    [
+      0.74,
+      0.52
+    ],
+    [
+      0.8,
+      0.6
+    ],
+    [
+      0.78,
+      0.72
+    ],
+    [
+      0.45,
+      0.74
+    ],
+    [
+      0.12,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "wet village road with gate/junction ahead, buildings and vegetation both sides, animal near left edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

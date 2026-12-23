@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0017840.jpg",
+    "train/云E29415_1_f0018000.jpg",
+    "train/云E29415_1_f0018160.jpg",
+    "train/云E29415_1_f0018640.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "50e8325d99440229893570e1a1e624f976ff3cb42e13901c48da70726fc02854",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"rock\"}]]",
+  "raw_text": "Let me look closely at tile 4's box 1.Box 1 in tile 4 sits right at the curb/guardrail post line on the far right shoulder, not on the paved driving surface or intruding into the lane — it's among the yellow curb/guardrail blocks at the road edge. That's a reject per the roadside/guardrail-post exclusion.\n\n```json\n{\"items\":[\n{\"id\":1,\"accepted\":[],\"reason\":\"no boxes drawn on this tile\"},\n{\"id\":2,\"accepted\":[],\"reason\":\"no boxes drawn on this tile\"},\n{\"id\":3,\"accepted\":[],\"reason\":\"no boxes drawn on this tile\"},\n{\"id\":4,\"accepted\":[],\"reason\":\"box 1 sits on roadside curb/guardrail post line, off the paved lane\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-a16cf1e6-mxu05qsx",
+  "created_at": 1797659680,
+  "attempt": 1
+}

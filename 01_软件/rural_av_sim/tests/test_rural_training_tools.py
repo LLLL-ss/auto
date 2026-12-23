@@ -6,6 +6,25 @@ from PIL import Image
 from tools.train_rural_segformer import RoadMaskDataset
 
 
+def test_training_cpu_does_not_import_ascend(monkeypatch):
+    import sys
+    from tools.train_rural_segformer import training_device
+    monkeypatch.setitem(sys.modules, "torch_npu", None)
+    assert training_device("cpu") == torch.device("cpu")
+    with pytest.raises(RuntimeError, match="torch_npu"):
+        training_device("npu")
+
+
+def test_training_does_not_silently_use_a_different_npu(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from tools.train_rural_segformer import training_device
+    npu = SimpleNamespace(is_available=lambda: True, device_count=lambda: 1)
+    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=npu))
+    with pytest.raises(RuntimeError, match="npu:1"):
+        training_device("npu", 1)
+
+
 class EchoProcessor:
     def __call__(self, images, segmentation_maps, return_tensors):
         pixels = np.asarray(images).copy()

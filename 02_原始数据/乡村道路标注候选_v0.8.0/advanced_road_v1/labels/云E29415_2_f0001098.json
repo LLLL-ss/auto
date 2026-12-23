@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0001098",
+  "image": "images/云E29415_2_f0001098.jpg",
+  "mask": "masks/云E29415_2_f0001098.png",
+  "image_sha256": "da4967e11ebf0e410dbc93106f8eb3a06e842a60e389c9c1f7c07693388b751f",
+  "mask_sha256": "eeddc999440ba746e1adcbee17bb3113f7cda2a7dc3747f09a98d9c6550b6bf4",
+  "source_manifest": "images/云E29415_2_f0001098.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "1098",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "04e1f5f45b2efd192b0ddd6d3cf4c2a801f8bd7bb6e02d5da89849d3eff080ef",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.04,
+      0.33
+    ],
+    [
+      0.3,
+      0.25
+    ],
+    [
+      0.42,
+      0.21
+    ],
+    [
+      0.48,
+      0.205
+    ],
+    [
+      0.55,
+      0.22
+    ],
+    [
+      0.6,
+      0.26
+    ],
+    [
+      0.52,
+      0.34
+    ],
+    [
+      0.38,
+      0.47
+    ],
+    [
+      0.18,
+      0.62
+    ],
+    [
+      0.02,
+      0.72
+    ],
+    [
+      0.0,
+      0.72
+    ]
+  ],
+  "drivable_confidence": 0.82,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet paved rural road curving right, retaining wall left, grass shoulder right, heavy rain glare",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

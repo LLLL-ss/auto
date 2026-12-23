@@ -25,12 +25,20 @@ _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
+def _class_sum(probabilities, labels):
+    """Slice contiguous model channels without copying a host index list to CUDA."""
+    if labels and labels == list(range(labels[0], labels[0]+len(labels))):
+        return probabilities[labels[0]:labels[0]+len(labels)].sum(0)
+    return probabilities[labels].sum(0)
+
+
 class RoadSegmenter(ABC):
     name = "base"
 
     def __init__(self, device: str, work_size: tuple[int, int]):
         self.device = device
         self.work_size = work_size          # (宽, 高)
+        self._normalization = None
 
     @abstractmethod
     def predict(self, img_bgr: np.ndarray) -> np.ndarray:
@@ -41,8 +49,11 @@ class RoadSegmenter(ABC):
         x = torch.from_numpy(x).to(self.device, non_blocking=True)
         x = x.flip(-1).permute(2, 0, 1).float().div_(255.0)      # BGR→RGB, HWC→CHW
         if normalize:
-            m = torch.as_tensor(_MEAN, device=self.device)[:, None, None]
-            s = torch.as_tensor(_STD, device=self.device)[:, None, None]
+            # Avoid two synchronous host-to-device copies on each camera frame.
+            if self._normalization is None:
+                self._normalization = tuple(torch.as_tensor(v, device=self.device)[:, None, None]
+                                            for v in (_MEAN, _STD))
+            m, s = self._normalization
             x = (x - m) / s
         return x[None]
 
@@ -94,7 +105,7 @@ class SegFormerRoad(RoadSegmenter):
         logits = self.inference(x).float()
         probabilities = torch.softmax(logits, 1)[0]
         self._scene_probabilities = probabilities
-        p = probabilities[self.idx].sum(0)
+        p = _class_sum(probabilities, self.idx)
         return self._to_work(p)
 
     @torch.inference_mode()
@@ -114,8 +125,8 @@ class SegFormerRoad(RoadSegmenter):
         w, h = self.work_size
         resize = lambda p: torch.nn.functional.interpolate(
             p[None, None].float(), size=(h, w), mode="bilinear", align_corners=False)[0, 0].clamp_(0, 1)
-        road = resize(probabilities[self.idx].sum(0))
-        sidewalk = resize(probabilities[self.sidewalk_idx].sum(0)) if self.sidewalk_idx else None
+        road = resize(_class_sum(probabilities, self.idx))
+        sidewalk = resize(_class_sum(probabilities, self.sidewalk_idx)) if self.sidewalk_idx else None
         return road, sidewalk
 
     @staticmethod
@@ -129,14 +140,14 @@ class SegFormerRoad(RoadSegmenter):
         p = self._scene_probabilities
         if p is None or not self.human_idx or not self.fixture_idx:
             return None
-        return torch.stack((p[self.human_idx].sum(0), p[self.fixture_idx].sum(0))).cpu().numpy()
+        return torch.stack((_class_sum(p, self.human_idx), _class_sum(p, self.fixture_idx))).cpu().numpy()
 
     @torch.inference_mode()
     def surface_context(self):
         p = self._scene_probabilities
         if p is None or not self.sidewalk_idx:
             return None
-        return self._to_work(p[self.sidewalk_idx].sum(0))
+        return self._to_work(_class_sum(p, self.sidewalk_idx))
 
 
 class TwinLiteRoad(RoadSegmenter):
@@ -158,11 +169,12 @@ class TwinLiteRoad(RoadSegmenter):
         self.model.to(device).eval()
         self.input_size = tuple(int(v) for v in c["input_size"])
         self.label = "TwinLiteNet(BDD100K)"
+        self.inference = FixedShapeInference(self.model, c.get("cuda_graph", False), self.label)
 
     @torch.inference_mode()
     def predict(self, img_bgr: np.ndarray) -> np.ndarray:
         x = self._to_tensor(img_bgr, self.input_size, False)
-        da, _ = self.model(x)
+        da, _ = self.inference(x)
         return self._to_work(torch.softmax(da.float(), 1)[0, 1])
 
 
@@ -181,7 +193,7 @@ def build_segmenter(cfg: dict, device: str, img_w: int, img_h: int) -> RoadSegme
 
 def build_refiner(cfg: dict, device: str, img_w: int, img_h: int):
     c = cfg["segmentation"].get("refinement", {})
-    if not c.get("enabled", False) or device != "cuda" or cfg["segmentation"]["backend"] != "segformer":
+    if not c.get("enabled", False) or device == "cpu" or cfg["segmentation"]["backend"] != "segformer":
         return None
     model_dir = c.get("model_dir", "models/segformer-b2-finetuned-cityscapes-1024-1024")
     if not (resolve_path(model_dir) / "config.json").is_file():

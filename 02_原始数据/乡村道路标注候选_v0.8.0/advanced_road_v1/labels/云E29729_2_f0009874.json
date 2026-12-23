@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0009874",
+  "image": "images/云E29729_2_f0009874.jpg",
+  "mask": "masks/云E29729_2_f0009874.png",
+  "image_sha256": "7b1d9c32e6e7cea7819a863229f887cf0b8e222f54c86a4e20e5b4e83f6dbfa3",
+  "mask_sha256": "cc4e59d3416dcacbd259d9bb61d972289089ad9ad107a1628959ad49bcc9d48a",
+  "source_manifest": "images/云E29729_2_f0009874.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "9874",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "81c012bf3134d14934ac8ca9b1a73e5d8b1fe480528cafa4c29877ae75cec58e",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.15,
+      0.46
+    ],
+    [
+      0.3,
+      0.43
+    ],
+    [
+      0.42,
+      0.43
+    ],
+    [
+      0.5,
+      0.45
+    ],
+    [
+      0.4,
+      0.52
+    ],
+    [
+      0.25,
+      0.58
+    ],
+    [
+      0.1,
+      0.63
+    ],
+    [
+      0.0,
+      0.65
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved road curving right, bordered by concrete posts and trees which are excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

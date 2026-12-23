@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0008277",
+  "image": "images/云E29415_1_f0008277.jpg",
+  "mask": "masks/云E29415_1_f0008277.png",
+  "image_sha256": "95a26f1594c5bde643c1cbc806d58f19506a0b3aa6f9c25e2377f56b7106d5bf",
+  "mask_sha256": "fd645c3e60c1501698b7103c56b75289697bf69ab10269b290989b2301a3e337",
+  "source_manifest": "images/云E29415_1_f0008277.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "8277",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5a0240a471601f73dcbcd25039f3d6a58b7cdb05a9be3a399ae6268a3a594ee0",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.2,
+      0.56
+    ],
+    [
+      0.42,
+      0.52
+    ],
+    [
+      0.62,
+      0.5
+    ],
+    [
+      0.82,
+      0.5
+    ],
+    [
+      1.0,
+      0.51
+    ],
+    [
+      1.0,
+      0.68
+    ],
+    [
+      0.78,
+      0.66
+    ],
+    [
+      0.55,
+      0.66
+    ],
+    [
+      0.32,
+      0.69
+    ],
+    [
+      0.1,
+      0.78
+    ],
+    [
+      0.0,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.87,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "paved road curving right along hillside, vegetation and guardrail line excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

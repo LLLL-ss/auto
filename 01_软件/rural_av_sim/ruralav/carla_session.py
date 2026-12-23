@@ -15,6 +15,14 @@ DEFAULT_MAP = 'Town10HD_Opt'
 TOWN = re.compile(r'Town[0-9]{2}(?:HD)?(?:_Opt)?')
 
 
+def client_profile(local_lane, live_vision=False):
+    if type(local_lane) is not bool or type(live_vision) is not bool or (live_vision and not local_lane):
+        raise ValueError('仿真驾驶模式无效')
+    if live_vision:
+        return 'client_vision.yaml'
+    return 'client_lane.yaml' if local_lane else 'client_carla.yaml'
+
+
 def available_towns(paths):
     names = {path.rsplit('/', 1)[-1] for path in paths}
     return sorted(name for name in names if TOWN.fullmatch(name))
@@ -53,7 +61,9 @@ class MapSession:
 
     def request(self, map_name, local_lane):
         request_id = uuid.uuid4().hex
-        self._write('request.json', dict(id=request_id, map_name=map_name, local_lane=local_lane))
+        vision = local_lane == 'vision' or local_lane is True
+        self._write('request.json', dict(id=request_id, map_name=map_name,
+                                         local_lane=vision, live_vision=vision))
         return request_id
 
     def take_request(self):

@@ -9,6 +9,22 @@ from ruralav.vehicle import cli
 from ruralav.vehicle.transport import SendResult
 
 
+def test_recorded_video_never_inherits_a_live_vehicle(monkeypatch, capsys):
+    from ruralav import video
+    from types import SimpleNamespace
+
+    config.save_vehicle_settings({'transport': {'dry_run': False}})
+    assert not config.load_config()['vehicle']['transport']['dry_run']
+    opts = SimpleNamespace(action='run', config=None, auto_id=None, transport=None,
+                           host=None, port=None, live=False, dry_run=False)
+    assert cli._config(opts)['vehicle']['transport']['dry_run']
+    assert not config.load_config()['vehicle']['transport']['dry_run']
+    # No camera was opened or AT link created before rejecting a file as live input.
+    monkeypatch.setattr(video, 'VideoSource', lambda *_: (_ for _ in ()).throw(AssertionError('opened video')))
+    assert entry.main(['vehicle', 'run', 'test.mp4', '--live']) == 2
+    assert '录像' in capsys.readouterr().err
+
+
 def test_check_is_a_dry_run_unless_live_is_requested(capsys, monkeypatch):
     monkeypatch.setattr(socket, "socket", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network")))
     assert entry.main(["vehicle", "check"]) == 0
@@ -53,11 +69,13 @@ def test_manual_throttle_uses_the_active_min_of_the_selected_vehicle_profile(cap
     assert entry.main(args + ["Y150"]) == 2
     assert "下限 170" in capsys.readouterr().err
     args.extend(["--config", str(profile)])
-    assert entry.main(args + ["Y150", "Y141"]) == 0
+    assert entry.main(args + ["Y169"]) == 2
+    assert "下限 170" in capsys.readouterr().err
+    assert entry.main(args + ["Y170", "Y180"]) == 0
     out = capsys.readouterr().out
-    assert "AT+Y150" in out and "AT+Y141" in out
+    assert "AT+Y170" in out and "AT+Y180" in out
     assert entry.main(args + ["Y140"]) == 2
-    assert "下限 141" in capsys.readouterr().err
+    assert "下限 170" in capsys.readouterr().err
     assert entry.main(args + ["--host", "192.168.1.9", "Y141"]) == 2
     assert "127.0.0.1:28002" in capsys.readouterr().err
 
@@ -77,7 +95,7 @@ def test_demo_follows_the_protocol_and_reports_the_self_check(capsys, monkeypatc
     out = capsys.readouterr().out
     sent = [line.split()[1] for line in out.splitlines() if "AT+" in line]
     # The steering is set while the gears are selected (set_before_start), before the start command.
-    assert sent[:7] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
+    assert sent[:7] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
     assert sent[-1] == "AT+B249" and "AT+TM" in sent
     assert "0 项违规，0 项提醒" in out
 
@@ -104,7 +122,7 @@ def test_demo_that_cannot_finish_sends_an_emergency_stop(capsys, monkeypatch):
     monkeypatch.setattr(cli, "DEMO", ((3., "cruise", 2.), (.3, "hold", None)))
     monkeypatch.setattr(cli, "create_transport", lambda options: link)
     assert entry.main(["vehicle", "demo", "--dry-run"]) == 2
-    assert link.sent[:7] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
+    assert link.sent[:7] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+C200"]
     assert len(link.sent) == 8
     assert link.sent[-1] == "AT+B1"                  # the vehicle was rolling when the demo gave up
     assert "演示没有走完" in capsys.readouterr().out

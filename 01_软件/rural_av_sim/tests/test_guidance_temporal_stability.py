@@ -341,3 +341,11 @@ def test_time_reversal_clears_short_recovery_qualification():
     assert not estimator.update(road, .0725, 8.).valid
     assert not estimator.update(road, .135, 8.).valid
     assert estimator.update(road, .1975, 8.).valid
+
+
+def test_observed_road_accepts_jitter_but_not_a_real_break_in_slow_analysis():
+    cfg, camera, road = scene(0.)
+    estimator = VisibleRoadGuidance(cfg, camera)
+    samples = [estimator.update(road, stamp, 8.) for stamp in (0., .228, .456, .576, .866, 1.094)]
+    assert [bool(x.valid) for x in samples] == [False, False, True, True, True, True]
+    assert not estimator.update(road, 1.8, 8.).valid

@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.audit_rural_dataset import audit_dataset
+from tools.training_device import training_device
 
 import numpy as np
 import torch
@@ -80,13 +81,16 @@ def collate(batch):
 
 @torch.inference_mode()
 def evaluate(model, loader, device):
-    confusion = torch.zeros((2, 2), dtype=torch.int64, device=device)
+    # Keep variable-length indexing and bincount on the host for NPU runs.
+    stats_device = "cpu" if device.type == "npu" else device
+    confusion = torch.zeros((2, 2), dtype=torch.int64, device=stats_device)
     model.eval()
     for pixels, labels in loader:
-        pixels, labels = pixels.to(device), labels.to(device)
+        pixels = pixels.to(device)
         logits = model(pixel_values=pixels).logits
         logits = F.interpolate(logits, size=labels.shape[-2:], mode="bilinear", align_corners=False)
-        predicted = logits.argmax(1)
+        predicted = logits.argmax(1).to(stats_device)
+        labels = labels.to(stats_device)
         valid = labels != 255
         ids = labels[valid] * 2 + predicted[valid]
         confusion += torch.bincount(ids, minlength=4).reshape(2, 2)
@@ -100,12 +104,10 @@ def evaluate(model, loader, device):
 
 def train(args):
     audit = audit_dataset(args.dataset)
+    device = training_device(args.device, getattr(args, "npu_index", 0))
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    if torch.cuda.is_available(): torch.cuda.manual_seed_all(args.seed)
-    device = torch.device(args.device if args.device != "auto" else
-                          ("cuda" if torch.cuda.is_available() else "cpu"))
     processor = SegformerImageProcessor.from_pretrained(
         args.base_model, size={"height": args.height, "width": args.width}, do_reduce_labels=False)
     train_set = RoadMaskDataset(args.dataset / "train", processor, augment=True)
@@ -169,7 +171,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--learning-rate", type=float, default=5e-5)
     parser.add_argument("--seed", type=int, default=17)
-    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu", "npu"), default="auto")
+    parser.add_argument("--npu-index", type=int, default=0, help="使用 --device npu 时选择可见设备编号")
     args = parser.parse_args()
     train(args)
 

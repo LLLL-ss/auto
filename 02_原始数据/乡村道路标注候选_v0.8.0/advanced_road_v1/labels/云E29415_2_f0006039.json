@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0006039",
+  "image": "images/云E29415_2_f0006039.jpg",
+  "mask": "masks/云E29415_2_f0006039.png",
+  "image_sha256": "ca172afa009bd8ba5c573015e39a57381c8b3a6ff4bebf5e36cef2ee19ab57d9",
+  "mask_sha256": "14b169907b4cdd6b2b76f1acfbedb44e1e406d0558579ace95492d34f9386094",
+  "source_manifest": "images/云E29415_2_f0006039.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "6039",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b2b6430ffc9d55f5d23c59b2ba808454d016c0437bfcc474e0b3ac62266e2394",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.55
+    ],
+    [
+      0.3,
+      0.4
+    ],
+    [
+      0.45,
+      0.38
+    ],
+    [
+      0.55,
+      0.4
+    ],
+    [
+      0.68,
+      0.48
+    ],
+    [
+      0.6,
+      0.68
+    ],
+    [
+      0.3,
+      0.82
+    ],
+    [
+      0.0,
+      0.8
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet narrow paved road bordered by dense vegetation, stationary vehicle",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0003294",
+  "image": "images/云E29415_2_f0003294.jpg",
+  "mask": "masks/云E29415_2_f0003294.png",
+  "image_sha256": "b4c0a43cb9750b35d522675a8706522a42f8cad31bea77cb33534c4b5fa1738d",
+  "mask_sha256": "6ebb6f4da450513a280b6f9f1f05003dbed1494fd495a964be89b744b6a79fe1",
+  "source_manifest": "images/云E29415_2_f0003294.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "3294",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "0c80b399232df0eb6d3a57dad26ba85b15947f8723dd44202265d76f6799e22c",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.07,
+      0.46
+    ],
+    [
+      0.18,
+      0.42
+    ],
+    [
+      0.3,
+      0.4
+    ],
+    [
+      0.42,
+      0.4
+    ],
+    [
+      0.5,
+      0.41
+    ],
+    [
+      0.55,
+      0.43
+    ],
+    [
+      0.57,
+      0.46
+    ],
+    [
+      0.52,
+      0.5
+    ],
+    [
+      0.42,
+      0.56
+    ],
+    [
+      0.3,
+      0.62
+    ],
+    [
+      0.18,
+      0.69
+    ],
+    [
+      0.08,
+      0.78
+    ],
+    [
+      0.0,
+      0.85
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet curving two-lane road, stone bollards mark edge, rain reduces contrast",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

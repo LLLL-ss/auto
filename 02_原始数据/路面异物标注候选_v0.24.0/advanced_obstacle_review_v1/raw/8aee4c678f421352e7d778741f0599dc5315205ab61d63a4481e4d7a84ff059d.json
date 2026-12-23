@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0006320.jpg",
+    "train/云E29415_1_f0006480.jpg",
+    "train/云E29415_1_f0006640.jpg",
+    "train/云E29415_1_f0006688.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "8aee4c678f421352e7d778741f0599dc5315205ab61d63a4481e4d7a84ff059d",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [], [], [{\"number\": 1, \"class\": \"rock\"}]]",
+  "raw_text": "Let me zoom into tile 4's box 1 region (bottom-right) to inspect it closely.This box is in the very corner, sitting on the dirt embankment/guardrail area (not on the paved road), and appears to be mostly a dark shadow/cropped corner area rather than a resolvable rock on the driving surface. Let me check a wider context to confirm its position relative to the lane.Now it's clear: box 1 in tile 4 sits on/behind the roadside curb/drainage channel, off the paved driving surface — it's a dark shadow patch in the gutter area beside the guardrail wall, not on the road or intruding into the lane. It's also at the very frame edge, partially unresolvable. This should be rejected.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":2,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"box 1 sits in roadside gutter/shadow beyond the curb, off the paved driving surface, not intruding into lane\"}]}\n```",
+  "id": "resp_chatcmpl-quick-52545bba-mxtzw3mg",
+  "created_at": 1797659230,
+  "attempt": 1
+}

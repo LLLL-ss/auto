@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0012078",
+  "image": "images/云E29415_1_f0012078.jpg",
+  "mask": "masks/云E29415_1_f0012078.png",
+  "image_sha256": "0bc3cbab9076ee7e14d4b58a9e7873b992c3c62ff7d57b81a2a1e5a1255c2d7e",
+  "mask_sha256": "096e77f7fef203df787ea99838722c9bd5f94fdd74189d0fe7050d3b1a29a0dc",
+  "source_manifest": "images/云E29415_1_f0012078.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "12078",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f73538cc1c20d5f41bf817c9484fdc3aeb59aae8d8c8654b1b8a8b0dcbc573c8",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.46
+    ],
+    [
+      0.3,
+      0.3
+    ],
+    [
+      0.47,
+      0.26
+    ],
+    [
+      0.56,
+      0.255
+    ],
+    [
+      0.67,
+      0.28
+    ],
+    [
+      0.73,
+      0.33
+    ],
+    [
+      0.46,
+      0.33
+    ],
+    [
+      0.3,
+      0.37
+    ],
+    [
+      0.14,
+      0.47
+    ],
+    [
+      0.0,
+      0.56
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet two-lane paved road curving right, rain reduces visibility, no vehicles ahead",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

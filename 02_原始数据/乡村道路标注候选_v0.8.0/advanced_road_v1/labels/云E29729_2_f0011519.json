@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0011519",
+  "image": "images/云E29729_2_f0011519.jpg",
+  "mask": "masks/云E29729_2_f0011519.png",
+  "image_sha256": "2e910ba9926ba195d9986fe0ded3191ed70627bda72ae9dd24ad4d4a3680a1cb",
+  "mask_sha256": "5a1322ce18c0af157c710038dc664ed11a397f66a0f7b110fc5042815c32f462",
+  "source_manifest": "images/云E29729_2_f0011519.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "11519",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "061f27d037648d7cf70f539350e0ee49a273a38d37f9e43ab60a209f21e3f6d1",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.42,
+      0.27
+    ],
+    [
+      0.5,
+      0.26
+    ],
+    [
+      0.56,
+      0.27
+    ],
+    [
+      0.6,
+      0.3
+    ],
+    [
+      0.68,
+      0.38
+    ],
+    [
+      0.78,
+      0.52
+    ],
+    [
+      0.68,
+      0.58
+    ],
+    [
+      0.38,
+      0.52
+    ],
+    [
+      0.0,
+      0.5
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight paved rural road with faint yellow lane paint; roadside planter/shrubs and dirt shoulder excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

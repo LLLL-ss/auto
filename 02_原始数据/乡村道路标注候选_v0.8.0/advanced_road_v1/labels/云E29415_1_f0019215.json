@@ -1,0 +1,101 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0019215",
+  "image": "images/云E29415_1_f0019215.jpg",
+  "mask": "masks/云E29415_1_f0019215.png",
+  "image_sha256": "a9bacf07fb68be4c4a398fc970004645f4c2388851a2914c3271347d404a972c",
+  "mask_sha256": "bce31f51d6d330e83b53e700f218346962bf19d39339854ce7116d7b422d39f7",
+  "source_manifest": "images/云E29415_1_f0019215.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "19215",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2459304f77feae7f45895346e07b89650d5b438fcc397b7c05b0a26ea789351e",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.33,
+      0.3
+    ],
+    [
+      0.42,
+      0.22
+    ],
+    [
+      0.5,
+      0.18
+    ],
+    [
+      0.56,
+      0.17
+    ],
+    [
+      0.6,
+      0.19
+    ],
+    [
+      0.63,
+      0.24
+    ],
+    [
+      0.68,
+      0.33
+    ],
+    [
+      0.74,
+      0.45
+    ],
+    [
+      0.78,
+      0.58
+    ],
+    [
+      0.8,
+      0.7
+    ],
+    [
+      0.78,
+      0.82
+    ],
+    [
+      0.7,
+      0.88
+    ],
+    [
+      0.55,
+      0.9
+    ],
+    [
+      0.4,
+      0.88
+    ],
+    [
+      0.28,
+      0.82
+    ],
+    [
+      0.2,
+      0.72
+    ],
+    [
+      0.18,
+      0.6
+    ],
+    [
+      0.22,
+      0.48
+    ],
+    [
+      0.28,
+      0.38
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Flooded/wet paved rural road curving right through fields; excludes shoulder stones and vegetation edges.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

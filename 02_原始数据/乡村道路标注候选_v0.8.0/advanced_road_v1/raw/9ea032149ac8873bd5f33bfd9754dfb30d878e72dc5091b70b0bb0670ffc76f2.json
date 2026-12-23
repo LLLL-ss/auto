@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0000704.jpg",
+    "images/云E29415_1_f0001098.jpg",
+    "images/云E29415_1_f0001647.jpg",
+    "images/云E29415_1_f0002196.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "9ea032149ac8873bd5f33bfd9754dfb30d878e72dc5091b70b0bb0670ffc76f2",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.42,0.305],[0.52,0.305],[0.62,0.34],[0.78,0.42],[0.84,0.47],[0.58,0.47],[0.0,0.56]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Wet paved two-lane road receding to vanishing point, yellow center line visible, curb/shoulder excluded on both sides.\"},{\"id\":2,\"road_polygon\":[[0.03,0.52],[0.22,0.42],[0.42,0.36],[0.62,0.345],[0.82,0.37],[0.97,0.43],[1.0,0.63],[0.78,0.66],[0.52,0.62],[0.3,0.66],[0.12,0.72],[0.02,0.66]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"junction\",\"notes\":\"Paved intersection with crosswalk and curve continuing right; wall and vegetation excluded.\"},{\"id\":3,\"road_polygon\":[[0.33,0.42],[0.47,0.41],[0.5,0.44],[0.46,0.62],[0.3,0.72],[0.08,0.86],[0.0,0.84],[0.0,0.62],[0.22,0.48]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Narrow wet paved road curving left through forested cut, shoulder/drain excluded.\"},{\"id\":4,\"road_polygon\":[[0.0,0.46],[0.38,0.38],[0.7,0.37],[1.0,0.42],[1.0,0.66],[0.55,0.66],[0.0,0.72]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"Hazy wet road surface curving right along hillside cut, foreground dirt/rock excluded.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-3616ede3-mxtz9moq",
+  "created_at": 1797658182,
+  "attempt": 1
+}

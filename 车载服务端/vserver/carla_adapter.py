@@ -11,6 +11,7 @@ import re
 import sys
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,22 +20,35 @@ from . import rules
 from .net import split_lines
 from .carla_route import MAX_ROUTE_GAP_M, LaneRoute
 from .carla_obstacles import LaneSignals, ParkedCars
+from .carla_path import annotate_path
+from .carla_curves import BendLimit, creep_throttle
+from .carla_traffic import annotate_traffic, ShapeCatalog, approach_limit
+from types import SimpleNamespace
 from itertools import islice
 
 log = logging.getLogger(__name__)
 
-DEFAULT_CARLA_ROOT = Path(r"E:\CARLA_0.9.16")
+DEFAULT_CARLA_ROOT = Path(__file__).resolve().parents[2] / "09_模拟软件" / "CARLA_0.9.16"
 THROTTLE_CAP = 0.25
 STEER_CAP = 0.70
 TAP_BRAKE_S = 0.18
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 CAMERA_FOV_DEG = 100
-CAMERA_SENSOR_TICK_S = 0.2
 INITIAL_FRAME_TIMEOUT_S = 15.0
 ROUTE_TARGET_SPEED_MIN_KMH = 6.0
 ROUTE_TARGET_SPEED_MAX_KMH = 35.0
 ROUTE_SAMPLE_RESOLUTION_M = 2.0
+
+
+def _camera_sensor_tick_s() -> float:
+    """Zero requests every world frame. Standalone servers keep their 30 Hz default."""
+    try:
+        fps = int(os.environ.get('RURALAV_CAMERA_FPS', '30'))
+    except ValueError:
+        log.warning('RURALAV_CAMERA_FPS 无效，CARLA 相机回退到 30 Hz')
+        fps = 30
+    return 0. if fps == 0 else 1. / max(5, min(30, fps))
 
 
 @dataclass
@@ -46,6 +60,16 @@ class ProtocolState:
     estopped: bool = False
     tap_until: float = 0.0
     collision_latched: bool = False
+    bend_until: float = 0.0
+    vision_tl14: bool = False
+
+    @property
+    def steering_scale(self):
+        # Match the vision client protocol scale without increasing MKZ steering lock.
+        return 5.25 if self.vision_tl14 else 1.
+
+    def in_bend(self, units):
+        return abs(units) >= (8 if self.vision_tl14 else 2)
 
 
 def throttle_fraction(value: int, active_min: int = rules.THROTTLE_ACTIVE_MIN) -> float:
@@ -85,6 +109,9 @@ def apply_protocol_command(state: ProtocolState, command: rules.Cmd, now: float)
         state.gear, state.throttle, state.brake, state.steer = "N", rules.VALUE_MAX, rules.VALUE_MAX, 0
         state.estopped = True
     elif command.kind == "steer":
+        if state.gear == 'D':
+            if state.in_bend(state.steer) and not state.in_bend(command.value or 0):
+                state.bend_until = max(state.bend_until, now + .4)
         state.steer = command.value or 0
 
 
@@ -99,16 +126,38 @@ def local_lane_throttle(value: int) -> float:
     return .35 * max(0., (rules.VALUE_MAX - value) / (rules.VALUE_MAX - 216))
 
 
-def control_values(state: ProtocolState, now: float, *, local_lane: bool = False) -> dict:
+def control_values(state: ProtocolState, now: float, *, local_lane: bool = False, speed_kmh=0.) -> dict:
     brake = state.brake / rules.VALUE_MAX
     if now < state.tap_until:
         brake = max(brake, 0.35)
     allowed = state.gear in ("D", "R") and not state.estopped and brake == 0
     throttle = local_lane_throttle if local_lane and state.gear == 'D' else throttle_fraction
+    requested_throttle = throttle(state.throttle) if allowed else 0.0
+    if local_lane and state.gear == 'D':
+        try:
+            measured_speed = float(speed_kmh)
+        except (TypeError, ValueError):
+            measured_speed = math.nan
+        if not math.isfinite(measured_speed):
+            allowed, brake = False, 1.0
+        elif local_lane:
+            # Every camera-controlled CARLA profile shares the same speed cap,
+            # regardless of the steering scale used on the wire.
+            turn = abs(state.steer) / state.steering_scale * 5.25
+            limit = max(4.5, 10. - .20 * max(0, turn - 5) - .10 * max(0, turn - 16))
+            cap = max(0., .36 + .08 * (limit - measured_speed))
+            requested_throttle = min(requested_throttle, cap)
+            if turn >= 2. and measured_speed > limit + 1.:
+                brake = max(brake, min(.35, .06 * (measured_speed - limit - 1.)))
+                requested_throttle = 0.
+        elif state.in_bend(state.steer) or now < state.bend_until:
+            requested_throttle = min(requested_throttle, creep_throttle(measured_speed))
+            if state.in_bend(state.steer) and measured_speed > 8.:
+                brake = max(brake, min(.35, .06 * (measured_speed - 8.)))
     return {
-        "throttle": throttle(state.throttle) if allowed else 0.0,
+        "throttle": requested_throttle if allowed else 0.0,
         "brake": max(brake, 1.0 if state.estopped else 0.0),
-        "steer": steer_fraction(state.steer),
+        "steer": steer_fraction(state.steer) / state.steering_scale,
         "reverse": state.gear == "R",
         "gear": {"N": 0, "D": 1, "R": -1}.get(state.gear, 0),
     }
@@ -167,6 +216,80 @@ class _FrameHub:
             return self.sequence, self.jpeg
 
 
+@dataclass(frozen=True)
+class _AgentVehicle:
+    """Reuse a single actor's immutable cuboid. Forward live state to CARLA."""
+
+    _actor: object
+    bounding_box: object
+
+    def __getattr__(self, name):
+        return getattr(self._actor, name)
+
+
+class _FrameRecorder:
+    """Write the already published JPEG off the simulator's sensor thread."""
+
+    def __init__(self, directory):
+        self.directory = directory
+        self.pending = deque(maxlen=256)
+        self.condition = threading.Condition()
+        self.closed = False
+        self.dropped = 0
+        self.worker = threading.Thread(target=self._write, name='carla-capture', daemon=True)
+        self.worker.start()
+
+    def submit(self, frame, jpeg):
+        with self.condition:
+            if not self.closed and len(self.pending) < self.pending.maxlen:
+                self.pending.append((frame, jpeg))
+                self.condition.notify()
+                return
+            self.dropped += 1
+            first = self.dropped == 1
+        if first:
+            log.warning('CARLA 录像队列已满或关闭，第 %s 帧未保存', frame)
+
+    def info(self):
+        with self.condition:
+            return len(self.pending), self.dropped
+
+    def _write(self):
+        while True:
+            with self.condition:
+                self.condition.wait_for(lambda: self.pending or self.closed)
+                if not self.pending:
+                    return
+                # Count the in-flight image until its file has closed.
+                frame, jpeg = self.pending[0]
+            failed = False
+            path = self.directory / f'{frame:010d}.jpg'
+            temporary = path.with_suffix('.jpg.part')
+            try:
+                if temporary.write_bytes(jpeg) != len(jpeg):
+                    raise OSError('JPEG write incomplete')
+                temporary.replace(path)
+            except OSError:
+                failed = True
+                log.exception('CARLA 录像第 %s 帧写盘失败', frame)
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    log.warning('CARLA 录像临时文件未能清理 %s', temporary)
+            with self.condition:
+                self.pending.popleft()
+                self.dropped += int(failed)
+
+    def close(self):
+        with self.condition:
+            self.closed = True
+            self.condition.notify()
+        self.worker.join(timeout=8.)
+        pending, dropped = self.info()
+        if pending or dropped:
+            log.warning('CARLA 录像共 %d 帧未保存，另有 %d 帧写盘未完成', dropped, pending)
+
+
 class _StreamServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -203,7 +326,9 @@ class CarlaSerialDevice:
         self._last_telemetry_at = 0.0
         self.stream_host, self.stream_port = stream_host, int(stream_port)
         self.watchdog_s = max(0.5, float(watchdog_s))
-        self.state = ProtocolState()
+        # Both camera sessions advertise the same wire scale and use the
+        # same full-chroma JPEG stream, including after a map/mode switch.
+        self.state = ProtocolState(vision_tl14=bool(route_enabled or local_lane))
         self._lock = threading.RLock()
         self._condition = threading.Condition(self._lock)
         self._out = bytearray()
@@ -214,6 +339,7 @@ class CarlaSerialDevice:
         self._watchdog_fired = False
         self._watchdog_count = 0
         self._frames = _FrameHub()
+        self._recorder = None
         self.client = self.carla.Client(self.host, self.rpc_port)
         self.client.set_timeout(60.0)
         self.vehicle = None
@@ -228,10 +354,17 @@ class CarlaSerialDevice:
         self._route_id = 0
         self._route_error = ""
         self._route_block = "none"
+        self._signal_debug = {}
+        self._stopped_light_id = None
+        self._braking_light_id = None
         self._last_control = {"throttle": 0.0, "brake": 1.0, "steer": 0.0}
         self._collision_count = 0
         self._last_collision = ""
         self.stream = None
+        self._scene_history = deque(maxlen=96)
+        self._tick_id = None
+        self._shapes = ()
+        self._shape_thread = None
         try:
             self.world = self.client.get_world()
             self.world.wait_for_tick(60.0)
@@ -247,10 +380,12 @@ class CarlaSerialDevice:
             self._lane_signals = LaneSignals(self.world, self.vehicle) if self.route_enabled else None
             self._parked_cars = (ParkedCars(self.carla, self.world, self.map, self.vehicle, CAMERA_FOV_DEG)
                                  if self.route_enabled else None)
-            self.camera = self._spawn_camera()
-            self.collision_sensor = self._spawn_collision_sensor()
+            if self.capture_dir is not None:
+                self._recorder = _FrameRecorder(self.capture_dir)
             if self.route_enabled:
                 self._configure_navigation()
+            self.camera = self._spawn_camera()
+            self.collision_sensor = self._spawn_collision_sensor()
             self._created_at = time.monotonic()
             self.stream = self._start_stream()
         except Exception:
@@ -316,7 +451,9 @@ class CarlaSerialDevice:
         blueprint.set_attribute("image_size_x", str(CAMERA_WIDTH))
         blueprint.set_attribute("image_size_y", str(CAMERA_HEIGHT))
         blueprint.set_attribute("fov", str(CAMERA_FOV_DEG))
-        blueprint.set_attribute("sensor_tick", str(CAMERA_SENSOR_TICK_S))
+        self.camera_sensor_tick_s = _camera_sensor_tick_s()
+        blueprint.set_attribute("sensor_tick", str(self.camera_sensor_tick_s))
+        log.info('CARLA RGB 相机 sensor_tick=%g s（0 表示逐仿真帧采样）', self.camera_sensor_tick_s)
         transform = self.carla.Transform(self.carla.Location(x=1.6, z=1.35))
         camera = self.world.spawn_actor(blueprint, transform, attach_to=self.vehicle)
         camera.listen(self._on_image)
@@ -344,7 +481,18 @@ class CarlaSerialDevice:
         try:
             from agents.navigation.basic_agent import BasicAgent
 
-            self._agent = BasicAgent(
+            class SignalAgent(BasicAgent):
+                approach_light_id = None
+
+                def _affected_by_traffic_light(self, *args, **kwargs):
+                    detected, light = super()._affected_by_traffic_light(*args, **kwargs)
+                    # Only this exact actor is already handled by our bumper-distance stop.
+                    # BasicAgent's concurrent vehicle check and all other lights stay in force.
+                    if detected and self.approach_light_id is not None and light.id == self.approach_light_id:
+                        return False, None
+                    return detected, light
+
+            self._agent = SignalAgent(
                 self.vehicle,
                 target_speed=20.0,
                 opt_dict={"sampling_resolution": ROUTE_SAMPLE_RESOLUTION_M,
@@ -354,13 +502,19 @@ class CarlaSerialDevice:
                           "ignore_traffic_lights": False, "ignore_vehicles": False},
                 map_inst=self.map,
             )
+            # BasicAgent 0.9.16 reads the same ego dimensions three times per
+            # obstacle check. Keep the native actor in LocalPlanner and PID.
+            shape = getattr(self, '_ego_shape', None)
+            if (shape is not None and shape.id == self.vehicle.id
+                    and getattr(self._agent, '_vehicle', None) is self.vehicle):
+                self._agent._vehicle = _AgentVehicle(self.vehicle, shape.bounding_box)
             self._route = LaneRoute(self.map, self.map.get_waypoint(self.vehicle.get_location()), self.carla)
             self._select_next_route()
             if self._route_error:
                 raise RuntimeError(self._route_error)
         except (ImportError, ModuleNotFoundError) as exc:
             raise RuntimeError(
-                "CARLA 路线驾驶需要在 E:\\CARLA_0.9.16\\venv 安装 CARLA agents 依赖 numpy、networkx 和 Shapely"
+                "请在 CARLA 运行包的 venv 中安装 CARLA agents 依赖 numpy、networkx 和 Shapely"
             ) from exc
         except Exception as exc:
             raise RuntimeError(f"CARLA 路线规划器初始化失败：{exc}") from exc
@@ -390,6 +544,54 @@ class CarlaSerialDevice:
         fraction = (rules.THROTTLE_ACTIVE_MAX - active) / (rules.THROTTLE_ACTIVE_MAX - low)
         return ROUTE_TARGET_SPEED_MIN_KMH + fraction * (ROUTE_TARGET_SPEED_MAX_KMH - ROUTE_TARGET_SPEED_MIN_KMH)
 
+    def _signal_speed(self, desired_speed, signal):
+        """Limit the simulated bumper approach without overriding obstacle braking."""
+        self._agent.approach_light_id = None
+        held = getattr(self, '_stopped_light_id', None)
+        braking = getattr(self, '_braking_light_id', None)
+        # A missing reading cannot release a completed stop. Keep the ID
+        # through ambiguous trigger-only reports and brief map lookup gaps.
+        if not signal or signal[0] == 'none':
+            return (0., True) if braking is not None or held is not None else (desired_speed, False)
+        if signal[0] == 'green':
+            if held is not None and (len(signal) != 3 or signal[2] != held):
+                return 0., True
+            self._stopped_light_id = self._braking_light_id = None
+            last = getattr(self._agent, '_last_traffic_light', None)
+            if len(signal) == 3 and signal[2] and getattr(last, 'id', None) == signal[2]:
+                self._agent._last_traffic_light = None
+            return desired_speed, False
+        if signal[0] not in ('red', 'yellow') or len(signal) != 3 or not signal[2]:
+            return 0., True
+        _, gap, actor_id = signal
+        self._stopped_light_id = self._braking_light_id = None
+        speed = self._speed_kmh() / 3.6
+        # Reserve 0.75 m ahead of the bumper plus control latency and stopping distance.
+        remaining = gap - .75
+        # A single braking interval may cross the one-metre boundary. Latch
+        # only inside it. Earlier speed corrections can still resume approach.
+        final = 0. <= gap <= 1.
+        if (not math.isfinite(speed) or not 0. < gap <= 64.
+                or (final and actor_id in (held, braking))
+                or remaining <= .25 * speed + speed**2 / 7.):
+            self._braking_light_id = actor_id
+            if final:
+                self._stopped_light_id = actor_id
+            return 0., True
+        self._agent.approach_light_id = actor_id
+        # A low crawl keeps the simulated torque converter moving near the line.
+        limit = max(.75, math.sqrt(3. * remaining + .45**2) - .45)
+        return min(desired_speed, 3.6 * limit), False
+
+    def _traffic_limit(self, speed):
+        history = tuple(self._scene_history)
+        world = getattr(self, 'world', None)
+        if world is not None:
+            live = world.get_snapshot()
+            if not history or live.timestamp.elapsed_seconds > history[-1].timestamp.elapsed_seconds:
+                history += (live,)
+        return approach_limit(history, self._ego_shape, self._shapes, speed)
+
     def _navigation_control(self):
         if self._agent is None or self._route_error:
             self._route_block = "nav"
@@ -410,13 +612,44 @@ class CarlaSerialDevice:
                 if upcoming and (upcoming.is_junction or option.name in ("LEFT", "RIGHT")):
                     desired_speed = min(desired_speed, 18.0)
                     break
+            waypoint = self.map.get_waypoint(self.vehicle.get_location(), project_to_road=False)
+            queue = planner.get_plan()
+            signal = self._lane_signals.read(waypoint, queue)
+            if not hasattr(self, '_bend'):
+                self._bend = BendLimit()
+            speed = self._speed_kmh() if hasattr(self.vehicle, 'get_velocity') else 0.
+            desired_speed = self._bend.target(desired_speed, queue, speed)
+            traffic_brake = 0.
+            if getattr(self, '_shapes', ()):
+                ceiling, traffic_brake = self._traffic_limit(speed)
+                desired_speed = min(desired_speed, ceiling)
+            desired_speed, stop_now = self._signal_speed(desired_speed, signal)
+            self._signal_debug = {
+                "state": signal[0] if signal else "none",
+                "gap_m": signal[1] if signal else None,
+                "actor_id": signal[2] if signal and len(signal) == 3 else None,
+                "speed_kmh": speed,
+                "target_speed_kmh": desired_speed,
+                "stop_now": bool(stop_now),
+            }
             if desired_speed != self._target_speed:
                 self._agent.set_target_speed(desired_speed)
                 self._target_speed = desired_speed
-            queue = planner.get_plan()
             before = len(queue)
             near = list(islice(queue, 16))
             control = self._agent.run_step()
+            # The world continues stepping during agent RPCs. A more recent
+            # scene can tighten, but never relax, this cycle's brake request.
+            if getattr(self, '_shapes', ()):
+                speed = max(speed, self._speed_kmh())
+                _, updated_brake = self._traffic_limit(speed)
+                traffic_brake = max(traffic_brake, updated_brake)
+            self._signal_debug.update(agent_light_id=getattr(self._agent._last_traffic_light, 'id', None),
+                                      agent_throttle=control.throttle, agent_brake=control.brake)
+            self._bend.apply(control, speed)
+            if traffic_brake > 0.:
+                control.throttle = 0.
+                control.brake = max(control.brake, traffic_brake)
             self._route.history.extend(wp for wp, _ in near[:before - len(queue)])
             if time.monotonic() < self.state.tap_until:
                 control.throttle = 0.
@@ -425,18 +658,18 @@ class CarlaSerialDevice:
             control.gear = 1
             control.reverse = False
             control.hand_brake = False
-            location = self.vehicle.get_location()
-            waypoint = self.map.get_waypoint(location, project_to_road=False)
             if waypoint is not None and not waypoint.is_junction:
                 self._route_visited_segments.add((waypoint.road_id, waypoint.section_id, waypoint.lane_id))
             self._route_block = "none"
-            signal = self._lane_signals.read(waypoint)
-            if signal and signal[0] in ('red', 'yellow'):
+            if stop_now:
                 control.throttle = 0.
                 control.brake = max(.6, control.brake)
-                self._route_block = signal[0]
+                self._route_block = signal[0] if signal and signal[0] in ('red', 'yellow') else 'unknown'
             elif control.throttle <= 0.01 and control.brake >= 0.49:
-                self._route_block = "red" if self._agent._last_traffic_light is not None else "obstacle"
+                lamp = self._agent._last_traffic_light
+                self._route_block = ("red" if lamp is not None and lamp.id != self._agent.approach_light_id
+                                     else "obstacle")
+            self._signal_debug.update(throttle=control.throttle, brake=control.brake)
             return control
         except Exception as exc:  # noqa: BLE001 - fail closed if route state becomes invalid
             self._route_error = f"CARLA 路线控制失败：{exc}"
@@ -457,6 +690,10 @@ class CarlaSerialDevice:
         return None
 
     def _telemetry(self) -> dict:
+        if self.state.vision_tl14:
+            return dict(yaw_deg=None, heading_deg=None, lateral_m=None, wheel_deg=self._wheel_angle(),
+                        route_target=None, route_id=0, route_progress_pct=None, visited_road_segments=0,
+                        route_error="", block=self._route_block)
         try:
             transform = self.vehicle.get_transform()
             yaw = float(transform.rotation.yaw)
@@ -483,26 +720,33 @@ class CarlaSerialDevice:
                 "visited_road_segments": len(self._route_visited_segments),
                 "route_error": self._route_error, "block": self._route_block}
 
+    def _refresh_shapes(self):
+        catalog = ShapeCatalog()
+        while not self._stop.is_set():
+            try:
+                self._shapes = catalog.refresh(self.world, self.vehicle)
+            except RuntimeError:
+                # Already-known actors are still looked up on each live snapshot.
+                log.warning('CARLA 物体尺寸更新失败，稍后重试', exc_info=True)
+            self._stop.wait(.25)
+
     def _on_image(self, image) -> None:
         try:
             frame = self.image_module.frombytes(
                 "RGB", (image.width, image.height), image.raw_data, "raw", "BGRX"
             )
             with io.BytesIO() as encoded:
-                frame.save(encoded, format="JPEG", quality=82)
+                if getattr(self.state, "vision_tl14", False):
+                    # Keep lens colours in the RGB camera stream. At 640x480
+                    # one lens can be two pixels wide: 4:2:0 mixes it with
+                    # the yellow casing before the client ever sees it.
+                    frame.save(encoded, format="JPEG", quality=94, subsampling=0)
+                else:
+                    frame.save(encoded, format="JPEG", quality=82)
                 jpeg = encoded.getvalue()
-                if (self._lane_signals and self._agent is not None and not self._route_error
-                        and not self.state.collision_latched):
-                    # A traffic signal does not change the geometry of a parked
-                    # vehicle. Keep its frame-local projection during light stops.
-                    if self._route_block in ('none', 'red', 'yellow'):
-                        jpeg = self._parked_cars.annotate(image, jpeg)
-                    if self._lane_signals.stops:
-                        lane = self.map.get_waypoint(self.vehicle.get_location(), project_to_road=False)
-                        jpeg = self._lane_signals.annotate(jpeg, self._lane_signals.read(lane))
                 self._frames.publish(jpeg)
                 if self.capture_dir is not None:
-                    (self.capture_dir / f"{image.frame:010d}.jpg").write_bytes(jpeg)
+                    self._recorder.submit(image.frame, jpeg)
         except Exception:  # noqa: BLE001 - a dropped camera frame must not stop vehicle control
             log.exception("CARLA 相机帧编码失败")
 
@@ -582,12 +826,13 @@ class CarlaSerialDevice:
     def snapshot(self) -> dict:
         with self._lock:
             state = self.state
-            controls = (dict(self._last_control) if self.route_enabled else
+            controls = (dict(self._last_control) if state.vision_tl14 else
                         control_values(state, time.monotonic(), local_lane=self.local_lane))
-            if self.route_enabled:
+            if state.vision_tl14:
                 controls.update(reverse=state.gear == "R", gear={"N": 0, "D": 1, "R": -1}[state.gear])
             telemetry = self._telemetry()
             frames, frame_age = self._frames.info()
+            pending, dropped = self._recorder.info() if self._recorder else (0, 0)
             error = self.health_error()
             return {"mode": "CARLA", "gear": state.gear, "throttle_at": state.throttle,
                     "map_name": self.map_name, "spawn_index": self.spawn_index, "ego_id": self.vehicle.id,
@@ -605,11 +850,14 @@ class CarlaSerialDevice:
                     "lateral_m": telemetry["lateral_m"], "wheel_deg": telemetry["wheel_deg"],
                     "wheel_command_deg": telemetry["wheel_deg"],
                     "route_error": telemetry["route_error"], "block": telemetry["block"],
+                    "signal_debug": dict(self._signal_debug),
                     "collision_count": self._collision_count, "collision_latched": state.collision_latched,
                     "last_collision": self._last_collision,
                     "watchdog_fired": self._watchdog_fired,
                     "watchdog_count": self._watchdog_count,
+                    "camera_sensor_tick_s": self.camera_sensor_tick_s,
                     "max_camera_gap_s": round(self._frames.max_gap_s, 4),
+                    "capture_pending": pending, "capture_dropped": dropped,
                     "frame_sequence": frames, "camera_age_s": None if frame_age is None else round(frame_age, 2),
                     "backend_ok": frames > 0 and not bool(error), "backend_error": error}
 
@@ -618,14 +866,16 @@ class CarlaSerialDevice:
         steer = "M" if state.steer == 0 else f"{'L' if state.steer > 0 else 'R'}{abs(state.steer)}"
         values = [f"STA G={state.gear} Y={state.throttle} X={state.brake} T={steer}",
                   f"V={self._speed_kmh():.1f}", "SER=SIM", "UPPER=1", "CTRL=NET", "CARLA=1",
-                  f"NAV={1 if self.route_enabled and self._agent is not None and not self._route_error else 0}",
+                  # NAV describes who drives, not whether a map was loaded.
+                  # Never advertise two control sources on the TL14 camera link.
+                  f"NAV={int(not state.vision_tl14 and self.route_enabled and self._agent is not None and not self._route_error)}",
                   f"HIT={self._collision_count}",
                   f"BLOCK={self._route_block}"]
         get_snapshot = getattr(self.world, "get_snapshot", None)
         if get_snapshot is not None:
             values.append(f"FRAME={get_snapshot().frame}")
-        if self.local_lane:
-            values.append('LANE=1')
+        if state.vision_tl14:
+            values.extend(('LANE=1', 'VTL=14'))
             wheel = self._wheel_angle()
             if wheel is not None:
                 values.append(f'WH={wheel:.2f}')
@@ -633,6 +883,8 @@ class CarlaSerialDevice:
         telemetry = self._telemetry()
         guide = -round(self._last_control["steer"] / STEER_CAP * rules.STEER_MAX)
         values.append(f"GUIDE={max(-rules.STEER_MAX, min(rules.STEER_MAX, guide))}")
+        if state.vision_tl14:
+            values.append('VTL=14')
         for key, value in (("WH", telemetry["wheel_deg"]), ("HD", telemetry["heading_deg"]),
                            ("LAT", telemetry["lateral_m"]), ("YAW", telemetry["yaw_deg"])):
             if value is not None and math.isfinite(value):
@@ -734,26 +986,18 @@ class CarlaSerialDevice:
                         throttle=0.0, brake=1.0, steer=self._last_control["steer"], reverse=False,
                         hand_brake=False, manual_gear_shift=True, gear=0)
                     values = {"throttle": 0.0, "brake": 1.0, "steer": self._last_control["steer"]}
-                elif (self.route_enabled and self.state.gear == "D" and not self.state.estopped
-                      and self.state.brake == 0 and self.state.throttle != rules.VALUE_MAX):
-                    control = self._navigation_control()
-                    values = {"throttle": control.throttle, "brake": control.brake, "steer": control.steer}
                 else:
-                    values = control_values(self.state, now, local_lane=self.local_lane)
+                    # Only the chassis speed limiter, watchdog and collision
+                    # latch can constrain camera commands on this adapter.
+                    camera = self.state.vision_tl14
+                    values = control_values(self.state, now, local_lane=camera,
+                                            speed_kmh=self._speed_kmh() if camera else 0.)
                     control = self.carla.VehicleControl(
                         throttle=values["throttle"], brake=values["brake"], steer=values["steer"],
                         reverse=values["reverse"], manual_gear_shift=True, gear=values["gear"])
-                    if self.route_enabled:
-                        self._route_block = "none" if self._route_error == "" else "nav"
+                    if camera:
+                        values = {k: values[k] for k in ("throttle", "brake", "steer")}
                 try:
-                    # While the client holds its brake, navigation is idle but the
-                    # light still changes. Keep the reported cause current.
-                    if (self.state.gear == 'D' and self.state.brake > 0 and self._lane_signals
-                            and self._lane_signals.stops and not self._route_error):
-                        lane = self.map.get_waypoint(self.vehicle.get_location(), project_to_road=False)
-                        signal = self._lane_signals.read(lane)
-                        if signal and signal[0] in ('red', 'yellow'):
-                            self._route_block = signal[0]
                     self.vehicle.apply_control(control)
                     self._last_control = values
                     self._write_telemetry()
@@ -819,6 +1063,14 @@ class CarlaSerialDevice:
         self._destroy_actors()
 
     def _destroy_actors(self) -> None:
+        if self._shape_thread is not None:
+            self._shape_thread.join(timeout=2.)
+        if self._tick_id is not None:
+            try:
+                self.world.remove_on_tick(self._tick_id)
+            except RuntimeError:
+                log.exception('CARLA 世界快照监听清理失败')
+            self._tick_id = None
         for actor in (self.collision_sensor, self.camera, self.vehicle):
             try:
                 if actor is not None and actor.is_alive:
@@ -827,4 +1079,6 @@ class CarlaSerialDevice:
                     actor.destroy()
             except Exception:  # noqa: BLE001
                 log.exception("销毁 CARLA actor 失败")
+        if self._recorder is not None:
+            self._recorder.close()
 

@@ -1,0 +1,85 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_2_f0012627",
+  "image": "images/云E29415_2_f0012627.jpg",
+  "mask": "masks/云E29415_2_f0012627.png",
+  "image_sha256": "143bd4f50cde82e57c1a85e2b4b3be41ca1bfc863f5e5806fe147ba6b1bb53e3",
+  "mask_sha256": "24715617f16bcec246ae1aaf10e0051d568e7a24c6a9cc495f03be314d7f446e",
+  "source_manifest": "images/云E29415_2_f0012627.jpg",
+  "source_video": "云E29415_2.mp4",
+  "frame": "12627",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "2ac70d9edd073ce29d9c08ad47770bff2565143706275b41e31a101c73e11e47",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.58
+    ],
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.22,
+      0.3
+    ],
+    [
+      0.33,
+      0.24
+    ],
+    [
+      0.45,
+      0.21
+    ],
+    [
+      0.58,
+      0.2
+    ],
+    [
+      0.68,
+      0.22
+    ],
+    [
+      0.75,
+      0.27
+    ],
+    [
+      0.7,
+      0.35
+    ],
+    [
+      0.55,
+      0.33
+    ],
+    [
+      0.42,
+      0.37
+    ],
+    [
+      0.3,
+      0.47
+    ],
+    [
+      0.18,
+      0.6
+    ],
+    [
+      0.05,
+      0.72
+    ],
+    [
+      0.0,
+      0.7
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Wet curving paved road with centerline crack, guardrail/curb stones on right excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

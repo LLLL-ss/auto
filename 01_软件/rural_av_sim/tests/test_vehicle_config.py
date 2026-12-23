@@ -64,27 +64,31 @@ def test_values_outside_the_protocol_or_meaning_are_rejected(path, value):
         validate_vehicle(cfg)
 
 
-def test_carla_profile_can_set_a_lower_activity_floor_without_weakening_the_default():
+def test_carla_profile_uses_the_shared_camera_activity_floor():
     profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
     vehicle = load_config(profile)["vehicle"]
 
     assert load_config()["vehicle"]["throttle"]["active_min"] == 170
-    assert vehicle["throttle"]["active_min"] == 141
-    assert vehicle["throttle"]["floor"] == vehicle["throttle"]["cruise"] == 150
-    assert vehicle["throttle"]["slow"] == 160
+    assert vehicle["throttle"]["active_min"] == 170
+    assert vehicle["throttle"]["floor"] == 170
+    assert vehicle["throttle"]["cruise"] == 170
+    assert vehicle["throttle"]["slow"] == 180
     assert vehicle["carla_navigation"] is True
-    assert vehicle["advisory_map"]["LOST"] == "cruise"
+    assert vehicle["advisory_map"]["LOST"] == "hold"
+    vehicle["advisory_map"]["LOST"] = "cruise"
+    with pytest.raises(ConfigError):
+        validate_vehicle({"vehicle": vehicle})
 
 
-def test_a_carla_floor_cannot_drop_below_the_protocol_start_value():
+def test_carla_floor_cannot_drop_below_the_protocol_start_value():
     profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
     vehicle = copy.deepcopy(load_config(profile)["vehicle"])
-    vehicle["throttle"].update(floor=145, cruise=145, slow=160)
+    vehicle["throttle"].update(floor=195, cruise=200, slow=216)
     validate_vehicle({"vehicle": vehicle})
     vehicle["throttle"]["active_min"] = 140
     with pytest.raises(ConfigError, match="active_min"):
         validate_vehicle({"vehicle": vehicle})
-    vehicle["throttle"].update(active_min=141, floor=140, cruise=145)
+    vehicle["throttle"].update(active_min=170, floor=160, cruise=200)
     with pytest.raises(ConfigError, match="floor"):
         validate_vehicle({"vehicle": vehicle})
 
@@ -151,17 +155,17 @@ def test_explicit_throttle_override_cannot_silently_undo_a_live_edit(tmp_path):
 
 def test_carla_settings_are_stored_separately_from_real_vehicle_settings():
     profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
-    config.save_vehicle_settings({"throttle": {"floor": 145, "cruise": 150, "slow": 160}}, profile)
+    config.save_vehicle_settings({"throttle": {"floor": 195, "cruise": 200, "slow": 216}}, profile)
     carla_path = config.carla_vehicle_settings_path()
     assert carla_path.exists() and not config.vehicle_settings_path().exists()
     assert json.loads(carla_path.read_text("utf-8")) == {
-        "throttle": {"floor": 145, "cruise": 150, "slow": 160}}
+        "throttle": {"floor": 195, "cruise": 200, "slow": 216}}
 
     config.save_vehicle_settings({"transport": {"host": "192.168.1.25", "port": 8002}})
     carla_vehicle = load_config(profile)["vehicle"]
     assert carla_vehicle["transport"]["host"] == "127.0.0.1"
     assert carla_vehicle["transport"]["port"] == 28002
-    assert carla_vehicle["throttle"]["floor"] == 145
+    assert carla_vehicle["throttle"]["floor"] == 195
 
 
 def test_carla_navigation_cannot_be_enabled_from_vehicle_adjustment_storage():

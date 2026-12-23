@@ -95,6 +95,12 @@ class SerialLink:
                     self._stop.wait(self.reconnect_s)
                     continue
                 with self._lock:
+                    if self._stop.is_set():
+                        try:
+                            dev.close()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        break
                     self._dev = dev
                 self._set_state(True, f"{self.port} @ {self.baud}")
                 buffer = b""
@@ -152,7 +158,7 @@ class SerialLink:
         with self._lock:
             self._close_locked()
         if self._thread is not None:
-            self._thread.join(timeout=2.)
+            self._thread.join(timeout=3.)
 
 
 class SimDevice:
@@ -160,6 +166,7 @@ class SimDevice:
 
     def __init__(self):
         self.gear, self.throttle, self.brake, self.steer, self.speed = "N", 254, 200, 0, 0.
+        self.tap_until = 0.
         self._out = b""
         self._t = time.monotonic()
         self._lock = threading.Lock()
@@ -167,7 +174,7 @@ class SimDevice:
     def _integrate(self) -> None:
         now = time.monotonic()
         dt, self._t = now - self._t, now
-        if (self.gear not in "DR" or self.brake
+        if (self.gear not in "DR" or self.brake or now < self.tap_until
                 or not 0 <= self.throttle <= rules.THROTTLE_ACTIVE_MAX):
             target = 0.
         else:
@@ -185,10 +192,12 @@ class SimDevice:
                 self.brake, self.throttle = 0, int(text[4:])
             elif text.startswith("AT+Y"):
                 self.throttle = int(text[4:])
-            elif text.startswith("AT+X"):
-                self.brake = int(text[4:])
             elif text == "AT+B1":
                 self.brake, self.throttle, self.speed = 254, 254, 0.
+            elif text == "AT+B250":
+                self.tap_until = time.monotonic() + .18
+            elif text.startswith("AT+B") or text.startswith("AT+X"):
+                self.brake = int(text[4:])
             elif text == "AT+TM":
                 self.steer = 0
             elif text.startswith("AT+TL"):

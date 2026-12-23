@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0017019",
+  "image": "images/云E29415_1_f0017019.jpg",
+  "mask": "masks/云E29415_1_f0017019.png",
+  "image_sha256": "2571aadc68b48225bcb7aa944171f6372924c5feb61853cae0b48b7f303920b7",
+  "mask_sha256": "3ac4bd39d8d2943d6c96d89f30407c451c6f6ac47039acdadbd2b20c61d99dfd",
+  "source_manifest": "images/云E29415_1_f0017019.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "17019",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f99af15b71083800e0e508e87214abb5b7da2ba268078abe52fdfd79833b8ca6",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.08,
+      0.39
+    ],
+    [
+      0.2,
+      0.36
+    ],
+    [
+      0.33,
+      0.35
+    ],
+    [
+      0.45,
+      0.37
+    ],
+    [
+      0.55,
+      0.41
+    ],
+    [
+      0.62,
+      0.45
+    ],
+    [
+      0.7,
+      0.5
+    ],
+    [
+      0.65,
+      0.56
+    ],
+    [
+      0.5,
+      0.52
+    ],
+    [
+      0.35,
+      0.47
+    ],
+    [
+      0.2,
+      0.46
+    ],
+    [
+      0.05,
+      0.5
+    ],
+    [
+      0.0,
+      0.55
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "wet asphalt curve with painted centerline, shoulder/markers at right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

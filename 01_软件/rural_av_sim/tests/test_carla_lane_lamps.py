@@ -58,6 +58,34 @@ def printed_panel():
     return panel
 
 
+@pytest.mark.parametrize('cfg', [{}, LOCAL, {'live': {'active': True}},
+                                 {'vehicle': {'enabled': True, 'live_camera': True}}])
+@pytest.mark.parametrize('core', [None, (0, 98, 146), (15, 180, 255)])
+def test_short_ochre_banner_and_actual_center_lens(cfg, core):
+    image = np.full((480, 640, 3), 45, np.uint8)
+    image[175:195, 368:381] = (36, 82, 116)
+    image[175:177, 368:381] = (38, 92, 129)
+    image[181:190, 371:378] = 48
+    if core:
+        cv2.circle(image, (374, 185), 3, core, -1)
+    box = Obstacle(None, 'traffic light', .27, (368., 175., 381., 195.))
+    reader = TrafficLightRecognizer(cfg, 640, 480)
+    signal = reader.update(image, [box], .1)
+    assert signal.raw_state == ('yellow' if core else 'none')
+
+
+def test_short_recorded_ochre_panel_cannot_set_the_start_veto():
+    path = BASE / 'rgb' / 'live-c21b_light_optd8_moving'
+    reader = TrafficLightRecognizer({}, 640, 480)
+    lamp = Obstacle(None, 'traffic light', .25, (374., 187., 387., 207.))
+    for i, frame in enumerate((3040, 3050, 3062, 3084)):
+        file = path / f'{frame:010d}.jpg'
+        if not file.exists():
+            pytest.skip('Local panel recording unavailable')
+        image = cv2.imdecode(np.fromfile(file, np.uint8), cv2.IMREAD_COLOR)
+        assert reader.update(image, [lamp], .15*i).raw_state == 'none'
+
+
 @pytest.fixture(params=[None, (25, 9076, 326, 196, 334, 217), (25, 9076, 395, 136, 414, 194),
                         (26, 16915, 231, 192, 243, 220)], ids=['synthetic', 'lane25-small', 'lane25-tall', 'lane26'])
 def banner(request):
@@ -94,13 +122,14 @@ def test_lit_lens_touching_banner_is_confirmed(banner, expected, color, width, h
 
 
 @pytest.mark.parametrize('config,width,height,expected', [
-    ({}, 640, 480, 'yellow'),
-    ({'live': {'active': True}}, 640, 480, 'yellow'),
-    ({'vehicle': {'carla_local_lane': True}}, 640, 480, 'yellow'),
-    (LOCAL, 800, 600, 'yellow'),
+    ({}, 640, 480, 'none'),
+    ({'live': {'active': True}}, 640, 480, 'none'),
+    ({'vehicle': {'carla_local_lane': True}}, 640, 480, 'none'),
+    (LOCAL, 800, 600, 'none'),
+    ({'vehicle': {'live_camera': True}, 'live': {'active': True}}, 800, 600, 'none'),
     (LOCAL, 640, 480, 'none'),
 ])
-def test_banner_filter_is_specific_to_live_local_camera(config, width, height, expected):
+def test_diffuse_banner_filter_is_shared_by_cameras_and_replay(config, width, height, expected):
     image = np.full((height, width, 3), 45, np.uint8)
     image[115:143, 300:312] = printed_panel()
     lights = [Obstacle(None, 'traffic light', .8, (300, 115, 312, 143))]

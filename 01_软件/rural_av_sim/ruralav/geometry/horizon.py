@@ -29,7 +29,7 @@ def cache_path(cfg: dict, video_path: str | Path) -> Path:
     video = Path(video_path).resolve()
     stat = video.stat()
     device = cfg.get("device", "auto")
-    if device != "cpu":
+    if device == "auto":
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
     key = [2, os.path.normcase(str(video)), stat.st_size, stat.st_mtime_ns, device,

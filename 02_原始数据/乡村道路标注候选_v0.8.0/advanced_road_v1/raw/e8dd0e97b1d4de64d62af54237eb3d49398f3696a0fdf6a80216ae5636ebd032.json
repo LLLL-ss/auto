@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29729_1_f0013725.jpg",
+    "images/云E29729_1_f0014274.jpg",
+    "images/云E29729_1_f0014823.jpg",
+    "images/云E29729_1_f0015372.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "e8dd0e97b1d4de64d62af54237eb3d49398f3696a0fdf6a80216ae5636ebd032",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.42],[0.14,0.345],[0.30,0.31],[0.46,0.30],[0.60,0.305],[0.72,0.325],[0.82,0.37],[0.88,0.42],[0.84,0.47],[0.74,0.45],[0.60,0.40],[0.44,0.38],[0.30,0.40],[0.16,0.44],[0.06,0.50],[0.0,0.52]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Paved curving mountain road with concrete block barrier on outer edge, clear lane surface visible.\"},{\"id\":2,\"road_polygon\":[[0.0,0.44],[0.10,0.40],[0.20,0.375],[0.28,0.365],[0.30,0.41],[0.22,0.43],[0.12,0.45],[0.0,0.50]],\"drivable_confidence\":0.65,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"Narrow paved strip left of frame beside drainage channel; rest blocked by hillside/rock cut.\"},{\"id\":3,\"road_polygon\":[[0.0,0.56],[0.10,0.50],[0.22,0.46],[0.34,0.445],[0.44,0.45],[0.50,0.47],[0.46,0.53],[0.34,0.52],[0.20,0.54],[0.08,0.60],[0.0,0.66]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Paved road curving right with concrete drainage channel marking inner road edge.\"},{\"id\":4,\"road_polygon\":[[0.0,0.56],[0.10,0.52],[0.22,0.50],[0.34,0.495],[0.44,0.50],[0.40,0.56],[0.28,0.56],[0.16,0.60],[0.06,0.66],[0.0,0.70]],\"drivable_confidence\":0.75,\"scene_quality\":\"degraded\",\"layout\":\"straight\",\"notes\":\"Paved surface partly in shadow under tree canopy, road edge bounded by vegetation/debris.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-72251fe4-mxtz6hq1",
+  "created_at": 1797658035,
+  "attempt": 1
+}

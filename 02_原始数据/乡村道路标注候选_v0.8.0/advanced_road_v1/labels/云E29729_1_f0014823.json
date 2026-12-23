@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0014823",
+  "image": "images/云E29729_1_f0014823.jpg",
+  "mask": "masks/云E29729_1_f0014823.png",
+  "image_sha256": "2e24491816ca50fad5b30617d79a062c1f6ce70b91607e924378c62f8de9db88",
+  "mask_sha256": "d2397fe90869e915aec3a0d7885dce1a94adbc4043bc276b09e257c03526bbb9",
+  "source_manifest": "images/云E29729_1_f0014823.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "14823",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e8dd0e97b1d4de64d62af54237eb3d49398f3696a0fdf6a80216ae5636ebd032",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.1,
+      0.5
+    ],
+    [
+      0.22,
+      0.46
+    ],
+    [
+      0.34,
+      0.445
+    ],
+    [
+      0.44,
+      0.45
+    ],
+    [
+      0.5,
+      0.47
+    ],
+    [
+      0.46,
+      0.53
+    ],
+    [
+      0.34,
+      0.52
+    ],
+    [
+      0.2,
+      0.54
+    ],
+    [
+      0.08,
+      0.6
+    ],
+    [
+      0.0,
+      0.66
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right with concrete drainage channel marking inner road edge.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

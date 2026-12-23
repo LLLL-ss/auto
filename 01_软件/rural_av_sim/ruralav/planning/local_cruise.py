@@ -17,7 +17,7 @@ from ..types import FrameResult, RoadGuidanceOutput, VehicleTurn
 
 
 SOURCE = 'carla_local_lane'
-MAX_AGE_S = .6
+MAX_AGE_S = .8
 MAX_GAP_S = .65
 REASONS = {
     'no_markings': '未见车道线', 'one_side': '仅见单侧车道线', 'short_support': '前方车道延伸不足',

@@ -1,6 +1,6 @@
 """汇总 outputs/ 下每段视频最近一次整段处理的结果（summary.json + frames.csv），并运行 GPS 弱参考检验。
 
-  python tools/summarize_runs.py [--outputs outputs] [--osd outputs/osd] [--out docs/validation_tables.md]
+  python tools/summarize_runs.py [--outputs outputs] [--osd ../../测试&运行缓存/运行数据/osd] [--out docs/validation_tables.md]
 输出 Markdown 表格；数值全部读自处理结果，不做任何人工修改。
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ def latest_full_runs(outputs: Path) -> dict[str, Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--outputs", default=str(ROOT / "outputs"))
-    ap.add_argument("--osd", default=str(ROOT / "outputs" / "osd"))
+    ap.add_argument("--osd", default=str(ROOT.parent.parent / "测试&运行缓存" / "运行数据" / "osd"))
     ap.add_argument("--out", default=str(ROOT / "docs" / "validation_tables.md"))
     a = ap.parse_args()
     runs = latest_full_runs(Path(a.outputs))

@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_2_f0012078.jpg",
+    "images/云E29415_2_f0012627.jpg",
+    "images/云E29415_2_f0013176.jpg",
+    "images/云E29415_2_f0013725.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "2ac70d9edd073ce29d9c08ad47770bff2565143706275b41e31a101c73e11e47",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.52],[0.05,0.47],[0.22,0.40],[0.33,0.345],[0.40,0.345],[0.45,0.37],[0.55,0.42],[0.63,0.52],[0.60,0.62],[0.42,0.72],[0.18,0.82],[0.0,0.86]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Wet paved straight road with visible crack, flanked by grass shoulder and sheds; excluded shoulder/vegetation/structures.\"},{\"id\":2,\"road_polygon\":[[0.0,0.58],[0.10,0.40],[0.22,0.30],[0.33,0.24],[0.45,0.21],[0.58,0.20],[0.68,0.22],[0.75,0.27],[0.70,0.35],[0.55,0.33],[0.42,0.37],[0.30,0.47],[0.18,0.60],[0.05,0.72],[0.0,0.70]],\"drivable_confidence\":0.88,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Wet curving paved road with centerline crack, guardrail/curb stones on right excluded.\"},{\"id\":3,\"road_polygon\":[[0.0,0.62],[0.08,0.52],[0.20,0.46],[0.30,0.435],[0.38,0.44],[0.40,0.50],[0.33,0.56],[0.22,0.64],[0.10,0.74],[0.0,0.82]],\"drivable_confidence\":0.87,\"scene_quality\":\"good\",\"layout\":\"curve\",\"notes\":\"Paved curving road with white edge line, white guardrail blocks on right excluded, distant barrier/booth visible but not included as road.\"},{\"id\":4,\"road_polygon\":[],\"drivable_confidence\":0.05,\"scene_quality\":\"invalid\",\"layout\":\"other\",\"notes\":\"Surface is flooded/mud-covered with rockslide debris; no clearly identifiable drivable paved road visible.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-f451aeb7-mxtz5cog",
+  "created_at": 1797657982,
+  "attempt": 1
+}

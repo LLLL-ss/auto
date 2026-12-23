@@ -2,10 +2,11 @@
 # 约定：路径相对项目根目录 rural_av_sim/；角度单位为度；左转 / 向左为正。
 # 未标定时主几何单位仍为 h；独立测距显示分支可用自标定高度输出明确标“约”的参考米数。
 
-device: auto              # auto | cuda | cpu
+device: auto              # auto | cuda | npu:0 | npu:1 | cpu
 torch_threads: 4          # 避免小算子线程调度过量；0 = 由 PyTorch 决定
 opencv_threads: 4         # 光流/图像处理线程上限；-1 = 保留 OpenCV 当前设置
 parallel_motion: true     # 同一当前帧的CPU光流与GPU分割重叠，不跳帧、不复用旧观测
+parallel_npu_depth: true  # 仅昇腾使用独立线程测当前帧深度，道路计算后等待本帧结果。设为 false 可做串行对照
 frontend_process: true    # 界面播放与导出时，雨刷/检测跟踪/分割在独立进程中提前处理下一帧（仅CUDA）；逐帧结果与单进程相同，false = 单进程
 frontend_motion: true     # 独立前端进程同时提前测量下一帧的光流（所用俯仰角由主进程逐帧给出，结果与主进程内测量相同）；false = 光流在主进程内测量（原行为）
 
@@ -31,6 +32,7 @@ segmentation:
     trigger_confidence: 0.65      # 中线中断、低置信度或置信度低于此值时复核
 
 camera:
+  detect_side_opening: true
   hfov_deg: 100.0         # 名义水平视场角（无标定、无自标定时使用）。角度数值的大小与它有关，正负方向不受影响
   focal_px: null          # 手动指定等效焦距（px），优先于自标定和名义视场角；null = 不指定
   use_selfcal: true       # 若 selfcalib.dir 下有本车辆档案的自标定结果（tools/self_calibrate.py 生成），使用其焦距
@@ -51,7 +53,7 @@ calibration:
 
 selfcalib:                # 焦距/FOE 自标定，仍属未标定；距离显示为估计值，不启用标定模式的转向或距离决策
   dir: calib/selfcal      # 结果目录：<车辆档案名>.json（合并结果，程序使用）、videos/<视频名>.json（逐段结果）
-  cache_dir: outputs/selfcal_cache   # 光流缓存
+  cache_dir: ../../测试&运行缓存/运行数据/selfcal_cache   # 光流缓存
   work_scale: 0.5         # 光流计算分辨率（相对原图）
   max_features: 200       # 每帧角点数上限
   quality: 0.01
@@ -162,7 +164,7 @@ steering_wheel:
   min_speed_mps: 2.0            # <=7.2km/h不输出运动学角，低速噪声会被反演放大
   min_motion_confidence: 0.45
   straight_deg: 8.0             # 旧通道也放宽小幅修正范围，不把5度标成转弯
-  max_gap_s: 0.35
+  max_gap_s: 0.70
   aggregation_window_s: 0.24    # 加强短时聚合，抑制60/30度等高低交替
   filter_derivative_tau_s: 0.20 # 从聚合趋势估计导数，不把高频抖动当作快速打方向
   filter_min_cutoff_hz: 0.8
@@ -190,7 +192,7 @@ steering_wheel:
     confidence_window_s: 1.0    # 显示角的置信度取近1秒各帧证据分的中位数（显示角本身由这几帧的目标滤波得到）；0 = 只用当前帧
     motion_support:             # 每帧证据分取“道路证据分”与“实测转向印证分”中较高者：弯道出画、走廊近段和运动来源的走廊上，显示角取的是车辆实测转向，道路证据分说明不了它
       enabled: true             # false：证据分只看道路目标观测得怎样（v0.32.0 及以前的行为）
-      window_s: 0.3             # 显示角与近0.3秒实测转向的中值比较；窗口内至少3个各帧自己的运动观测且本帧有观测（模型桥接、沿用值不算观测）
+      window_s: 0.7             # 显示角与近0.7秒实测转向的中值比较；窗口内至少3个各帧自己的运动观测且本帧有观测（模型桥接、沿用值不算观测）
       agree_deg: 3.0            # 相差不超过3度或角度的10%（取大者）记0.75
       agree_share: 0.10
       disagree_deg: 12.0        # 相差达到12度或角度的40%（取大者）记0.30，其间线性；0.50的提示线对应相差约8度或27%
@@ -213,10 +215,10 @@ steering_wheel:
       band_half_width_m: 1.15   # 走廊半宽（车宽1.8米+余量）
     entry:                      # 入弯加快：出弯回落判据的对称形式（四视频联合回放选定）
       enabled: true
-      window_s: 0.2             # 近0.2秒内至少3个实测转向观测全部同向、最弱一个超过直行退出阈值、中值超过进入阈值且高于近1秒中值，即判定车辆已在入弯
-      guard_s: 0.1              # 上一帧运动观测缺失时不判定；雨刷保护期内的观测不计
+      window_s: 0.7             # 近0.7秒内至少3个实测转向观测全部同向、最弱一个超过直行退出阈值、中值超过进入阈值且高于近1秒中值，即判定车辆已在入弯
+      guard_s: 0.35              # 上一帧运动观测缺失时不判定；雨刷保护期内的观测不计
       floor: 0.8                # 入弯期间同向的道路目标不低于实测转向（近0.2秒中值）的80%；建议角追上后即退出
-      median_window_s: 0.2      # 入弯期间目标中值窗口缩短（平时0.5秒）
+      median_window_s: 0.7      # 入弯期间目标中值窗口缩短（平时0.5秒）
       tau_s: 0.12               # 入弯期间跟随时间常数（平时0.30秒）
       rate_limit_deg_s: 75.0    # 入弯期间每秒最多75度（平时45度/秒）
       acceleration_limit_deg_s2: 360.0
@@ -229,7 +231,7 @@ steering_wheel:
     straight_exit_deg: 8.0      # 回到±8度进入直行零位，保留原始建议角供审计
     straight_zero_enabled: true
     corroborated_bend: true      # 正常车速下用连续、新鲜运动观测区分轻弯与直行抖动，同时辨认已确认的出弯
-    straight_zero_confirm_s: 0.12 # 三帧同向且超过±10度才离开直行零位
+    straight_zero_confirm_s: 0.35 # 三帧同向且超过±10度才离开直行零位
     min_confidence: 0.45
     min_speed_mps: 2.0
     low_speed:
@@ -237,11 +239,11 @@ steering_wheel:
       min_speed_mps: 0.8       # 低速独立质量门控；停车和极低速仍不输出
       min_confidence: 0.65
       max_uncertainty_deg: 20.0 # 当前yaw噪声和OSD量化传播上限，非实测精度保证
-      confirm_s: 0.12          # 至少3个当前可靠运动观测
-      window_s: 0.30
+      confirm_s: 0.35          # 至少3个当前可靠运动观测
+      window_s: 0.70
       tracking_tau_s: 0.25
       speed_std_mps: 0.14      # 约半格km/h量化噪声
-    max_gap_s: 0.35
+    max_gap_s: 0.70
     max_abs_angle_deg: 540.0
   wording:                      # v0.33.0 转向提示分级：只改界面和标注视频的文字与颜色，不改显示角、车辆指令和导出的 direction
     enabled: true               # false：恢复 v0.32.6 的“左转 / 右转 / 轻微左转”
@@ -316,8 +318,8 @@ road_guidance:
     stop_hold_s: 5.0            # 行驶中短暂停住（发卡弯、掉头）不超过该时间仍按本帧路面画走廊；更久的停车（等灯）照旧不画
   min_confidence: 0.30         # 低置信可见路缘仍需当前完整路面支持，并保留黄色提示
   confirm_s: 0.12
-  max_gap_s: 0.15              # 连续道路观测允许的最大帧间隔
-  window_s: 0.30               # 三帧道路观测确认窗口
+  max_gap_s: 0.70              # 相邻有效分析帧上限，覆盖约4–5帧/秒分析的单次抖动
+  window_s: 1.40               # 三次独立观测包含两个低帧率间隔，不延长控制指令有效期
   min_length_m: 3.0
   preview_distance_m: 8.0       # 从最近可见段继续预瞄，避免低速目标落在镜头下方
   lookahead_time_s: 2.0
@@ -346,7 +348,7 @@ road_guidance:
     length_median_frames: 3      # 显示长度取3帧中值，单帧路面缺失不使走廊骤短
     length_grow_mps: 20.0        # 显示长度增长速率上限（米/秒）
     length_shrink_mps: 40.0      # 显示长度缩短速率上限（米/秒）；遇到障碍物立即截断，不受此限
-    coast_s: 0.6                 # 本帧既无道路也无可靠运动观测（雨刷扫过）时，保持上一条经路面复核的走廊的最长时间，标“路面未确认”
+    coast_s: 0.75                # 覆盖一次低分析帧率空档；只沿用上一条经路面复核的走廊并标“路面未确认”
     object_gap_m: 0.5            # 走廊在检测到的障碍物前留出的距离
     object_min_length_m: 1.0     # 障碍物很近时允许显示的最短走廊；更近则走廊暂停
     near_min_support: 0.97       # 运动趋势带的近段车身宽度落在本帧路面上的最低比例
@@ -358,7 +360,7 @@ road_guidance:
     motion_weight: 1.0           # 走廊近段向实测行驶圆弧靠拢的权重（四视频联合扫描选定）；0 恢复只按道路参考线
     motion_full_until_m: 12.0    # 该距离内按上面的权重，之后线性减小
     motion_zero_at_m: 30.0       # 到该距离权重为0，远处只按道路几何
-    motion_median_window_s: 0.3  # 并入道路路径的实测偏航取近0.3秒中值
+    motion_median_window_s: 0.7  # 并入道路路径的实测偏航取近0.7秒中值
     fallback_min_speed_mps: 2.0
     fallback_max_confidence: 0.45
     off_road_run: 3              # 中心线连续离开路面的采样数，超过即截断
@@ -397,7 +399,7 @@ prediction:
   speed_max_age_s: 3.0         # 车速读数最长沿用时间（原1.5秒）；恢复误读行后四段最长间隔为3.0秒
   recover_osd_speed: true      # 单位文字被误读（如29RM/H）而被丢弃的车速行，按原始读数文本重新解析
   recover_max_jump_kmh: 12.0   # 重新解析的读数相对上一读数每秒允许的最大变化
-  osd_csv: null              # 默认按录像名找outputs/osd/<录像名>_osd.csv
+  osd_csv: null              # 默认在测试&运行缓存/运行数据/osd 查找；兼容读取旧 outputs/osd
   response:
     enabled: true
     aggregation_window_s: 0.12
@@ -464,11 +466,15 @@ obstacles:
     cuda_only: true              # CPU 上不运行（每帧多一次 1280 输入的检测）
   traffic_lights:                # 信号灯：灯箱框取自通用检测器同一次前向（traffic light 类），不另跑网络；不是障碍物
     enabled: true
+    color_backend: autoware_hsv_fallback  # 复用 Autoware ColorClassifier，旧 ROI 规则只作未判定时回退
+    autoware_min_confidence: 0.15
+    compact_pair_recheck: true   # 所有视频源共用。仅离线基线对照时关闭
     min_conf: 0.20               # 灯箱检测门槛；另需框内有明确的红/黄/绿发光区域
     lateral_ratio: 0.30          # 灯箱中心距画面中线不超过该比例×画面宽度才作为本车方向的信号
     max_bottom_ratio: 0.60       # 灯箱须在画面上部
     window_s: 0.75               # 多帧确认窗口
     confirm_frames: 4            # 窗口内同一灯色至少出现的帧数
+    pair_confirm_window_s: 1.25  # 双灯逐帧复核的确认窗口，覆盖昇腾低帧率仍要求四帧
     confirm_share: 0.60          # 且占有灯色帧的比例
     hold_s: 1.5                  # 灯被遮挡/闪烁漏检时保持上次确认结果的最长时间
     turning_yaw_rate_deg_s: 10.0 # 车头偏航超过该值视为路口转弯中：画面内的灯多属于其他方向，不计入（缓弯约 4–7°/s 不受影响）
@@ -611,7 +617,7 @@ advisory:
                                   # 不低于 road.confidence.low，或行驶走廊经本帧路面核对
   signal:                         # 信号灯建议（按直行判断）
     enabled: true
-    moving_speed_mps: 0.8         # 车速不高于该值视为已停住
+    moving_speed_mps: 0.8         # 常规行驶判据。已确认的低速接近采用一半阈值（至少 0.3 m/s），停稳后等绿灯
     stop_within_m: 25.0           # 行驶中：停车位置在该距离或制动距离以内显示“停车等待”，更远显示“减速”
     light_within_m: 60.0          # 未识别到停车位置时，改用信号灯估算距离判断远近；灯暂时量不到时沿用此前的估算值并扣除已行驶距离，从未估算过距离的灯按“已到路口”处理
     reaction_s: 1.0
@@ -703,7 +709,7 @@ live:                             # 实时画面（文件 → 打开实时画面
   fourcc: ""                      # 摄像头图像格式，如 MJPG（有的 USB 摄像头 720p 30 帧需要）；本机摄像头 640×480 用默认 YUY2
   speed_kmh: 10.0                 # 操作员设定车速：实时画面没有 OSD 车速，转向建议要用当前车速；界面里随时可改，0 = 停车等待
   record: true                    # 原样录下取到的每一帧（mp4 + 逐帧时刻 CSV），事后用“打开视频…”离线复核
-  record_dir: outputs/live_records
+  record_dir: ../../测试&运行缓存/运行数据/live_records
   record_fourcc: mp4v
   record_fps: auto                # 录像文件的帧率：auto = 开头先缓存约 record_probe_s 秒、按实测取帧帧率写（相机报告值与实测相差 20% 内时用报告值）；数字 = 固定
   record_probe_s: 3.0             # auto 时实测帧率用的时长；录制不到这么久就关闭时按已有的帧估计
@@ -723,6 +729,8 @@ vehicle:                          # 实验车 / 模拟车的 AT 指令输出（�
     host: 192.168.1.9             # 协议文档给出的车载电脑局域网地址
     port: 8002
     auto_id: 255                  # 仅 http_relay：车辆在中继里注册的编号
+    control_api_host: ""          # 服务端遥控 API 主机；留空时沿用直连 host，中继模式需填写车载服务端 IP
+    control_api_port: 8090         # 车载服务端网页/API 端口
     line_ending: cr               # cr = 0x0D（协议规定）| crlf
     timeout_s: 1.0
     return_delay_s: 0.8           # 发出 AT+STA 后隔这么久读取回传
@@ -772,7 +780,7 @@ vehicle:                          # 实验车 / 模拟车的 AT 指令输出（�
     STOP: estop
   log:
     enabled: true                 # 连接后把每条指令和回传写入 CSV
-    dir: outputs/vehicle_logs
+    dir: ../../测试&运行缓存/运行数据/vehicle_logs
     precision_columns: true       # v0.34.0：原有各列之后加 8 列——车辆跟的方向盘角、转向比、连续期望值（未取整）、限幅后、取整后的目标、已发出的数值、取整差、与已发出之差。false：列与 v0.33.0 相同
     frame_rows: true              # v0.34.0：每个新画面写一行 FRAME（只进文件，不进窗口记录），逐帧核对连续期望与实际发出。false：只记指令和回传（v0.33.0）
 
@@ -786,6 +794,7 @@ camera_profiles:                  # 按视频文件名匹配的分车辆参数�
     # 换安装位置后要重新确定 horizon_ratio 和镜头高度。
     match: ["live_camera0*"]
     camera:
+      detect_side_opening: true
       horizon_ratio: 0.40
       selfcal_file: calib/selfcal/live_camera0_lowcam.json
     road:

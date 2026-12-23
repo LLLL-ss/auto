@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0001647",
+  "image": "images/云E29729_1_f0001647.jpg",
+  "mask": "masks/云E29729_1_f0001647.png",
+  "image_sha256": "d9ad72c1bb8053382c5d5b0f69cbc8b0fbf30d0cde79bffb4b00e95fd683d384",
+  "mask_sha256": "93fd9054d4783097cbf44e2f4d0583e0a0b6fde18328d33c17670654f7f63005",
+  "source_manifest": "images/云E29729_1_f0001647.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "1647",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "75de541655c083fc89889c029068b554dc793fd6c6050646a5a6e7315dc3aaea",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.38,
+      0.38
+    ],
+    [
+      0.46,
+      0.37
+    ],
+    [
+      0.52,
+      0.37
+    ],
+    [
+      0.58,
+      0.375
+    ],
+    [
+      0.68,
+      0.4
+    ],
+    [
+      0.8,
+      0.47
+    ],
+    [
+      0.88,
+      0.58
+    ],
+    [
+      0.9,
+      0.72
+    ],
+    [
+      0.8,
+      0.9
+    ],
+    [
+      0.55,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Straight road with left-turn arrow markings and distant traffic signal, median barrier both sides",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

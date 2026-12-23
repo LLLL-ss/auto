@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0492",
+    "sample-0493",
+    "sample-0494",
+    "sample-0495"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "4e566c452ab55787603e1f6a84e3ffa738add472894ecdfe03b8cb98ac6f4be9",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}], [], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom into tile-1's box 1 to inspect it closely.This box sits at the edge of the road (left margin/shoulder), on the roadside dirt/grass verge, not on the paved driving surface — it looks like a dark mound/rock partially off the pavement edge, at the image boundary. It's small and ambiguous, located at the road's shoulder edge rather than intruding into the lane. Given the strict criteria (must be clearly on paved surface or intruding into the lane), this is borderline-to-reject — it's at the very edge, mostly on unpaved shoulder.\n\nI'll reject it as not clearly on the driving surface.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"edge mound off pavement, not in lane\"},{\"id\":2,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposals for this tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-b82f14c1-mxu10lif",
+  "created_at": 1797661119,
+  "attempt": 2
+}

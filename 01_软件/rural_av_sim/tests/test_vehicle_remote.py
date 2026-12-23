@@ -78,6 +78,12 @@ def test_click_pauses_auto_output_without_parking_and_sends_only_the_click(link)
     assert (s["gear"], s["motion"], s["steer"]) == ("D", "rolling", 2)
 
 
+def test_opposite_step_from_odd_value_centers_before_turning(link):
+    link.send_manual("TR1")
+    assert link.remote("left") == ["AT+TM"]
+    assert link.remote("left") == ["AT+TL2"]
+
+
 def test_rapid_clicks_accumulate_and_respect_limits(link):
     for _ in range(3):
         link.remote("left")                          # 连点三下：2 → 4 → 6，不是三次都按当前值 +2
@@ -101,15 +107,37 @@ def test_rapid_clicks_accumulate_and_respect_limits(link):
                if c.kind == "throttle" and c.value != protocol.VALUE_MAX)
 
 
-def test_manual_unbrake_releases_throttle_then_clears_brake(link):
+def test_manual_unbrake_uses_start_command_to_release_brake(link):
     link.remote("brake")
     assert wait_for(lambda: not link.snapshot()["busy"])
     assert link.snapshot()["brake"] == 200
     mark = len(link.transport.sent)
-    assert link.remote("unbrake") == ["AT+Y254", "AT+X0"]
+    assert link.remote("unbrake") == ["AT+C200"]
     assert wait_for(lambda: not link.snapshot()["busy"])
-    assert texts(link.transport, mark) == ["AT+Y254", "AT+X0"]
+    assert texts(link.transport, mark) == ["AT+C200"]
     assert link.snapshot()["brake"] == 0
+
+
+def test_connected_manual_actions_delegate_command_selection_to_server(link):
+    calls = []
+    link.transport.kind = "tcp"
+    link.options["transport"]["control_api_host"] = "127.0.0.1"
+
+    def remote(action):
+        calls.append(action)
+        sent = {"brake": ["AT+B1"], "unbrake": ["AT+C200"],
+                "park": ["AT+Y254", "AT+B1", "AT+TM", "AT+B249"]}[action]
+        return {"sent": sent, "state": {"vehicle": {"gear": "D", "motion": "estop",
+                                                              "throttle": None, "brake": None,
+                                                              "steer": 0},
+                                                   "control": "network", "upper_enabled": True}}
+
+    link.remote_api.remote = remote
+    before = len(link.transport.sent)
+    assert link.remote("brake") == ["AT+B1"]
+    assert link.remote("unbrake") == ["AT+C200"]
+    assert calls == ["brake", "unbrake"]
+    assert len(link.transport.sent) == before
 
 
 def test_gear_changes_go_through_neutral_with_spacing_and_satisfy_the_protocol(link):
@@ -126,8 +154,8 @@ def test_gear_changes_go_through_neutral_with_spacing_and_satisfy_the_protocol(l
         link.remote(action)
     assert wait_for(lambda: not link.snapshot()["busy"], 10.)
     sent = [t for _, t in stamps if t != "AT+STA"]
-    assert sent == ["AT+B249", "AT+D249", "AT+C200", "AT+Y254", "AT+X200",
-                    "AT+B249", "AT+R249", "AT+C200", "AT+Y254", "AT+X200", "AT+B249"]
+    assert sent == ["AT+B249", "AT+D249", "AT+C200", "AT+Y254", "AT+B200",
+                    "AT+B249", "AT+R249", "AT+C200", "AT+Y254", "AT+B200", "AT+B249"]
     gears = [t for t, text in stamps if text in ("AT+B249", "AT+D249", "AT+R249")]
     assert all(b - a >= .5 for a, b in zip(gears, gears[1:]))
     assert vehicle.violations == []
@@ -181,7 +209,7 @@ def test_reengaging_auto_output_ends_remote_and_starts_from_a_known_state(link):
     for i in range(40):
         link.update(frame(i))
         time.sleep(.02)
-    assert texts(link.transport, before)[:2] == ["AT+Y254", "AT+X200"]   # 先松油门、刹车，再重新挂挡起步
+    assert texts(link.transport, before)[:2] == ["AT+Y254", "AT+B200"]   # 先松油门、刹车，再重新挂挡起步
 
 
 def test_emergency_stop_latch_blocks_moving_off_by_remote(link):
@@ -207,7 +235,7 @@ def test_disconnect_while_remote_driving_parks_the_vehicle(tmp_path):
     lk.remote("faster")                              # 还没发出就断开：不能排在停车之后再发
     lk.close(3.)
     tail = texts(transport)[-4:]
-    assert tail == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert tail == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
 
 
 def test_remote_refused_when_link_unusable(tmp_path):

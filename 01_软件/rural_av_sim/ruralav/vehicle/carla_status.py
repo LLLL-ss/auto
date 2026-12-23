@@ -5,7 +5,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from .protocol import STEER_MAX
+from .protocol import STEER_MAX, VALUE_MAX
 
 MAX_REPLY_AGE_S = 2.5
 MAX_LANE_STATUS_AGE_S = .8
@@ -26,6 +26,10 @@ class CarlaStatus:
     steer_at: int | None
     block: str | None
     local_lane: bool = False
+    vision_tl14: bool = False
+    gear: str = "?"
+    throttle: int | None = None
+    brake: int | None = None
 
     @property
     def local_lane_ready(self) -> bool:
@@ -79,7 +83,15 @@ def parse_carla_status(reply: str) -> CarlaStatus | None:
     block = values.get("BLOCK", "").lower()
     if block in ("", "none"):
         block = None
+
+    def command(key):
+        value = _int(values, key)
+        return value if unique_fields and value is not None and 0 <= value <= VALUE_MAX else None
+
     return CarlaStatus(
+        vision_tl14=unique_fields and values.get("VTL") == "14",
+        gear=values["G"] if unique_fields and values.get("G") in ("D", "N", "R") else "?",
+        throttle=command("Y"), brake=command("X"),
         nav=values.get("NAV") == "1",
         local_lane=(unique_fields and values.get('NAV') == '0' and values.get('LANE') == '1'
                     and values.get('SER') == 'SIM' and values.get('CTRL') == 'NET' and values.get('UPPER') == '1'

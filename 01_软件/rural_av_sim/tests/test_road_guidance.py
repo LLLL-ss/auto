@@ -86,6 +86,29 @@ def test_three_distinct_current_frames_confirm_guidance():
     assert estimator.update(road, 2. / 16., 1.4).valid
 
 
+@pytest.mark.parametrize("interval", [.18, .228, .313])
+def test_three_fresh_frames_confirm_at_measured_low_live_analysis_rates(interval):
+    cfg, camera, road = scene()
+    cfg["road_guidance"].update(max_gap_s=.35, window_s=.70)
+    estimator = VisibleRoadGuidance(cfg, camera)
+    assert not estimator.update(road, 0., 1.4).valid
+    assert not estimator.update(road, interval, 1.4).valid
+    assert estimator.update(road, 2 * interval, 1.4).valid
+
+
+def test_unexpected_stall_still_restarts_a_confirmed_live_cadence():
+    cfg, camera, road = scene()
+    cfg["road_guidance"].update(max_gap_s=.35, window_s=.70)
+    estimator = VisibleRoadGuidance(cfg, camera)
+    for t in (0., .228, .456):
+        result = estimator.update(road, t, 1.4)
+    assert result.valid
+    # The normal interval is 228 ms. This 379 ms gap adds 151 ms of jitter.
+    assert not estimator.update(road, .835, 1.4).valid
+    assert not estimator.update(road, 1.063, 1.4).valid
+    assert estimator.update(road, 1.291, 1.4).valid
+
+
 def test_repeated_timestamp_cannot_accumulate_current_road_confirmation():
     cfg, camera, road = scene()
     estimator = VisibleRoadGuidance(cfg, camera)
@@ -118,12 +141,30 @@ def test_a_dropped_camera_interval_restarts_guidance_confirmation():
     assert estimator.update(road, 1.30, 1.4).valid
 
 
-@pytest.mark.parametrize("speed", [0., .2, .8, math.nan])
-def test_stop_or_unidentifiable_speed_does_not_hold_the_previous_corridor(speed):
+@pytest.mark.parametrize("speed", [0., .2, .8])
+def test_a_known_stop_or_crawl_can_use_only_the_current_supported_road(speed):
     cfg, camera, road = scene()
     estimator = VisibleRoadGuidance(cfg, camera)
     assert warm(estimator, road).valid
-    stopped = estimator.update(road, 3. / 16., speed)
+    first_slow = estimator.update(road, 3. / 16., speed)
+    second_slow = estimator.update(road, 4. / 16., speed)
+    third_slow = estimator.update(road, 5. / 16., speed)
+    assert not first_slow.valid and not second_slow.valid and not third_slow.valid
+    stopped = estimator.update(road, 6. / 16., speed)
+    assert stopped.valid
+    assert stopped.speed_mps == pytest.approx(speed)
+    assert_supported_polygon(stopped, road.support_mask)
+    # A stop never authorizes a cached path when today's pavement is missing.
+    missing = replace(road, support_mask=np.zeros_like(road.support_mask))
+    rejected = estimator.update(missing, 7. / 16., speed)
+    assert not rejected.valid and rejected.polygon_px is None
+
+
+def test_an_unidentifiable_speed_does_not_hold_the_previous_corridor():
+    cfg, camera, road = scene()
+    estimator = VisibleRoadGuidance(cfg, camera)
+    assert warm(estimator, road).valid
+    stopped = estimator.update(road, 3. / 16., math.nan)
     assert not stopped.valid
     assert stopped.polygon_px is None
 

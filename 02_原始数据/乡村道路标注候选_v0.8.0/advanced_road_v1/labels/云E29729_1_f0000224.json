@@ -1,0 +1,53 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000224",
+  "image": "images/云E29729_1_f0000224.jpg",
+  "mask": "masks/云E29729_1_f0000224.png",
+  "image_sha256": "e588c782b4cf434d2d58eba59f46936f9c6e81c6f3350b7d6f15a512d8081b7a",
+  "mask_sha256": "7adda5e152b11e883478a70e50e5b1834ae2271a9e8d78f988cc4d59a48578fe",
+  "source_manifest": "images/云E29729_1_f0000224.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "224",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "467614ee610e0ee7656017d5227e813a269576fafc3e6b2a79f7d77c1e23134c",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.4
+    ],
+    [
+      0.38,
+      0.2
+    ],
+    [
+      0.52,
+      0.2
+    ],
+    [
+      0.62,
+      0.23
+    ],
+    [
+      1.0,
+      0.42
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.92,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "straight multi-lane road with median and crosswalk approaching signalized junction",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000160",
+  "image": "images/云E29729_1_f0000160.jpg",
+  "mask": "masks/云E29729_1_f0000160.png",
+  "image_sha256": "15f45c794ade964cf1fe0b48023093623cd33c05b08a823272ce8f45da08cf4d",
+  "mask_sha256": "832cca986a752567123278a5e83aa26791f467353e22deec2a734b309a0961da",
+  "source_manifest": "images/云E29729_1_f0000160.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "160",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5653452d6e31662c9e6771aa2fdf127762960812c6f8c7703622ed895e32e3a5",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.35,
+      0.46
+    ],
+    [
+      0.5,
+      0.44
+    ],
+    [
+      0.58,
+      0.45
+    ],
+    [
+      0.62,
+      0.52
+    ],
+    [
+      0.55,
+      0.65
+    ],
+    [
+      0.45,
+      0.8
+    ],
+    [
+      0.3,
+      0.95
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.8,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "intersection with turn arrows and crosswalk, sidewalk/planter excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

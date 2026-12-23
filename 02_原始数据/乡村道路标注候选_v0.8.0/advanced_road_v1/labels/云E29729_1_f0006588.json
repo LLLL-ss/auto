@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0006588",
+  "image": "images/云E29729_1_f0006588.jpg",
+  "mask": "masks/云E29729_1_f0006588.png",
+  "image_sha256": "ce01fe2fedce7048fc78aadb72635c594b6d34fe6410f4957e0095d644cc326d",
+  "mask_sha256": "c7f2c02494571548f5d7d76d7385260cbaa45d220c7ee7a05af7f6fdebc1f2ae",
+  "source_manifest": "images/云E29729_1_f0006588.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "6588",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "df0024b9342105b8e38b9fd029c04c5e71c5a22ba69adf2315a2db3312c3c57b",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.78
+    ],
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.22,
+      0.58
+    ],
+    [
+      0.45,
+      0.56
+    ],
+    [
+      0.6,
+      0.57
+    ],
+    [
+      0.68,
+      0.6
+    ],
+    [
+      0.62,
+      0.68
+    ],
+    [
+      0.4,
+      0.78
+    ],
+    [
+      0.15,
+      0.86
+    ],
+    [
+      0.0,
+      0.9
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "narrow curving paved lane between fences, backlit/hazy lighting, cone marks edge",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

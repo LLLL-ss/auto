@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0013176",
+  "image": "images/云E29729_1_f0013176.jpg",
+  "mask": "masks/云E29729_1_f0013176.png",
+  "image_sha256": "daae66136e1fedc8c7b48248b2fbbff0d41c7af75047fe7d66086e9cf9cdeb18",
+  "mask_sha256": "1e2e5b140fcfcbfd4356c8978d53dc23c94384e68c826c5f664693595aa9232a",
+  "source_manifest": "images/云E29729_1_f0013176.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "13176",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "b55af749935543befd829940a02aa829c926dbeb0f3914ebfcfd4c1f1988e257",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.68
+    ],
+    [
+      0.15,
+      0.6
+    ],
+    [
+      0.32,
+      0.55
+    ],
+    [
+      0.48,
+      0.53
+    ],
+    [
+      0.6,
+      0.54
+    ],
+    [
+      0.55,
+      0.62
+    ],
+    [
+      0.4,
+      0.72
+    ],
+    [
+      0.2,
+      0.85
+    ],
+    [
+      0.0,
+      0.95
+    ]
+  ],
+  "drivable_confidence": 0.75,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "Narrow paved road with tire-track wear pattern, overhanging foliage casts heavy shadow reducing clarity.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

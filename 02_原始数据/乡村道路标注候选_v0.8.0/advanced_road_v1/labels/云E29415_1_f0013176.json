@@ -1,0 +1,73 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0013176",
+  "image": "images/云E29415_1_f0013176.jpg",
+  "mask": "masks/云E29415_1_f0013176.png",
+  "image_sha256": "8a23c5fc66058c14dc61dc01f79510ec1c26b9301da4742763d35421f09ee54c",
+  "mask_sha256": "57d19ea3a62402442670546aacfd4531c362dd43328388c9aeecf9df544fdb6a",
+  "source_manifest": "images/云E29415_1_f0013176.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "13176",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f73538cc1c20d5f41bf817c9484fdc3aeb59aae8d8c8654b1b8a8b0dcbc573c8",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.08,
+      0.5
+    ],
+    [
+      0.22,
+      0.44
+    ],
+    [
+      0.35,
+      0.4
+    ],
+    [
+      0.44,
+      0.385
+    ],
+    [
+      0.49,
+      0.385
+    ],
+    [
+      0.55,
+      0.405
+    ],
+    [
+      0.5,
+      0.45
+    ],
+    [
+      0.4,
+      0.52
+    ],
+    [
+      0.25,
+      0.6
+    ],
+    [
+      0.08,
+      0.67
+    ],
+    [
+      0.0,
+      0.7
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "degraded",
+  "layout": "junction",
+  "notes": "wet road with small barrier posts ahead marking junction/narrowing, fog reduces visibility",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

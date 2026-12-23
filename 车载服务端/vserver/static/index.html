@@ -11,7 +11,6 @@ html,body{margin:0;padding:0;background:#f2f5f7;color:#18252d;font-family:"Micro
 html{overflow-y:scroll;color-scheme:light}
 a{color:#087f8c}
 /* 不用 flex 的 gap：Win10 企业版 LTSC 只有 IE11，旧版 Edge 也不支持，间距一律用 margin */
-/* 急停固定在最右边；状态标签放在中间一块里自己换行（标签都是固定宽度，换不换行只取决于窗口宽度，刷新时不会变） */
 .top{display:flex;align-items:center;padding:8px 16px;background:#fff;border-bottom:1px solid #d8e0e6}
 .top>*{margin:4px 7px}
 .pills{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center}
@@ -19,11 +18,9 @@ a{color:#087f8c}
 .pills>*{margin:4px 7px}
 .top h1{font-size:18px;margin:0 12px 0 0;font-weight:700;white-space:nowrap;flex:none}
 .pill{display:inline-block;padding:5px 10px;border:1px solid #d8e0e6;border-radius:5px;font-size:12px;font-weight:600;background:#f5f7f8;color:#34444d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;vertical-align:middle;font-variant-numeric:tabular-nums}
-#pSerial{width:220px}#pPeer{width:200px}#pCtrl{width:140px}#pNet{width:170px}#pUpper{width:180px}
+#pSerial{width:220px}#pPeer{width:200px}#pCtrl{width:170px}#pNet{width:170px}#pUpper{width:180px}
 .ok{background:#e5f4ec;border-color:#b6ddc5;color:#145b3c}.warn{background:#fff3d7;border-color:#e4ce92;color:#765000}.bad{background:#fae8e8;border-color:#e3b5b8;color:#92242c}.info{background:#e5f1f4;border-color:#bfd9df;color:#155966}
 .spacer{flex:1}
-.estop{flex:none;background:#b4232f;color:#fff;border:0;border-radius:5px;font-size:18px;font-weight:700;padding:12px 24px;cursor:pointer}
-.estop:hover{background:#941c26}.estop:active{transform:translateY(1px)}
 .wrap{display:flex;max-width:1680px;margin:0 auto;padding:10px 14px;flex-wrap:wrap;align-items:flex-start}
 .col{flex:1 1 480px;min-width:380px;margin:8px;display:flex;flex-direction:column}
 .col>.card{margin-bottom:12px}.col>.card:last-child{margin-bottom:0}
@@ -35,6 +32,7 @@ a{color:#087f8c}
 .stat .v{font-size:26px;font-weight:700;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:36px;line-height:36px;font-variant-numeric:tabular-nums}
 .stat .s{font-size:12px;color:#566873;margin-top:2px;height:16px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vSteerNote.carla{height:auto;min-height:32px;white-space:pre-line}
+#vBrake{font-size:20px}
 .ctrl{display:flex;align-items:center;flex-wrap:wrap}
 .ctrl>*{margin-right:12px}.ctrl>*:last-child{margin-right:0}
 .ctrl .who{font-size:22px;font-weight:700}
@@ -46,6 +44,8 @@ a{color:#087f8c}
 .row>.btn{margin-right:8px}.row>.btn:last-child{margin-right:0}
 .handback{background:#e5f1f4;border:1px solid #bfd9df;color:#155966;border-radius:5px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
 .handback:disabled{opacity:.4;cursor:not-allowed}
+.takeover{background:#087f8c;border:1px solid #087f8c;color:#fff;border-radius:5px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:14px}
+.takeover:hover{background:#066b76}.takeover:disabled{opacity:.4;cursor:not-allowed}
 .hint{font-size:12px;color:#566873;line-height:1.6;margin-top:6px}
 .log{height:420px;overflow-y:auto;background:#f7f9fa;border:1px solid #d8e0e6;border-radius:5px;font-family:Consolas,"Courier New",monospace;font-size:12px;padding:0 8px;overflow-anchor:none}
 .log div{padding:3px 0;border-bottom:1px solid #e8edef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -64,7 +64,7 @@ input,select{background:#fff;color:#20313a;border:1px solid #cbd6dc;border-radiu
 .banner.ok{background:#e5f4ec;color:#145b3c}.banner.bad{background:#fae8e8;color:#92242c}
 .filters label{margin-right:10px;font-size:12px;color:#40545f;cursor:pointer}
 button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1px}
-@media(max-width:760px){.top{flex-wrap:wrap;padding:8px 10px}.top h1{flex:1}.top>.estop{padding:9px 14px;font-size:15px}.top>.pills{order:3;flex-basis:100%}.pills>*{margin-left:0;margin-right:6px}.wrap{padding:6px}.col{flex:1 1 100%;min-width:0;margin:5px}.card{padding:12px}.row>.btn{flex:1 1 28%;font-size:13px;padding:11px 4px}.stat{min-width:110px}.log{height:330px}.banner{margin:8px 10px 0}}
+@media(max-width:760px){.top{flex-wrap:wrap;padding:8px 10px}.top h1{flex:1}.top>.pills{order:3;flex-basis:100%}.pills>*{margin-left:0;margin-right:6px}.wrap{padding:6px}.col{flex:1 1 100%;min-width:0;margin:5px}.card{padding:12px}.row>.btn{flex:1 1 28%;font-size:13px;padding:11px 4px}.stat{min-width:110px}.log{height:330px}.banner{margin:8px 10px 0}}
 </style>
 </head>
 <body>
@@ -77,7 +77,6 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
     <span id="pCtrl" class="pill">控制权 —</span>
     <span id="pNet" class="pill">—</span>
   </div>
-  <button class="estop" onclick="act('estop')" title="急刹并停车 AT+B1（空格键）">急 停</button>
 </div>
 <div id="banner" class="banner">正在连接服务端…</div>
 <div class="wrap">
@@ -87,16 +86,17 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
       <div class="grid">
         <div class="stat"><div class="k">挡位</div><div class="v" id="vGear">—</div><div class="s" id="vMotion"></div></div>
         <div class="stat"><div class="k">油门 Y（越小驱动力越大；254 松开）</div><div class="v" id="vThrottle">—</div><div class="s" id="vThrottleBar"></div></div>
-        <div class="stat"><div class="k">刹车 X</div><div class="v" id="vBrake">—</div><div class="s"></div></div>
+        <div class="stat"><div class="k">刹车指令</div><div class="v" id="vBrake">—</div><div class="s"></div></div>
         <div class="stat"><div class="k" id="steerLabel">转向指令</div><div class="v" id="vSteer">—</div><div class="s" id="vSteerNote"></div></div>
         <div class="stat"><div class="k">车辆回传</div><div class="v" style="font-size:14px" id="vReply">—</div><div class="s" id="vReplyAge"></div></div>
         <div class="stat"><div class="k">计数</div><div class="v" style="font-size:14px" id="vCount">—</div><div class="s" id="vQueue"></div></div>
       </div>
     </div>
     <div class="card">
-      <h2>遥控（点任一按钮即由本机接管，上位机的行驶指令暂停执行）</h2>
+      <h2>遥控</h2>
       <div class="ctrl" style="margin-bottom:12px">
         <span class="who" id="who">—</span><span class="spacer"></span>
+        <button class="takeover" id="takeover" onclick="act('takeover')" title="暂停或恢复上位机控制，不发送刹车或停车指令">人工接管</button>
         <button class="handback" id="handback" onclick="act('handback')">交还上位机</button>
       </div>
       <div class="row">
@@ -109,14 +109,14 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
         <button class="btn g" onclick="act('faster')" title="活动油门数值 −10，数值越小驱动力越大">加油 ▲</button>
         <button class="btn" onclick="act('slower')" title="活动油门数值 +10，数值越大驱动力越小">减油 ▼</button>
         <button class="btn" onclick="act('release')">松油门</button>
-        <button class="btn r" onclick="act('brake')">刹车</button>
-        <button class="btn" onclick="act('unbrake')" title="先松油门，再发送 AT+X0">取消刹车</button>
-        <button class="btn r" onclick="act('tap')">点刹</button>
+        <button class="btn r" onclick="act('brake')" title="发送刹车指令 AT+B1">刹车</button>
+        <button class="btn" onclick="act('unbrake')" title="发送松刹车指令 AT+C200，同时设置油门初值 200">取消刹车</button>
+        <button class="btn r" onclick="act('tap')" title="发送一次 AT+B250 点刹脉冲">点刹</button>
       </div>
       <div class="row">
-        <button class="btn b" onclick="act('left')" title="每次 2">◀ 向左</button>
+        <button class="btn b" onclick="act('left')" title="每次向左调 2，右转时先逐级回正">◀ 向左</button>
         <button class="btn" onclick="act('center')">回正</button>
-        <button class="btn b" onclick="act('right')" title="每次 2">向右 ▶</button>
+        <button class="btn b" onclick="act('right')" title="每次向右调 2，左转时先逐级回正">向右 ▶</button>
         <button class="btn y" onclick="act('park')" title="松油门、刹车、回正、挂空挡">停车挂空挡</button>
       </div>
       <div class="form" style="margin-top:10px">
@@ -124,7 +124,7 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
         <button class="small" onclick="sendText()">发送</button>
         <button class="small" onclick="act('status')">查询状态</button>
       </div>
-      <div class="hint">换挡会自动先回空挡并间隔 0.5 秒。油门值越小驱动力越大，254 为松油门。网页遥控下限 <span id="throttleMin">—</span>，上位机前进起步后的行驶下限 <span id="driveThrottleMin">—</span>。急停（红色按钮或空格键）任何时候都立即执行。
+      <div class="hint">换挡会自动先回空挡并间隔 0.5 秒。油门值越小驱动力越大，254 为松油门。网页遥控下限 <span id="throttleMin">—</span>，上位机前进起步后的行驶下限 <span id="driveThrottleMin">—</span>。刹车发送 AT+B1，取消刹车发送 AT+C200（油门初值 200）。
         本机接管期间网页要一直开着：网页关掉超过看门狗时间且车在走，会自动停车。</div>
     </div>
   </div>
@@ -134,10 +134,17 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
       <div class="filters" style="margin-bottom:6px">
         <label><input type="checkbox" id="fSta"> 显示状态查询</label>
         <label><input type="checkbox" id="fPause"> 暂停滚动</label>
+        <a href="/static/diagnostics.html" target="_blank" rel="noopener" style="font-size:12px;margin-right:10px">只读诊断</a>
+        <a href="/api/log" style="font-size:12px;margin-right:10px">下载本次诊断 CSV</a>
         <a href="javascript:clearLog()" style="font-size:12px">清屏</a>
       </div>
       <div class="log" id="log"></div>
-      <div class="hint" id="logPath"></div>
+      <div class="form" id="localTransfer" style="display:none">
+        <button class="small" onclick="shareFile('select')">发送文件到客户端…</button>
+        <button class="small" onclick="shareFile('clear')">取消分享</button>
+      </div>
+      <div class="hint" id="fileStatus"></div>
+      <div class="hint" id="logPath">TX 表示串口写入成功，车辆是否执行需看 VEH 状态回传。</div>
     </div>
     <div class="card">
       <h2>串口与设置</h2>
@@ -154,6 +161,7 @@ button:focus,input:focus,select:focus{outline:2px solid #087f8c;outline-offset:1
         <button class="small" onclick="applySettings()">保存</button>
       </div>
       <div class="hint" id="netHint"></div>
+      <div class="hint" id="versionHint"></div>
     </div>
   </div>
 </div>
@@ -165,7 +173,8 @@ function $(id){ return document.getElementById(id); }
 function req(method, url, body, done){
   var x = new XMLHttpRequest();
   x.open(method, url, true);
-  x.timeout = 3000;
+  if (url.indexOf('/api/files/') === 0) x.setRequestHeader('X-Local-Dialog', '1');
+  else x.timeout = 3000;
   x.setRequestHeader('Content-Type', 'application/json');
   x.onreadystatechange = function(){
     if (x.readyState !== 4) return;
@@ -181,8 +190,15 @@ function toast(text){
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.style.display = 'none'; }, 4500);
 }
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') $('localTransfer').style.display = 'flex';
+function shareFile(action){
+  req('POST', '/api/files/' + action, null, function(code, data){
+    if (code !== 200) toast(data && data.error ? data.error : '文件选择失败');
+    else toast(data.name ? '请在客户端点“接收文件”选择 ' + data.name : '当前没有分享文件');
+  });
+}
 function act(action){
-  req('POST', '/api/remote', {action: action}, function(code, data){
+  req('POST', '/api/remote', {action: action, source: 'web'}, function(code, data){
     if (code !== 200) toast(data && data.error ? data.error : '没有送达服务端');
     poll();
   });
@@ -217,7 +233,8 @@ function renderSteering(v){
   setText('vehicleTitle', '车辆状态（按已发出的指令推算）');
   setText('steerLabel', '转向指令');
   setText('vSteer', steerText(v.steer));
-  setText('vSteerNote', v.steer !== null && Math.abs(v.steer) > 15 ? '超过建议的 15' : '');
+  setText('vSteerNote', v.pending_steer != null ? '待写入 ' + steerText(v.pending_steer) :
+    v.steer !== null && Math.abs(v.steer) > 15 ? '超过建议的 15' : '');
 }
 function render(s){
   var ser = s.serial;
@@ -231,12 +248,14 @@ function render(s){
   pill('pCtrl', '控制权：' + s.control_text, s.control === 'local' ? 'info' : 'ok');
   pill('pUpper', s.upper_enabled ? '上位机权限：已开启' : '上位机权限：未开启', s.upper_enabled ? 'ok' : 'bad');
   var n = s.network;
+  setText('versionHint', '服务端 v' + s.version + (s.update_enabled ? ' · 已启用配对更新' : ' · 未启用配对更新'));
   pill('pNet', 'UDP ' + n.udp_port + ' · TCP ' + n.tcp_port, n.errors.length ? 'bad' : '');
   var v = s.vehicle;
   setText('vGear', v.gear_text); setText('vMotion', v.motion_text);
   setText('throttleMin', s.throttle_min);
   setText('driveThrottleMin', s.drive_throttle_min);
-  setText('vThrottle', v.throttle); setText('vBrake', v.brake);
+  setText('vThrottle', v.throttle);
+  setText('vBrake', v.motion === 'estop' ? '刹车 B1' : v.brake === 0 ? '松开 (0)' : v.brake);
   renderSteering(v);
   setText('vReply', v.reply || '—'); setText('vReplyAge', v.reply_age_s === null ? '' : v.reply_age_s + ' 秒前');
   // 拒绝数单独放在第二行：放在一行里，数字一多就被省略号截掉了
@@ -244,12 +263,15 @@ function render(s){
   setText('vQueue', '拒 ' + s.counters.rejected + (s.queued ? ' · 待发 ' + s.queued + ' 条' : ''));
   $('vQueue').style.color = s.counters.rejected ? '#92242c' : '';
   if ($('vReply').title !== (v.reply || '')) $('vReply').title = v.reply || '';
-  setText('who', s.control === 'local' ? '本机遥控中' : '上位机控制中');
-  $('who').style.color = s.control === 'local' ? '#155966' : '#145b3c';
+  setText('who', s.human_takeover ? '驾驶员人工接管中' : s.control === 'local' ? '本机遥控中' : '上位机控制中');
+  $('who').style.color = s.human_takeover ? '#765000' : s.control === 'local' ? '#155966' : '#145b3c';
+  setText('takeover', s.human_takeover ? '取消人工接管' : '人工接管');
+  $('takeover').disabled = false;
   $('handback').disabled = s.control !== 'local' || !s.upper_enabled;
   var b = $('banner'), msgs = [];
   if (!ser.connected && !ser.simulated) msgs.push('串口没有连上：指令到不了车辆。检查 USB 转串口线和下面的串口选择。');
-  if (!s.upper_enabled) msgs.push('上位机权限未开启：客户端不能遥控或开启自动输出。');
+  if (s.human_takeover) msgs.push('驾驶员人工接管中：上位机指令与自动停车看门狗已暂停。');
+  else if (!s.upper_enabled) msgs.push('上位机权限未开启：客户端不能遥控或开启自动输出。');
   else if (s.control === 'local') msgs.push('上位机权限已开启，但当前是本机控制；如需客户端控制，请点击“交还上位机”。');
   if (n.errors.length) msgs.push('网络端口打不开：' + n.errors.join('；'));
   if (s.watchdog_fired) msgs.push('看门狗已触发：控制方长时间没有动静，已自动停车。');
@@ -276,16 +298,31 @@ function render(s){
   if (added && !$('fPause').checked) log.scrollTop = log.scrollHeight;
   since = s.event_seq;
   setText('logPath', '日志文件：' + s.log_path);
+  setText('fileStatus', '接收目录：' + s.receive_dir + (s.shared_file ? '　可供客户端接收：' + s.shared_file : ''));
   if (document.activeElement !== $('wd')) $('wd').value = s.watchdog_s;
   if (document.activeElement !== $('enforce')) $('enforce').checked = s.enforce;
   if (document.activeElement !== $('allowUpper')) $('allowUpper').checked = s.upper_enabled;
   var addr = n.addresses.length ? n.addresses.join('、') : '本机 IP';
   setText('netHint', '上位机（行车画面分析软件 → 车辆接入面板 → 设置）选“TCP 直连”或“UDP 直连”，主机填 ' + addr + '，端口 ' + n.tcp_port + '。');
 }
+var requested = 0, rendered = 0;
 function poll(){
+  var request = ++requested;
   req('GET', '/api/state?since=' + since, null, function(code, data){
+    if (request < rendered) return;
+    rendered = request;
+    if (code === 200 && data && data.event_seq >= since){
+      data.events = data.events.filter(function(e){ return e.id > since; });
+    }
     if (code === 200 && data){ failures = 0; render(data); }
-    else if (++failures >= 2){ pill('pSerial', '网页连不上服务端（服务端已关闭？）', 'bad'); $('banner').className = 'banner bad'; setText('banner', '网页连不上服务端（服务端已关闭？），遥控按钮暂时无效'); }
+    else if (++failures >= 2){
+      pill('pSerial', '服务端连接中断', 'bad');
+      pill('pPeer', '上位机 —', ''); pill('pCtrl', '控制权 —', ''); pill('pUpper', '上位机权限 —', '');
+      setText('takeover', '接管状态未知');
+      $('takeover').disabled = $('handback').disabled = true;
+      ['who','vGear','vMotion','vThrottle','vBrake','vSteer','vSteerNote','vReply','vReplyAge','vCount','vQueue'].forEach(function(id){ setText(id, '—'); });
+      $('banner').className = 'banner bad'; setText('banner', '网页连不上服务端（服务端已关闭？），遥控按钮暂时无效');
+    }
   });
 }
 function clearLog(){ $('log').innerHTML = ''; }
@@ -318,11 +355,6 @@ function applySettings(){
     poll();
   });
 }
-document.onkeydown = function(ev){
-  ev = ev || window.event;
-  var tag = (ev.target || ev.srcElement).tagName;
-  if (ev.keyCode === 32 && tag !== 'INPUT' && tag !== 'SELECT'){ act('estop'); if (ev.preventDefault) ev.preventDefault(); return false; }
-};
 loadPorts(); poll(); setInterval(poll, 500);
 </script>
 </body>

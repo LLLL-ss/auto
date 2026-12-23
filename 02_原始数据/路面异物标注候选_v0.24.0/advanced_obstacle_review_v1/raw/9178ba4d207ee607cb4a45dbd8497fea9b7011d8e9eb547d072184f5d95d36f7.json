@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_2_f0007344.jpg",
+    "train/云E29415_2_f0007352.jpg",
+    "train/云E29415_2_f0007360.jpg",
+    "train/云E29415_2_f0007368.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "9178ba4d207ee607cb4a45dbd8497fea9b7011d8e9eb547d072184f5d95d36f7",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [], [{\"number\": 1, \"class\": \"rock\"}, {\"number\": 2, \"class\": \"rock\"}]]",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.258,0.122,0.330,0.185]}],\"reason\":\"box1 shows a brick-sized rock cluster on the paved road edge; box2 marks only a small dark speck too small/indistinct to confirm as an obstacle\"},{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.760,0.098,0.835,0.168]}],\"reason\":\"box1 shows the same rock cluster clearly on the road surface\"},{\"id\":3,\"accepted\":[],\"reason\":\"no cyan numbered boxes present in this tile\"},{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.735,0.615,0.775,0.700]},{\"number\":2,\"class\":\"rock\",\"bbox\":[0.760,0.645,0.820,0.710]}],\"reason\":\"both boxes mark connected rock mass sitting on the paved road surface\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d63d356b-mxu07iu3",
+  "created_at": 1797659763,
+  "attempt": 1
+}

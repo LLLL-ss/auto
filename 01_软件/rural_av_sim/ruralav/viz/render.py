@@ -20,8 +20,7 @@ STATE_COLOR = {"CRUISE": (80, 220, 80), "SLOW": (0, 200, 255), "STOP": (70, 70, 
 LAMP_COLOR = {"red": (60, 60, 255), "yellow": (0, 215, 255), "green": (90, 230, 90), "off": (170, 170, 170)}
 STATUS_COLOR = {"ok": (80, 220, 80), "low": (0, 200, 255), "hold": (0, 200, 255), "fail": (70, 70, 255)}
 DIR_COLOR = {"left": (255, 200, 0), "right": (255, 200, 0), "straight": (80, 220, 80), "unknown": GRAY}
-# "centerline" is the recognised road centre (midway between this frame's road edges), off by default.
-# It is not the removed "center"/"reference" pair: nothing is steered towards it and no reference path is drawn.
+# Centreline shows the visual road centre, or the projected route on a CARLA navigation frame.
 LAYERS = {"mask": "路面", "edges": "边界", "centerline": "中线识别", "corridor": "行驶走廊",
           "obstacles": "障碍物", "motion": "运动跟踪", "hud": "信息面板", "bev": "转向示意"}
 DEFAULT_LAYERS = {"mask": True, "edges": True, "centerline": False, "corridor": True,
@@ -66,6 +65,26 @@ def fmt(v, unit: str = "°", nd: int = 2) -> str:
     return "—" if v is None or not math.isfinite(v) else f"{v:+.{nd}f}{unit}"
 
 
+def _overlap_areas(rects, boxes):
+    """Sum rectangle intersections in box order, vectorized over candidate labels."""
+    if not rects:
+        return np.empty(0, dtype=np.float64)
+    if not boxes:
+        return np.zeros(len(rects), dtype=np.float64)
+    candidates = np.asarray(rects, dtype=np.float64)
+    obstacles = np.asarray(boxes, dtype=np.float64)
+    widths = np.maximum(0., np.minimum(candidates[:, None, 2], obstacles[None, :, 2])
+                        - np.maximum(candidates[:, None, 0], obstacles[None, :, 0]))
+    heights = np.maximum(0., np.minimum(candidates[:, None, 3], obstacles[None, :, 3])
+                         - np.maximum(candidates[:, None, 1], obstacles[None, :, 1]))
+    areas = widths * heights
+    # Match Python's left-to-right sum to preserve tie-breaking for label placements.
+    totals = np.zeros(len(rects), dtype=np.float64)
+    for index in range(len(boxes)):
+        totals += areas[:, index]
+    return totals
+
+
 def _polyline(img, pts, color, th):
     if pts is None:
         return
@@ -76,6 +95,92 @@ def _polyline(img, pts, color, th):
         poly = pts[ids].astype(np.int32).reshape(-1, 1, 2)
         cv2.polylines(img, [poly], False, (35,35,35), th+2, cv2.LINE_AA)
         cv2.polylines(img, [poly], False, color, th, cv2.LINE_AA)
+
+
+def _ground_overlay(out, view, obstacles, left=0, top=0):
+    """Keep ground overlays behind foreground objects, including when labels are off."""
+    if not obstacles:
+        out[:] = view
+        return
+    visible = np.full(out.shape[:2], 255, np.uint8)
+    for obstacle in obstacles:
+        if all(math.isfinite(v) for v in obstacle.box):
+            x1, y1, x2, y2 = np.rint(obstacle.box).astype(int)
+            cv2.rectangle(visible, (x1 - left, y1 - top), (x2 - left, y2 - top), 0, -1)
+    cv2.copyTo(view, visible, out)
+
+
+def _ground_patch(out, polygon, color, alpha, *, shift=0):
+    """Blend within the polygon bounds, including antialiasing and the lookahead dot."""
+    h, w = out.shape[:2]
+    x, y, width, height = cv2.boundingRect(polygon)
+    # Cover a 6px marker plus its antialiased edge. Keep a nonempty OpenCV
+    # target when the polygon lies entirely outside the image.
+    pad = 8
+    left = min(w - 1, max(0, (x >> shift) - pad))
+    top = min(h - 1, max(0, (y >> shift) - pad))
+    right = max(1, ((x + width) >> shift) + pad + 1)
+    bottom = max(1, ((y + height) >> shift) + pad + 1)
+    region = out[top:bottom, left:right]
+    local = polygon - np.array([left << shift, top << shift], dtype=np.int32)
+    patch = region.copy()
+    cv2.fillPoly(patch, [local], color, cv2.LINE_AA if shift else cv2.LINE_8, shift=shift)
+    cv2.addWeighted(patch, alpha, region, 1 - alpha, 0, dst=patch)
+    return region, patch, local, left, top
+
+
+def _fixed_px(points):
+    """Four fractional bits for the fill and both strokes on enlarged camera feeds."""
+    return np.rint(points * 16).astype(np.int32)
+
+
+def _route_overlay(out, r, layers, *, camera=None):
+    """Project paired map edges as open strokes. The middle has its own camera projection."""
+    band, center = r.displayed_corridor_px, r.road.display_center_px
+    if (band is None or len(band) < 4 or len(band) % 2 or not np.isfinite(band).all()):
+        return 'CARLA 导航路线暂不可用'
+    n = len(band) // 2
+    left, right = band[:n], band[n:][::-1]
+
+    actors = (*r.obstacles, *getattr(r.road_guidance, 'occluders', ()))
+    # A camera-only preview has already detached its output. Its projected
+    # boxes are in-bounds integer coordinates validated by decode_traffic.
+    # An analysis image can already contain other layers, so preserve them.
+    restore = camera is not None and not r.obstacles
+    view = out.copy() if actors and not restore else out
+    stroke = max(1, round(out.shape[1] / 640))
+    if layers['corridor']:
+        # Blend only the polygon's extent plus the antialiasing fringe.
+        # OpenCV's offset uses the same four fractional bits as the points.
+        polygon = _fixed_px(band)
+        x, y, w, h = cv2.boundingRect(polygon)
+        x0, y0 = max(0, x // 16 - 2), max(0, y // 16 - 2)
+        lane = view[y0:max(0, (y+h)//16+3), x0:max(0, (x+w)//16+3)]
+        if lane.size:
+            tint = lane.copy()
+            cv2.fillPoly(tint, [polygon], C_CORR, cv2.LINE_AA, shift=4, offset=(-16*x0, -16*y0))
+            cv2.addWeighted(tint, .18, lane, .82, 0, dst=lane)
+        edges = [cv2.approxPolyDP(side, 3., False) for side in (polygon[:n], polygon[n:][::-1].copy())]
+        cv2.polylines(view, edges, False, (100, 65, 25), stroke + 1, cv2.LINE_AA, shift=4)
+        cv2.polylines(view, edges, False, (255, 195, 65), stroke, cv2.LINE_AA, shift=4)
+    if layers['centerline'] and center is not None and len(center) == n and np.isfinite(center).all():
+        # Dashes get shorter in the distance, with enough space to stay separate near the horizon.
+        pitch = np.clip(.22 * np.linalg.norm(left - right, axis=1), 12 * stroke, 30 * stroke)
+        phase = np.r_[0., np.cumsum(np.linalg.norm(np.diff(center, axis=0), axis=1) / pitch[:-1])]
+        starts = np.arange(0., phase[-1])
+        if starts.size:
+            # Interpolate all six samples of every dash in two calls. The
+            # last dash may end partway through its normal length.
+            at = np.linspace(starts, np.minimum(starts + .55, phase[-1]), 6, axis=1)
+            dashes = _fixed_px(np.stack([np.interp(at, phase, col) for col in center.T], axis=-1))
+            cv2.polylines(view, dashes, False, (255, 244, 199), stroke, cv2.LINE_AA, shift=4)
+    if restore:
+        for actor in actors:
+            x1, y1, x2, y2 = actor.box
+            out[y1:y2+1, x1:x2+1] = camera[y1:y2+1, x1:x2+1]
+    elif actors:
+        _ground_overlay(out, view, actors)
+    return f'CARLA 导航路线 · 预览 {r.road_guidance.distance_m:.1f} m'
 
 
 class Renderer:
@@ -96,50 +201,53 @@ class Renderer:
             if self._tint is None or self._tint.shape != out.shape:
                 self._tint = np.empty_like(out)
                 self._tint[:] = C_ROAD
-            tint = cv2.addWeighted(out, 1 - self.alpha, self._tint, self.alpha, 0)
-            cv2.copyTo(tint, m, out)
+            x, y, w, h = cv2.boundingRect(m)
+            if w and h:
+                region = out[y:y+h, x:x+w]
+                tint = cv2.addWeighted(region, 1 - self.alpha, self._tint[:h, :w], self.alpha, 0)
+                cv2.copyTo(tint, m[y:y+h, x:x+w], region)
         corridor = r.displayed_corridor_px
         spatial_preview = r.displayed_corridor_source == "low_speed_curvature_preview"
         road_guidance = bool(display_group(r.displayed_corridor_source))
-        local_lane = getattr(r.road_guidance, 'source', None) == 'carla_local_lane'
+        local_lane = getattr(r.road_guidance, 'source', None) in ('carla_local_lane', 'painted_lane')
+        route = getattr(r.road_guidance, 'source', None) == 'carla_route' and r.road_guidance.enabled
         label = None
         if L['corridor'] and local_lane and not r.road_guidance.valid:
             label = f'相机跟线等待 · {r.road_guidance.reason}'
         unverified = bool(road_guidance and getattr(r.road_guidance, "shown_unverified",
                                                     getattr(r.road_guidance, "pavement_unverified", False)))
-        if (L["corridor"] and corridor is not None and len(corridor) >= 4
+        if route and (L['corridor'] or L['centerline']):
+            label = _route_overlay(out, r, L)
+        elif (L["corridor"] and corridor is not None and len(corridor) >= 4
                 and np.isfinite(corridor).all()):
-            ov = out.copy()
             corridor_color = (230, 190, 80) if spatial_preview else C_CORR
             if unverified:
                 corridor_color = (0, 170, 255)      # amber: band not confirmed on this frame's pavement
-            cv2.fillPoly(ov, [corridor.astype(np.int32)], corridor_color)
-            corridor_view = cv2.addWeighted(ov, 0.14, out, 0.86, 0)
+            region, corridor_view, outline, left, top = _ground_patch(
+                out, _fixed_px(corridor), corridor_color, .14, shift=4)
             # Near-plane and image clipping can add or remove vertices;
             # the resulting polygon is no longer two equal-sized sides.
-            outline = np.rint(corridor).astype(np.int32).reshape(-1, 1, 2)
-            cv2.polylines(corridor_view, [outline], True, (35, 35, 35), 3, cv2.LINE_AA)
-            cv2.polylines(corridor_view, [outline], True, corridor_color, 1, cv2.LINE_AA)
-            if local_lane:
-                # Camera-only guidance projects paired left and right edges at the same depths.
-                count = len(corridor) // 2
-                center = (corridor[:count] + corridor[::-1][:count]) * .5
-                _polyline(corridor_view, center, C_CENTER, 2)
+            cv2.polylines(corridor_view, [outline], True, (35, 35, 35), 3, cv2.LINE_AA, shift=4)
+            cv2.polylines(corridor_view, [outline], True, corridor_color, 1, cv2.LINE_AA, shift=4)
+            if local_lane and r.road_guidance.center_ground is not None:
+                # Keep the corridor's single lookahead marker. Its long centre
+                # line is controlled separately by the camera-recognition layer.
                 guidance = r.road_guidance
-                if guidance.center_ground is not None and len(guidance.center_ground) == count:
+                count = len(guidance.center_ground)
+                if len(corridor) == 2 * count and count >= 2:
+                    center = (corridor[:count] + corridor[::-1][:count]) * .5
                     depths = guidance.center_ground[:, 0]
-                    point = tuple(round(np.interp(guidance.lookahead_m, depths, col)) for col in center.T)
-                    cv2.circle(corridor_view, point, 6, (30, 30, 30), -1, cv2.LINE_AA)
-                    cv2.circle(corridor_view, point, 4, C_CENTER, -1, cv2.LINE_AA)
+                    # Depth is longitudinal, whereas lookahead can be the slant range.
+                    target = guidance.target_x_m
+                    if np.all(np.diff(depths) > 0.) and depths[0] <= target <= depths[-1]+(depths[-1]-depths[-2]):
+                        point = tuple(round(np.interp(target, depths, col)) - offset
+                                      for col, offset in zip(center.T, (left, top)))
+                        cv2.circle(corridor_view, point, 6, (30, 30, 30), -1, cv2.LINE_AA)
+                        cv2.circle(corridor_view, point, 4, C_CENTER, -1, cv2.LINE_AA)
             # Road guidance already carries current pavement support. Legacy
             # motion envelopes retain their separate geometry; detected
             # foreground objects remain unobscured for every source.
-            visible = np.full((H, W), 255, np.uint8)
-            for obstacle in r.obstacles:
-                if all(math.isfinite(v) for v in obstacle.box):
-                    x1, y1, x2, y2 = np.rint(obstacle.box).astype(int)
-                    cv2.rectangle(visible, (x1, y1), (x2, y2), 0, -1)
-            cv2.copyTo(corridor_view, visible, out)
+            _ground_overlay(region, corridor_view, r.obstacles, left, top)
             if road_guidance or spatial_preview:
                 kind = (group_text(r.road_guidance.shown_group) or "道路引导") if road_guidance else ""
                 label = (f"{kind} {r.road_guidance.distance_m:.1f} m · 非3秒位移"
@@ -158,8 +266,12 @@ class Renderer:
         if L["edges"]:
             if g.visible_edge_px is not None:_polyline(out,g.visible_edge_px,C_EDGE,2)
             elif g.rows_v is not None:self._edges(out,g)
-        if L["centerline"]:
-            self._centerline(out, g)
+        if L["centerline"] and not route:
+            if getattr(r.road_guidance, "source", "") == "painted_lane":
+                if r.road_guidance.valid and g.display_center_px is not None:
+                    _polyline(out, g.display_center_px, C_CENTER, 2)
+            else:
+                self._centerline(out, g)
         if L["motion"] and r.motion.valid:
             self._motion(out,r)
         hidden = getattr(r, "wiper_mask", None)
@@ -212,15 +324,8 @@ class Renderer:
         bar = None
         if stop.band_px is not None and len(stop.band_px) >= 4 and np.isfinite(stop.band_px).all():
             band = np.rint(stop.band_px).astype(np.int32)
-            overlay = out.copy()
-            cv2.fillPoly(overlay, [band], color)
-            view = cv2.addWeighted(overlay, .22, out, .78, 0)
-            visible = np.full((H, W), 255, np.uint8)
-            for obstacle in r.obstacles:
-                if all(math.isfinite(v) for v in obstacle.box):
-                    x1, y1, x2, y2 = np.rint(obstacle.box).astype(int)
-                    cv2.rectangle(visible, (x1, y1), (x2, y2), 0, -1)
-            cv2.copyTo(view, visible, out)
+            region, view, _, left, top = _ground_patch(out, band, color, .22)
+            _ground_overlay(region, view, r.obstacles, left, top)
             n = len(band)//2
             bar = (tuple(band[n-1]), tuple(band[n]))
         if stop.segment_px is not None and all(math.isfinite(v) for v in stop.segment_px):
@@ -249,15 +354,8 @@ class Renderer:
         color = (0, 200, 255)
         if space.band_px is not None and np.isfinite(space.band_px).all():
             band = np.rint(np.clip(space.band_px, -4*W, 4*W)).astype(np.int32)
-            overlay = out.copy()
-            cv2.fillPoly(overlay, [band], color)
-            view = cv2.addWeighted(overlay, .25, out, .75, 0)
-            visible = np.full((H, W), 255, np.uint8)
-            for obstacle in r.obstacles:
-                if all(math.isfinite(v) for v in obstacle.box):
-                    x1, y1, x2, y2 = np.rint(obstacle.box).astype(int)
-                    cv2.rectangle(visible, (x1, y1), (x2, y2), 0, -1)
-            cv2.copyTo(view, visible, out)
+            region, view, _, left, top = _ground_patch(out, band, color, .25)
+            _ground_overlay(region, view, r.obstacles, left, top)
             cv2.polylines(out, [band], True, color, 2, cv2.LINE_AA)
         if blocker is None:
             return
@@ -366,14 +464,24 @@ class Renderer:
             candidates += [(x1, y1 - 50 - n * 50) for n in range(1, len(occupied) + 2)]
             rects = [(max(0, min(x, W - width)), max(0, min(y, H - 46))) for x, y in candidates]
 
-            def cost(pos):
-                x, y = pos
-                rect = (x, y, x + width, y + 46)
-                label_overlap = sum(overlap(rect, (a - 3, b - 3, c + 3, d + 3)) for a, b, c, d in occupied)
-                box_overlap = sum(overlap(rect, box) for box in boxes)
-                return label_overlap * 10000 + box_overlap * 5 + abs(x - x1) + abs(y - (y1 - 60))
+            if len(rects) * max(len(occupied), len(boxes)) >= 64:
+                label_rects = [(x, y, x + width, y + 46) for x, y in rects]
+                expanded_labels = [(a - 3, b - 3, c + 3, d + 3) for a, b, c, d in occupied]
+                label_areas = _overlap_areas(label_rects, expanded_labels)
+                box_areas = _overlap_areas(label_rects, boxes)
+                scores = (label_areas * 10000 + box_areas * 5
+                          + np.abs(np.asarray([x for x, _ in rects]) - x1)
+                          + np.abs(np.asarray([y for _, y in rects]) - (y1 - 60)))
+                lx, ly = rects[int(np.argmin(scores))]
+            else:
+                def cost(pos):
+                    x, y = pos
+                    rect = (x, y, x + width, y + 46)
+                    label_overlap = sum(overlap(rect, (a - 3, b - 3, c + 3, d + 3)) for a, b, c, d in occupied)
+                    box_overlap = sum(overlap(rect, box) for box in boxes)
+                    return label_overlap * 10000 + box_overlap * 5 + abs(x - x1) + abs(y - (y1 - 60))
 
-            lx, ly = min(rects, key=cost)
+                lx, ly = min(rects, key=cost)
             occupied.append((lx, ly, lx + width, ly + 46))
             anchor = (max(0, min(W - 1, (x1 + x2) // 2)), max(0, min(H - 1, y2 if ly >= y2 else y1)))
             edge = (max(lx, min(lx + width, anchor[0])), max(ly, min(ly + 46, anchor[1])))

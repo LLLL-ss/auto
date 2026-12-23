@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0003294",
+  "image": "images/云E29729_1_f0003294.jpg",
+  "mask": "masks/云E29729_1_f0003294.png",
+  "image_sha256": "b09301387b2298d7923485efd1da063617493714e442be913b1923e065e61b36",
+  "mask_sha256": "bfdee6c8ccae4151117179ff59e0eef7aa72bfb7a10665f687ba8811551caf79",
+  "source_manifest": "images/云E29729_1_f0003294.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "3294",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e87f0cce14ebb51588a206608697bc78f49677f3532ee233054fb9cc23ace39f",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.52
+    ],
+    [
+      0.33,
+      0.45
+    ],
+    [
+      0.46,
+      0.435
+    ],
+    [
+      0.62,
+      0.44
+    ],
+    [
+      0.78,
+      0.47
+    ],
+    [
+      1.0,
+      0.47
+    ],
+    [
+      1.0,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.93,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Wide road curving right with lane dashes; parked van and curb at right excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0428",
+    "sample-0429",
+    "sample-0430",
+    "sample-0431"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "b24b69394383b13b39c2e3fb6535ea3b3ec4916b499237afaf4dfd0dacdbe934",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}], [{\"number\": 1, \"class\": \"rock\"}]]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me examine each tile closely to verify box placement against the paved surface.In all four tiles, the boxed object is a single brick/football-sized rock sitting right at the road edge, at the base of the dirt slope — not out on the shoulder grass, but intruding onto the paved surface/lane edge. Visible clearly in each frame, no OSD occlusion. Each is a legitimate rock, roughly brick-sized, consistent across the sequence.\n\nNow let me compute tight normalized bounding boxes per tile (each tile is 640×360).```json\n{\"items\":[\n{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.312,0.329,0.414,0.458]}],\"reason\":\"brick-size rock at road edge, lane intrusion\"},\n{\"id\":2,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.292,0.287,0.406,0.417]}],\"reason\":\"brick-size rock at road edge, lane intrusion\"},\n{\"id\":3,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.276,0.315,0.396,0.463]}],\"reason\":\"brick-size rock at road edge, lane intrusion\"},\n{\"id\":4,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[0.224,0.342,0.344,0.481]}],\"reason\":\"brick-size rock at road edge, lane intrusion\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-a88e8949-mxu0w2km",
+  "created_at": 1797660944,
+  "attempt": 1
+}

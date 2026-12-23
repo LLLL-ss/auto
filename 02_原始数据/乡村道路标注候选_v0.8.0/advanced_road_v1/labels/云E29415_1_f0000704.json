@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0000704",
+  "image": "images/云E29415_1_f0000704.jpg",
+  "mask": "masks/云E29415_1_f0000704.png",
+  "image_sha256": "126800c0c14ccd5aa10991753bb112275aa7911b8f51d46487b59a1f8c1db213",
+  "mask_sha256": "642195746e7561937ef86b6e19a5689f9bdf7b2a799ac46bf1c79404df3913da",
+  "source_manifest": "images/云E29415_1_f0000704.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "704",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "9ea032149ac8873bd5f33bfd9754dfb30d878e72dc5091b70b0bb0670ffc76f2",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.42,
+      0.305
+    ],
+    [
+      0.52,
+      0.305
+    ],
+    [
+      0.62,
+      0.34
+    ],
+    [
+      0.78,
+      0.42
+    ],
+    [
+      0.84,
+      0.47
+    ],
+    [
+      0.58,
+      0.47
+    ],
+    [
+      0.0,
+      0.56
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "Wet paved two-lane road receding to vanishing point, yellow center line visible, curb/shoulder excluded on both sides.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

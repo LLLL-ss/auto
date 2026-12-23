@@ -157,6 +157,18 @@ def test_a_motion_prediction_keeps_the_first_observation_rule():
     assert row.valid and row.angle_deg == pytest.approx(60., abs=.001)
 
 
+def test_marked_lane_to_visible_road_switch_keeps_an_established_bend():
+    """Equivalent current-road sources must not restart bend confirmation."""
+    e = estimator(start_confirm=True)
+    rows = [e.update(None, k / 16., road(35., source=source))
+            for k, source in enumerate(("painted_lane", "painted_lane",
+                                        "painted_lane", "visible_road_guidance",
+                                        "motion_trend_guidance"))]
+    assert all(row.valid for row in rows)
+    assert rows[3].angle_deg == pytest.approx(35.)
+    assert rows[4].angle_deg == pytest.approx(35.)
+
+
 # ---------------------------------------------------------------- pause after a change of direction
 
 def shown_angles(phases, **control):

@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0008228",
+  "image": "images/云E29729_2_f0008228.jpg",
+  "mask": "masks/云E29729_2_f0008228.png",
+  "image_sha256": "2663982d1c460faaec875c96af72be0f538dcd124f0f794441adf18424a46df8",
+  "mask_sha256": "30f5f18611e029f3a751dfd39c5fbc7922f8ab6b2c0e10a53144daa311d4b792",
+  "source_manifest": "images/云E29729_2_f0008228.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "8228",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "74b544a34f8084b69a66317c69e6f367c89404c2eff7caf02f55748c53fd6fd4",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.6,
+      0.68
+    ],
+    [
+      0.7,
+      0.6
+    ],
+    [
+      0.82,
+      0.55
+    ],
+    [
+      1.0,
+      0.52
+    ],
+    [
+      1.0,
+      0.7
+    ],
+    [
+      0.85,
+      0.74
+    ],
+    [
+      0.7,
+      0.8
+    ],
+    [
+      0.6,
+      0.82
+    ]
+  ],
+  "drivable_confidence": 0.7,
+  "scene_quality": "degraded",
+  "layout": "curve",
+  "notes": "Paved road visible right of guardrail wall, dark rockface shadow partially obscures surface.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

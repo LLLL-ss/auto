@@ -38,6 +38,7 @@ class Worker(QObject):
 
     def __init__(self, cfg, path, parent=None):
         super().__init__(parent)
+        self.cfg = cfg
         self.path, self.layers, self.playing, self.running = path, {}, True, False
 
     def start(self):

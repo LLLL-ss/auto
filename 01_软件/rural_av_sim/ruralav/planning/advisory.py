@@ -14,7 +14,7 @@
   圆形红灯、或只有直行 / 左转箭头红灯时，右转不受红灯限制。向右转弯遇同车道前车正在等候放行信号时
   依次停车等候（第五十一条第六项）。
   程序不知道本车打算往哪走：红灯的“停车等待”按直行、左转给出，同时写明右转是否受限；
-  本车在停车位置附近已经向右转起来、且没有右转箭头红灯时，立即改为“减速，让行后通行”。
+  右转信号不清或前车排队时继续停车。明确允许且已经右转时提示减速让行。
   “红灯亮时禁止右转”的标志牌不识别。
 
 前车静止、旁边有路（perception.passing）
@@ -45,8 +45,11 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from typing import NamedTuple
 
+from ..perception.occlusion import box_iou
 from ..types import Advisory, Obstacle, RoadGeometry
+from .visual_stop import APPROACH_LIMIT_MPS, VisualStop
 
 # PASS ranks above LOST: standing behind a vehicle hides the road, which is expected and not the thing to report.
 SEVERITY = {"CRUISE": 0, "SLOW": 1, "LOST": 2, "PASS": 3, "WAIT": 4, "STOP": 5}
@@ -59,7 +62,8 @@ ZONE_TEXT = {"far": "远区", "mid": "中区", "near": "近区", "truncated": "�
 CLS_TEXT["roadside_object"] = "路侧设施"
 CLS_TEXT.update(rock="落石", debris="石土堆", object="路面异物")
 HAZARD_CLASSES = ("rock", "debris", "object")
-SIGNAL_TEXT = {"red": "红灯", "yellow": "黄灯", "green": "绿灯"}
+SIGNAL_TEXT = {"red": "红灯", "yellow": "黄灯", "green": "绿灯", "unknown": "信号灯状态未知"}
+STOP_SIGNAL_STATES = ("red", "yellow", "unknown")
 STOP_PLACE = {"stop_line": "停止线前", "crosswalk": "人行横道前（未见停止线）", "lead_vehicle": "前车后方",
               "none": "路口以外（未识别到停止线和人行横道）"}
 
@@ -68,6 +72,18 @@ def stop_place_text(stop) -> str:
     """Where to stop, with the estimated distance when one is available."""
     if stop is None:
         return STOP_PLACE["none"]
+    if isinstance(stop, VisualStop):
+        if stop.kind == "none":
+            return stop.note
+        return f"车头距停止线约 {stop.distance_m:.1f} m"
+    if stop.kind == 'stop_line':
+        from ..carla_camera import LaneStop
+        if isinstance(stop, LaneStop):
+            if stop.reached:
+                return '已到地图停止点，不再前行'
+            if math.isfinite(stop.distance_m):
+                return f'车头距地图停止点约 {stop.distance_m:.2f} m'
+            return '地图停止点前'
     text = STOP_PLACE.get(stop.kind, STOP_PLACE["none"])
     if stop.kind == "lead_vehicle":
         return f"{text}（{stop.note}）" if stop.note else text
@@ -77,6 +93,59 @@ def stop_place_text(stop) -> str:
     if math.isfinite(stop.distance_m):
         text += f"，约 {stop.distance_m:.1f} m"
     return text
+
+
+def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, decel, signal_near):
+    """Check this exposure's stopping margin, also used when fresher speed feedback arrives."""
+    stop = getattr(signal, 'stop', None)
+    # Coasting down to the regulated speed can cross the ordinary 0.8 m/s
+    # motion threshold. A confirmed approach gets a lower rolling threshold
+    # while the actuator still requires rolling state and live speed feedback.
+    # Leave a dead band above sensor noise and never re-start a stopped car.
+    rolling_floor = max(.3, .5 * moving)
+    if (not verified_path or not rolling_floor < speed_mps < APPROACH_LIMIT_MPS
+            or stop is None or stop.reached or not signal.enabled or signal.turning
+            or signal.state not in ('red', 'yellow') or signal.raw_state != signal.state
+            or signal.observation_age_s != 0.):
+        return False
+    margin = speed_mps*reaction + speed_mps*speed_mps/(2.*decel) + 1.5
+    tracked = isinstance(stop, VisualStop)
+    if stop.kind == 'stop_line':
+        return ((stop.approach if tracked else signal.stop_measured)
+                and math.isfinite(stop.distance_m) and stop.distance_m > max(2.65, margin))
+    # Only a currently observed distant lamp pair may bridge a subpixel bar.
+    # A distance carried over by _light_distance is not a new measurement.
+    light = signal.light_distance_m
+    return (tracked and stop.approach and stop.kind == 'none'
+            and math.isfinite(light) and light > max(signal_near, margin))
+
+
+def pending_start_signal(signal, pending, *, stopped, can_release=True):
+    """Only a current, confirmed green can cancel a pending start veto."""
+    if (not getattr(signal, "enabled", False) or getattr(signal, "turning", False)):
+        return pending
+    raw = getattr(signal, "raw_state", None)
+    state = getattr(signal, "state", None)
+    if (state == 'none' and raw == 'red' and getattr(signal, 'distant_stop_candidate', False)
+            and signal.observation_age_s == 0. and signal.stop is None):
+        # The recognizer retained the pixel for confirmation. A first,
+        # unresolved distant pixel cannot create or cancel a start veto.
+        return pending
+    fresh_green = state == "green" and getattr(signal, "observation_age_s", None) == 0.
+    # A conflict or an unresolved movement is a controlled stop. Missing
+    # the lamp on the next exposure does not make the road uncontrolled.
+    if stopped and (state in STOP_SIGNAL_STATES or raw == "red" or (raw == "yellow" and not fresh_green)):
+        return True
+    if can_release and state == raw == "green" and getattr(signal, "observation_age_s", None) == 0.:
+        return False
+    return pending
+
+
+class _QueueLead(NamedTuple):
+    track_id: int
+    seen_at: float
+    box: tuple
+    lateral_m: float
 
 
 class AdvisoryFSM:
@@ -91,6 +160,9 @@ class AdvisoryFSM:
         self.weak_window, self.weak_share = float(v.get("window_s", 1.)), float(v.get("weak_share", .75))
         s = a.get("signal") or {}
         self.signal_enabled = bool(s.get("enabled", True))
+        # The visual stop/lane rules are shared by the real camera and the
+        # simulator camera.  CARLA-only actor/texture handling stays outside
+        # this advisory state machine.
         self.moving = float(s.get("moving_speed_mps", .8))
         self.signal_near = float(s.get("stop_within_m", 25.))
         self.signal_light_near = float(s.get("light_within_m", 60.))
@@ -100,6 +172,7 @@ class AdvisoryFSM:
         self.emergency_lost = float(e.get("lost_stop_s", 3.))
         self.ahead_d = float(e.get("ahead_stop_m", 6.))
         self.ahead_half = float(e.get("ahead_half_width_m", 1.3))
+        self.vehicle_half = .5 * float((cfg.get("road_guidance") or {}).get("width_m", 1.8))
         self.block_d = float(e.get("blocked_within_m", 10.))
         self.ahead_steady = float(e.get("ahead_steady_s", .5))
         self.ahead_drift = float(e.get("ahead_max_drift_m", .6))
@@ -127,6 +200,14 @@ class AdvisoryFSM:
         self.release_now = False
         self.right_active = False
         self.light_memory = None
+        self.start_signal_pending = False
+        self.start_signal_confirmed = False
+        self.start_signal_clear_frames = 0
+        self.waiting_for_green = False
+        self.queue_lead = None
+        self.blocker_clear_frames = self.release
+        self.last_update = None
+        self.restart_candidate = None
 
     def _right_heading(self, t: float, yaw_rate_deg_s: float) -> float:
         """Heading change to the right over the last moments, in degrees (positive = turned right)."""
@@ -140,29 +221,112 @@ class AdvisoryFSM:
 
     def update(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
                speed_mps: float = math.nan, corridor_available: bool = True,
-               yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> Advisory:
+               yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False, opening: str = "") -> Advisory:
         self.release_now = False
-        want, why = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available, yaw_rate_deg_s,
-                                   corridor_verified)
-        green = signal is not None and getattr(signal, "state", "none") == "green"
-        if SEVERITY[want] >= SEVERITY[self.state] or (self.state == "WAIT" and (green or self.release_now)):
-            # A confirmed green, or a right turn the red light does not forbid, ends the wait at once;
-            # everything else is released after a quiet period.
-            self.state, self.base_reason, self.calm = want, why, 0
-            return Advisory(self.state, self.base_reason)
-        self.calm += 1
-        if self.calm >= self.release:
-            self.state, self.base_reason, self.calm = want, why, 0
-            return Advisory(self.state, self.base_reason)
-        return Advisory(self.state, f"{self.base_reason}（等待解除 {self.calm}/{self.release}）")
+        light_wait = self.waiting_for_green or self.start_signal_pending
+        # LiveSource timestamps start at zero. Require its next independent
+        # exposure before accepting a new sequence, so a late packet cannot
+        # rewind the clearance counter or release a newer signal stop.
+        if self.restart_candidate is not None and not light_wait and 0. < t <= .5:
+            self.last_update, self.queue_lead = self.restart_candidate
+            self.calm = self.blocker_clear_frames = 0
+            self.fail_since = self.blind_since = self.still_since = None
+            self.ahead_seen.clear()
+        self.restart_candidate = None
+        fresh_frame = math.isfinite(t) and (self.last_update is None or t > self.last_update)
+        if fresh_frame:
+            self.last_update = t
+        prior_queue = self.queue_lead
+        want, why, index, kind = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available,
+                                                yaw_rate_deg_s, corridor_verified)
+        if not fresh_frame:
+            # Stale observations can raise an alarm but must not erase a
+            # continuously observed queue on the active camera timeline.
+            if t == 0. and self.last_update > .5:
+                self.restart_candidate = (t, self.queue_lead)
+            self.queue_lead = prior_queue
+        if index is not None or opening or want == 'STOP':
+            self.blocker_clear_frames = 0
+        elif fresh_frame:
+            self.blocker_clear_frames = min(self.release, self.blocker_clear_frames + 1)
+        if opening and SEVERITY[want] < SEVERITY["WAIT"]:
+            want, why = "WAIT", f"疑似{opening}侧路口，前方路线未确认，请人工接管"
+        if self.signal_enabled:
+            # A pedestrian or a side opening can interrupt a valid SLOW
+            # approach. Remember the light on the actual stop decision,
+            # before the lamp leaves the camera's view under braking.
+            if (want in ('WAIT', 'STOP') and getattr(signal, 'enabled', False)
+                    and signal.state in STOP_SIGNAL_STATES and not signal.turning):
+                self.waiting_for_green = True
+            if self.waiting_for_green:
+                self.waiting_for_green = not (fresh_frame and self.release_now) and pending_start_signal(
+                    signal, True, stopped=False, can_release=fresh_frame)
+                if self.waiting_for_green and SEVERITY[want] < SEVERITY['WAIT']:
+                    want, why = 'WAIT', '已按信号灯停车，等待当前画面确认绿灯'
+                    index, kind = None, ''
+            # A slow approach is not a new start. Never request braking on
+            # the strength of a single lamp candidate while rolling.
+            stopped = abs(speed_mps) <= .03
+            prior_pending = self.start_signal_pending
+            self.start_signal_pending = pending_start_signal(
+                signal, prior_pending, stopped=stopped, can_release=fresh_frame)
+            if (stopped and fresh_frame and self.start_signal_pending
+                    and signal is not None and getattr(signal, "enabled", False)
+                    and not getattr(signal, "turning", False)
+                    and signal.state in ("red", "yellow")):
+                self.start_signal_confirmed = True
+                self.start_signal_clear_frames = 0
+            elif (self.start_signal_pending and not self.start_signal_confirmed
+                  and fresh_frame and signal is not None
+                  and getattr(signal, "enabled", False) and not getattr(signal, "turning", False)
+                  and signal.state == signal.raw_state == "none"
+                  and signal.observation_age_s == 0.):
+                # A single-frame red/yellow candidate while stationary can be
+                # a reflection or a side lamp. Keep the immediate veto, then
+                # release it after fresh clear exposures when no regulated
+                # stop was ever confirmed. Confirmed red/yellow remains
+                # latched until a current green, as required by the rule.
+                self.start_signal_clear_frames += 1
+                if self.start_signal_clear_frames >= self.release:
+                    self.start_signal_pending = False
+                    self.start_signal_clear_frames = 0
+            elif fresh_frame and self.start_signal_pending:
+                self.start_signal_clear_frames = 0
+            if not self.start_signal_pending:
+                self.start_signal_confirmed = False
+                self.start_signal_clear_frames = 0
+            if stopped and self.start_signal_pending and want in ("CRUISE", "SLOW", "PASS"):
+                want, why = "WAIT", "起步时检测到红黄灯，等待当前画面确认绿灯"
+                index, kind = None, ""
+        # Green can end a signal wait immediately. It cannot shorten the
+        # clearance interval for a pedestrian, a lead or a side opening.
+        released = (light_wait and not self.waiting_for_green and not self.start_signal_pending
+                    and self.blocker_clear_frames >= self.release)
+        if SEVERITY[want] >= SEVERITY[self.state] or (self.state == "WAIT" and released):
+            self.calm = 0
+        else:
+            if fresh_frame:
+                self.calm += 1
+            # A blocker can ease from STOP to WAIT while still in the way.
+            # Downgrade the emergency on time, counting only clear frames
+            # toward permission to move. Keep independent road-loss advice.
+            if (self.state == "STOP" and self.calm >= self.release and want in ("CRUISE", "SLOW")
+                    and self.blocker_clear_frames < self.release):
+                self.state, self.base_reason = "WAIT", "等待连续确认前方畅通"
+                self.calm = self.blocker_clear_frames
+            if self.calm < self.release:
+                return Advisory(self.state, f"{self.base_reason}（等待解除 {self.calm}/{self.release}）")
+        self.state, self.base_reason, self.calm = want, why, 0
+        return Advisory(want, why, blocker_index=index, blocker_kind=kind)
 
     def _evaluate(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
                   speed_mps: float = math.nan, corridor_available: bool = True,
-                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> tuple[str, str]:
+                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> tuple[str, str, int | None, str]:
         known = math.isfinite(speed_mps)
         moving = known and speed_mps > self.moving
         state, reason = self._road(road, t, known and not moving, corridor_verified)
-        for ob in obs:
+        index, kind = None, ""
+        for i, ob in enumerate(obs):
             if not ob.in_corridor:
                 continue
             name = f"{CLS_TEXT.get(ob.cls, ob.cls)}#{ob.track_id if ob.track_id is not None else '-'}"
@@ -183,37 +347,50 @@ class AdvisoryFSM:
                     state, reason = cand, desc      # what is lying on the road says more than a low road confidence
             if cand and SEVERITY[cand] > SEVERITY[state]:
                 state, reason = cand, desc
+                if state in ("STOP", "WAIT"):
+                    index, kind = i, "corridor"
         if known and not moving:
             self.still_since = t if self.still_since is None else self.still_since
         else:
             self.still_since = None
         # Standing still for a while: nothing ahead is being closed on by this vehicle.
         standing = self.still_since is not None and t-self.still_since >= self.ahead_still
-        ahead = (self._ahead(obs, t, standing, known and not moving)
+        ahead = (self._ahead(obs, t, standing, known and not moving, at_rest=abs(speed_mps) <= .03)
                  if self.emergency_enabled and not corridor_available else None)
+        if self.emergency_enabled and corridor_available:
+            ahead = self._close_blocker(obs, t)
+        else:
+            self.queue_lead = None
         heading = self._right_heading(t, yaw_rate_deg_s)
         turning_right = (self.right_enabled and moving and math.isfinite(yaw_rate_deg_s)
                          and -yaw_rate_deg_s >= self.right_rate, heading)
         bypass = ahead[2] if ahead is not None else ""
-        cand = (self._signal(signal, speed_mps, known, moving, turning_right, bypass, t)
+        cand = (self._signal(signal, speed_mps, known, moving, turning_right, bypass, t,
+                             verified_path=calibrated and corridor_available and corridor_verified)
                 if self.signal_enabled else None)
         if cand and (SEVERITY[cand[0]] > SEVERITY[state] or (cand[0] == state == "SLOW" and reason.startswith("道路几何"))):
             # At equal severity the red light is the more useful thing to tell the driver than a low road confidence.
             state, reason = cand
+            index, kind = None, ""
         if self.emergency_enabled:
+            if ahead and ahead[0] == state == 'WAIT':
+                # Both stops apply even if the displayed reason is a lamp.
+                index, kind = ahead[3], 'ahead'
             if ahead and SEVERITY[ahead[0]] > SEVERITY[state]:
                 state, reason = ahead[:2]
+                if state in ("STOP", "WAIT"):
+                    index, kind = ahead[3], "ahead"
             # Time driven blind: failed road recognition with no corridor, counted only while moving
             # (standing behind a vehicle that hides the road is not an emergency).
             if moving and not corridor_available and road.status == "fail":
                 self.blind_since = t if self.blind_since is None else self.blind_since
                 if t-self.blind_since >= self.emergency_lost and SEVERITY["STOP"] > SEVERITY[state]:
-                    state = "STOP"
+                    state, index, kind = "STOP", None, ""
                     reason = (f"行驶中道路识别已连续失败 {t-self.blind_since:.1f} s 且没有可用行驶走廊，"
                               f"建议停车：{road.reason}")
             else:
                 self.blind_since = None
-        return state, reason
+        return state, reason, index, kind
 
     def _road(self, road: RoadGeometry, t: float, stopped: bool, corridor_verified: bool) -> tuple[str, str]:
         """Advice from the road evidence alone."""
@@ -297,15 +474,29 @@ class AdvisoryFSM:
         self.light_memory = (t, distance)
         return distance, True
 
-    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass="", t=math.nan):
-        if signal is None or not getattr(signal, "enabled", False) or signal.state not in ("red", "yellow"):
+    def _signal(self, signal, speed_mps, known, moving, turning_right=(False, 0.), bypass="", t=math.nan,
+                *, verified_path=False):
+        if signal is None or not getattr(signal, "enabled", False) or signal.state not in STOP_SIGNAL_STATES:
             self.right_active = False
             self.light_memory = None
             return None
         light, carried = self._light_distance(signal, speed_mps, t)
         stop = signal.stop
         place = stop_place_text(stop)
-        name = SIGNAL_TEXT[signal.state]
+        name = SIGNAL_TEXT.get(signal.state, "信号灯状态未知")
+        if signal.state == "unknown":
+            self.right_active = False
+            return 'WAIT', f'信号灯状态未知，停车等待确认（{place}）'
+        if can_approach_stop(signal, speed_mps, verified_path=verified_path, moving=self.moving,
+                             reaction=self.reaction, decel=self.decel, signal_near=self.signal_near):
+            self.right_active = False
+            if stop.kind == 'none':
+                return 'SLOW', f'前方{name}，低速接近，{place}'
+            return 'SLOW', f'前方{name}，低速接近，准备在{place}停车'
+        if isinstance(stop, VisualStop):
+            self.right_active = False
+            return 'WAIT', f'{name}，停车等待，{place}'
+        braking = speed_mps*self.reaction+speed_mps*speed_mps/(2.*self.decel) if moving else math.inf
         rule = "" if signal.state == "red" else "（未越过停止线应停车）"
         right = getattr(signal, "right_turn", "") if signal.state == "red" and self.right_enabled else ""
         located = stop is not None and stop.kind in ("stop_line", "crosswalk") and (
@@ -321,9 +512,10 @@ class AdvisoryFSM:
             # The vehicle is already turning right at the junction: the red light is not what stops it.
             if right == "prohibited":
                 return "WAIT", "右转箭头红灯：禁止右转，停车等待"
+            if right != "allowed" or (stop is not None and stop.kind == "lead_vehicle"):
+                return "WAIT", f"红灯右转待确认，依次停车等待，{place}"
             self.release_now = True
-            basis = "未见右转红色箭头灯" if right == "allowed" else "灯形未看清，请确认没有右转箭头红灯"
-            return "SLOW", f"红灯右转（{basis}）：减速，让行被放行的车辆和行人后通行"
+            return "SLOW", "红灯右转（未见右转红色箭头灯）：减速，让行被放行的车辆和行人后通行"
         turn = {"allowed": "；右转不受此红灯限制，不妨碍被放行的车辆、行人时可通行",
                 "prohibited": "；右转箭头红灯，右转同样禁止",
                 "unknown": "；右转须先确认没有右转箭头红灯，再让行通行"}.get(right, "")
@@ -335,7 +527,6 @@ class AdvisoryFSM:
             tail = "绿灯亮起后通行" if known else "按直行判断"
             return "WAIT", f"{name}{rule}：停车等待，{tail}；停车位置：{place}{turn}"
         distance = stop.distance_m if stop is not None and stop.kind != "none" else math.nan
-        braking = speed_mps*self.reaction+speed_mps*speed_mps/(2.*self.decel)
         if math.isfinite(distance):
             near = distance <= max(self.signal_near, braking)
         elif math.isfinite(light):
@@ -350,25 +541,88 @@ class AdvisoryFSM:
         far = f"，信号灯约 {light:.0f} m（{basis}）" if math.isfinite(light) else ""
         return "SLOW", f"前方{name}{rule}{far}：减速，准备在{place}停车{turn}"
 
-    def _ahead(self, obs, t: float = 0., standing: bool = False, stopped: bool = False):
-        """(state, reason, note for a red-light wait) for the nearest object straight ahead, or None."""
+    def _close_blocker(self, obs, t):
+        """A visible corridor may end just short of a vehicle or crossing pedestrian."""
+        previous, self.queue_lead = self.queue_lead, None
+        nearest = None
+        for i, ob in enumerate(obs):
+            if ob.cls not in ("car", "truck", "bus", "person", "bicycle", "motorcycle"):
+                continue
+            if not ob.in_corridor and (ob.lane_outside or ob.edge_flank):
+                continue
+            if (ob.detection_source != "detector" or ob.observation_age_s != 0.
+                    or not ob.distance_valid or ob.distance_borrowed or ob.wiper_contact_occluded):
+                continue
+            # Only agreeing depth and ground observations can start a queue.
+            # A weak range can sustain it while both the current detection and
+            # the tracked box still cover the same close, central vehicle.
+            vehicle = ob.cls in ("car", "truck", "bus")
+            fused = ob.distance_source == "ground_depth_fused" and not ob.distance_conflict
+            if not (fused and ob.distance_status in ("estimated", "measured")):
+                conflict = (ob.distance_conflict and ob.distance_status == "conflict"
+                            and ob.distance_target == "ground_contact" and ob.distance_source in (
+                                "ground_calibrated", "height_prior", "metric3d", "ground_depth_fused"))
+                if not (conflict or (fused and ob.distance_status == "low")):
+                    continue
+                if not (vehicle and previous is not None and ob.track_id == previous.track_id
+                        and 0. < t - previous.seen_at <= .5
+                        and abs(ob.distance_lateral_m) <= self.vehicle_half
+                        and abs(ob.distance_lateral_m - previous.lateral_m) <= self.ahead_drift
+                        and ob.detector_box is not None and box_iou(ob.detector_box, ob.box) >= .6
+                        and box_iou(ob.detector_box, previous.box) >= .6 and box_iou(ob.box, previous.box) >= .6):
+                    continue
+            # Use the broader crossing band for people. A parked two-wheeler
+            # can project close in depth while the contact is well outside.
+            half = self.ahead_half
+            if ob.cls != "person" and not ob.in_corridor:
+                if vehicle or abs(ob.y_m) > self.ahead_half:
+                    half = min(half, self.vehicle_half)
+            if (0. < ob.distance_forward_m <= self.stop_d and abs(ob.distance_lateral_m) <= half
+                    and (nearest is None or ob.distance_forward_m < nearest.distance_forward_m)):
+                nearest, index = ob, i
+        if nearest is None:
+            return None
+        if nearest.cls in ('car', 'truck', 'bus') and nearest.track_id is not None:
+            # A conflict confirms visibility only. Keep comparing with the
+            # last fused position so a series of overlapping boxes cannot drift
+            # sideways and pass the stop on to an adjacent vehicle.
+            if nearest.distance_conflict:
+                self.queue_lead = previous._replace(seen_at=t)
+            else:
+                self.queue_lead = _QueueLead(nearest.track_id, t, tuple(nearest.box), nearest.distance_lateral_m)
+        name = f"{CLS_TEXT[nearest.cls]}#{nearest.track_id if nearest.track_id is not None else '-'}"
+        return "WAIT", f"正前方{name}{nearest.distance_text}，停车等待，前方让出后再起步", "", index
+
+    def _ahead(self, obs, t: float = 0., standing: bool = False, stopped: bool = False, *, at_rest=False):
+        """(state, reason, red-light note, index) for the nearest object straight ahead, or None."""
         best = None
         present = {}
-        for ob in obs:
+        for i, ob in enumerate(obs):
+            # Current corridor overlap always outranks a flank label.
+            if not ob.in_corridor and (getattr(ob, "lane_outside", False) or getattr(ob, "edge_flank", False)):
+                continue
             if ob.cls in HAZARD_CLASSES and (not ob.distance_valid or getattr(ob, "clear_kind", "") == "low"):
                 continue                    # nothing to wait for behind something that can be driven over
+            # While reacquiring at rest, an adjacent car outside the body
+            # need not prevent starting. In motion (or at unknown speed),
+            # without a corridor keep the full crossing buffer for vehicles.
+            half = self.ahead_half
+            if ob.cls != "person" and not ob.in_corridor:
+                vehicle = ob.cls in ("car", "truck", "bus")
+                if (vehicle and at_rest) or (not vehicle and abs(ob.y_m) > self.ahead_half):
+                    half = min(half, self.vehicle_half)
             if (ob.distance_valid and math.isfinite(ob.distance_lateral_m) and math.isfinite(ob.distance_forward_m)
-                    and abs(ob.distance_lateral_m) <= self.ahead_half and 0 < ob.distance_forward_m <= self.ahead_d):
+                    and abs(ob.distance_lateral_m) <= half and 0 < ob.distance_forward_m <= self.ahead_d):
                 if ob.track_id is not None:
                     present[ob.track_id] = self.ahead_seen.get(ob.track_id, (t, float(ob.distance_lateral_m)))
                 if best is None or ob.distance_forward_m < best.distance_forward_m:
-                    best = ob
+                    best, best_index = ob, i
         self.ahead_seen = present
         if best is None:
             return None
         name = f"{CLS_TEXT.get(best.cls, best.cls)}#{best.track_id if best.track_id is not None else '-'}"
         if best.cls in HAZARD_CLASSES:
-            return (*self._hazard(best, name), "")      # it will not move away: pass it or stop, never "wait"
+            return (*self._hazard(best, name), "", best_index)      # it will not move away: pass it or stop, never "wait"
         # A vehicle crossing in front grows in the image without being closed on: the scale-change TTC
         # counts only for a target that has stayed straight ahead without moving sideways.
         since, lateral = self.ahead_seen.get(best.track_id, (t, math.nan))
@@ -376,7 +630,7 @@ class AdvisoryFSM:
         if best.ttc_s < self.slow_ttc and steady and not standing:
             # Closing on it: the scale-change TTC does not depend on the lagging OSD speed.
             return "STOP", (f"正前方{name}{best.distance_text}且正在接近（TTC≈{best.ttc_s:.1f} s），"
-                            "当前没有可用行驶走廊：建议停车"), ""
+                            "当前没有可用行驶走廊：建议停车"), "", best_index
         side = getattr(best, "pass_side", "")
         if self.bypass_enabled and stopped and side and t-since >= self.bypass_still \
                 and abs(best.distance_lateral_m-lateral) <= self.ahead_drift:
@@ -385,5 +639,5 @@ class AdvisoryFSM:
             free = f"其{s}侧约 {width:.1f} m 宽的路面空闲"
             return "PASS", (f"正前方{name}{best.distance_text}未动，{free}：不必等它让出，"
                             f"确认{s}后方无来车后可向{s}绕行起步（前车若在排队等候，驶入相邻车道后依次排队）"), \
-                f"前车{free}，可变道前行后在路口前依次停车"
-        return "WAIT", f"正前方{name}{best.distance_text}：停车等待，前方让出后再起步", ""
+                f"前车{free}，可变道前行后在路口前依次停车", best_index
+        return "WAIT", f"正前方{name}{best.distance_text}：停车等待，前方让出后再起步", "", best_index

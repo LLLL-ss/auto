@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0009882",
+  "image": "images/云E29729_1_f0009882.jpg",
+  "mask": "masks/云E29729_1_f0009882.png",
+  "image_sha256": "7fd05f5174799685db9cd145ac52a97cd0d871fcce5d895fc7dad9e328496490",
+  "mask_sha256": "42d2d40dd3296b93fe84707ee341b7bb9a17fce4a2a8f083e537a4bf4426ace5",
+  "source_manifest": "images/云E29729_1_f0009882.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "9882",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "ddceff232a659b6124836785ea38ac57c6cd16764709e16a81a8cca470215c10",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.4
+    ],
+    [
+      0.3,
+      0.3
+    ],
+    [
+      0.42,
+      0.27
+    ],
+    [
+      0.5,
+      0.28
+    ],
+    [
+      0.46,
+      0.32
+    ],
+    [
+      0.35,
+      0.4
+    ],
+    [
+      0.22,
+      0.5
+    ],
+    [
+      0.08,
+      0.6
+    ],
+    [
+      0.0,
+      0.65
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right, dashed yellow centerline, dirt/leaf shoulder excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

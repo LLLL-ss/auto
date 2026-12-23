@@ -1,0 +1,69 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0003840",
+  "image": "images/云E29729_2_f0003840.jpg",
+  "mask": "masks/云E29729_2_f0003840.png",
+  "image_sha256": "fb6cc1bca2a96f3f06df7dad6884bd086caba8972c11f0faa5e2da8d9451e51c",
+  "mask_sha256": "c9aa37c1607909a017db8debc82e813c34eb127e8f44c953b1288149b7b0d639",
+  "source_manifest": "images/云E29729_2_f0003840.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "3840",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "6ef303a3f397345f1774a54a577f9dd4888508c11c2e69db169869af053f8e61",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.1,
+      0.55
+    ],
+    [
+      0.28,
+      0.49
+    ],
+    [
+      0.46,
+      0.46
+    ],
+    [
+      0.56,
+      0.465
+    ],
+    [
+      0.62,
+      0.49
+    ],
+    [
+      0.58,
+      0.56
+    ],
+    [
+      0.46,
+      0.66
+    ],
+    [
+      0.3,
+      0.78
+    ],
+    [
+      0.12,
+      0.92
+    ],
+    [
+      0.0,
+      0.97
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved road curving right with concrete edge barriers; stone curb markers excluded from polygon.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

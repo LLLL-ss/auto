@@ -1,0 +1,359 @@
+"""Stop bar and paired signal observations in a calibrated RGB camera."""
+from dataclasses import dataclass, replace
+import math
+
+import numpy as np
+
+from ..types import StopTarget
+
+
+# Upper bound for a low-speed approach. Above this, keep the ordinary stop rules.
+APPROACH_LIMIT_MPS = 3.5
+
+
+@dataclass
+class VisualStop(StopTarget):
+    approach: bool = False
+    confirm_with_marking: bool = False
+    previous_bar_m: float = math.inf
+
+    def reconcile(self, other, camera, offset_m=.84, *, measured=False):
+        """Keep queues and close markings, using the same bumper origin for a distant bar."""
+        if other is None or other.reached:
+            return other
+        if other.kind == "lead_vehicle":
+            # While already holding at the bar, do not display a distant
+            # stop point beyond it. Never grant approach past a queue.
+            if (self.kind == "stop_line" and not self.approach and 0. < self.distance_m <= 2.65
+                    and math.isfinite(other.distance_m) and other.distance_m > self.distance_m+2.):
+                return self
+            return other
+        # A wider stripe beyond a lost bar can remain continuously visible
+        # to the ground grid. Its fresh range cannot move the stop forward.
+        # The previous gap only rejects a mismatch, it never grants motion.
+        if other.kind == "stop_line" and other.distance_m > self.previous_bar_m+.55:
+            return self
+        # The transverse detector samples whole image rows. The common
+        # marking detector samples the ground grid, rounding down to a row.
+        # Preserve a confirmed approach when both saw the same edge, always
+        # using the shorter distance. A cached or conflicting range cannot
+        # be promoted to a fresh approach by reprojecting its old pixel row.
+        if ((self.approach or self.confirm_with_marking) and measured
+                and other.kind == "stop_line" and camera.calibrated
+                and 0. <= other.row_v < camera.height and 0. <= offset_m < math.inf):
+            if other.segment_px is None:
+                depth, _ = camera.image_to_ground([camera.cx], [other.row_v])
+                projected = float(depth[0])-offset_m
+            else:
+                # With camera yaw the centre column is not the midpoint of
+                # the lane. Both endpoints must project to the same station.
+                x, y, u, v = other.segment_px
+                depth, side = camera.image_to_ground([x, u], [y, v])
+                valid = (abs(.5*(y+v)-other.row_v) <= .5 and abs(depth[0]-depth[1]) <= .1
+                         and side[0]*side[1] < 0.)
+                projected = float(min(depth))-offset_m if valid else math.nan
+            gap = min(projected, other.distance_m)
+            # At close range the first painted 10 cm grid station can also
+            # lie just beyond the image row. Never move the target forward.
+            same_bar = (self.kind == "stop_line" and not self.reached and abs(self.row_v-other.row_v) <= 1.
+                        and -.1 <= self.distance_m-gap <= .25 and min(self.distance_m, gap) > 2.65)
+            distant = self.kind == "none" and 8. < gap and max(projected, other.distance_m) <= 12.
+            if (same_bar or distant) and abs(projected-other.distance_m) <= .1:
+                if same_bar and self.distance_m <= gap:
+                    return replace(self, approach=True)
+                return VisualStop("stop_line", gap, row_v=other.row_v,
+                                  segment_px=other.segment_px, band_px=other.band_px,
+                                  note=other.note, approach=True)
+        if (self.kind == "stop_line" and self.approach and other.kind != "none"
+                and (not math.isfinite(other.distance_m) or other.distance_m < self.distance_m)):
+            return other
+        if self.kind == "stop_line" or other.kind == "none":
+            return self
+        return other
+
+
+def _split_parallel_edge(rgb, depth, start, end):
+    """A thin white edge can contribute part of its contrast to each of two rows."""
+    gray = rgb.mean(axis=2)
+    # The near stripe must still stand out across the lane on this frame.
+    road = gray[end+1:end+5].mean(axis=0)
+    white = ((gray[start:end+1] >= np.maximum(150., road+40))
+             & (np.ptp(rgb[start:end+1], axis=2) <= 42))
+    if white.any(axis=0).mean() < .85:
+        return False
+    separation = depth - depth[end]
+    for i in np.flatnonzero((separation >= 1.45) & (separation <= 2.85)):
+        if i < 2 or start-i < 3:
+            continue
+        # Recombine the two rows only above locally plain pavement. Both
+        # must contribute, and their combined contrast must meet the normal
+        # white threshold. Allow zebra stripes on the far side of the edge.
+        base = gray[i+1:start].max(axis=0)
+        edge = gray[i-1:i+1]
+        neutral = np.ptp(rgb[i-1:i+1], axis=2).max(axis=0) <= 42
+        supported = neutral & (edge.min(axis=0) >= base+20) & (edge.sum(axis=0)-base >= 150)
+        if supported.mean() >= .85 and (supported & (gray[i-2] <= edge.min(axis=0)-20)).mean() >= .4:
+            return True
+    return False
+
+
+def transverse_bar(image, camera, offset_m=.84, *, split_only=False):
+    """Find the near stop bar and the parallel leading edge of the zebra beyond it."""
+    if (not camera.calibrated or image.shape != (camera.height, camera.width, 3)
+            or not math.isfinite(offset_m) or offset_m < 0.):
+        return None
+    rows = np.arange(camera.height)
+    depth, _ = camera.image_to_ground(np.full(len(rows), camera.cx), rows)
+    usable = np.isfinite(depth) & (depth >= 1.85) & (depth <= 16.)
+    rows, depth = rows[usable], depth[usable]
+    if len(rows) < 12 or np.any(np.diff(depth) >= 0):
+        return None
+    # Scan a 2.5 m band centred on the vehicle. Only a rectified, forward
+    # camera projects each cross-section onto a symmetric image row.
+    if camera.yaw == 0. and camera.H is None and camera.dist is None:
+        x, _ = camera.ground_to_image(depth, np.full_like(depth, 1.25))
+        cols = camera.cx + (x-camera.cx)[:, None]*np.linspace(1., -1., 35)
+        scan = rows[:, None]
+    else:
+        cols, scan = camera.ground_to_image(np.repeat(depth, 35), np.tile(np.linspace(1.25, -1.25, 35), len(rows)))
+        cols, scan = cols.reshape(-1, 35), scan.reshape(-1, 35)
+    cols, scan = np.rint(cols), np.rint(scan)
+    inside = ((cols.min(axis=1) >= 0) & (cols.max(axis=1) < camera.width)
+              & (scan.min(axis=1) >= 0) & (scan.max(axis=1) < camera.height))
+    rows, depth = rows[inside], depth[inside]
+    if len(rows) < 12 or np.any(np.diff(rows) != 1):
+        return None
+    cols, scan = cols[inside].astype(int), scan[inside].astype(int)
+    rgb = image[scan, cols]
+    paint = ((rgb.mean(axis=2) >= 150) & (np.ptp(rgb, axis=2) <= 42)).mean(axis=1)
+    starts, ends = np.flatnonzero(np.diff(np.r_[False, paint >= .78, False])).reshape(-1, 2).T
+    for i in reversed(range(len(ends))):
+        a, b = starts[i], ends[i]-1
+        z = depth[b]
+        if (not 2.05 <= z <= 12. or depth[a]-z > .65
+                or b+4 >= len(rows) or paint[b+1:b+5].mean() > .32):
+            continue
+        if split_only:
+            # If the last two painted rows straddle the 8 m boundary,
+            # still report the closer row. Never extend to the far side.
+            if (i != len(ends)-1 or depth[max(a, b-1)]-offset_m <= 8.
+                    or not _split_parallel_edge(rgb, depth, a, b)):
+                return None
+        elif (i == 0 or not 1.45 <= depth[ends[i-1]-1]-z <= 2.85
+              or a-ends[i-1] < 2 or paint[ends[i-1]:a].mean() > .4):
+            continue
+        left_v, right_v = float(scan[b, 0]), float(scan[b, -1])
+        v = .5*(left_v+right_v)
+        return VisualStop("stop_line", max(0., float(z)-offset_m), row_v=v, reached=z <= offset_m,
+                          segment_px=(float(cols[b, 0]), left_v, float(cols[b, -1]), right_v),
+                          note=f"横线近端投影，扣除镜头至前保险杠 {offset_m:.2f} 米")
+    return None
+
+
+def _pair_positions(signal, camera, color):
+    visible = [l for l in signal.lamps if l.relevant and l.color == color
+               and l.shape in ("round", "arrow_up", "unknown")
+               and abs(.5*(l.box[0]+l.box[2])-camera.cx) < .12*camera.width]
+    # A weak third red patch cannot cancel two verified round reds.
+    # This only applies to slowing down for red, never to green release.
+    if color == "red" and len(visible) > 2:
+        visible = [l for l in visible if l.shape != "unknown" or l.score >= .4]
+        if any(l.shape != "round" for l in visible):
+            return ()
+    heads = sorted((.5*(l.box[0]+l.box[2]), l.box[3]) for l in visible)
+    centered = len(heads) == 2 and abs(.5*(heads[0][0]+heads[1][0])-camera.cx) < .08*camera.width
+    if (centered
+            and 18/640 <= (heads[1][0]-heads[0][0])/camera.width <= 78/640
+            and abs(heads[0][1]-heads[1][1]) < camera.height/80.):
+        return heads
+    return ()
+
+
+def front_pair(signal, camera, color):
+    return bool(signal is not None and not signal.turning and signal.raw_state == signal.state == color
+                and signal.observation_age_s == 0. and _pair_positions(signal, camera, color))
+
+
+@dataclass
+class _StopPair:
+    t: float
+    heads: list
+    color: str
+    gap_m: float = math.nan
+
+    def matches(self, t, heads, color):
+        return (self.color == color and 0. < t-self.t <= .4 and len(heads) == 2
+                and all(math.dist(a, b) <= 8. for a, b in zip(self.heads, heads)))
+
+
+class VisualApproach:
+    """Track the nearest bar. Never substitute a farther stripe when the first disappears."""
+
+    def __init__(self, offset_m=.84):
+        self.offset_m = offset_m
+        self.reset()
+
+    @property
+    def red_pair(self):
+        """Keep the red-only (timestamp, positions) observation for diagnostics."""
+        if self.stop_pair and self.stop_pair.color == "red":
+            return self.stop_pair.t, self.stop_pair.heads
+        return None
+
+    def reset(self):
+        self.frame_at = None
+        self.last = None
+        self.pending_bar = None
+        self.stop_pair = None
+        self.closest = math.inf
+        self.stopped = False
+        self.current = None
+        self.aligned = False
+        self.confirmed_at = None
+        self.distant_at = None
+        self.dash_fit = None
+
+    def update(self, image, camera, lane, signal, t, speed, straight, crossing):
+        self.current = None
+        pending, self.pending_bar = self.pending_bar, None
+        previous_pair, self.stop_pair = self.stop_pair, None
+        previous_fit, self.dash_fit = self.dash_fit, None
+        if (crossing or signal is None or not signal.enabled or signal.turning
+                or not math.isfinite(t) or not 0. <= speed < APPROACH_LIMIT_MPS):
+            self.reset()
+            return None
+        # An unusable exposure is not evidence that the bar is far away.
+        # Interrupt confirmation without forgetting a nearer stop or hold.
+        fresh = self.frame_at is None or t > self.frame_at
+        if fresh:
+            self.frame_at = t
+        if (not fresh or not camera.calibrated or image.shape != (camera.height, camera.width, 3)
+                or not 0. <= self.offset_m < math.inf):
+            self.last = self.distant_at = self.confirmed_at = None
+            self.aligned = False
+            if not fresh and signal.state in ("red", "yellow"):
+                self.current = transverse_bar(image, camera, self.offset_m)
+            return None
+        if self.confirmed_at is not None and not 0. < t-self.confirmed_at <= 1.2:
+            self.aligned = False
+            self.last = None
+        green = front_pair(signal, camera, "green")
+        # Observe paint during a stop vote only with two unambiguous
+        # straight heads. This cannot supply steering or green release.
+        color = signal.raw_state
+        heads = ()
+        if (color in ("red", "yellow") and signal.state in ("none", color)
+                and signal.observation_age_s == 0. and speed > 0. and not self.stopped
+                and straight and lane.valid and all(l.color == color and l.shape in ("round", "arrow_up")
+                    for l in signal.lamps if l.relevant and l.color != "off")):
+            heads = _pair_positions(signal, camera, color)
+        if signal.state not in ("red", "yellow") and not self.aligned and not heads:
+            return None
+        if self.last and not 0. < t-self.last[0] <= .58:
+            self.last = None
+        bar = transverse_bar(image, camera, self.offset_m)
+        # Require current evidence on both sides while allowing one side to
+        # have fewer visible scan rows. The earlier left-only threshold made
+        # an otherwise stable lane depend on which side had denser paint.
+        rows = (lane.left_rows, lane.right_rows)
+        aligned = (lane.extent_m >= 7. and min(rows) >= 7 and max(rows) >= 18
+                   and lane.residual_m < .065
+                   and max(abs(lane.center(x)) for x in (3., 5., 7.)) < .32)
+        # When the next dash is beyond the fit, only a few adjacent rows
+        # remain on one side. Require a full opposite stripe and repeat the
+        # straight fit on the current image. This can only maintain a slow
+        # approach to a distant red pair, never supply steering at the bar.
+        short_dash = False
+        if (heads and color == "red" and bar is None and self.closest == math.inf
+                and lane.reason == "tracking" and lane.extent_m >= 9.5 and lane.residual_m < .025
+                and min(rows) >= 3 and max(rows) >= 28
+                and min(lane.left_continuous_m, lane.right_continuous_m) >= .5
+                and max(lane.left_continuous_m, lane.right_continuous_m) >= 7.
+                and abs(lane.quadratic) <= .002 and abs(lane.slope) <= .035
+                and max(abs(lane.center(x)) for x in (3., 5., 7.)) < .25):
+            self.dash_fit = (t, lane, heads)
+            short_dash = (previous_fit is not None and 0. < t-previous_fit[0] <= .4
+                          and all(abs(lane.center(x)-previous_fit[1].center(x)) < .10 for x in (3., 5., 7.))
+                          and all(math.dist(a, b) <= 8. for a, b in zip(previous_fit[2], heads)))
+        if signal.state == "none" and heads:
+            if aligned and bar is not None and 2.65 < bar.distance_m <= self.closest+.55:
+                self.pending_bar = _StopPair(t, heads, color, bar.distance_m)
+            return None
+        if aligned and straight:
+            self.aligned = True
+            self.confirmed_at = t
+        if not self.aligned and not short_dash:
+            return None
+        if green and not self.stopped and self.closest > 8.:
+            self.reset()
+            return None
+        # A brief loss of colour confirmation while braking can expose a
+        # spurious bend fitted to a zebra. Track only the same close paint.
+        # This branch cannot authorize approach or green release.
+        waiting = (signal.state == "unknown" and signal.raw_state in ("red", "yellow")
+                   and self.stopped and straight and 0. <= signal.observation_age_s <= .4)
+        if not green and not waiting and signal.state not in ("red", "yellow"):
+            return None
+        pair = signal.state in ("red", "yellow") and front_pair(signal, camera, signal.state)
+        long_lane = aligned and lane.valid and max(rows) >= 28 and lane.extent_m >= 9.5
+        if heads and long_lane:
+            self.stop_pair = _StopPair(t, heads, color)
+        same_pair = previous_pair and self.stop_pair and previous_pair.matches(t, heads, color)
+        distant = (speed > 0. and pair and straight and (long_lane or short_dash)
+                   and self.closest > 8. and not self.stopped)
+        continuing = distant and self.distant_at is not None and 0 < t-self.distant_at <= .58
+        self.distant_at = t if distant else None
+        if bar is None:
+            # One split edge may maintain a distant approach. Require an
+            # ordinary bar in the immediately preceding exposure. Never use
+            # this fallback to seed another one, to steer or to release.
+            if same_pair and math.isfinite(previous_pair.gap_m):
+                split = transverse_bar(image, camera, self.offset_m, split_only=True)
+                if (split and split.distance_m <= self.closest
+                        and previous_pair.gap_m-split.distance_m <= speed*(t-previous_pair.t)+.55):
+                    self.closest = split.distance_m
+                    # Treat only the measured near edge as a candidate for
+                    # the next ordinary observation, just as during a vote.
+                    self.last = None
+                    self.pending_bar = _StopPair(t, heads, color, split.distance_m)
+                    split.approach = True
+                    self.current = split
+                    return None
+            self.last = None
+            if not self.stopped and math.isfinite(self.closest) and signal.state in ("red", "yellow"):
+                self.current = VisualStop("none", note="近端停止线待重新确认", previous_bar_m=self.closest)
+                return None
+            # A distant stop bar can be subpixel. Only approach on the actual
+            # long, straight two-sided lane, with no nearer recorded target.
+            if distant:
+                self.current = VisualStop("none", note="远端双灯，尚未定位停止线", approach=True)
+            return None
+        gap = bar.distance_m
+        # The transverse edge may flicker near the pixel-width cutoff. Only
+        # the same freshly measured line on the ground grid can confirm that
+        # first edge, after consecutive observations of the same stop pair.
+        bar.confirm_with_marking = bool(self.last is None and same_pair and 2.65 < gap <= self.closest+.55)
+        consistent = (self.last is not None and -.5 <= self.last[1]-gap <= 1.8
+                      and gap <= self.closest+.55)
+        if waiting and (not consistent or gap > 2.65):
+            return None
+        self.last = (t, gap)
+        self.closest = min(self.closest, gap)
+        if consistent and straight:
+            self.confirmed_at = t
+        if green:
+            # Keep checking the same bar until pavement and the continuous
+            # lane observations have also been accepted by MarkedLane.
+            return "release" if consistent and straight and gap <= 8. else None
+        if gap <= 2.65:
+            self.stopped = True
+        # Acquiring a distant bar for the first time should not itself
+        # cause braking while the prior, stricter lane test still holds.
+        acquired = (pending is not None and aligned and pending.matches(t, heads, signal.state)
+                    and -.5 <= pending.gap_m-gap <= 1.8 and gap <= self.closest+.55)
+        bar.approach = bool(speed > 0. and pair and straight and not self.stopped and
+                            (consistent or acquired or (continuing and 8. < gap <= self.closest+.55)))
+        if self.stop_pair and bar.approach:
+            self.stop_pair.gap_m = gap
+        self.current = bar
+        return "bar" if consistent and straight and gap <= 8. else None

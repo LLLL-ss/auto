@@ -295,7 +295,7 @@ def carla_config():
 def test_carla_fast_polls_allow_render_stall_but_still_detect_outage(tmp_path):
     now = 0.
     link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path, clock=lambda: now)
-    reply = 'STA CARLA=1 NAV=1 HIT=0 GUIDE=-8 V=30'
+    reply = 'STA G=D Y=182 X=0 T=M V=30 SER=SIM UPPER=1 CTRL=NET CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none FRAME=8 VTL=14'
     link._consume_reply(reply, visible=True)
     link.set_auto(True)
     for now in (.3, .5, .74, .95, 1.17):
@@ -309,43 +309,54 @@ def test_carla_fast_polls_allow_render_stall_but_still_detect_outage(tmp_path):
     link.close()
 
 
-def test_carla_route_steering_replaces_lost_visual_target_only_when_route_is_valid(tmp_path):
+def fresh_camera_frame(*args, **kwargs):
+    result = frame(*args, **kwargs)
+    result.lane_capture_time = time.monotonic()
+    from dataclasses import replace
+    result.steering_wheel_turn = replace(result.steering_wheel_turn, source='steering_wheel_corridor')
+    return result
+
+
+def test_carla_route_steering_cannot_override_lost_road_evidence(tmp_path):
     link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
     link.connection = "online"
-    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
-                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 SER=SIM UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8", visible=True)
     link.set_auto(True)
     link.update(frame(0, 0., "LOST", valid=False), live=True)
 
     state = link.snapshot()
-    assert state["mode"] == "cruise"
+    assert state["mode"] == "hold"
     assert state["reason"] == "道路依据不足"
-    assert state["steer_target"] == -8
+    assert state["steer_target"] is None
     assert state["steer_missing"] is False
-    link.update(frame(1, .05, 'SLOW', angle=45.), live=True)
-    assert link.snapshot()['mode'] == 'slow' and link.snapshot()['steer_target'] == -8
+    link.update(fresh_camera_frame(1, .05, 'SLOW', angle=45.), live=True)
+    assert link.snapshot()['mode'] == 'slow'
+    assert link.snapshot()['steer_target'] == pytest.approx(3. * link.options['steering']['units_per_front_wheel_deg'])
     assert link.snapshot()['steer_wheel_deg'] == 45.
     link.update(frame(2, .1, 'CRUISE', valid=False), live=True)
-    assert link.snapshot()['mode'] == 'cruise' and link.snapshot()['steer_target'] == -8
+    assert link.snapshot()['mode'] == 'hold' and link.snapshot()['steer_target'] is None
     link.close()
 
 
 def test_carla_route_in_reply_cannot_activate_navigation_in_regular_profile():
     link = VehicleLink(fast_config(), Recorder())
-    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=-8', visible=True)
+    link._consume_reply('STA G=D Y=182 X=0 T=M V=6.2 SER=SIM UPPER=1 CTRL=NET '
+                        'CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8', visible=True)
     link.update(frame(0, 0., 'LOST', valid=False))
     assert link.snapshot()['mode'] == 'hold' and link.snapshot()['steer_target'] is None
 
 
-def test_carla_measured_zero_speed_allows_start_only_with_live_route_and_no_stop(tmp_path):
+def test_carla_reported_speed_cannot_authorize_start_without_camera_measurement(tmp_path):
     link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
-    link._consume_reply('STA CARLA=1 NAV=1 HIT=0 GUIDE=3 V=0', visible=True)
+    link._consume_reply('STA G=N Y=254 X=200 T=M V=0 SER=SIM UPPER=1 CTRL=NET '
+                        'CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=40', visible=True)
     link.set_auto(True)
     for idx, (source, state, expected) in enumerate([
             ('osd_csv_causal', 'CRUISE', 'hold'), ('live_operator', 'CRUISE', 'hold'),
-            ('carla_telemetry', 'CRUISE', 'cruise'), ('carla_telemetry', 'LOST', 'cruise'),
+            ('carla_telemetry', 'CRUISE', 'hold'), ('carla_telemetry', 'LOST', 'hold'),
             ('carla_telemetry', 'WAIT', 'hold'), ('carla_telemetry', 'STOP', 'estop')]):
-        current = frame(idx, idx * .05, state, kmh=0.)
+        current = fresh_camera_frame(idx, idx * .05, state, kmh=0.)
         current.prediction.speed_source = source
         link.update(current)
         assert link.snapshot()['mode'] == expected
@@ -355,8 +366,8 @@ def test_carla_measured_zero_speed_allows_start_only_with_live_route_and_no_stop
 def test_carla_navigation_never_overrides_wait_or_stop_advisories(tmp_path):
     link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
     link.connection = "online"
-    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
-                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 SER=SIM UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8", visible=True)
     link.set_auto(True)
     link.update(frame(0, 0., "WAIT", valid=False), live=True)
 
@@ -369,40 +380,81 @@ def test_carla_navigation_never_overrides_wait_or_stop_advisories(tmp_path):
     link.close()
 
 
-def test_carla_route_fallback_requires_fresh_valid_navigation_and_steer(tmp_path):
+def test_speed_without_steering_scale_is_read_only_even_after_engaging(tmp_path):
+    link = VehicleLink(carla_config(), Recorder(), log_dir=tmp_path)
+    try:
+        reply = 'STA G=D Y=182 X=0 T=M V=2.0 SER=SIM UPPER=1 CTRL=NET '
+        reply += 'CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none FRAME='
+        link._consume_reply(reply + '10', visible=True)
+        assert link._fresh_carla_status().speed_kmh == 2.
+        with pytest.raises(RuntimeError, match='转向标尺'):
+            link.set_auto(True)
+        link._consume_reply(reply + '11 VTL=14', visible=True)
+        link.set_auto(True)
+        link.update(fresh_camera_frame(0, 0., kmh=2.))
+        assert link.target.mode == 'cruise'
+        link._consume_reply(reply + '12', visible=True)
+        assert link.target.mode == 'hold'
+        link.update(fresh_camera_frame(1, .1, kmh=2.))
+        assert link.target.mode == 'hold'
+        link._consume_reply(reply + '10 VTL=14', visible=True)
+        assert link._fresh_carla_status() is None
+    finally:
+        link.close()
+
+
+@pytest.mark.parametrize('active', [False, True])
+def test_camera_deadline_includes_original_observation_and_never_suppresses_stop(tmp_path, active):
+    from ruralav.types import RoadGuidanceOutput
+    cfg = load_config()
+    cfg['live']['active'] = active
+    cfg['vehicle']['live_camera'] = not active
+    link = VehicleLink(cfg, Recorder(), clock=lambda: 10., log_dir=tmp_path)
+    try:
+        link.connection = 'dry_run'
+        link.set_auto(True)
+        for idx, age in enumerate((.24, .31, math.nan, math.inf, -.1, .5)):
+            result = fresh_camera_frame(idx, idx * .1, 'STOP' if idx == 5 else 'CRUISE', kmh=5.)
+            result.lane_capture_time = 9.70
+            result.road_guidance = RoadGuidanceOutput(valid=True, observation_age_s=age)
+            link.update(result)
+            if idx == 0:
+                assert link.target.mode == 'cruise'
+                assert link.target.valid_until == pytest.approx(10.06)
+                assert link.controller._mode(10.07) == 'hold'
+            else:
+                assert link.target.mode == ('estop' if idx == 5 else 'hold')
+    finally:
+        link.close()
+
+
+def test_route_camera_control_does_not_depend_on_a_map_path(tmp_path):
     now = [10.]
     link = VehicleLink(carla_config(), Recorder(), clock=lambda: now[0], log_dir=tmp_path)
     link.connection = "online"
-    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
-                        "CARLA=1 NAV=0 HIT=0 GUIDE=-8", visible=True)
+    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 SER=SIM UPPER=1 CTRL=NET "
+                        "CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8", visible=True)
     link.set_auto(True)
-    link.update(frame(0, 0., "LOST", valid=False), live=True)
-    assert link.snapshot()["mode"] == "hold" and link.snapshot()["steer_target"] is None
+    current = fresh_camera_frame(0, 0., "CRUISE", angle=30., kmh=5.)
+    current.lane_capture_time = now[0]
+    link.update(current, live=True)
+    assert link.snapshot()["mode"] == "cruise"
+    assert link.snapshot()["steer_target"] is not None
 
-    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
-                        "CARLA=1 NAV=1 HIT=0", visible=True)
-    link.update(frame(1, .05, "LOST", valid=False), live=True)
-    assert link.snapshot()["mode"] == "hold" and link.snapshot()["steer_target"] is None
-
-    link._consume_reply("STA G=D Y=182 X=0 T=M V=6.2 UPPER=1 CTRL=NET "
-                        "CARLA=1 NAV=1 HIT=0 GUIDE=-8", visible=True)
-    link.update(frame(2, .1, "LOST", valid=False), live=True)
-    assert link.snapshot()["mode"] == "cruise" and link.snapshot()["steer_target"] == -8
-
+    link.update(fresh_camera_frame(1, .05, "WAIT", kmh=5.), live=True)
+    assert link.snapshot()["mode"] == "hold"
     now[0] += 2.6
-    link.update(frame(3, .15, "LOST", valid=False), live=True)
-    state = link.snapshot()
-    assert state["mode"] == "hold" and state["steer_target"] is None
-    assert state["reply_age_s"] > 2.5
-    link._consume_reply('STA CARLA=1 NAV=1 GUIDE=-8', visible=True)
-    link.update(frame(4, .2, 'CRUISE', angle=30.))
-    assert link.snapshot()['mode'] == 'hold' and link.snapshot()['steer_target'] is None
+    stale = fresh_camera_frame(2, .1, "CRUISE", angle=30., kmh=5.)
+    stale.lane_capture_time = now[0]
+    link.update(stale, live=True)
+    assert link.snapshot()["mode"] == "hold"
+    assert link.snapshot()["reply_age_s"] > 2.5
     link.close()
 
 
 def test_fresh_carla_collision_latches_emergency_stop_once_and_stale_status_cannot_restart(tmp_path):
-    transport = Recorder(reply=("STA G=D Y=182 X=0 T=R4 V=1.0 UPPER=1 CTRL=NET "
-                               "CARLA=1 NAV=1 HIT=0 GUIDE=-8"))
+    transport = Recorder(reply=("STA G=D Y=182 X=0 T=R4 V=1.0 SER=SIM UPPER=1 CTRL=NET "
+                               "CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8"))
     link = VehicleLink(fast_config(), transport, log_dir=tmp_path)
     link.connect()
     try:
@@ -411,12 +463,12 @@ def test_fresh_carla_collision_latches_emergency_stop_once_and_stale_status_cann
         for i in range(10):
             link.update(frame(i, i * .05, "CRUISE", angle=45.), live=True)
             time.sleep(.05)
-        transport.reply = ("STA G=D Y=182 X=0 T=R4 V=1.0 UPPER=1 CTRL=NET "
-                           "CARLA=1 NAV=1 HIT=1 GUIDE=-8")
+        transport.reply = ("STA G=D Y=182 X=0 T=R4 V=1.0 SER=SIM UPPER=1 CTRL=NET "
+                           "CARLA=1 NAV=0 LANE=1 HIT=1 BLOCK=collision VTL=14 FRAME=8")
         link.query_status()
         assert wait_for(lambda: link.snapshot()["collision_latched"])
         assert wait_for(lambda: "AT+B1" in transport.texts())
-        assert link.snapshot()["last_reply"].endswith("HIT=1 GUIDE=-8")
+        assert link.snapshot()["last_reply"].endswith("HIT=1 BLOCK=collision VTL=14 FRAME=8")
         assert link.snapshot()["estop_latched"]
         count = transport.texts().count("AT+B1")
         for i in range(10, 20):
@@ -431,8 +483,8 @@ def test_fresh_carla_collision_latches_emergency_stop_once_and_stale_status_cann
         # A collision counter only clears after CARLA restarts and reports a fresh zero.
         link.reset_emergency()
         assert link.snapshot()["estop_latched"] and link.snapshot()["collision_latched"]
-        transport.reply = ("STA G=N Y=254 X=200 T=M V=0.0 UPPER=1 CTRL=NET "
-                           "CARLA=1 NAV=1 HIT=0 GUIDE=-8")
+        transport.reply = ("STA G=N Y=254 X=200 T=M V=0.0 SER=SIM UPPER=1 CTRL=NET "
+                           "CARLA=1 NAV=0 LANE=1 HIT=0 BLOCK=none VTL=14 FRAME=8")
         link.query_status()
         assert wait_for(lambda: link.snapshot()["collision_hits"] == 0)
         link.reset_emergency()
@@ -463,6 +515,17 @@ def test_a_recorded_car_that_stands_still_is_not_followed_with_the_throttle_on()
     assert math.isnan(recorded_speed_kmh(FrameResult(0, 0., RoadGeometry(), SteeringOutput())))   # a legacy result
     vehicle["hold_at_zero_speed"] = False                          # the behaviour before this rule
     assert target_from_result(frame(0, 0., "CRUISE", kmh=0.), vehicle, 15.).mode == "cruise"
+    # A fresh CARLA telemetry zero is a measured standstill and may pass the
+    # normal start handshake. Preserve the recording/operator zero-speed hold.
+    vehicle["hold_at_zero_speed"] = True
+    for mode_key in ("carla_navigation", "carla_local_lane"):
+        vehicle[mode_key] = True
+        result = frame(0, 0., "CRUISE", angle=45., kmh=0.)
+        result.prediction = PredictionOutput(raw_speed_mps=0., speed_source="carla_telemetry")
+        assert target_from_result(result, vehicle, 15.).mode == "cruise"
+        result.prediction = PredictionOutput(raw_speed_mps=0., speed_source="live_operator")
+        assert target_from_result(result, vehicle, 15.).mode == "hold"
+        vehicle[mode_key] = False
 
 
 # ---------------------------------------------------------------------------- transports
@@ -746,11 +809,124 @@ def test_link_checks_status_on_connect_and_sends_nothing_else_until_auto_output(
     assert link.snapshot()["connection"] == "idle"
 
 
+def test_raw_vehicle_feedback_is_logged_without_confirming_link_or_motion(tmp_path):
+    link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
+    link._open_log()
+    try:
+        link._consume_reply("152SteeringWheel\r\n2498BrakPressure", visible=False)
+        assert link.snapshot()["connection"] == "idle"
+        assert link.snapshot()["motion"] == "unknown"
+        link._consume_reply("STA G=D Y=170 X=0 CTRL=NET\r\n2500BrakPressure", visible=False)
+        state = link.snapshot()
+        assert state["last_reply"] == "STA G=D Y=170 X=0 CTRL=NET"
+        assert state["brake_pressure_raw"] == "2500"
+        with link.log_path.open(encoding="utf-8-sig") as stream:
+            assert [r["detail"] for r in csv.DictReader(stream) if r["event"] == "VEH"] == [
+                "152SteeringWheel", "2498BrakPressure", "2500BrakPressure"]
+    finally:
+        link._log_file.close()
+
+
+@pytest.mark.parametrize("change", ["", "HUMAN=1", "UPPER=0", "CTRL=NET", "QUEUED=1", "MOTION=rolling", "MOTION=estop"])
+def test_connect_requests_handback_once_when_local_idle(tmp_path, change):
+    cfg = fast_config(status_interval_s=.1)
+    cfg["vehicle"]["transport"]["control_api_host"] = "127.0.0.1"
+    fields = dict(UPPER="1", CTRL="LOCAL", HUMAN="0", QUEUED="0", MOTION="stopped", SER="OK", G="N")
+    if change:
+        key, value = change.split("=")
+        fields[key] = value
+    recorder = Recorder(reply="STA " + " ".join(f"{k}={v}" for k, v in fields.items()))
+    link = VehicleLink(cfg, recorder, log_dir=tmp_path)
+    calls = []
+    link.remote_api.remote = lambda action: calls.append(action) or {
+        "sent": [], "state": {"control": "network", "upper_enabled": True, "human_takeover": False}}
+    try:
+        link.connect()
+        assert wait_for(lambda: link.snapshot()["connection"] == "online")
+        assert link.snapshot()["server_control"] == (change in ("", "CTRL=NET"))
+        assert wait_for(lambda: len(recorder.polls) >= 2)
+        assert calls == (["connect_handback"] if not change else [])
+        assert not link.controller.engaged
+        assert all(cmd == "AT+STA" for _, cmd in recorder.sent)
+    finally:
+        link.close()
+
+
+def test_http_takeover_stops_output_even_when_status_poll_is_off(tmp_path):
+    link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
+    link._consume_reply("STA UPPER=1 CTRL=NET HUMAN=0 STAMP=1", False)
+    link.set_auto(True)
+    link._sync_server_snapshot({"upper_enabled": True, "control": "local", "stamp": 2})
+    assert not link.snapshot()["engaged"] and not link.snapshot()["can_control"]
+
+
+def test_partial_or_old_reports_cannot_override_latest_owner(tmp_path):
+    link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
+    link._consume_reply("STA UPPER=1 CTRL=LOCAL HUMAN=0 STAMP=10", False)
+    link._consume_reply("STA UPPER=1 STAMP=11", False)
+    assert not link.snapshot()["can_control"]
+    link._consume_reply("ERR AT+TL2 本机遥控中\r\nSTA UPPER=1 CTRL=NET HUMAN=0 STAMP=12", False)
+    assert link.snapshot()["can_control"]
+    link._consume_reply("STA UPPER=1 CTRL=LOCAL HUMAN=1 STAMP=9", False)
+    assert link.snapshot()["can_control"]
+    link._consume_reply("STA UPPER=1 CTRL=NET HUMAN=0 STAMP=13\r\nERR AT+TL2 本机遥控中", False)
+    assert not link.snapshot()["can_control"]
+
+
+def test_vehicle_display_tracks_server_without_driving_the_controller():
+    now = 0.
+    link = VehicleLink(fast_config(), Recorder(), clock=lambda: now)
+    link._consume_reply("STA G=D Y=170 X=0 T=R14 SER=OK UPPER=1 CTRL=LOCAL MOTION=rolling HUMAN=0\r\n"
+                        "152SteeringWheel\r\n2491BrakPressure", visible=False)
+    state = link.snapshot()
+    assert (state["gear"], state["throttle"], state["brake"], state["steer"]) == ("D", 170, 0, -14)
+    assert state["motion"] == "rolling" and not state["can_control"]
+    assert link.controller.gear == "?" and not link.controller.in_control
+    link._consume_reply("STA G=N Y=254 X=200 T=M SER=OK UPPER=1 CTRL=LOCAL MOTION=braked HUMAN=1", False)
+    state = link.snapshot()
+    assert state["steer"] == 0 and state["motion"] == "braked" and "人工接管" in state["server_control_reason"]
+    now = 10.
+    state = link.snapshot()
+    assert state["gear"] == "?" and state["steer"] is None and state["brake"] is None
+    link._consume_reply("STA G=? Y=? X=? T=L2 SER=OK UPPER=1 CTRL=NET", False)
+    state = link.snapshot()
+    assert state["steer"] == 2 and state["gear"] == "?" and state["throttle"] is None
+    link._down("lost", "测试")
+    assert link.snapshot()["steer"] is None
+
+
+def test_queued_old_status_cannot_overwrite_newer_api_state():
+    link = VehicleLink(fast_config(), Recorder())
+    link._consume_reply("STA G=D Y=170 X=0 T=R14 SER=OK UPPER=1 CTRL=NET STAMP=100", False)
+    link._sync_server_snapshot({"vehicle": {"motion": "rolling", "gear": "D", "steer": -12,
+                                             "throttle": 170, "brake": 0}, "stamp": 200, "queued": 1,
+                                "upper_enabled": True, "control": "local"})
+    link._consume_reply("STA G=D Y=170 X=0 T=R14 SER=OK UPPER=1 CTRL=NET STAMP=120", False)
+    assert link.snapshot()["steer"] == -12 and link.snapshot()["server_control"] is False
+    assert link.snapshot()["queued"] == 1
+    assert "T=R14 " not in link.snapshot()["last_reply"]
+    link._consume_reply("STA G=D Y=180 X=0 T=R10 SER=OK UPPER=1 CTRL=LOCAL STAMP=300\r\nSTA G=N V=0", False)
+    assert link.snapshot()["steer"] == -10 and link.snapshot()["gear"] == "D"
+    assert "T=R10 " in link.snapshot()["last_reply"]
+    assert link.snapshot()["queued"] == 0
+    link._consume_reply("STA G=? Y=? X=? T=? SER=OK UPPER=1 CTRL=LOCAL STAMP=400", False)
+    assert link.snapshot()["steer"] is None and link.snapshot()["gear"] == "?"
+
+
+def test_delayed_manual_response_does_not_clear_emergency_latch():
+    link = VehicleLink(fast_config(), Recorder())
+    link.controller.emergency_stop_sent()
+    link.controller.estop_latched = True
+    link._sync_server_snapshot({"vehicle": {"motion": "rolling", "gear": "D", "steer": -14}})
+    assert link.snapshot()["estop_latched"]
+
+
 def test_latest_vehicle_status_wins_over_the_servers_initial_unknown_summary(tmp_path):
     link = VehicleLink(fast_config(), Recorder(), log_dir=tmp_path)
     link._consume_reply("STA G=? Y=? X=? T=M SER=SIM UPPER=1 CTRL=NET\r\n"
                         "STA G=N Y=254 X=200 T=M V=0.0 SER=SIM UPPER=1 CTRL=NET", visible=True)
     assert link.snapshot()["last_reply"] == "STA G=N Y=254 X=200 T=M V=0.0 SER=SIM UPPER=1 CTRL=NET"
+    assert (link.snapshot()["gear"], link.snapshot()["brake"], link.snapshot()["steer"]) == ("N", 200, 0)
     link.close()
 
 
@@ -777,20 +953,20 @@ def test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record(tmp_pa
     start = sent.index("AT+C200")
     # set_before_start: steered to the suggestion during the gear spacing and the start delay; the start follows.
     assert [text for text in sent[:start + 1] if not text.startswith("AT+T")] == [
-        "AT+STA", "AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200"]
+        "AT+STA", "AT+Y254", "AT+B200", "AT+B249", "AT+D249", "AT+C200"]
     assert [text for text in sent[:start] if text.startswith("AT+T")] == ["AT+TM", "AT+TL2", "AT+TL3"]
     gear = {text: stamp for stamp, text in transport.sent if text in ("AT+B249", "AT+D249", "AT+C200")}
     assert gear["AT+D249"] - gear["AT+B249"] >= .6 and gear["AT+C200"] - gear["AT+D249"] >= .6
     mark = len(transport.sent)
     time.sleep(.8)                                   # playback paused: no frames
-    assert transport.texts()[mark:] == ["AT+Y254", "AT+X200"]
+    assert transport.texts()[mark:] == ["AT+Y254", "AT+B200"]
     assert "超时" in link.snapshot()["note"]
     mark = len(transport.sent)
     feed(link, .6, angle=45., t0=t)
     assert transport.texts()[mark] == "AT+C200"
     mark = len(transport.sent)
     link.close()
-    assert transport.texts()[mark:][-4:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert transport.texts()[mark:][-4:] == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
     assert transport.closed and not link.snapshot()["engaged"]
     rows = list(csv.DictReader(link.log_path.open(encoding="utf-8-sig")))
     sent = [row["command"] for row in rows if row["event"] == "TX" and row["label"] != "定时查询状态"]
@@ -801,7 +977,7 @@ def test_link_drives_brakes_on_pause_and_parks_on_close_with_a_csv_record(tmp_pa
     driving = next(row for row in rows if row["command"] == "AT+TL2")
     assert driving["advisory"] == "CRUISE" and driving["mode"] == "cruise" and float(driving["steer_target_units"]) == 3.
     assert any(row["event"] == "RX" and row["detail"] == "STA 测试" for row in rows)
-    braking = [row["controller_note"] for row in rows if row["command"] == "AT+X200"]
+    braking = [row["controller_note"] for row in rows if row["command"] == "AT+B200"]
     # Why each brake command was sent; the first depends on whether a frame had already arrived.
     assert braking[0] in ("等待画面结果", "建立初始状态：松油门并刹车") and "超时" in braking[1]
 
@@ -856,7 +1032,7 @@ def test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle(tmp_path)
     try:
         t = feed(link, 2.4, valid=False)
         state = link.snapshot()
-        assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]          # braked; no gear, no start
+        assert transport.texts() == ["AT+STA", "AT+Y254", "AT+B200"]          # braked; no gear, no start
         assert state["engaged"] and state["motion"] == "braked" and state["mode"] == "cruise"
         assert state["steer_missing"] and state["steer_target"] is None
         assert state["note"] == "没有转向建议：松油门并刹车（行驶建议：正常）"
@@ -872,7 +1048,7 @@ def test_frames_without_a_steering_suggestion_do_not_drive_the_vehicle(tmp_path)
         assert transport.texts()[mark:] == [] and not link.snapshot()["steer_missing"]
         feed(link, 1.2, t0=t, valid=False)                                    # and then none for longer
         state = link.snapshot()
-        assert transport.texts()[mark:] == ["AT+Y254", "AT+X200"] and state["steer_missing"] and state["steer"] == 3
+        assert transport.texts()[mark:] == ["AT+Y254", "AT+B200"] and state["steer_missing"] and state["steer"] == 3
     finally:
         link.close()
 
@@ -891,7 +1067,7 @@ def test_the_vehicle_brakes_as_soon_as_the_recorded_car_stands_still_and_starts_
         mark = len(transport.sent)
         t = feed(link, .4, angle=45., t0=t, kmh=0.)          # the recorded car has stopped; a suggestion is still there
         state = link.snapshot()
-        assert transport.texts()[mark:] == ["AT+Y254", "AT+X200"]              # well inside the 1 s without a suggestion
+        assert transport.texts()[mark:] == ["AT+Y254", "AT+B200"]              # well inside the 1 s without a suggestion
         assert state["mode"] == "hold" and state["motion"] == "braked" and not state["steer_missing"]
         assert state["reason"] == "画面车速为 0（行驶建议：正常）"
         assert state["note"] == "刹车等待：画面车速为 0（行驶建议：正常）"
@@ -901,7 +1077,7 @@ def test_the_vehicle_brakes_as_soon_as_the_recorded_car_stands_still_and_starts_
     finally:
         link.close()
     rows = list(csv.DictReader(link.log_path.open(encoding="utf-8-sig")))
-    braking = next(row for row in rows if row["command"] == "AT+X200" and row["mode"] == "hold")
+    braking = next(row for row in rows if row["command"] == "AT+B200" and row["mode"] == "hold")
     assert braking["advisory"] == "CRUISE" and braking["controller_note"] == "刹车等待：画面车速为 0（行驶建议：正常）"
 
 
@@ -917,12 +1093,12 @@ def test_a_jump_in_video_time_brakes_before_following_the_new_scene(tmp_path):
         mark = len(transport.sent)
         feed(link, .3, t0=90.)                       # seek far ahead
         assert link.snapshot()["reason"] == "视频跳转" and link.snapshot()["mode"] == "hold"
-        assert transport.texts()[mark:mark + 2] == ["AT+Y254", "AT+X200"]
+        assert transport.texts()[mark:mark + 2] == ["AT+Y254", "AT+B200"]
         feed(link, .6, t0=90.3)
         assert "AT+C200" in transport.texts()[mark:]
         mark = len(transport.sent)
         feed(link, .2, t0=12.)                       # step backwards
-        assert transport.texts()[mark:mark + 2] == ["AT+Y254", "AT+X200"]
+        assert transport.texts()[mark:mark + 2] == ["AT+Y254", "AT+B200"]
     finally:
         link.close()
 
@@ -1126,17 +1302,17 @@ def test_frames_shown_while_playback_is_paused_keep_the_vehicle_braked(tmp_path)
         time.sleep(.1)
     state = link.snapshot()
     assert state["mode"] == "hold" and state["reason"] == "播放暂停" and state["motion"] == "braked"
-    assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]
+    assert transport.texts() == ["AT+STA", "AT+Y254", "AT+B200"]
     feed(link, 3., t0=12 / 20.)                      # playback starts: frames 12..71, throttle settled
     state = link.snapshot()
     assert state["motion"] == "rolling" and state["throttle"] == 180
     mark = len(transport.sent)
     link.update(frame(72, 72 / 20.), live=False)     # one more frame, shown with playback paused
-    assert wait_for(lambda: transport.texts()[mark:] == ["AT+Y254", "AT+X200"])
+    assert wait_for(lambda: transport.texts()[mark:] == ["AT+Y254", "AT+B200"])
     link.close()
     rows = list(csv.DictReader(link.log_path.open(encoding="utf-8-sig")))
     # Braked because of that frame, not by the watchdog a little later.
-    assert [row["controller_note"] for row in rows if row["command"] == "AT+X200"][1] == "刹车等待：播放暂停"
+    assert [row["controller_note"] for row in rows if row["command"] == "AT+B200"][1] == "刹车等待：播放暂停"
 
 
 def test_enabling_auto_output_on_a_paused_frame_waits_for_playback(tmp_path):
@@ -1154,7 +1330,7 @@ def test_enabling_auto_output_on_a_paused_frame_waits_for_playback(tmp_path):
         assert link.snapshot()["note"] == "等待画面结果"
         link.update(frame(4000, 200.), live=False)   # a seek that stays paused
         time.sleep(.6)
-        assert transport.texts() == ["AT+STA", "AT+Y254", "AT+X200"]
+        assert transport.texts() == ["AT+STA", "AT+Y254", "AT+B200"]
         assert link.snapshot()["motion"] == "braked"
     finally:
         link.close()
@@ -1328,7 +1504,7 @@ def test_a_vehicle_that_stops_answering_is_noticed_while_cruising_and_the_link_r
         assert parked and not state["engaged"] and not state["busy"]
         assert (state["gear"], state["motion"], state["steer"]) == ("N", "braked", 0)
         # The operator's check, then the parking sequence; the frames that keep arriving start nothing.
-        assert transport.texts()[mark:] == ["AT+STA", "AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+        assert transport.texts()[mark:] == ["AT+STA", "AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
         assert any("先停车并挂空挡" in detail for *_, detail in state["events"])
     finally:
         link.close()
@@ -1354,13 +1530,13 @@ def test_when_the_link_returns_a_vehicle_that_was_cruising_is_parked_without_any
         state = link.snapshot()
         assert parked and state["connection"] == "online" and not state["engaged"] and not state["busy"]
         assert (state["gear"], state["motion"], state["throttle"], state["brake"]) == ("N", "braked", 254, 200)
-        assert transport.texts()[mark:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+        assert transport.texts()[mark:] == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
         assert any("先停车并挂空挡" in detail for *_, detail in state["events"])
         t, _ = keep_feeding(link, t, lambda: False, timeout=.6)
-        assert transport.texts()[mark:] == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]      # auto output stays off
+        assert transport.texts()[mark:] == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]      # auto output stays off
         link.set_auto(True)                          # the operator enables it again: the usual start
         feed(link, 2.4, t0=t)
-        assert transport.texts()[mark + 4:mark + 10] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249",
+        assert transport.texts()[mark + 4:mark + 10] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249",
                                                           "AT+C200"]
     finally:
         link.close()
@@ -1494,7 +1670,7 @@ def test_udp_puts_an_emergency_stop_on_the_wire_even_when_the_datagram_before_it
         receiver.close()
 
 
-def test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_delivery_is_confirmed(tmp_path):
+def test_over_udp_the_emergency_stop_is_delegated_to_the_server_api(tmp_path):
     receiver = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     receiver.bind(("127.0.0.1", 0))
     receiver.settimeout(.05)
@@ -1518,16 +1694,19 @@ def test_over_udp_the_emergency_stop_goes_out_three_times_and_once_where_deliver
     cfg = fast_config(command_interval_s=.1)
     cfg["vehicle"]["transport"].update(kind="udp", host="127.0.0.1", port=receiver.getsockname()[1], dry_run=False)
     link = VehicleLink(cfg, log_dir=tmp_path)
+    api_calls = []
+    link.remote_api.remote = lambda action: (api_calls.append(action) or {"sent": ["AT+B1"],
+                                                                        "state": {"vehicle": {"motion": "estop"},
+                                                                                   "control": "network",
+                                                                                   "upper_enabled": True}})
     link.connect()
     try:
         assert wait_for(lambda: link.snapshot()["connection"] == "online")
         link.emergency_stop()
-        assert wait_for(lambda: link.snapshot()["motion"] == "estop" and not link.snapshot()["busy"])
+        assert api_calls == ["brake"]
+        assert link.snapshot()["motion"] == "estop" and not link.snapshot()["busy"]
         time.sleep(.3)
-        assert wait_for(lambda: arrivals.count(b"AT+B1\r") >= 3)
-        assert arrivals.count(b"AT+B1\r") == 3
-        stops = [stamp for stamp, kind, command, *_ in link.snapshot()["events"] if kind == "TX" and command == "AT+B1"]
-        assert len(stops) == 3                       # each one is in the record
+        assert not [packet for packet in arrivals if packet == b"AT+B1\r"]
     finally:
         link.close()
         stop.set()

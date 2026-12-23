@@ -1,0 +1,57 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0014274",
+  "image": "images/云E29729_1_f0014274.jpg",
+  "mask": "masks/云E29729_1_f0014274.png",
+  "image_sha256": "c3be4a7e699be1006997db9ca2ad5c80d5165ae76922b3d0acbcf2ef3037c056",
+  "mask_sha256": "74715427b11b8155386a49bed440a5d265501a3584a6ed762b59f7968e22d36e",
+  "source_manifest": "images/云E29729_1_f0014274.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "14274",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e8dd0e97b1d4de64d62af54237eb3d49398f3696a0fdf6a80216ae5636ebd032",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.44
+    ],
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.2,
+      0.375
+    ],
+    [
+      0.28,
+      0.365
+    ],
+    [
+      0.3,
+      0.41
+    ],
+    [
+      0.22,
+      0.43
+    ],
+    [
+      0.12,
+      0.45
+    ],
+    [
+      0.0,
+      0.5
+    ]
+  ],
+  "drivable_confidence": 0.65,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "Narrow paved strip left of frame beside drainage channel; rest blocked by hillside/rock cut.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

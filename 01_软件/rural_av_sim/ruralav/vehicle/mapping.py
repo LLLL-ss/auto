@@ -19,39 +19,11 @@ from __future__ import annotations
 import math
 
 from ..planning.advisory import STATE_TEXT
+from ..planning.steering_wheel import steer_basis
 from .controller import DriveTarget
 
 STOPPED_KMH = .5          # 画面车速是整数 km/h：低于它就是读数 0
 MOVING_MODES = ("cruise", "slow", "coast")
-
-
-def steer_basis(result, options: dict, default_ratio: float) -> tuple[float, float] | None:
-    """车辆跟的方向盘角（度，左正）和所用的转向比；没有可用于控制的转角时返回 None。
-
-    v0.34.0 从 steer_units 拆出，供车辆记录和窗口显示换算前的角度；选角规则与 v0.33.0 相同。"""
-    steering = options["steering"]
-    turn = getattr(result, "steering_wheel_turn", None)
-    if turn is None:
-        return None
-    filtered_mode = steering.get("angle", "filtered") == "filtered"
-    if not turn.valid:
-        # 换向暂停帧（R7-1）：界面不显示旧方向的显示角，车辆跟的滤波目标已经换到新方向一侧。
-        changeover = getattr(turn, "vehicle_target_deg", math.nan)
-        if (not filtered_mode or "suggested" not in steering["accept"]
-                or not isinstance(changeover, (int, float)) or isinstance(changeover, bool)
-                or not math.isfinite(changeover)):
-            return None
-        ratio = turn.steering_ratio if math.isfinite(turn.steering_ratio) and turn.steering_ratio > 0 else default_ratio
-        return float(changeover), float(ratio)
-    if not math.isfinite(turn.angle_deg) or turn.measurement_kind not in steering["accept"]:
-        return None
-    angle = turn.angle_deg
-    if filtered_mode:
-        filtered = getattr(turn, "filter_target_deg", math.nan)
-        if isinstance(filtered, (int, float)) and not isinstance(filtered, bool) and math.isfinite(filtered):
-            angle = filtered
-    ratio = turn.steering_ratio if math.isfinite(turn.steering_ratio) and turn.steering_ratio > 0 else default_ratio
-    return float(angle), float(ratio)
 
 
 def steer_units(result, options: dict, default_ratio: float) -> float | None:
@@ -79,10 +51,12 @@ def target_from_result(result, options: dict, default_ratio: float) -> DriveTarg
     mode = options["advisory_map"].get(state, "hold")
     advice = STATE_TEXT.get(state, state)
     units = steer_units(result, options, default_ratio)
-    # CARLA 的零车速是本车静止实测，允许起步。VehicleLink 仍须确认路线有效、无碰撞及回报新鲜。
-    carla_speed = ((options.get('carla_navigation') or options.get('carla_local_lane')) and
-                   getattr(getattr(result, 'prediction', None), 'speed_source', '') == 'carla_telemetry')
-    if (mode in MOVING_MODES and not carla_speed and options.get("hold_at_zero_speed", True)
+    prediction = getattr(result, "prediction", None)
+    measured_carla_standstill = (
+        (options.get("carla_navigation") is True or options.get("carla_local_lane") is True)
+        and getattr(prediction, "speed_source", None) == "carla_telemetry"
+    )
+    if (mode in MOVING_MODES and options.get("hold_at_zero_speed", True) and not measured_carla_standstill
             and recorded_speed_kmh(result) < STOPPED_KMH):
         return DriveTarget("hold", units, f"画面车速为 0（行驶建议：{advice}）")
     return DriveTarget(mode, units, advice)

@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_2_f0008048.jpg",
+    "train/云E29415_2_f0008056.jpg",
+    "train/云E29415_2_f0008064.jpg",
+    "train/云E29415_2_f0008080.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "158b151f6c7f5e95e1c2a6e484b76333900fecdc3284d0da734c076b42f92257",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[], [{\"number\": 1, \"class\": \"rock\"}], [], []]",
+  "raw_text": "Only tile 2 has a proposal (box \"1\", labeled \"1\" on screen though rendered oddly). Looking at that location, the cyan numbered marker sits over the wet road surface at a point roughly mid-lane, but I don't see any resolvable object there — just wet pavement texture, no distinct rock or debris shape. This looks like an unresolvable speck/wet-road artifact rather than a clear brick/football-size object.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no proposals\"},{\"id\":2,\"accepted\":[],\"reason\":\"cyan marker over wet pavement with no resolvable rock/object shape, likely road texture or spray artifact, reject per uncertainty rule\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposals\"}]}\n```",
+  "id": "resp_chatcmpl-quick-4afe9bfb-mxu0o7ds",
+  "created_at": 1797660541,
+  "attempt": 1
+}

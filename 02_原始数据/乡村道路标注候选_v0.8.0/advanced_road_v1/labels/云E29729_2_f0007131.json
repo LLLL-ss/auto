@@ -1,0 +1,77 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0007131",
+  "image": "images/云E29729_2_f0007131.jpg",
+  "mask": "masks/云E29729_2_f0007131.png",
+  "image_sha256": "c05ee7d68dae7062c69269d9b1d522a369a3800d0d4ec68ca2f7076354ba9c1a",
+  "mask_sha256": "eb156a6b6644725ef9e24ef2d30a0b806bf142820898665fe978829176509656",
+  "source_manifest": "images/云E29729_2_f0007131.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "7131",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "74b544a34f8084b69a66317c69e6f367c89404c2eff7caf02f55748c53fd6fd4",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.22,
+      0.33
+    ],
+    [
+      0.34,
+      0.29
+    ],
+    [
+      0.45,
+      0.27
+    ],
+    [
+      0.56,
+      0.27
+    ],
+    [
+      0.64,
+      0.3
+    ],
+    [
+      0.7,
+      0.34
+    ],
+    [
+      0.8,
+      0.4
+    ],
+    [
+      0.7,
+      0.46
+    ],
+    [
+      0.55,
+      0.49
+    ],
+    [
+      0.35,
+      0.5
+    ],
+    [
+      0.15,
+      0.49
+    ],
+    [
+      0.0,
+      0.47
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved curved road, parked vehicle on left edge excluded, curb posts mark right boundary.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

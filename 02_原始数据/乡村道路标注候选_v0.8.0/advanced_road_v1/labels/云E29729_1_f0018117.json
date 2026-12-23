@@ -1,0 +1,113 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0018117",
+  "image": "images/云E29729_1_f0018117.jpg",
+  "mask": "masks/云E29729_1_f0018117.png",
+  "image_sha256": "427d9829159a7b4bbd278d5416ccc7436f6f265c45123e1ba514f5a5dc376b95",
+  "mask_sha256": "3a04f69dc789720346ede41e7cf153656435a1076675b322b6e85e41b4b99557",
+  "source_manifest": "images/云E29729_1_f0018117.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "18117",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "cecd2ff0a5e93ad0f87cedf65ff042c30e9fc1a7cbdfd230d253ba90cf3d642e",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.17,
+      0.33
+    ],
+    [
+      0.3,
+      0.3
+    ],
+    [
+      0.37,
+      0.295
+    ],
+    [
+      0.42,
+      0.3
+    ],
+    [
+      0.47,
+      0.315
+    ],
+    [
+      0.52,
+      0.34
+    ],
+    [
+      0.57,
+      0.37
+    ],
+    [
+      0.62,
+      0.395
+    ],
+    [
+      0.66,
+      0.41
+    ],
+    [
+      0.7,
+      0.415
+    ],
+    [
+      0.72,
+      0.4
+    ],
+    [
+      0.7,
+      0.37
+    ],
+    [
+      0.63,
+      0.34
+    ],
+    [
+      0.55,
+      0.315
+    ],
+    [
+      0.47,
+      0.3
+    ],
+    [
+      0.4,
+      0.29
+    ],
+    [
+      0.34,
+      0.285
+    ],
+    [
+      0.27,
+      0.295
+    ],
+    [
+      0.18,
+      0.32
+    ],
+    [
+      0.08,
+      0.37
+    ],
+    [
+      0.0,
+      0.42
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved two-lane road curving right, clear surface with faint centerline, grass shoulders excluded on both sides.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

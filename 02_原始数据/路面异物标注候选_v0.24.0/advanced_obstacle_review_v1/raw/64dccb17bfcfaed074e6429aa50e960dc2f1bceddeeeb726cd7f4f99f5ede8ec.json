@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0600",
+    "sample-0601",
+    "sample-0602",
+    "sample-0603"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "64dccb17bfcfaed074e6429aa50e960dc2f1bceddeeeb726cd7f4f99f5ede8ec",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[{\"number\": 1, \"class\": \"object\"}], [{\"number\": 1, \"class\": \"object\"}], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Tile 1: the cyan box sits over a thin line at the edge of paved road/dirt shoulder — no resolvable 3D object inside, looks like a mark/thin stick, not brick-sized. Tile 2: cyan box is on the paved shoulder edge over what appears to be a small thin dark object/stick, also not clearly a solid obstruction. Both lack a clearly resolvable brick/football-sized object.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"only faint line, no resolvable solid object\"},{\"id\":2,\"accepted\":[],\"reason\":\"thin mark on shoulder, not resolvable object\"},{\"id\":3,\"accepted\":[],\"reason\":\"no proposals for this tile\"},{\"id\":4,\"accepted\":[],\"reason\":\"no proposals for this tile\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d80622dd-mxu11h1j",
+  "created_at": 1797661160,
+  "attempt": 1
+}

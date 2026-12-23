@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0001647",
+  "image": "images/云E29415_1_f0001647.jpg",
+  "mask": "masks/云E29415_1_f0001647.png",
+  "image_sha256": "88dd52f6f474fe92b4ec7d5afbdacd31d0c2d063a9bf580a9bebdc1cf33433c6",
+  "mask_sha256": "2a34d5f26d92ab7d8c22e6f3a286be8f2007b0ae00804559d2d3b7dff259aee6",
+  "source_manifest": "images/云E29415_1_f0001647.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "1647",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "9ea032149ac8873bd5f33bfd9754dfb30d878e72dc5091b70b0bb0670ffc76f2",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.33,
+      0.42
+    ],
+    [
+      0.47,
+      0.41
+    ],
+    [
+      0.5,
+      0.44
+    ],
+    [
+      0.46,
+      0.62
+    ],
+    [
+      0.3,
+      0.72
+    ],
+    [
+      0.08,
+      0.86
+    ],
+    [
+      0.0,
+      0.84
+    ],
+    [
+      0.0,
+      0.62
+    ],
+    [
+      0.22,
+      0.48
+    ]
+  ],
+  "drivable_confidence": 0.88,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Narrow wet paved road curving left through forested cut, shoulder/drain excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

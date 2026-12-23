@@ -17,6 +17,35 @@ from ..config import resolve_path
 from ..types import VehicleTurn
 
 
+def steer_basis(result, options: dict, default_ratio: float) -> tuple[float, float] | None:
+    """车辆跟的方向盘角（度，左正）和所用的转向比；没有可用于控制的转角时返回 None。
+
+    v0.34.0 从 steer_units 拆出，供车辆记录和窗口显示换算前的角度；选角规则与 v0.33.0 相同。"""
+    steering = options["steering"]
+    turn = getattr(result, "steering_wheel_turn", None)
+    if turn is None:
+        return None
+    filtered_mode = steering.get("angle", "filtered") == "filtered"
+    if not turn.valid:
+        # 换向暂停帧（R7-1）：界面不显示旧方向的显示角，车辆跟的滤波目标已经换到新方向一侧。
+        changeover = getattr(turn, "vehicle_target_deg", math.nan)
+        if (not filtered_mode or "suggested" not in steering["accept"]
+                or not isinstance(changeover, (int, float)) or isinstance(changeover, bool)
+                or not math.isfinite(changeover)):
+            return None
+        ratio = turn.steering_ratio if math.isfinite(turn.steering_ratio) and turn.steering_ratio > 0 else default_ratio
+        return float(changeover), float(ratio)
+    if not math.isfinite(turn.angle_deg) or turn.measurement_kind not in steering["accept"]:
+        return None
+    angle = turn.angle_deg
+    if filtered_mode:
+        filtered = getattr(turn, "filter_target_deg", math.nan)
+        if isinstance(filtered, (int, float)) and not isinstance(filtered, bool) and math.isfinite(filtered):
+            angle = filtered
+    ratio = turn.steering_ratio if math.isfinite(turn.steering_ratio) and turn.steering_ratio > 0 else default_ratio
+    return float(angle), float(ratio)
+
+
 def _positive(value):
     try:
         number = float(value)

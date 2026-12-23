@@ -2,6 +2,7 @@
 import math
 
 import cv2
+import pytest
 import numpy as np
 
 from ruralav.config import load_config
@@ -78,6 +79,19 @@ def test_lamp_colour_and_shape():
     assert classify_lamp(sign, (500, 60, 525, 110))[0] == "off"
 
 
+def test_small_bright_red_orange_core_overrules_yellow_housing_chroma():
+    image = np.full((H, W, 3), 75, np.uint8)
+    box = (299., 215., 302., 223.)
+    x1, y1, x2, y2 = map(int, box)
+    image[y1:y2, x1:x2] = (30, 110, 140)
+    image[218, 300] = (89, 169, 252)
+
+    assert classify_lamp(image, box)[0] == "red"
+
+    image[218, 300] = (40, 182, 225)
+    assert classify_lamp(image, box)[0] == "yellow"
+
+
 def test_straight_lamp_decides_when_arrows_differ():
     lamp = lambda color, shape: TrafficLamp((0, 0, 1, 1), .9, color, shape, True, 20.)
     assert frame_state([lamp("green", "round"), lamp("red", "arrow_left")])[0] == "green"
@@ -114,6 +128,18 @@ def test_red_needs_several_frames_then_holds_and_turning_ignores():
     side, side_box = housing(RED, at=(30, 150))
     rec.reset()
     assert all(rec.update(side, [light(side_box)], i/16., 0., 1000.).state == "none" for i in range(8))
+
+
+@pytest.mark.parametrize("crossing_m", [14., 8., 5.])
+def test_red_light_stop_target_follows_the_visible_near_edge_of_a_zebra(crossing_m):
+    camera = CameraModel(W, H, 1000., 1000., W/2, H/2, 0., 0., 1.4, True)
+    recognizer = TrafficLightRecognizer(load_config(), W, H)
+    image = road_image(camera, crossing_m=crossing_m)
+    for frame in range(2):
+        signal = TrafficSignal(state="red", raw_state="red")
+        recognizer.locate_stop(signal, image, camera, [], frame*.2)
+    assert signal.stop.kind == "crosswalk"
+    assert signal.stop.distance_m == pytest.approx(crossing_m, abs=.6)
 
 
 def test_stop_line_and_crosswalk_positions():
@@ -177,10 +203,12 @@ def ok_road():
 
 def test_red_light_gives_wait_and_green_releases_at_once():
     f = fsm()
-    red = TrafficSignal(state="red", stop=StopTarget("stop_line", 9., note="横向白线"))
+    red = TrafficSignal(state="red", raw_state="red", stop=StopTarget("stop_line", 9., note="横向白线"))
     adv = f.update(ok_road(), [], 0., True, signal=red, speed_mps=0.)
     assert adv.state == "WAIT" and "停车等待" in adv.reason and "停止线前" in adv.reason
-    adv = f.update(ok_road(), [], .06, True, signal=TrafficSignal(state="green"), speed_mps=0.)
+    # A cached vote without a matching observation is not a green release.
+    assert f.update(ok_road(), [], .03, True, signal=TrafficSignal(state="green"), speed_mps=0.).state == 'WAIT'
+    adv = f.update(ok_road(), [], .06, True, signal=TrafficSignal(state="green", raw_state="green"), speed_mps=0.)
     assert adv.state == "CRUISE"
 
 
@@ -237,6 +265,42 @@ def test_crossing_vehicle_or_standing_ego_does_not_raise_stop():
     for i in range(40):                                # ego has been standing: a growing box is not ego closing in
         adv = f.update(ok_road(), [ahead(ttc=1.5)], i/16., False, speed_mps=0., corridor_available=False)
     assert adv.state == "WAIT"
+
+
+def test_confirmed_flank_is_ignored_by_no_corridor_fallback_but_lead_is_not():
+    flank = ahead(lateral=1.0)
+    flank.lane_outside = True
+    f = fsm()
+    for i in range(8):
+        adv = f.update(ok_road(), [flank], i / 16., False, speed_mps=0., corridor_available=False)
+    assert adv.state == "CRUISE"
+
+    lead = ahead(lateral=0.)
+    lead.in_corridor = True
+    lead.x_m = 1.0
+    f = fsm()
+    adv = f.update(ok_road(), [lead, flank], 0., True, speed_mps=0., corridor_available=False)
+    assert adv.state == "STOP" and "汽车#5" in adv.reason
+
+
+def test_edge_flank_is_ignored_without_lane_lock_but_central_box_still_waits():
+    # A 640px live camera can deliver sparse analysis frames while the lane
+    # detector is still confirming. A clipped side car must not become the
+    # no-corridor startup blocker, while the same-size central car remains a
+    # valid safety target.
+    flank = Obstacle(74, "car", .9, (0., 300., 155., 600.),
+                     distance_m=4., distance_forward_m=4., distance_lateral_m=1.0,
+                     ttc_s=math.inf, edge_flank=True)
+    f = fsm()
+    adv = f.update(ok_road(), [flank], 0., False, speed_mps=0., corridor_available=False)
+    assert adv.state == "CRUISE"
+
+    lead = Obstacle(75, "car", .9, (245., 300., 395., 600.),
+                    distance_m=4., distance_forward_m=4., distance_lateral_m=0.0,
+                    ttc_s=math.inf)
+    f = fsm()
+    adv = f.update(ok_road(), [lead], 0., False, speed_mps=0., corridor_available=False)
+    assert adv.state == "WAIT" and "前方让出后再起步" in adv.reason
 
 
 def test_driving_blind_stops_but_standing_blind_does_not():
@@ -350,9 +414,9 @@ def test_right_turn_is_not_released_for_red_right_arrow_left_turn_or_small_swing
     assert "红灯右转" in drive(fsm(), red_signal("allowed", StopTarget("none")), [0.]*8+[-8.]*18).reason
     assert "红灯右转" not in drive(fsm(), red_signal("allowed", StopTarget("none"), light_m=70.), [0.]*8+[-8.]*18).reason
     assert "红灯右转" not in drive(fsm(), red_signal("allowed", StopTarget("none"), light_m=math.nan), [0.]*8+[-8.]*18).reason
-    # Lamp shape not readable: released, but the driver is told to check for a red right arrow.
+    # A driver prompt cannot substitute for a confirmed permission to turn.
     adv = drive(fsm(), red_signal("unknown", crossing), [0.]*8+[-8.]*12)
-    assert adv.state == "SLOW" and "请确认没有右转箭头红灯" in adv.reason
+    assert adv.state == "WAIT" and "右转" in adv.reason
 
 
 def road_mask(cam, y_right=-2., y_left=6.):

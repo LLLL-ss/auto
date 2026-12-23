@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "images/云E29415_1_f0014274.jpg",
+    "images/云E29415_1_f0014823.jpg",
+    "images/云E29415_1_f0015372.jpg",
+    "images/云E29415_1_f0015921.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "1abfeb7e8a679ee83d864c24fcd48d1b8474a91452c6f5ae02bc4eaeeaa06e71",
+  "prompt": "Offline road-surface annotation of four separate real dashcam frames.\nEach tile is one 1280x720 image. Mark only visible paved or concrete road surface\nthat a vehicle could occupy, including painted lane markings. Exclude sidewalk,\ncurb, drainage channel, shoulder outside the drivable surface, vegetation, rock,\nwall, guardrail, windshield/hood, dashboard and all ADAS/OSD text. A speed bump\npainted across the lane stays inside the road polygon. At a junction, include the\nvisible paved intersection only when it is clearly road. Do not infer hidden road\nbehind a vehicle or vegetation. Return one item per tile and ONLY JSON.\nSchema: {\"items\":[{\"id\":1,\"road_polygon\":[[x,y],...],\"drivable_confidence\":0.0,\n\"scene_quality\":\"good|degraded|invalid\",\"layout\":\"straight|curve|junction|other\",\n\"notes\":\"short evidence\"}]}. Coordinates are normalized to that tile from 0 to 1.\nUse an empty polygon only when no road can be identified. Never return markdown or\ncontrol advice.\nThis sheet has 4 tiles in row-major order.",
+  "raw_text": "```json\n{\"items\":[{\"id\":1,\"road_polygon\":[[0.0,0.52],[0.1,0.44],[0.22,0.34],[0.33,0.28],[0.43,0.255],[0.5,0.25],[0.56,0.26],[0.6,0.29],[0.6,0.33],[0.52,0.33],[0.46,0.35],[0.4,0.4],[0.32,0.48],[0.22,0.58],[0.1,0.68],[0.0,0.78]],\"drivable_confidence\":0.82,\"scene_quality\":\"degraded\",\"layout\":\"curve\",\"notes\":\"Wet paved curve, fog reduces distance visibility, bollards mark edge.\"},{\"id\":2,\"road_polygon\":[[0.3,1.0],[0.38,0.66],[0.44,0.46],[0.48,0.38],[0.52,0.38],[0.56,0.46],[0.63,0.66],[0.73,1.0]],\"drivable_confidence\":0.9,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Wet straight paved road with center seam line, bollards both sides.\"},{\"id\":3,\"road_polygon\":[],\"drivable_confidence\":0.0,\"scene_quality\":\"invalid\",\"layout\":\"other\",\"notes\":\"Frame obstructed by dark object/glare, no road visible.\"},{\"id\":4,\"road_polygon\":[[0.12,1.0],[0.2,0.78],[0.3,0.6],[0.38,0.5],[0.45,0.43],[0.5,0.41],[0.54,0.43],[0.6,0.5],[0.68,0.6],[0.76,0.78],[0.8,1.0]],\"drivable_confidence\":0.85,\"scene_quality\":\"good\",\"layout\":\"straight\",\"notes\":\"Wet paved road, oncoming car ahead, bollards and rock wall at edges.\"}]}\n```",
+  "id": "resp_chatcmpl-quick-d33d71d8-mxtz4mfh",
+  "created_at": 1797657948,
+  "attempt": 1
+}

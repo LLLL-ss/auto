@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0544",
+    "sample-0545",
+    "sample-0546",
+    "sample-0547"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "1397b5d7f4bf82c14914910f69d60d911c0f9a404a796f3233fef7a13b01e087",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "I checked all four tiles — there are no cyan numbered boxes drawn on any of them, and the proposal lists are empty for each tile. Nothing to evaluate.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"no boxes drawn\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes drawn\"},{\"id\":3,\"accepted\":[],\"reason\":\"no boxes drawn\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes drawn\"}]}\n```",
+  "id": "resp_chatcmpl-quick-77687831-mxu10wnr",
+  "created_at": 1797661134,
+  "attempt": 1
+}

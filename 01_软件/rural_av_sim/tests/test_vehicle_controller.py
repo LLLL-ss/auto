@@ -53,6 +53,28 @@ class Bench:
 CRUISE = DriveTarget("cruise", 0., "正常")
 
 
+def test_real_start_spaces_acceleration_after_delayed_release():
+    bench = Bench(transport__dry_run=False, transport__kind="tcp", throttle__cruise=170, throttle__step=10)
+    bench.controller.engage(0.)
+    bench.run(7., CRUISE)
+    start = bench.time_of("AT+C200")
+    assert bench.time_of("AT+Y190") - start >= 3.5
+    assert bench.texts()[-3:] == ["AT+Y190", "AT+Y180", "AT+Y170"]
+    assert any(start < t < start + 3.5 for t, _ in bench.polls)
+
+
+@pytest.mark.parametrize("mode", ["hold", "estop", "timeout"])
+def test_real_start_wait_can_be_interrupted(mode):
+    bench = Bench(transport__dry_run=False, transport__kind="tcp")
+    bench.controller.engage(0.)
+    bench.run(2., CRUISE)
+    assert "AT+C200" in bench.texts()
+    bench.run(4., None if mode == "timeout" else DriveTarget(mode, 0., "停车"))
+    after = bench.texts()[bench.texts().index("AT+C200") + 1:]
+    assert any(cmd.startswith("AT+B") for cmd in after)
+    assert all(cmd == "AT+Y254" for cmd in after if cmd.startswith("AT+Y"))
+
+
 def started(**overrides):
     bench = Bench(**overrides)
     bench.controller.engage(0.)
@@ -68,7 +90,7 @@ def test_nothing_is_sent_before_auto_output_is_enabled():
 def test_start_sequence_brakes_then_shifts_through_neutral_with_gear_spacing():
     bench = started()
     # The steering, unknown once auto output is enabled, is centred while the gear spacing runs (set_before_start).
-    assert bench.texts()[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts()[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     neutral, drive, start = (bench.time_of(text) for text in ("AT+B249", "AT+D249", "AT+C200"))
     assert drive - neutral >= .6 - 1e-9          # configured spacing, above the protocol's 0.5 s
     assert start - drive >= .6 - 1e-9
@@ -84,8 +106,8 @@ def test_the_steering_is_set_while_the_gears_are_selected_and_the_start_waits_fo
         bench.controller.engage(0.)
         bench.run(5., DriveTarget("cruise", 3., "正常"))
         assert bench.vehicle.violations == [] and bench.controller.steer == 3
-    assert on.texts()[:8] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+TL3", "AT+C200"]
-    assert off.texts()[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+D249", "AT+C200", "AT+TM"]     # v0.32.4
+    assert on.texts()[:8] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+TL2", "AT+D249", "AT+TL3", "AT+C200"]
+    assert off.texts()[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+D249", "AT+C200", "AT+TM"]     # v0.32.4
     for text in ("AT+B249", "AT+D249", "AT+C200"):
         assert on.time_of(text) == off.time_of(text)        # the gears and the start go out at the same moments
     assert on.time_of("AT+TL3") < on.time_of("AT+C200") < off.time_of("AT+TL3")
@@ -123,27 +145,24 @@ def test_throttle_ramps_from_the_start_value_and_never_passes_the_floor():
     assert all(b - a >= .3 - 1e-9 for a, b in zip(times, times[1:]))
 
 
-def test_simulator_specific_throttle_floor_below_170_is_used_by_automatic_output():
-    bench = Bench(throttle__active_min=141, throttle__floor=150,
-                  throttle__cruise=150, throttle__slow=160,
-                  vehicle__carla_navigation=True,
-                  transport__kind="tcp", transport__host="127.0.0.1", transport__port=28002)
-    bench.controller.engage(0.)
-    bench.run(12., CRUISE)
-
-    values = [int(text[4:]) for text in bench.texts() if text.startswith("AT+Y")]
-    assert bench.controller.floor == 150
-    assert values[-1] == 150
-    assert min(values) >= 150
+def test_route_profile_uses_the_shared_camera_throttle_curve():
+    from pathlib import Path
+    profile = Path(__file__).resolve().parents[3] / "CARLA" / "client_carla.yaml"
+    options = load_config(profile)["vehicle"]
+    controller = VehicleController(options)
+    assert options["throttle"]["active_min"] == controller.active_min == 170
+    assert options["throttle"]["floor"] == controller.floor == 170
+    assert options["throttle"]["cruise"] == controller.throttle_for["cruise"] == 170
+    assert options["throttle"]["slow"] == controller.throttle_for["slow"] == 180
 
 
-def test_lower_throttle_floor_is_ignored_without_the_local_carla_adapter():
-    bench = Bench(throttle__active_min=141, throttle__floor=150,
-                  throttle__cruise=150, throttle__slow=160,
+def test_simulator_throttle_floor_and_curve_match_camera_profiles():
+    bench = Bench(throttle__active_min=170, throttle__floor=195,
+                  throttle__cruise=200, throttle__slow=216,
                   vehicle__carla_navigation=True)
 
     assert bench.controller.active_min == 170
-    assert bench.controller.floor == 170
+    assert bench.controller.floor == 195
 
 
 def test_configured_limits_cannot_undercut_the_protocol():
@@ -311,7 +330,7 @@ def test_driving_on_without_a_steering_suggestion_ends_after_the_time_out(mode, 
     assert bench.controller.motion == "rolling"
     mark, last = len(bench.sent), bench.t - STEP                # the last frame that carried a suggestion
     bench.run(4., DriveTarget(mode, None, advice))
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200"]
     # steer_timeout_s after that frame; a status query just before can hold the command up by one interval
     assert 1. - 1e-6 <= bench.sent[mark][0] - last <= 1. + .1 + 2 * STEP
     controller = bench.controller
@@ -328,7 +347,7 @@ def test_the_vehicle_is_not_started_while_the_picture_gives_no_steering_suggesti
     bench = Bench()
     bench.controller.engage(0.)
     bench.run(8., DriveTarget("cruise", None, "正常"))
-    assert bench.texts() == ["AT+Y254", "AT+X200"]              # the initial braked state and nothing more
+    assert bench.texts() == ["AT+Y254", "AT+B200"]              # the initial braked state and nothing more
     assert bench.controller.steer_missing and bench.controller.gear == "?" and bench.vehicle.speed_mps == 0.
     bench.run(4., CRUISE)
     assert bench.texts()[2:6] == ["AT+B249", "AT+TM", "AT+D249", "AT+C200"]
@@ -365,7 +384,7 @@ def test_releasing_the_throttle_and_waiting_do_not_need_a_steering_suggestion():
     assert bench.texts(mark) == ["AT+Y254"] and bench.controller.motion == "rolling"
     assert not bench.controller.steer_missing
     bench.run(3., DriveTarget("hold", None, "停车等待"))
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200"] and bench.controller.note == "刹车等待：停车等待"
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200"] and bench.controller.note == "刹车等待：停车等待"
 
 
 def test_the_steering_time_out_can_be_switched_off():
@@ -373,7 +392,7 @@ def test_the_steering_time_out_can_be_switched_off():
     bench.controller.engage(0.)
     bench.run(8., DriveTarget("cruise", None, "正常"))
     # No suggestion at all: the steering, unknown after enabling, is centred before the start.
-    assert bench.texts()[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts()[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     assert bench.controller.throttle == 180 and not bench.controller.steer_missing
 
 
@@ -381,7 +400,7 @@ def test_hold_releases_throttle_before_braking_and_restart_needs_no_gear_change(
     bench = started()
     mark = len(bench.sent)
     bench.run(1., DriveTarget("hold", None, "停车等待"))
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200"]
     assert bench.controller.motion == "braked" and bench.controller.gear == "D"
     mark = len(bench.sent)
     bench.run(2., CRUISE)
@@ -396,7 +415,7 @@ def test_coast_releases_throttle_without_braking_or_starting():
     waiting = Bench()
     waiting.controller.engage(0.)
     waiting.run(3., DriveTarget("coast", 0., "道路依据不足"))
-    assert waiting.texts() == ["AT+Y254", "AT+X200"]      # only the initial braked state, no start
+    assert waiting.texts() == ["AT+Y254", "AT+B200"]      # only the initial braked state, no start
 
 
 def test_watchdog_brakes_when_frames_stop_and_recovers_when_they_resume():
@@ -405,7 +424,7 @@ def test_watchdog_brakes_when_frames_stop_and_recovers_when_they_resume():
     bench.run(.9)
     assert bench.texts(mark) == []
     bench.run(.5)
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200"] and bench.controller.watchdog_active
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200"] and bench.controller.watchdog_active
     assert "超时" in bench.controller.note
     mark = len(bench.sent)
     bench.run(1., CRUISE)
@@ -474,14 +493,14 @@ def test_disengage_parks_releases_centres_and_selects_neutral():
     bench.controller.disengage(bench.t)
     assert bench.controller.busy
     bench.run(3., DriveTarget("cruise", 3., "正常"))      # frames may keep arriving; they are ignored
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
     assert not bench.controller.busy and bench.controller.gear == "N" and bench.controller.motion == "braked"
     assert bench.vehicle.violations == []
     mark = len(bench.sent)
     bench.controller.engage(bench.t)
     bench.run(4., CRUISE)
     # Another controller may have touched the vehicle meanwhile: the whole start sequence runs again.
-    assert bench.texts(mark)[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts(mark)[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     assert bench.vehicle.violations == []
 
 
@@ -541,7 +560,7 @@ def test_enabling_auto_output_while_a_manual_start_is_on_its_way_does_not_contin
     bench.run(4., CRUISE)
     # Brake first, then the usual sequence through neutral, although the frames already say "drive". Neutral is due
     # at least 0.6 s after AT+R249; no steering command is slipped in that would hold it up (it follows the neutral gear).
-    assert bench.texts()[:7] == ["AT+R249", "AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts()[:7] == ["AT+R249", "AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     assert bench.time_of("AT+B249") - bench.time_of("AT+R249") >= .6
     assert bench.vehicle.gear == "D" and bench.vehicle.violations == []
 
@@ -586,7 +605,7 @@ def test_failed_sends_do_not_change_state_and_are_retried():
     bench.run(2., CRUISE, fail=True)
     assert bench.sent == [] and bench.controller.throttle is None and bench.controller.failures >= 3
     bench.run(5., CRUISE)
-    assert bench.texts()[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts()[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     assert bench.controller.failures == 0
 
 
@@ -610,13 +629,13 @@ def test_when_the_link_returns_a_vehicle_that_was_being_driven_is_parked():
     assert controller.link_restored() is True
     assert controller.busy and controller.note == "链路已恢复：正在停车并挂空挡"
     bench.run(3., CRUISE)
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
     assert not controller.engaged and not controller.busy and controller.note == "已停车并挂空挡"
     assert (controller.gear, controller.motion) == ("N", "braked") and bench.vehicle.violations == []
     assert bench.vehicle.gear == "N" and bench.vehicle.brake == 200 and bench.vehicle.throttle == 254
     assert controller.link_restored() is False     # once per outage
     bench.run(2., CRUISE)
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
 
 
 def test_a_vehicle_started_by_hand_is_parked_too_and_one_that_was_never_driven_is_left_alone():
@@ -629,7 +648,7 @@ def test_a_vehicle_started_by_hand_is_parked_too_and_one_that_was_never_driven_i
     assert bench.controller.link_restored() is True
     mark = len(bench.sent)
     bench.run(3.)
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"]
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"]
     idle = Bench()                                 # connected, a status query, never a driving command
     idle.controller.request_status()
     idle.run(.5)
@@ -651,7 +670,7 @@ def test_an_outage_that_interrupts_parking_is_followed_by_parking_again():
     assert bench.controller.link_restored() is True
     mark = len(bench.sent)
     bench.run(3.)
-    assert bench.texts(mark) == ["AT+Y254", "AT+X200", "AT+TM", "AT+B249"] and bench.vehicle.violations == []
+    assert bench.texts(mark) == ["AT+Y254", "AT+B200", "AT+TM", "AT+B249"] and bench.vehicle.violations == []
 
 
 def test_the_emergency_stop_not_the_parking_sequence_follows_an_outage_while_the_stop_is_latched():
@@ -691,7 +710,7 @@ def test_parking_after_an_outage_can_be_switched_off_and_enabling_auto_output_ta
     bench.controller.engage(bench.t)               # the operator switches auto output back on at once
     bench.run(4., CRUISE)
     # The start sequence, not the parking one (that centres before selecting neutral, and ends there).
-    assert bench.texts(mark)[:6] == ["AT+Y254", "AT+X200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
+    assert bench.texts(mark)[:6] == ["AT+Y254", "AT+B200", "AT+B249", "AT+TM", "AT+D249", "AT+C200"]
     assert bench.vehicle.violations == []
 
 
@@ -845,7 +864,7 @@ def test_the_status_query_goes_out_every_second_while_there_is_nothing_else_to_s
     cruising = [t for t, _ in bench.polls if t > 5.]
     assert len(cruising) == 5 and all(abs(b - a - 1.) < .02 for a, b in zip(cruising, cruising[1:]))
     assert {text for _, text in bench.polls} == {"AT+STA"} and "AT+STA" not in bench.texts()
-    assert bench.texts()[:2] == ["AT+Y254", "AT+X200"]              # the first commands are not held up by it
+    assert bench.texts()[:2] == ["AT+Y254", "AT+B200"]              # the first commands are not held up by it
     off = Bench(timing__status_interval_s=0.)
     off.controller.engage(0.)
     off.run(10., CRUISE)

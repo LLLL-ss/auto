@@ -1,0 +1,81 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0004392",
+  "image": "images/云E29729_1_f0004392.jpg",
+  "mask": "masks/云E29729_1_f0004392.png",
+  "image_sha256": "031cb6b7d3f4c13f7b55944d475024db9f97784ef511701b8ed1a9d8bc1269a5",
+  "mask_sha256": "9f201ae4bfa0f9214afbcceea0e8d6acdcfd6905fd93294ef5c775186b9acd8e",
+  "source_manifest": "images/云E29729_1_f0004392.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "4392",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "e87f0cce14ebb51588a206608697bc78f49677f3532ee233054fb9cc23ace39f",
+  "provider_tile": 4,
+  "road_polygon": [
+    [
+      0.0,
+      0.56
+    ],
+    [
+      0.28,
+      0.49
+    ],
+    [
+      0.38,
+      0.465
+    ],
+    [
+      0.47,
+      0.46
+    ],
+    [
+      0.56,
+      0.465
+    ],
+    [
+      0.64,
+      0.48
+    ],
+    [
+      0.74,
+      0.5
+    ],
+    [
+      0.82,
+      0.55
+    ],
+    [
+      0.86,
+      0.63
+    ],
+    [
+      0.78,
+      0.73
+    ],
+    [
+      0.55,
+      0.8
+    ],
+    [
+      0.3,
+      0.8
+    ],
+    [
+      0.1,
+      0.74
+    ],
+    [
+      0.0,
+      0.65
+    ]
+  ],
+  "drivable_confidence": 0.84,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "Paved intersection with arrow markings and curbed median; roadside greenery and sidewalk excluded.",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

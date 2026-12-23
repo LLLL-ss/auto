@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "sample-0380",
+    "sample-0381",
+    "sample-0382",
+    "sample-0383"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "48eae0933ba0112b6ee3df83688848dcc6a3601cb0d517e0f219d62c177c071c",
+  "prompt": "Review proposed road-obstacle boxes in 4 separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\nProposals by tile: [[], [{\"number\": 1, \"class\": \"debris\"}], [], []]\nReturn compact JSON. Include a short reason per tile, at most 9 words. Black bars are masked camera metadata.",
+  "raw_text": "Let me zoom into tile-2's box to check the proposal carefully.Code execution is currently at capacity, so I'll assess directly from the full image at this resolution.\n\nLooking at tile-2's cyan box (number 1): it sits on the roadside/shoulder area near the guardrail posts, up on the grassy embankment to the left of the paved surface — not on the driving lane itself. The shape inside the box is ambiguous and small, consistent with roadside vegetation/debris on the shoulder rather than a connected gravel/mud pile intruding into the road. It does not clearly sit on the paved surface or encroach into the vehicle lane.\n\nPer the rejection criteria (roadside material not on the driving surface, unresolvable at this distance), I'll reject it.\n\n```json\n{\"items\":[\n{\"id\":1,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"},\n{\"id\":2,\"accepted\":[],\"reason\":\"box 1 on grassy shoulder, not road\"},\n{\"id\":3,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"},\n{\"id\":4,\"accepted\":[],\"reason\":\"no boxes drawn on tile\"}\n]}\n```",
+  "id": "resp_chatcmpl-quick-537d0478-mxu0tjhn",
+  "created_at": 1797660790,
+  "attempt": 1
+}

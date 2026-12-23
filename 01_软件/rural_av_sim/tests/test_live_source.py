@@ -1,7 +1,10 @@
 """实时画面模式：取最新帧、丢旧帧、真实时刻、录制，以及操作员设定车速。"""
 import csv
+import io
 import math
+import struct
 import time
+from email.message import Message
 
 import cv2
 import numpy as np
@@ -79,38 +82,36 @@ def test_read_returns_newest_frame_and_counts_dropped(fake_camera):
     assert src.cap.released
 
 
-@pytest.mark.parametrize('source,navigation,supported,decode', [
-    ('http://127.0.0.1:18080/video', True, True, True),
-    ('http://127.0.0.1:18080/video', True, False, False),
-    ('http://127.0.0.1:18080/video', False, True, False),
-    ('http://127.0.0.1:18081/video', True, True, False),
-    ('0', True, True, False),
+@pytest.mark.parametrize('source,navigation,decode', [
+    ('http://127.0.0.1:18080/video', True, True),
+    ('http://127.0.0.1:18080/video', False, True),
+    ('http://127.0.0.1:18081/video', True, False),
+    ('0', True, False),
 ])
-def test_raw_mjpeg_only_for_local_carla_camera(monkeypatch, source, navigation, supported, decode):
-    packet = cv2.imencode('.jpg', np.zeros((48, 64, 3), np.uint8))[1].reshape(1, -1)
+def test_raw_mjpeg_is_camera_pixels_for_every_carla_profile(monkeypatch, source, navigation, decode):
+    jpeg = cv2.imencode('.jpg', np.zeros((48, 64, 3), np.uint8))[1].tobytes()
+    comment = b'CARLA-LAMP-2' + struct.pack('>BH', 1, 150)
+    marker = b'\xff\xfe' + struct.pack('>H', len(comment) + 2) + comment
+    jpeg = jpeg[:2] + marker + jpeg[2:]
+    part = (b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ' + str(len(jpeg)).encode()
+            + b'\r\n\r\n' + jpeg + b'\r\n')
 
-    class Camera(FakeCapture):
-        raw = False
+    class Response(io.BytesIO):
+        def __init__(self):
+            super().__init__(part * 2 + b'--frame--\r\n')
+            self.headers = Message()
+            self.headers['Content-Type'] = 'multipart/x-mixed-replace; boundary=frame'
 
-        def set(self, prop, value):
-            if prop == cv2.CAP_PROP_FORMAT and value == -1:
-                self.raw = supported
-                return supported
-            return True
-
-        def read(self):
-            if self.raw:
-                time.sleep(self.period)
-                return True, packet
-            return super().read()
-
-    monkeypatch.setattr(live.cv2, 'VideoCapture', Camera)
+    monkeypatch.setattr(live, 'urlopen', lambda *args, **kwargs: Response())
+    monkeypatch.setattr(live.cv2, 'VideoCapture', FakeCapture)
     src = LiveSource(source, {'carla_navigation': navigation})
     try:
         _, image = src.read()
         assert image.shape == (48, 64, 3)
-        assert hasattr(image, 'carla_parked_boxes') == decode
-        assert src.cap.raw == decode
+        assert type(image) is np.ndarray
+        assert src._carla_packets == decode
+        if decode:
+            assert not hasattr(image, 'carla_signal') and not image.any()
     finally:
         src.close()
 
@@ -178,6 +179,16 @@ def test_live_config_and_operator_speed():
     assert speed.set_live_kmh(0) == 0 and speed.observed_at(1.)[0] == 0.
     assert math.isnan(speed.set_live_kmh(-1)) and speed.observed_at(1.) == (pytest.approx(math.nan, nan_ok=True), "unavailable")
     assert math.isnan(speed.set_live_kmh("abc"))
+
+
+def test_latest_frame_live_config_skips_an_unused_frontend_process():
+    base = load_config()
+    latest = live_config(base, {"pipelined": False})
+    pipelined = live_config(base, {"pipelined": True})
+    assert latest["live"]["active"] and not latest["live"]["pipelined"]
+    assert latest["frontend_process"] is False
+    assert pipelined["frontend_process"] is True
+    assert base["frontend_process"] is True
 
 
 def test_recorded_video_speed_unchanged():

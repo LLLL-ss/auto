@@ -1,0 +1,15 @@
+{
+  "ids": [
+    "train/云E29415_1_f0013440.jpg",
+    "train/云E29415_1_f0013448.jpg",
+    "train/云E29415_1_f0013456.jpg",
+    "train/云E29415_1_f0013464.jpg"
+  ],
+  "model": "aws-quick/advanced",
+  "key": "86152633d89cc73cc1279091129372812f7ad258eafc3104ba8c16cc25bf33e8",
+  "prompt": "Review proposed road-obstacle boxes in four separate real dashcam frames.\nOnly inspect the cyan numbered boxes already drawn. Do not search for or add any\nunlisted object. Accept a box only when the visible object is clearly on the\npaved driving surface or intrudes into the vehicle lane and is at least roughly\nbrick/football size. Reject roadside rocks, shadows, puddles, road paint, guardrail\nposts, distant unresolvable specks and objects hidden by OSD/windshield. Use the\nthree classes rock for a single rock or slab, debris for a connected gravel/mud/\nsoil pile intruding into the road, and object for another physical obstruction.\nIf accepted, return a tight normalized box for the visible object and the class.\nWhen uncertain reject. Return one item per tile and ONLY JSON.\nSchema {\"items\":[{\"id\":1,\"accepted\":[{\"number\":1,\"class\":\"rock\",\"bbox\":[x1,y1,x2,y2]}],\n\"reason\":\"short visible evidence\"}]}. Coordinates are normalized to the tile\nfrom 0 to 1. Never output a number not listed for that tile.\\nProposals by tile: [[{\"number\": 1, \"class\": \"rock\"}], [], [{\"number\": 1, \"class\": \"rock\"}], []]",
+  "raw_text": "Let me zoom into the two tiles with boxes (tile 1 and tile 3) to inspect closely.Let me zoom in even tighter on the exact box marker location in both tiles to see what's underneath it.Both boxes point to the same dark crack/patch area on the pavement — this is a patched/cracked spot on the road surface (asphalt repair patch or crack shadow), not a rock, debris pile, or discrete object. There's no raised/resolvable physical obstruction visible under the marker in either tile — just road surface texture (crack/patch). This should be rejected in both.Confirmed in both wider views: the cyan box marker sits over a dark crack/patch in the wet asphalt — a flat road-surface feature (crack or tar seal), not a raised rock, debris pile, or discrete object. No brick/football-sized object is resolvable there. Reject both.\n\n```json\n{\"items\":[{\"id\":1,\"accepted\":[],\"reason\":\"box marks a dark crack/patch in wet asphalt, no raised object visible\"},{\"id\":2,\"accepted\":[],\"reason\":\"no boxes proposed\"},{\"id\":3,\"accepted\":[],\"reason\":\"box marks same type of dark crack/patch in wet pavement, no discrete object resolvable\"},{\"id\":4,\"accepted\":[],\"reason\":\"no boxes proposed\"}]}\n```",
+  "id": "resp_chatcmpl-quick-a411a5db-mxu01s07",
+  "created_at": 1797659495,
+  "attempt": 1
+}

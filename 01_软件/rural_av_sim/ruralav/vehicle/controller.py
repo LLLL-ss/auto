@@ -42,6 +42,7 @@ class DriveTarget:
     steer_units: float | None = None    # 协议转向数值，左正右负，可为小数；None = 本帧没有可用转向，保持上一指令
     reason: str = ""
     valid_until: float | None = None
+    throttle_floor: int = 0             # 仿真按车速收油，数值越大驱动力越小
 
 
 @dataclass
@@ -69,6 +70,12 @@ class VehicleController:
             # 停车、刹车等待、滑行都发 AT+Y{released}；不是 254 就等于边刹车边给油。
             raise ValueError(f"throttle.released 必须为 {protocol.VALUE_MAX}（松开油门）：{self.released}")
         transport = options.get("transport", {})
+        # 实车日志中 C200 后 3.24 秒才首次收到压力下降的回报。
+        # 仅延后自动加油，不能把计时结束当作下位机执行确认。
+        self.start_settle_s = 0.0
+        if not (transport.get("dry_run", True) or options.get("carla_navigation") or options.get("carla_local_lane")):
+            self.start_settle_s = 3.5
+        self._accelerate_after = -math.inf
         carla_navigation = (options.get("carla_navigation") is True
                             and transport.get("kind") == "tcp"
                             and transport.get("host") == "127.0.0.1"
@@ -121,6 +128,7 @@ class VehicleController:
         self._estop_again = 0           # 急刹发出一条之后还要重复的条数
         self._estop_again_at = -math.inf
         self._estop_request = False
+        self._pending_stop_until = -math.inf   # 已收到、尚未发出的相机急停，仅限本次自动输出
         self._estop_clear_since: float | None = None
         self._parking = False
         self._slow_tapped = False
@@ -128,6 +136,7 @@ class VehicleController:
         self._manual: deque[Command] = deque()
         self._manual_epoch = 0          # 人工指令队列每被清空一次加一；在途的人工指令据此得知队列已不是原来那一个
         self._pending: _Step | None = None
+        self.last_rolling_brake_at = -math.inf  # 行驶中发出停车制动的时刻，和相机采集时间用同一单调时钟
         self._in_sequence = False       # 这次规划处在换挡 / 起步 / 停车挂空挡的序列里（可能正在等间隔）
         self._retry_at: float | None = None
         self._t_send = self._t_gear = self._t_throttle = self._t_steer = self._t_status = -math.inf
@@ -142,13 +151,20 @@ class VehicleController:
         self._restore_stop, self._estop_again = False, 0
         self._drop_manual()
         self._target, self._target_time, self._steer_desired, self._steer_time = DriveTarget(), None, None, None
+        self._pending_stop_until = -math.inf
         self._steer_trend = 0
         self.motion, self.gear = ("braked" if self.motion == "estop" else "unknown"), "?"
         self.throttle = self.brake = self.steer = None
         self.note = "等待画面结果"
 
-    def disengage(self, now: float) -> None:
+    def disengage(self, now: float, *, command_rejected: bool = False) -> None:
         """关闭自动输出：松油门、刹车、方向回正、挂空挡。遥控接管中断开 / 关闭软件时同样停车挂空挡。"""
+        if self.engaged and command_rejected:
+            # 网络写入成功后才收到拒绝。重新执行完整停车序列，不能沿用推算的
+            # 已松油门、已刹车或已回正状态。急刹后仍禁止发送较弱的比例刹车。
+            self.gear, self.steer = "?", None
+            if self.motion != "estop":
+                self.motion, self.throttle, self.brake = "unknown", None, None
         if self.engaged or self.motion == "rolling" or self.remote:
             self._parking = True
             self._drop_manual()          # 还没发出的遥控指令（例如起步）不能排在停车之后再发
@@ -237,11 +253,15 @@ class VehicleController:
         if not self._estop_request:
             self.note = "急停已解除；车辆仍处于急刹后的停车状态"
 
-    def set_target(self, target: DriveTarget, now: float) -> None:
+    def set_target(self, target: DriveTarget, now: float, *, stop_until: float | None = None) -> None:
         if target.mode not in MODES:
             raise ValueError(f"未知行驶方式：{target.mode!r}")
         if target.mode == "estop":
             self._estop_clear_since = None
+            # 收发线程可能还在处理上一条指令。后续帧不能抹掉尚未发出的急停，
+            # 也不能刷新这次急停的曝光时间或绕过看门狗。
+            if self.engaged and self.motion != "estop" and stop_until is not None:
+                self._pending_stop_until = min(stop_until, now + self.watchdog)
         elif self._estop_clear_since is None:
             self._estop_clear_since = now
         self._target, self._target_time = target, now
@@ -305,6 +325,18 @@ class VehicleController:
         return self._estop_request
 
     @property
+    def brake_in_flight(self) -> bool:
+        """停车制动正在发送。点刹和松刹车不进入停车状态。"""
+        if self._pending is None:
+            return False
+        command = self._pending.command
+        return command.kind == 'estop' or (command.kind == 'brake' and command.value not in (None, 0))
+
+    def camera_stop_pending(self, now: float) -> bool:
+        """在原曝光有效期内，待发的自动急停同样禁止提前起步。"""
+        return self.engaged and now <= self._pending_stop_until
+
+    @property
     def in_control(self) -> bool:
         """本软件是否向车辆发过、或正要发状态查询以外的指令。只连接并查询过状态时为假。"""
         acting = self._pending is not None and self._pending.command.kind != "status"
@@ -317,6 +349,8 @@ class VehicleController:
         return self._pending.command if self._pending else None
 
     def sent(self, now: float) -> None:
+        if self.motion == 'rolling' and self.brake_in_flight:
+            self.last_rolling_brake_at = now
         step, self._pending = self._pending, None
         if step is None:
             return
@@ -441,19 +475,22 @@ class VehicleController:
                 return None
             return _Step(protocol.EMERGENCY_STOP, self._after_estop_again, repeat=True)
         mode = self._mode(now) if self.engaged else None
-        if mode == "estop" and self.motion != "estop":
-            self.note = f"急停：{self._target.reason}" if self._target.reason else "急停"
+        if self.motion != "estop" and (mode == "estop" or self.camera_stop_pending(now)):
+            reason = self._target.reason if mode == "estop" else "先前画面要求停车"
+            self.note = f"急停：{reason}" if reason else "急停"
             return _Step(protocol.EMERGENCY_STOP, self._after_estop)
         if self._retry_at is not None and now < self._retry_at:
             return None
-        if now - self._t_send < self.command_interval:
+        # Compare clock readings directly. Subtracting e.g. 10.1 - 10.
+        # can miss the first legal brake/start slot by one polling cycle.
+        if now < self._t_send + self.command_interval:
             return None
         if self._manual:
             command = self._manual[0]
-            if command.kind == "gear" and now - self._t_gear < self.gear_interval:
+            if command.kind == "gear" and now < self._t_gear + self.gear_interval:
                 self.note = "人工换挡：等待换挡间隔"
                 return None
-            if command.kind == "start" and now - self._t_gear < self.start_delay:
+            if command.kind == "start" and now < self._t_gear + self.start_delay:
                 self.note = "人工起步：等待挂挡完成"
                 return None
             return _Step(command, self._after_manual(command))
@@ -461,12 +498,23 @@ class VehicleController:
         step = self._park(now) if self._parking else self._drive(mode, now) if self.engaged else None
         if step is None and self._status_request:
             return _Step(protocol.STATUS, self._after_status)
-        if (step is None and not self._in_sequence and self.status_interval > 0
-                and now - self._t_status >= self.status_interval):
+        if (step is None and self.status_interval > 0 and now - self._t_status >= self.status_interval
+                and self._status_slot(now)):
             # 没有别的指令要发时定时查询：巡航稳定后软件不发指令，不查询就无从知道链路是否还在。
-            # 换挡、起步、停车挂空挡的序列在等间隔时不插入查询。
             return _Step(protocol.STATUS_POLL, self._after_status)
         return step
+
+    def _status_slot(self, now: float) -> bool:
+        if not self._in_sequence:
+            return True
+        # 相机起步时，空挡→前进挡→起步的等待可长于车速回报的有效期。
+        # 只用空闲时隙续查，保留下一条换挡或起步指令的间隔。挂挡等待
+        # 结束后若方向还没到位，空闲时仍可查询。停车、录像时序不变。
+        if self._parking or self._target.valid_until is None:
+            return False
+        wait = self.start_delay if self.gear == "D" else self.gear_interval
+        remaining = self._t_gear + wait - now
+        return remaining <= 0. or remaining >= self.command_interval + 1e-3
 
     def _stop_rolling(self) -> _Step | None:
         """松油门，再刹车。已处于刹车状态时返回 None。"""
@@ -517,18 +565,18 @@ class VehicleController:
         打到当前建议值，方向到位才发 AT+C200，车辆按建议的方向起步，不带着停车前的转向走出去。"""
         self._in_sequence = True
         if self.gear != "D":
-            elapsed = now - self._t_gear
-            if elapsed < self.gear_interval:
+            gear_ready = self._t_gear + self.gear_interval
+            if now < gear_ready:
                 # 任何指令发出后要隔 command_interval 才能发下一条：离换挡不到一个指令间隔（另留 1 ms 抵消浮点误差）
                 # 时不再插转向，换挡指令仍在原来的时刻发出，转向留到换挡之后。
-                room = self.gear_interval - elapsed >= self.command_interval + 1e-3
+                room = gear_ready - now >= self.command_interval + 1e-3
                 return self._steer_before_start(now, "起步准备：等待换挡间隔", room)
             if self.gear != "N":
                 self.note = "起步准备：挂空挡"
                 return _Step(protocol.GEAR_NEUTRAL, self._set_gear("N"))
             self.note = "起步准备：挂前进挡"
             return _Step(protocol.GEAR_DRIVE, self._set_gear("D"))
-        if now - self._t_gear < self.start_delay:
+        if now < self._t_gear + self.start_delay:
             return self._steer_before_start(now, "起步准备：等待挂挡完成")
         if self.set_before_start and (self.steer is None or self._steer_desired not in (None, self.steer)):
             return self._steer_before_start(now, "起步准备：等待方向到位")
@@ -544,10 +592,15 @@ class VehicleController:
 
     def _throttle_step(self, mode: str, now: float) -> _Step | None:
         goal = self.throttle_for[mode]
+        if mode == "slow" and self._target.throttle_floor:
+            goal = max(goal, self._limit_throttle(self._target.throttle_floor))
         if mode == "cruise":
             self._slow_tapped = False
         elif self.tap_on_slow and not self._slow_tapped:
             return _Step(protocol.TAP_BRAKE, self._after_tap)
+        if now < self._accelerate_after and (self.throttle is None or goal < self.throttle):
+            self.note = f"起步指令已发，等待 {self._accelerate_after - now:.1f} 秒后再按当前建议加油"
+            return None
         if self.throttle is None:
             # After a tap brake, reapply the requested target without a higher throttle pulse.
             value = goal
@@ -577,7 +630,7 @@ class VehicleController:
         if self.steer != 0:
             return _Step(protocol.STEER_CENTER, self._set_steer(0))
         if self.gear != "N":
-            if now - self._t_gear < self.gear_interval:
+            if now < self._t_gear + self.gear_interval:
                 return None
             return _Step(protocol.GEAR_NEUTRAL, self._after_parked)
         self._parking, self._in_sequence = False, False
@@ -603,7 +656,8 @@ class VehicleController:
     def _after_brake(self, _now) -> None:
         self.motion, self.brake = "braked", self.hold_brake
 
-    def _after_start(self, _now) -> None:
+    def _after_start(self, now) -> None:
+        self._accelerate_after = now + self.start_settle_s
         self.motion, self.throttle, self.brake = "rolling", protocol.THROTTLE_START, 0
         self._slow_tapped = False
 
@@ -619,8 +673,13 @@ class VehicleController:
 
     def _after_estop(self, now) -> None:
         # 急刹后的挡位由车辆决定，这里按未知处理：重新起步必须再走 空挡→前进挡。
+        self._pending_stop_until = -math.inf
         manual, self._estop_request = self._estop_request, False
         self.motion, self.gear, self.throttle, self.brake = "estop", "?", None, None
+        # 有的执行端会在 AT+B1 后自行回正，有的保留原角度。不能把急刹前的
+        # 非零转角当成已经到位；自动复起时重新回正，再逐步打至本帧建议值。
+        if self.engaged and self.steer != 0:
+            self.steer = None
         self._estop_clear_since = None
         self._estop_again, self._estop_again_at = max(0, self.estop_repeat - 1), now + self.command_interval
         if manual or self.estop_latched:

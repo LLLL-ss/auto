@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29415_1_f0012627",
+  "image": "images/云E29415_1_f0012627.jpg",
+  "mask": "masks/云E29415_1_f0012627.png",
+  "image_sha256": "59729a96611429e2fcc9b1e4b4295cc51f09b24a7d08f0f892ea30d775178c46",
+  "mask_sha256": "0b5da8ca2d97d8bf40117683091aba4ef654619ff1735374cc538b71e34a7707",
+  "source_manifest": "images/云E29415_1_f0012627.jpg",
+  "source_video": "云E29415_1.mp4",
+  "frame": "12627",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "f73538cc1c20d5f41bf817c9484fdc3aeb59aae8d8c8654b1b8a8b0dcbc573c8",
+  "provider_tile": 2,
+  "road_polygon": [
+    [
+      0.0,
+      0.47
+    ],
+    [
+      0.18,
+      0.32
+    ],
+    [
+      0.34,
+      0.27
+    ],
+    [
+      0.47,
+      0.255
+    ],
+    [
+      0.52,
+      0.255
+    ],
+    [
+      0.55,
+      0.28
+    ],
+    [
+      0.37,
+      0.33
+    ],
+    [
+      0.22,
+      0.44
+    ],
+    [
+      0.14,
+      0.52
+    ],
+    [
+      0.0,
+      0.6
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "degraded",
+  "layout": "straight",
+  "notes": "wet straight paved road, curb posts and sidewalk on right excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

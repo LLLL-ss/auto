@@ -1,0 +1,65 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0000000",
+  "image": "images/云E29729_1_f0000000.jpg",
+  "mask": "masks/云E29729_1_f0000000.png",
+  "image_sha256": "5a131b6847b5da8ecaf9f148d484a1ba01b91a8c59422d6f16969dd512738d8c",
+  "mask_sha256": "9da41fa39386c6325cd7b98b86b0572cdcbd05c6c64a8e87745df9c07d5fbe56",
+  "source_manifest": "images/云E29729_1_f0000000.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "0",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "5653452d6e31662c9e6771aa2fdf127762960812c6f8c7703622ed895e32e3a5",
+  "provider_tile": 3,
+  "road_polygon": [
+    [
+      0.0,
+      0.65
+    ],
+    [
+      0.3,
+      0.48
+    ],
+    [
+      0.45,
+      0.45
+    ],
+    [
+      0.5,
+      0.46
+    ],
+    [
+      0.52,
+      0.5
+    ],
+    [
+      0.45,
+      0.62
+    ],
+    [
+      0.42,
+      0.75
+    ],
+    [
+      0.38,
+      0.9
+    ],
+    [
+      0.3,
+      1.0
+    ],
+    [
+      0.0,
+      1.0
+    ]
+  ],
+  "drivable_confidence": 0.78,
+  "scene_quality": "good",
+  "layout": "straight",
+  "notes": "straight urban road, parked vehicles and curb/sidewalk excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

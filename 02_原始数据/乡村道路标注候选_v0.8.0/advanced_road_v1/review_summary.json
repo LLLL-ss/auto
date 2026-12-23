@@ -1,0 +1,13 @@
+{
+  "model": "aws-quick/advanced",
+  "rows": 156,
+  "batches": 39,
+  "quality": {
+    "degraded": 64,
+    "invalid": 4,
+    "good": 88
+  },
+  "training_ready": false,
+  "human_verified": 0,
+  "note": "AI visual review only; road masks are not human truth."
+}

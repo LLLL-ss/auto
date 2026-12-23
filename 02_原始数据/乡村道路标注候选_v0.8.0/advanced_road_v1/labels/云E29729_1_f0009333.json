@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_1_f0009333",
+  "image": "images/云E29729_1_f0009333.jpg",
+  "mask": "masks/云E29729_1_f0009333.png",
+  "image_sha256": "40cc67ab49d5ecea9bc73a9944ce6494ba24997cc28f4e55f3935b861c58dcd4",
+  "mask_sha256": "b5d857b6c38180a403ad1a5d30d5218effd18549906ee9d4f4a9760c21d6c539",
+  "source_manifest": "images/云E29729_1_f0009333.jpg",
+  "source_video": "云E29729_1.mp4",
+  "frame": "9333",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "ddceff232a659b6124836785ea38ac57c6cd16764709e16a81a8cca470215c10",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.34,
+      0.29
+    ],
+    [
+      0.45,
+      0.27
+    ],
+    [
+      0.5,
+      0.28
+    ],
+    [
+      0.46,
+      0.33
+    ],
+    [
+      0.38,
+      0.4
+    ],
+    [
+      0.3,
+      0.48
+    ],
+    [
+      0.18,
+      0.58
+    ],
+    [
+      0.0,
+      0.62
+    ]
+  ],
+  "drivable_confidence": 0.9,
+  "scene_quality": "good",
+  "layout": "curve",
+  "notes": "Paved two-lane road curving left through trees, dashed and solid center lines visible, shoulder excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}

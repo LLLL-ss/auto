@@ -83,7 +83,7 @@ def _console_close_handler(callback) -> None:
         pass
 
 
-def main(argv=None) -> int:
+def main(argv=None, *, updates=None) -> int:
     p = argparse.ArgumentParser(description="车载服务端：接收上位机 AT 指令，检查后转发到车辆串口")
     p.add_argument("--config", help="配置文件，缺省为 config.ini")
     p.add_argument("--sim", action="store_true", help="模拟车辆：不接串口，用于联调和演练")
@@ -170,11 +170,14 @@ def main(argv=None) -> int:
     try:
         core = VehicleServer(cfg, serial=serial, carla=a.carla)
         net = NetServer(core, cfg["network"]["host"], cfg["network"]["udp_port"], cfg["network"]["tcp_port"])
+        if updates is not None:
+            updates.attach(core, net, __version__)
         core.start()
         net.start()
         if a.carla and net.tcp is None:
             raise OSError("CARLA 仿真 TCP 控制端口未能监听")
         api = Api(core, cfg, net)
+        api.updates = updates
         api.addresses = [] if a.carla else local_addresses()
         web = WebServer(api, cfg["network"]["host"], cfg["network"]["web_port"])
         web.start()
@@ -192,8 +195,15 @@ def main(argv=None) -> int:
     url = f"http://127.0.0.1:{web.port}/"
 
     done = threading.Event()
+    shutdown_lock = threading.Lock()
 
     def stop():
+        # Windows can run the console handler on a second thread. Keep main
+        # alive until that thread has finished parking and flushing captures.
+        with shutdown_lock:
+            shutdown()
+
+    def shutdown():
         if done.is_set():
             return
         done.set()
@@ -220,6 +230,11 @@ def main(argv=None) -> int:
     print(f"  上位机指令：UDP {net.udp_port} / TCP {net.tcp_port}"
           + (f"   本机地址 {'、'.join(api.addresses)}" if api.addresses else ""))
     print(f"  控制台网页：{url}" + (f"（手机/其他电脑：http://{api.addresses[0]}:{web.port}/）" if api.addresses else ""))
+    print(f"  只读诊断：{url}static/diagnostics.html")
+    print("  配对更新：" + ("已启用" if updates is not None else "未启用"))
+    receiver = getattr(api, "receiver", None)
+    if receiver is not None:
+        print(f"  文件接收目录：{receiver.directory}", flush=True)
     if a.carla:
         print(f"  CARLA 摄像头：http://127.0.0.1:{a.carla_stream_port}/video")
         print(f"  仿真网络仅监听本机；客户端 TCP 目标为 127.0.0.1:{net.tcp_port}")
@@ -229,10 +244,24 @@ def main(argv=None) -> int:
         print(f"  ！{e}")
     if cfg["network"]["open_browser"] and not a.no_browser:
         threading.Timer(.8, lambda: webbrowser.open(url)).start()
+    restart = False
     try:
+        if updates is not None and updates.trial and not updates.confirm_startup(web):
+            return 1
         while not done.is_set():
-            time.sleep(.3)
+            if updates is not None and updates.restart.wait(.3):
+                restart = True
+                break
+            if updates is None:
+                time.sleep(.3)
     except KeyboardInterrupt:
         pass
-    stop()
+    finally:
+        stop()
+    if restart:
+        if not core.exit_parked:
+            print("退出停车未确认，取消更新，请检查车辆和串口后重新启动原服务端")
+            return 1
+        from patch_host import RESTART
+        return RESTART
     return 0

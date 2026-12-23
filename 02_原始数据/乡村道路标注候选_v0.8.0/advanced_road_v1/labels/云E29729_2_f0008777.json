@@ -1,0 +1,61 @@
+{
+  "schema": "rural_road_ai_review_v1",
+  "sample_id": "云E29729_2_f0008777",
+  "image": "images/云E29729_2_f0008777.jpg",
+  "mask": "masks/云E29729_2_f0008777.png",
+  "image_sha256": "705de1b3a8d790aa4550f28a29e84ba85022eab69acf7848ed41d697d0c198d9",
+  "mask_sha256": "4a5b7bc987897b4865793d1c51b578e6c2cbcc94f122efd6d1c890cad9cd537d",
+  "source_manifest": "images/云E29729_2_f0008777.jpg",
+  "source_video": "云E29729_2.mp4",
+  "frame": "8777",
+  "route_group": "pending_review",
+  "provider": "aws-quick/advanced",
+  "provider_sheet": "81c012bf3134d14934ac8ca9b1a73e5d8b1fe480528cafa4c29877ae75cec58e",
+  "provider_tile": 1,
+  "road_polygon": [
+    [
+      0.0,
+      0.42
+    ],
+    [
+      0.17,
+      0.3
+    ],
+    [
+      0.3,
+      0.26
+    ],
+    [
+      0.42,
+      0.28
+    ],
+    [
+      0.48,
+      0.3
+    ],
+    [
+      0.37,
+      0.38
+    ],
+    [
+      0.28,
+      0.47
+    ],
+    [
+      0.15,
+      0.52
+    ],
+    [
+      0.0,
+      0.55
+    ]
+  ],
+  "drivable_confidence": 0.85,
+  "scene_quality": "good",
+  "layout": "junction",
+  "notes": "paved road curving left with a side branch/junction merging from right; roadside posts and vegetation excluded",
+  "annotation_status": "ai_visual_checked",
+  "human_verified": false,
+  "training_ready": false,
+  "use_for_control": false
+}
