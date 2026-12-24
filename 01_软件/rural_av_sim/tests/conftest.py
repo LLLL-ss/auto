@@ -8,6 +8,14 @@ import ruralav  # noqa: E402,F401
 from ruralav import config  # noqa: E402
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _qt_application():
+    """Keep one QApplication alive across GUI modules and their queued events."""
+    widgets = sys.modules.get("PyQt5.QtWidgets")
+    if widgets is not None:
+        return widgets.QApplication.instance() or widgets.QApplication([])
+
+
 @pytest.fixture(scope="session")
 def _vehicle_settings_dir(tmp_path_factory):
     return tmp_path_factory.mktemp("vehicle_settings")

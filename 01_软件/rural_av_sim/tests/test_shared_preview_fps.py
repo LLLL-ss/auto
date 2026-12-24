@@ -59,6 +59,20 @@ def test_local_blends_match_full_frame_including_clipping_and_occlusion(monkeypa
     assert frame.shape[:2] not in calls, 'local overlays should not blend the entire frame'
 
 
+def test_camera_only_crop_shares_pixels_until_qt_conversion():
+    from types import SimpleNamespace
+    from ruralav.gui.carla_preview import CarlaPreview
+
+    preview = SimpleNamespace(timer=SimpleNamespace(isActive=lambda: True), navigation=False)
+    frame = np.zeros((36, 64, 3), np.uint8)
+    frame[:, 14] = (3, 7, 91)
+    crop = CarlaPreview.draw(preview, frame, {}, 1., False)
+    assert crop.shape == (36, 36, 3) and np.shares_memory(frame, crop)
+    image = _display_image(crop)
+    frame[:] = 0
+    assert image.pixelColor(0, 0).getRgb() == (91, 7, 3, 255)
+
+
 def test_display_image_owns_opaque_pixels_even_for_strided_crops():
     frame = np.random.default_rng(12).integers(0, 256, (27, 63, 3), dtype=np.uint8)
     crop = frame[:, 3:50]
@@ -415,3 +429,51 @@ def test_stalled_gui_skips_superseded_displays_but_preserves_all_controls(app, w
         assert 0 <= last['live_read_ms'] <= last['proc_ms']
     finally:
         release.set()
+
+
+@pytest.mark.parametrize('simulated', [False, True])
+def test_sustained_slow_analysis_selects_live_preview_until_operator_overrides(
+        app, window, monkeypatch, simulated):
+    from types import SimpleNamespace
+    import time
+    from ruralav.gui.carla_preview import CameraPreview
+
+    frame = np.full((120, 200, 3), 71, np.uint8)
+    now = time.perf_counter()
+    source = SimpleNamespace(capture_clock=lambda i: now, capture_fps=lambda: 30.,
+                             preview_after=lambda i: (88, now, frame) if i < 88 else None)
+    window.worker = SimpleNamespace(src=source, playing=True)
+    preview = CameraPreview(window)
+    if simulated:
+        window._carla_preview = preview
+    else:
+        window._vision_preview = preview
+    window.controls.setEnabled(True)
+    window._apply_mode(True)
+    monkeypatch.setattr(window.vehicle, 'on_frame', lambda *a, **kw: pytest.fail('preview drove controls'))
+
+    def submit(i, fps=5., **kw):
+        result = FrameResult(i, i*.2, RoadGeometry(), SteeringOutput())
+        preview.receive(dict(result=result, proc_ms=1000./fps, fps=fps,
+                             analysis_frame=frame, playing=True), **kw)
+
+    try:
+        preview.play()
+        for i in range(1, 6):
+            submit(i, 25.)
+        for _ in range(5):
+            submit(6)
+        submit(7, superseded=True)
+        assert preview.analysis_only
+        for i in range(8, 12):
+            submit(i)
+        assert window.raw_camera.isChecked() and preview.raw_camera
+        assert until(app, lambda: preview.last_painted == 88 and window.view.analysis_inset.isVisible())
+        window.raw_camera.click()
+        for i in range(12, 20):
+            submit(i)
+        assert preview.analysis_only and not window.raw_camera.isChecked()
+        assert until(app, lambda: preview.last_painted == 19)
+    finally:
+        window._close_carla_preview()
+        window.worker = None

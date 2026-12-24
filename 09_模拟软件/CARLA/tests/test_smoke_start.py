@@ -16,6 +16,34 @@ sys.path.insert(0, str(HERE))
 from traffic import smoke_start as smoke
 
 
+def test_only_the_speed_label_can_change_in_the_camera_display():
+    from dataclasses import replace
+    from ruralav.types import FrameResult, RoadGeometry, SteeringOutput
+    result = FrameResult(5, .5, RoadGeometry(), SteeringOutput())
+    display = replace(result, carla_speed_kmh=0.)
+    assert smoke.camera_display(result, display)
+    for change in (dict(obstacles=[]), dict(road=RoadGeometry()), dict(frame_idx=6),
+                   dict(advisory=replace(result.advisory, state='STOP')),
+                   dict(prediction=replace(result.prediction, speed_source='live_operator'))):
+        assert not smoke.camera_display(result, replace(display, **change))
+    assert not smoke.camera_display(display, display)
+
+
+@pytest.mark.parametrize('frame,value,source,raw,ok', [
+    (21, 0., 'carla_telemetry', 0., True),
+    (None, 0., 'carla_telemetry', 0., False),
+    (0, 0., 'live_operator', 0., False),
+    (5, 0., 'carla_telemetry', .01, False),
+    (5, .2, 'carla_telemetry', .2, False),
+    (5, float('nan'), 'unavailable', float('nan'), False),
+])
+def test_parked_frame_requires_a_matching_speed_sample(frame, value, source, raw, ok):
+    from types import SimpleNamespace as NS
+    speed = NS(observation_key_at=lambda t: frame, observed_at=lambda t: (value, source))
+    result = NS(t_s=1., prediction=NS(speed_source=source, raw_speed_mps=raw))
+    assert smoke.parked_measurement(result, speed) is ok
+
+
 def frame(i, *, mode='full', **changes):
     return {'event': 'frame', 'wall': 100. + i, 'playing': True, 'matched': True, 'usable': True,
             'shape': [480, 640, 3], 'sha256': f'digest-{i % 5}', 'frame': 10+i,

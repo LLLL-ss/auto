@@ -61,3 +61,28 @@ def test_side_car_does_not_hide_lead_vehicle_or_override_emergency_brake():
     assert decision.advisory.state == 'WAIT'
     assert decision.lane_blocker == (1, 7.93)
     assert drive([SIDE_CAR], state='STOP').advisory.state == 'STOP'
+
+
+def test_verified_low_profile_does_not_hide_a_second_obstacle():
+    from ruralav.planning.local_cruise import blocking_obstacle
+    from types import SimpleNamespace
+
+    lane = LaneEstimate(valid=True, offset_m=0., extent_m=10., left_rows=24, right_rows=24)
+    target = replace(SIDE_CAR, cls='debris', track_id=33, box=(315., 326., 325., 330.),
+                     distance_forward_m=4., distance_m=4., distance_status='estimated',
+                     zone='near', clear_kind='low', detection_source='detector', observation_age_s=0.)
+
+    def blocker(*objects):
+        return blocking_obstacle(SimpleNamespace(obstacles=objects), lane, 0.)
+
+    assert blocker(target) is not None  # a label alone is not a clearance verdict
+    target.low_profile_confirmed = True
+    assert blocker(target) is None
+    assert drive([target], state='SLOW').advisory.state == 'SLOW'
+    assert drive([target], state='STOP').advisory.state not in ('SLOW', 'CRUISE')
+    for change in (dict(cls='person'), dict(clear_kind='blocked'), dict(clear_kind='small'),
+                   dict(observation_age_s=.2), dict(distance_conflict=True), dict(distance_borrowed=True),
+                   dict(distance_source='track_predicted'), dict(distance_limited=True),
+                   dict(wiper_contact_occluded=True), dict(zone='truncated'), dict(track_id=None)):
+        assert blocker(replace(target, **change)) is not None
+    assert blocker(target, replace(target, cls='person'))[0] == 1

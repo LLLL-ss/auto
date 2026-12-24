@@ -30,6 +30,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from ..perception.occlusion import box_iou
 from ..types import BypassSpace, Obstacle
 
 FREE, BLOCKED, OUTSIDE, HIDDEN = 0, 1, 2, 3
@@ -131,6 +132,22 @@ def side_clearance(road: np.ndarray, cam, blocker: Obstacle, obstacles: list[Obs
 HAZARD_CLASSES = ("rock", "debris", "object")
 
 
+def _usable_height_observation(ob):
+    return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
+            and ob.detection_source == 'detector' and ob.observation_age_s == 0.
+            and ob.distance_valid and ob.distance_status in ('estimated', 'measured')
+            and math.isfinite(ob.distance_forward_m) and ob.distance_forward_m > 0.
+            and not ob.distance_borrowed and not ob.distance_conflict and not ob.distance_limited
+            and ob.distance_source != 'track_predicted'
+            and not ob.wiper_contact_occluded and ob.wiper_overlap == 0.)
+
+
+def confirmed_low_profile(ob):
+    """A size label or a stale track alone cannot release the lane stop."""
+    return (getattr(ob, 'low_profile_confirmed', False) and ob.clear_kind == 'low'
+            and _usable_height_observation(ob))
+
+
 def object_size(cam, box, size: tuple) -> tuple[float, float]:
     """(width on the road, upper bound of the height) in metres of an object standing on the ground, or nan.
 
@@ -173,7 +190,36 @@ class HazardAssessor:
 
     def reset(self) -> None:
         self.tracks: dict = {}
+        self.low_tracks = {}  # only the last completed exposure, not the tracker lifetime
+        self.low_streaks = {}
         self.announced: dict = {}          # track -> side last given as the way round
+
+    def pavement_candidates(self, obstacles, cam, t, previous_t):
+        """Provisional pavement support before ranging, never a motion permit.
+
+        Road fitting precedes this frame's range update. Recheck the current
+        footprint against a fully assessed track from the immediately preceding
+        frame. The caller must still require the current verdict before motion.
+        """
+        if (not self.enabled or not self.low_tracks or not cam.calibrated or previous_t is None
+                or not 0. < t - previous_t <= min(.35, self.window)):
+            return set()
+        candidates = set()
+        for ob in obstacles:
+            last = self.low_tracks.get(ob.track_id)
+            if (last is None or last[0] != previous_t or last[1] != ob.cls
+                    or ob.detection_source != 'detector' or ob.observation_age_s != 0.
+                    or ob.wiper_contact_occluded or ob.wiper_overlap != 0.):
+                continue
+            whole, _ = self._cluster(ob, obstacles)
+            left, top, right, bottom = whole.box
+            if not (0. < left < right < self.size[0] - 1 and 0. < top < bottom < self.size[1] - 1
+                    and box_iou(last[2], whole.box) >= .6):
+                continue
+            width, height = object_size(cam, whole.box, self.size)
+            if 0. < width <= self.small_w and 0. < height <= self.low:
+                candidates.add(id(ob))
+        return candidates
 
     @staticmethod
     def _cluster(ob: Obstacle, obstacles: list[Obstacle]):
@@ -196,6 +242,11 @@ class HazardAssessor:
                scale: float = 1.) -> list[BypassSpace]:
         """Sets clear_kind, the size and (when passable on a side) pass_side / pass_width_m; returns the side spaces."""
         spaces = []
+        self.low_tracks.clear()
+        previous, self.low_streaks = self.low_streaks, {}
+        for ob in obstacles:
+            if ob.cls in HAZARD_CLASSES:
+                ob.low_profile_confirmed = False
         if not self.enabled or road is None or cam is None:
             return spaces
         seen = set()
@@ -220,6 +271,14 @@ class HazardAssessor:
             history = self.tracks.setdefault(ob.track_id, deque())
             if history and not 0 <= t-history[-1][0] <= self.window:
                 history.clear()
+            usable_low = (low and 0. < height and 0. < width <= self.small_w and math.isfinite(t)
+                          and _usable_height_observation(ob))
+            if usable_low:
+                # Unlike the majority vote for a bypass, this evidence must
+                # not bridge missing tracks, invalid ranges or camera gaps.
+                last, label, count = previous.get(ob.track_id, (t, None, 0))
+                consecutive = label == ob.cls and 0. < t-last <= min(.35, self.window)
+                self.low_streaks[ob.track_id] = (t, ob.cls, count+1 if consecutive else 1)
             history.append((t, low, free, width, height, "；".join(notes)))
             while t-history[0][0] > self.window:
                 history.popleft()
@@ -241,6 +300,12 @@ class HazardAssessor:
                 ways, key=lambda name: (len(seen_free[name]), float(np.median(seen_free[name]))), default="")
             if sum(item[1] for item in history) >= self.share*n:
                 ob.clear_kind = "low"
+                # The median alone can lag a rising obstacle. Require consecutive,
+                # distinct detector exposures, including the one driving this decision.
+                ob.low_profile_confirmed = (usable_low and
+                                            self.low_streaks[ob.track_id][2] >= max(2, self.min_obs))
+                if ob.low_profile_confirmed:
+                    self.low_tracks[ob.track_id] = (t, ob.cls, tuple(whole.box))
             elif way:
                 ob.pass_side = self.announced[ob.track_id] = way
                 ob.pass_width_m = float(np.median(seen_free[way]))

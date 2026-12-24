@@ -299,3 +299,33 @@ def test_disabled_detection_and_dimension_mismatch():
         detector().update(image[:100], 0.)
     with pytest.raises(ValueError, match="三通道"):
         detector().update(image[..., 0], 0.)
+
+
+def test_sparse_local_motion_cannot_need_full_image_shears(monkeypatch):
+    before = scene()
+    current = before.copy()
+    current[64:110, 140:174] = 10
+    calls = []
+    warp = cv2.warpAffine
+
+    def counted(image, matrix, size, **kwargs):
+        calls.append(size)
+        return warp(image, matrix, size, **kwargs)
+
+    det = detector()
+    det.update(before, 0.)
+    monkeypatch.setattr(cv2, 'warpAffine', counted)
+    assert not det.update(current, .1).active
+    assert not calls, "no projected row can span more than 34 of 320 columns"
+
+
+@pytest.mark.parametrize("slope", [-.45, -.15, .05, .35, .5])
+def test_sparse_diagonal_blade_with_subpixel_shear_keeps_full_mask(slope):
+    image = scene()
+    moving, _ = blade(image, slope=slope, thickness=6)
+    det = detector()
+    det.update(image, 0.)
+    found = det.update(moving, .1)
+    assert found.active
+    y = np.rint(H/2 + slope*(np.arange(W)-(W-1)/2)).astype(int)
+    assert found.mask[y, np.arange(W)].all()

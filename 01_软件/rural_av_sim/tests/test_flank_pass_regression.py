@@ -13,6 +13,35 @@ from test_clipped_queue import lane_image
 from test_marked_lane import CAM, VEH
 
 
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('change', ['clear', 'inside', 'person', 'blocked', 'missing', 'tyre', 'stale', 'near'])
+def test_refit_needs_current_separation_and_clear_pavement(side, change):
+    model = MarkedLane(profile(None), CAM, VEH)
+    road = np.ones((240, 320), np.float32)
+    image = lane_image(side, -.1)
+    for t in (0., .15, .30, .45, .60):
+        guide = model.update(image, road, t, 1.4, False)
+    assert guide.valid
+    model.lane = replace(model.lane, residual_m=.03)
+    model.times = [1., 1.3]
+    inner = 449. if change != 'near' else 430.
+    a, b = (inner, 640.) if side > 0 else (0., 640.-inner)
+    car = Obstacle(4, 'person' if change == 'person' else 'car', .91, (a, 224., b, 377.),
+                   in_corridor=change == 'inside', observation_age_s=.1 if change == 'stale' else 0.,
+                   distance_m=1.3, distance_forward_m=.64, distance_lateral_m=-side*1.13,
+                   distance_source='metric3d', distance_status='partial', distance_target='visible_surface',
+                   distance_confidence=.16, distance_depth_m=2.)
+    model.separated = set() if change == 'missing' else {id(car)}
+    model.separated_band = road > 0.
+    if change == 'blocked':
+        road[173, 160] = 0.
+    if change == 'tyre':
+        image[350:366, 320+side*np.arange(86, 122)] = 20
+    result = model.departing_flanks(image, road, [car], 1.3, 1.4, PredictionOutput())
+    assert (id(car) in result) == (change == 'clear')
+    assert model.times == [1., 1.3]
+
+
 def recheck(cfg, side, case='', scale=1):
     cam = replace(CAM, width=640*scale, height=480*scale, cx=320*scale, cy=240*scale,
                   fx=CAM.fx*scale, fy=CAM.fy*scale)

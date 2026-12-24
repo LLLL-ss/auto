@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from traffic import start
 from traffic.ambient import DEFAULT_VEHICLES, DEFAULT_WALKERS
+from traffic.vision_check import camera_display, parked_measurement
 
 CLIENT = start.PROJECT / '01_软件' / 'rural_av_sim'
 ENTRY = '启动软件.cmd'
@@ -94,7 +95,7 @@ def probe(argv):
         raise RuntimeError('Unexpected client command')
     os.environ['QT_QPA_PLATFORM'] = 'windows'
     sys.path.insert(0, str(CLIENT))
-    from ruralav import pipeline  # noqa: F401  Load PyTorch DLLs before Qt
+    from ruralav import config, pipeline  # noqa: F401  Load PyTorch DLLs before Qt
     from ruralav.config import load_config
     from ruralav.vehicle.carla_status import parse_carla_status
     from ruralav.gui.main_window import MainWindow
@@ -119,6 +120,10 @@ def probe(argv):
     def raw(worker, *args, **kwargs):
         image, result, _ = worker.last
         if worker.live and worker.carla_live and image is not None:
+            if vision and (not parked_measurement(result, worker.pipe.speed)
+                           or any(getattr(image, key, None) is not None
+                                  for key in ('carla_path', 'carla_traffic'))):
+                failures.append('Invalid parked speed sample or annotated camera input')
             digest = hashlib.sha256(image.tobytes()).hexdigest()
             received[int(result.frame_idx)] = (list(image.shape), digest)
             if not (folder / 'rgb.png').is_file() and worker.playing:
@@ -148,12 +153,21 @@ def probe(argv):
         turn = result.steering_wheel_turn
         if vision and (window.worker.lane_follower is not None or window.worker.pipe.local_camera is not None
                        or window._carla_preview is not None or window._vision_preview is None
-                       or window._vision_preview.navigation or data['display_result'] is not result
-                       or result.prediction.speed_source != 'live_operator'
+                       or window._vision_preview.navigation or not camera_display(result, data['display_result'])
+                       or not info['matched'] or not (0 <= data['display_result'].carla_speed_kmh < .1)
                        or any(o.distance_source == 'carla_actor' for o in result.obstacles)):
-            failures.append('Unexpected simulator-only perception or renderer')
+            failures.append(
+                'Unexpected simulator-only perception or renderer: '
+                f'lane_follower={window.worker.lane_follower is not None}, '
+                f'local_camera={window.worker.pipe.local_camera is not None}, '
+                f'route_preview={window._carla_preview is not None}, '
+                f'camera_preview={window._vision_preview is not None}, '
+                f'navigation={getattr(window._vision_preview, "navigation", None)}, '
+                f'camera_display={camera_display(result, data["display_result"])}, matched={info["matched"]}, '
+                f'speed={result.prediction.speed_source}, '
+                f'actor_range={any(o.distance_source == "carla_actor" for o in result.obstacles)}')
         event(stream, 'frame', **info, frame=fid, shape=shape, sha256=sha, playing=working,
-              grabbed=data.get('live_grabbed'), latency_ms=data.get('live_latency_ms'),
+              grabbed=data.get('live_grabbed'), dropped=data.get('live_dropped'), latency_ms=data.get('live_latency_ms'),
               source=turn.source if turn else None, valid=bool(turn and turn.valid),
               state=result.advisory.state, obstacles=len(result.obstacles),
               display_fps=window._live_preview.fps(time.perf_counter()) if window._live_preview else None,
@@ -191,11 +205,14 @@ def probe(argv):
 
     with (folder / 'gui.jsonl').open('x', encoding='utf-8', buffering=1) as stream:
         event(stream, 'start', pid=os.getpid(), argv=argv)
+        history_path = config.vehicle_history_path
+        config.vehicle_history_path = lambda: folder / 'vehicle_history.json'
         MainWindow.show, MainWindow._on_frame, PlaybackWorker._emit = hidden, delivered, raw
         try:
             code = main.main(argv)
             event(stream, 'exit', code=code)
         finally:
+            config.vehicle_history_path = history_path
             MainWindow.show, MainWindow._on_frame, PlaybackWorker._emit = show, on_frame, emit
     return code or int(bool(failures))
 
@@ -325,7 +342,7 @@ def main(argv=None):
     folder.mkdir(parents=True)
     print(folder, flush=True)
     results = []
-    for mode in (('full', 'lane') if args.mode == 'both' else [args.mode]):
+    for mode in (MODE_ARGUMENTS if args.mode == 'both' else [args.mode]):
         try:
             result = run_entry(mode, folder / mode, args.seconds)
         except Exception:

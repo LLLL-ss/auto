@@ -10,6 +10,7 @@ from statistics import median
 import cv2
 import numpy as np
 
+from ..perception.passing import confirmed_low_profile
 from ..geometry.camera import CameraModel
 from ..perception.local_lane import LaneCamera, LaneEstimate
 from ..perception.traffic_light import find_stop_marking
@@ -95,6 +96,8 @@ def refine_lane_contacts(image, lane, obstacles):
 def blocking_obstacle(result: FrameResult, lane: LaneEstimate, speed: float, image=None) -> tuple[int, float] | None:
     stop_range = max(6., 2.5 + speed * .9 + speed**2 / 6.)
     for index, obstacle in enumerate(result.obstacles):
+        if confirmed_low_profile(obstacle):
+            continue
         if obstacle.cls == 'object' and obstacle.carla_road_cover and obstacle.clear_kind == 'low':
             continue
         left, _, right, bottom = obstacle.box

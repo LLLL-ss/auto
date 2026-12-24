@@ -110,6 +110,213 @@ def test_narrow_pair_cannot_release_on_partial_or_unmatched_green(fault):
         assert signal.state != 'green'
 
 
+def shaded_slots(red, mirror=False):
+    image = np.full((480, 640, 3), 94, np.uint8)
+    for x, n in ((296, 2), (321, 1)):
+        image[211:218, x-1:x+1] = 20
+        image[211:217:2, x-1] = (9, 121, 155)
+        image[213, x] = (12, 118, 146)
+        image[215, x] = (172, 210, 231)
+        if red:
+            image[212, x-n+1:x+1] = (77, 163, 254)
+        else:
+            image[216:218, x] = (171, 250, 206)
+    if mirror:
+        return image[:, ::-1].copy(), light((341., 210., 346., 219.), .48)
+    return image, light((294., 210., 299., 219.), .48)
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('fault', ['none', 'middle', 'red', 'missing', 'dim', 'divider', 'shift',
+                                   'other_head', 'repaint', 'unanchored', 'late'])
+def test_vertical_green_under_a_single_row_red_requires_a_stationary_stack(fault, mirror):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    image, anchor = shaded_slots(True, mirror)
+    for i in range(6):
+        signal = reader.update(image, [] if fault == 'unanchored' else [anchor], i*.18)
+    if fault != 'unanchored':
+        assert signal.state == 'red' and reader.sim_red_pending
+    image, _ = shaded_slots(False)
+    boxes = []
+    if fault == 'middle':
+        image[214, 321] = (0, 97, 135)
+    if fault == 'red':
+        image[212, 295] = (77, 163, 254)
+    if fault == 'missing':
+        image[216:218, 321] = 20
+    if fault == 'dim':
+        image[217, 296] = (127, 230, 179)
+    if fault == 'divider':
+        image[213, 321] = 16
+    if fault == 'shift':
+        image = np.roll(image, 1, axis=1)
+    if fault == 'other_head':
+        image[213:216, 308:311] = (5, 35, 246)
+        boxes = [light((307., 208., 312., 220.), .9)]
+    if fault == 'repaint':
+        image[216, 320] = 199
+    if mirror:
+        image = image[:, ::-1].copy()
+        boxes = [light((328., 208., 333., 220.), .9)] if boxes else []
+    for i in range(6, 12):
+        signal = reader.update(image, boxes, i*.18 + (3. if fault == 'late' else 0.))
+        assert (signal.state == 'green') == (fault == 'none' and i >= 9)
+
+
+def sunlit_slots(red, mirror=False):
+    """Two and one pixel wide apertures with a bright divider on every other row."""
+    image = np.full((480, 640, 3), 58, np.uint8)
+    for start, end in ((306, 308), (330, 331)):
+        image[209:216:2, start:end] = (82, 207, 241)
+        image[210 if red else 214, start:end] = (88, 170, 254) if red else (166, 252, 214)
+    if mirror:
+        return image[:, ::-1].copy(), light((331., 208., 335., 216.), .38)
+    return image, light((305., 208., 309., 216.), .38)
+
+
+@pytest.mark.parametrize('path, live_source', [(p, True) for p in PROFILES] + [
+    (p, False) for p in (None, 'configs/cloud_ascend.yaml', 'configs/vehicle_ascend.yaml',
+                         'configs/carla_cuda.yaml')])
+@pytest.mark.parametrize('mirror', [False, True])
+def test_single_scanline_lamps_need_a_full_red_to_green_transition(path, live_source, mirror):
+    from ruralav.config import load_config
+
+    reader = TrafficLightRecognizer(profile(path) if live_source else load_config(path), 640, 480)
+    image, anchor = sunlit_slots(True, mirror)
+    for i in range(6):
+        signal = reader.update(image, [anchor], i*.2)
+    assert signal.state == 'red' and reader.sim_red_pending
+    image, _ = sunlit_slots(False, mirror)
+    for i in range(1, 7):
+        signal = reader.update(image, [], 1. + i*.2)
+        assert signal.raw_state == 'green'
+        assert (signal.state == 'green') == (i >= 4)
+    assert signal.green_pair_frames >= 4 and not reader.sim_red_pending
+
+
+@pytest.mark.parametrize('fault', ['dark', 'one', 'upper', 'middle', 'white', 'missing_divider',
+                                   'old', 'moved', 'other_red', 'other_yellow', 'turn', 'dim', 'partial'])
+def test_single_scanline_transition_vetoes(fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    image, anchor = sunlit_slots(True)
+    for i in range(6):
+        reader.update(image, [anchor], i*.2)
+    assert reader.sim_red_pending
+    image, _ = sunlit_slots(False)
+    boxes = []
+    if fault == 'dark':
+        image[214, :] = 58
+    if fault == 'one':
+        image[214, 330] = 58
+    if fault == 'upper':
+        image[210, 330] = (89, 171, 255)
+    if fault == 'middle':
+        image[212, 307] = (161, 249, 255)
+    if fault == 'white':
+        image[214, 330] = (250, 252, 245)
+    if fault == 'missing_divider':
+        image[211, 330] = 58
+    if fault == 'dim':
+        image[214, 330] = (117, 199, 180)
+    if fault == 'partial':
+        image[214, 307] = 58
+    if fault == 'moved':
+        image = np.roll(image, 1, axis=1)
+    if fault in ('other_red', 'other_yellow'):
+        boxes = [light((316., 207., 321., 217.), .91)]
+        image[210:213, 317:320] = (12, 21 if fault == 'other_red' else 178, 251)
+    for i in range(1, 7):
+        t = 1. + i*.2 + (3. if fault == 'old' else 0.)
+        signal = reader.update(image, boxes, t, 24. if fault == 'turn' else 0.)
+        assert signal.state != 'green' and reader.sim_red_pending
+
+
+@pytest.mark.parametrize('fault', ['none', 'other_digits', 'round', 'arrow', 'out_of_box',
+                                   'remaining_red', 'weak', 'amber', 'shift', 'different', 'one', 'blank'])
+def test_complete_pair_switch_is_distinct_from_a_separate_amber_countdown(fault):
+    from ruralav.perception.traffic_light import _red_faces, _simulator_heads
+    from ruralav.types import TrafficLamp
+
+    heads = ((285., 207.), (315., 207.))
+    image = np.full((480, 640, 3), 34, np.uint8)
+    for x in (285, 315):
+        image[205, x-1:x+1] = image[208, x-1:x+1] = (4, 121, 156)
+        image[213, x] = (9, 118, 149)
+    before = image.copy()
+    for x in (285, 315):
+        before[206:208, x-1:x+1] = (77, 166, 253)
+        image[212, x-1:x+1] = (172, 252, 208)
+    lamp = TrafficLamp((282., 204., 287., 215.), .58, 'yellow', 'digits', True)
+    lamps = [lamp]
+    if fault == 'other_digits':
+        lamps.append(replace(lamp, box=(302., 204., 307., 215.)))
+    if fault in ('round', 'arrow'):
+        lamp.shape = fault
+    if fault == 'out_of_box':
+        lamp.box = (282., 204., 287., 211.)
+    if fault == 'remaining_red':
+        image[206, 284] = before[206, 284]
+    if fault == 'weak':
+        image[212, 285] = (118, 229, 180)
+    if fault == 'amber':
+        image[210, 315] = (0, 97, 135)
+    if fault == 'shift':
+        image = np.roll(image, 1, axis=1)
+    if fault == 'different':
+        image[208, 314] = 52
+    if fault == 'one':
+        image[212, 314:316] = 34
+    if fault == 'blank':
+        before[:] = 34
+    paired = _simulator_heads(image, lamps, heads, allow_new_green=False, compact_pair_recheck=True,
+                              red_faces=_red_faces(before, heads))
+    assert bool(paired and all(l.color == 'green' for l in lamps if l.relevant)) == (fault == 'none')
+
+
+def wider_pair(color):
+    """Nearer heads have a two-row upper aperture and a three-row lower one."""
+    image = np.full((480, 640, 3), 45, np.uint8)
+    for x in (301, 342):
+        image[184:196, x-2] = (0, 204, 242)
+        image[191, x-1:x+1] = image[195, x-1:x+1] = (16, 205, 241)
+        if color == 'red':
+            image[185:187, x-1:x+1] = (74, 168, 254)
+        if color == 'green':
+            image[192:195, x-1:x+1] = (157, 252, 213)
+    return image
+
+
+@pytest.mark.parametrize('defect', ['none', 'moved', 'red', 'amber', 'glint',
+                                    'paint', 'cut', 'one', 'other', 'expired'])
+def test_tracked_wider_pair_needs_two_complete_transitions_and_no_conflict(defect):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    anchors = [light((x-2., 184., x+3., 197.), .5) for x in (301, 342)]
+    for i in range(6):
+        signal = reader.update(wider_pair('red'), anchors, i*.2)
+    assert signal.state == 'red' and reader.sim_red_pending
+    image = wider_pair('green')
+    if defect == 'moved':
+        image = np.roll(image, 1, axis=0)
+    if defect == 'red':
+        image[185, 301] = (74, 168, 254)
+    if defect == 'amber':
+        image[189, 301] = (45, 175, 250)
+    if defect == 'glint':
+        image[194, 301] = 245
+    if defect == 'paint':
+        image[191, 342] = 45
+    if defect == 'cut':
+        image[192, 342] = 45
+    if defect == 'one':
+        image[192:195, 341:343] = 60
+    if defect == 'other':
+        image[187:190, 320:323] = (2, 37, 255)
+        anchors.append(light((319., 183., 324., 196.), .8))
+    for i in range(1, 7):
+        signal = reader.update(image, anchors, 1.+i*.2+(3. if defect == 'expired' else 0.))
+        assert (signal.state == 'green') == (defect == 'none' and i >= 4)
+
+
 def bright_rim_pair(color, mirror=False):
     image = np.full((480, 640, 3), 50, np.uint8)
     for x in (317, 338):

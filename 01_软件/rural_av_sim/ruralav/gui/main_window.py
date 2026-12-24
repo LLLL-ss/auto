@@ -209,7 +209,7 @@ class MainWindow(QMainWindow):
         self.seek_hint.hide()
         self.time_label = QLabel("00:00 / 00:00")
         self.raw_camera = QCheckBox('实时原画')
-        self.raw_camera.setToolTip('主画面显示最新相机帧，右上角显示对应分析帧和标注。暂停可放大检查分析帧。')
+        self.raw_camera.setToolTip('分析持续较慢时自动显示实时原画，右上角保留独立的分析帧和标注。可手动切回，暂停可放大检查分析帧。')
         self.raw_camera.toggled.connect(self._set_raw_camera)
         self.raw_camera.hide()
         seek = QHBoxLayout()
@@ -770,7 +770,9 @@ class MainWindow(QMainWindow):
         if carla and not self.cfg['vehicle'].get('carla_live_vision'):
             self._carla_preview = CameraPreview(self, navigation=False)
             self.worker.preview_active = True
-        elif is_live(path) and (carla or self.cfg['vehicle'].get('live_camera')):
+        elif is_live(path):
+            # Preview follows the source. Output eligibility still requires
+            # an independently matched camera, vehicle and fresh exposure.
             self._vision_preview = CameraPreview(self)
             self.worker.preview_active = True
         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})

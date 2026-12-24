@@ -73,6 +73,52 @@ def test_ordinary_colour_votes_must_not_bypass_a_shorter_pair_window():
     assert reader.update(compact(), [], 1.).state == "green"
 
 
+def test_green_pair_after_interruption_needs_four_new_exposures_even_at_high_fps():
+    reader = holding()
+    for i in range(1, 6):
+        signal = reader.update(compact(), [], i*.08)
+    assert signal.state == 'green' and signal.observation_age_s == 0.
+    blank = reader.update(np.zeros_like(compact()), [], .48)
+    assert blank.green_pair_frames == 0
+    for i in range(1, 5):
+        signal = reader.update(compact(), [], .48+i*.08)
+        assert signal.green_pair_frames == i
+        assert (signal.observation_age_s == 0.) == (i == 4)
+
+
+@pytest.mark.parametrize('fault', ['none', 'red', 'amber', 'dim', 'moved', 'white',
+                                   'lost', 'cap', 'foot', 'other', 'no_reference'])
+def test_dark_upper_apertures_separated_by_paint_need_a_tracked_lower_pair(fault):
+    reader = holding()
+    image = compact()
+    image[192, [290, 313]] = (12, 115, 152)
+    if fault == 'red':
+        image[191, 290] = (12, 25, 250)
+    if fault == 'amber':
+        image[194, 313] = (14, 170, 249)
+    if fault == 'dim':
+        image[194, 313] = (10, 96, 132)
+    if fault == 'moved':
+        image = np.roll(image, 2, axis=1)
+    if fault == 'white':
+        image[195:197, 313] = 250
+    if fault == 'lost':
+        image[195:197, 290] = 30
+    if fault == 'cap':
+        image[190, 290] = 50
+    if fault == 'foot':
+        image[197, 313] = 50
+    if fault == 'no_reference':
+        reader = recognizer()
+    boxes = []
+    if fault == 'other':
+        boxes = [Obstacle(None, 'traffic light', .9, (299., 189., 305., 199.))]
+        image[192:195, 300:304] = (14, 170, 249)
+    for i in range(1, 7):
+        signal = reader.update(image, boxes, .18*i)
+        assert (signal.state == 'green') == (fault == 'none' and i >= 4)
+
+
 def test_returning_green_pair_counts_only_current_matching_heads_after_a_gap():
     reader = holding()
     assert sequence(reader, compact(), 4)[-1] == "green"
@@ -285,4 +331,22 @@ def test_distant_tracked_green_needs_dark_upper_lenses_in_both_housings():
             assert states == ["red"]*3 + ["green"]*3
         else:
             assert "green" not in states and r.sim_red_pending
+
+
+def test_green_transition_accepts_a_lower_lens_already_visible_in_red_exposure():
+    from ruralav.perception.traffic_light import _green_transition_pair
+    image = np.full((40, 80, 3), 26, np.uint8)
+    for x in (20, 47):
+        image[12, x:x+2] = (0, 118, 150)
+        image[13, x] = (100, 191, 218)
+        image[15, x] = (100, 191, 218)
+        image[16:18, x] = (164, 252, 212)
+        image[18, x] = (109, 171, 219)
+    r, g, b = (image[:, :, i].astype(np.int16) for i in (2, 1, 0))
+    assert _green_transition_pair(image, ((20., 17.), (47., 17.)),
+                                 ((20., 12.), (47., 12.)), r, g, b, 0, 0)
+    image[16, 47] = (20, 20, 255)
+    r, g, b = (image[:, :, i].astype(np.int16) for i in (2, 1, 0))
+    assert not _green_transition_pair(image, ((20., 17.), (47., 17.)),
+                                      ((20., 12.), (47., 12.)), r, g, b, 0, 0)
 

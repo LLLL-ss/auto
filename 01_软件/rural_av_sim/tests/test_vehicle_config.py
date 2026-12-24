@@ -10,6 +10,19 @@ from ruralav import config
 from ruralav.config import ConfigError, load_config, validate_vehicle
 
 
+def test_default_yaml_reload_and_nested_profile_isolation(tmp_path, monkeypatch):
+    path = tmp_path / 'defaults.yaml'
+    monkeypatch.setattr(config, 'DEFAULT_CONFIG', path)
+    path.write_text('road: {samples: [1, 2]}', encoding='utf8')
+    config._load_yaml(path)['road']['samples'].append(3)
+    assert config._load_yaml(path)['road']['samples'] == [1, 2]
+    path.write_text('road: {samples: [4, 5]}', encoding='utf8')
+    assert config._load_yaml(path)['road']['samples'] == [4, 5]
+    path.write_text('road: [', encoding='utf8')
+    with pytest.raises(ConfigError):
+        config._load_yaml(path)
+
+
 def test_defaults_keep_the_software_offline():
     vehicle = load_config()["vehicle"]
     raw_vehicle = yaml.safe_load(Path(config.DEFAULT_CONFIG).read_text(encoding="utf-8"))["vehicle"]

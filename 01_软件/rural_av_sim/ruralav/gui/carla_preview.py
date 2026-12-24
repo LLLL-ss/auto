@@ -203,7 +203,7 @@ class CarlaPreview(QObject):
     def _show_paused(self):
         sample, image = self._snapshot
         self.window.view.set_image(image, fit=True)
-        self.window.time_label.setText(f'已暂停  分析帧 {sample.result.frame_idx}')
+        self.window.time_label.setText(f'实时  已暂停  分析帧 {sample.result.frame_idx}')
 
     def _inset_label(self):
         sample = self._snapshot[0]
@@ -292,7 +292,10 @@ class CarlaPreview(QObject):
             width = min(w, max(1, round(h * aspect)))
             height = min(h, max(1, round(w / aspect)))
             left, top = (w - width) // 2, (h - height) // 2
-            return np.ascontiguousarray(out[top:top+height, left:left+width])
+            # _display_image accepts row strides and owns the converted pixels.
+            # Keep this horizontal crop as a view until that single copy.
+            crop = out[top:top+height, left:left+width]
+            return crop if out is frame and not self.navigation else np.ascontiguousarray(crop)
         return _live_view(out, FrameResult(0, 0., RoadGeometry(), SteeringOutput()), aspect)[0]
 
     def refresh(self, redraw=False):
@@ -375,18 +378,39 @@ class CarlaPreview(QObject):
 
 
 class CameraPreview(CarlaPreview):
-    """Show paired analyses full size by default, or alongside a live raw camera."""
+    """Keep slow analysis paired in an inset without slowing camera playback."""
 
     analysis_only = True
 
     def __init__(self, window, *, navigation=False):
         super().__init__(window, navigation=navigation)
         self._stale = False
+        self._auto_preview = True
+        self._slow_frames = 0
         # Finished renders wake Qt directly. The timer only checks for stale
         # data and acts as a fallback when the UI thread has been busy.
         self.timer.setInterval(50)
 
+    def receive(self, data, *, superseded=False):
+        count = self.analysis_count
+        super().receive(data, superseded=superseded)
+        if (not self._auto_preview or not self.timer.isActive() or not data.get('playing')
+                or superseded or self.analysis_count == count):
+            return
+        source = self.window.worker.src
+        rate = data['fps']
+        # Ignore startup and isolated stalls. Switch only when distinct
+        # exposures repeatedly arrive much faster than completed analyses.
+        slow = (0. < rate < 15. and data['proc_ms'] >= 65.
+                and callable(getattr(source, 'preview_after', None))
+                and source.capture_fps() >= max(15., 1.5 * rate))
+        self._slow_frames = self._slow_frames + 1 if slow else 0
+        if self._slow_frames >= 3:
+            self.window.raw_camera.setChecked(True)
+
     def set_raw_camera(self, enabled):
+        # An explicit selection lasts for this camera session, including pauses.
+        self._auto_preview = False
         if self.raw_camera == enabled:
             return
         # Capture sequences and analysis indices are independent. Never mix
@@ -405,6 +429,7 @@ class CameraPreview(CarlaPreview):
             self.refresh(redraw=True)
 
     def play(self):
+        self._slow_frames = 0
         if self.raw_camera:
             # The fitted pause snapshot is an analysis, never a camera paint.
             self.current = None

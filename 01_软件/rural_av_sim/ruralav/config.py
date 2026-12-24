@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -325,6 +326,12 @@ def deep_merge(base: dict, override: dict | None) -> dict:
     return out
 
 
+@lru_cache(maxsize=1)
+def _parse_defaults(text: str):
+    """Cache only the bundled YAML parse, keyed by exact content."""
+    return yaml.safe_load(text)
+
+
 def _load_yaml(path: Path) -> dict:
     if not path.exists():
         raise ConfigError(f"配置文件不存在：{path}")
@@ -332,7 +339,10 @@ def _load_yaml(path: Path) -> dict:
     # 不把解析库的错误原样抛给调用方（它们只处理 ConfigError）。
     try:
         with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f) or {}
+            # Every profile starts from a mutable tree. Always reread the file
+            # and isolate even nested values before applying any adjustments.
+            data = (copy.deepcopy(_parse_defaults(f.read())) if path == DEFAULT_CONFIG
+                    else yaml.safe_load(f)) or {}
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         where = f"第 {mark.line + 1} 行第 {mark.column + 1} 列：" if mark is not None else ""

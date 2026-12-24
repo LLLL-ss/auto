@@ -30,6 +30,111 @@ def choose(planner, pavement, t, **kwargs):
     return planner.update(pavement, t, 1.8, **params)
 
 
+def signal_entry():
+    from ruralav.planning.marked_lane import PaintedLaneGuidance
+    from ruralav.types import TrafficLamp
+    lamps = [TrafficLamp((x-3, 180, x+3, 195), .8, 'green', 'round', True) for x in (300, 340)]
+    signal = TrafficSignal(state='green', raw_state='green', lamps=lamps, green_pair_frames=5)
+    lane = LaneEstimate(False, 'one_side', left_rows=21, extent_m=8., left_continuous_m=5.25,
+                        residual_m=.02)
+    marked = PaintedLaneGuidance(valid=True, source='painted_lane', speed_mps=0.,
+                                 target_x_m=7., target_y_m=0., green_crossing=True, entry_markings=True)
+    return dict(signal=signal, obstacles=[], lane=lane, marked=marked, blocked=False)
+
+
+def test_entry_needs_both_transverse_paint_and_current_zebra_stripes():
+    from ruralav.planning.marked_lane import MarkedLane
+    from test_marked_lane import PAVEMENT, VEH, road_image
+    model = MarkedLane(load_config(), CAM, VEH)
+    for i in range(4):
+        guide = model.update(road_image(), PAVEMENT, i*.15, 0., False)
+    assert guide.valid and not guide.green_crossing and not guide.entry_markings
+    signal = signal_entry()['signal']
+    image = road_image(sides=(-1,))
+    v, u = np.indices(image.shape[:2])
+    x, y = CAM.image_to_ground(u, v)
+    x, y = x.reshape(v.shape), y.reshape(v.shape)
+    image[((x >= 7.6) & (x <= 7.9)) | ((x >= 9.7) & (x <= 10.1))] = 225
+    without_zebra = image.copy()
+    image[(x >= 10.2) & (x <= 12.5) & (np.cos((y+.25)*2*np.pi) > 0.)] = 225
+    flags = []
+    for i, frame in enumerate([image, image, without_zebra], start=4):
+        guide = model.update(frame, PAVEMENT, i*.15, 0., False, crossing_signal=signal)
+        assert guide.valid and guide.green_crossing
+        flags.append(guide.entry_markings)
+    assert model.crosswalk  # The speed cap may persist. Entry evidence must not.
+    assert flags == [False, True, False]
+
+
+@pytest.mark.parametrize('fault', ['none', 'missing_bar', 'unverified', 'old', 'turn', 'one_head', 'side',
+                                   'not_aligned', 'person', 'far_gap', 'red', 'yellow', 'unconfirmed', 'wiper',
+                                   'false_bilateral', 'different_signal', 'path_gap'])
+def test_controlled_straight_crossing_checks_beyond_the_paint_on_each_exposure(planner, fault):
+    args = signal_entry()
+    road = surface(False)
+    signal = args['signal']
+    if fault in ('missing_bar', 'false_bilateral'):
+        args['marked'].entry_markings = False
+    if fault == 'false_bilateral':
+        # A short bilateral fit may be retained as raw data while steering
+        # still depends on the crossing. Do not mistake this for reacquisition.
+        args['lane'] = replace(args['lane'], valid=True, reason='tracking', extent_m=10., right_rows=7)
+    if fault == 'different_signal':
+        signal.lamps.append(replace(signal.lamps[0], color='yellow'))
+    if fault == 'path_gap':
+        args['marked'].partially_visible = True
+    if fault == 'unverified':
+        args['marked'].pavement_unverified = True
+    if fault == 'old':
+        signal.observation_age_s = .08
+    if fault == 'turn':
+        signal.turning = True
+    if fault == 'one_head':
+        signal.lamps.pop()
+    if fault == 'side':
+        signal.lamps[1].box = (290, 180, 296, 195)
+    if fault == 'not_aligned':
+        args['lane'] = replace(args['lane'], offset_m=.6)
+    if fault == 'person':
+        args['obstacles'] = [Obstacle(2, 'person', .9, (95., 195., 125., 274.))]
+    if fault == 'far_gap':
+        road[264:267] = 0.
+    if fault in ('red', 'yellow'):
+        signal.state = signal.raw_state = fault
+    if fault == 'unconfirmed':
+        signal.green_pair_frames = 1
+    if fault == 'wiper':
+        args['blocked'] = True
+    for i in range(6):
+        assert planner.update(road, i*.15, 0., **args) is None
+        if i < 2:
+            assert not planner.through
+    assert bool(planner.through) == (fault == 'none')
+
+
+@pytest.mark.parametrize('lost', ['stop', 'delay', 'obstacle', 'light', 'direction', 'missing', 'none'])
+def test_crossing_progress_cannot_restart_from_a_previous_bar(planner, lost):
+    args = signal_entry()
+    road = surface(False)
+    for i in range(4):
+        planner.update(road, i*.15, 0., **args)
+    assert planner.through
+    args['marked'].entry_markings = False
+    args['lane'] = LaneEstimate()
+    if lost == 'light':
+        args['signal'].raw_state = 'unknown'
+    if lost == 'obstacle':
+        args['obstacles'] = [Obstacle(3, 'car', .9, (267., 225., 375., 274.))]
+    if lost == 'direction':
+        args['marked'].target_y_m = .7
+    if lost == 'missing':
+        road[280:288] = 0.
+    planner.update(road, 2. if lost == 'delay' else .60, 0. if lost == 'stop' else 2., **args)
+    assert bool(planner.through) == (lost == 'none')
+    planner.update(surface(False), .75, 0., **args)
+    assert not planner.through
+
+
 def test_no_random_lateral_offset_on_an_ordinary_wide_road(planner):
     pavement = surface(False)
     for i in range(12):

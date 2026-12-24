@@ -55,6 +55,33 @@ def lane_image(side, offset=.13, end=430):
     return image
 
 
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('issue', ['none', 'missing', 'tyre', 'person', 'wiper', 'crossing'])
+@pytest.mark.parametrize('offset,inner,bottom', [(.32, 436., 418.), (.14, 428., 432.)])
+def test_offset_lane_requires_clear_asphalt_and_a_continuous_divider(side, issue, offset, inner, bottom):
+    model = MarkedLane(config.load_config(), CAM, VEH)
+    image = lane_image(side, offset, 445)
+    road = np.ones((240, 320), np.float32)
+    for i in range(4):
+        assert model.update(image, road, i*.15, 2., False) is not None
+    a, b = (inner, 639.) if side > 0 else (1., 640.-inner)
+    car = Obstacle(7, 'car', .92, (a, 209., b, bottom), distance_m=1.2)
+    if issue == 'missing':
+        road[205] = 0.
+    if issue == 'tyre':
+        image[406:416, 320+side*np.arange(120, 148)] = 12
+    if issue == 'person':
+        car.cls = 'person'
+    if issue == 'wiper':
+        car.wiper_contact_occluded = True
+    if issue == 'crossing':
+        model.crossing = True
+    span = model._near_contact(car, image, road, model.detector.candidates(image))
+    assert (span is not None) == (issue == 'none')
+    if span is not None:
+        assert span[1] > span[0] and span[1]-span[0] > .55*(b-a)
+
+
 def observe(model, detector, side, i, box, case):
     image = lane_image(side)
     a, y, b, d = box

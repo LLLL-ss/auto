@@ -23,6 +23,28 @@ def person(tid=7, box=(600., 200., 630., 280.)):
     return Obstacle(tid, "person", .37, box, ttc_s=2.)
 
 
+def ambiguous_object(tid=8, box=(600., 200., 630., 300.)):
+    return Obstacle(tid, "object", .42, box)
+
+
+def test_generic_object_with_repeated_human_semantics_is_promoted_to_person():
+    review = PersonSemanticReview(load_config())
+    ob = ambiguous_object()
+    scene = context(.70, .08)
+    assert review.update([ob], scene, (1280, 720), 0.)[0].cls == "object"
+    result = review.update([ob], scene, (1280, 720), .0625)
+    assert result[0].cls == "person"
+    assert result[0].original_cls == "object"
+    assert result[0].classification_source == "semantic_review"
+
+
+def test_generic_object_without_human_semantics_is_kept_as_object():
+    review = PersonSemanticReview(load_config())
+    ob = ambiguous_object()
+    result = review.update([ob], context(.08, .60), (1280, 720), 0.)
+    assert result[0] is ob and result[0].cls == "object"
+
+
 def test_decisive_fixture_evidence_revises_label_but_keeps_obstacle_and_original_score():
     review = PersonSemanticReview(load_config())
     original = person()
@@ -200,3 +222,29 @@ def test_csv_preserves_label_revision_evidence(tmp_path):
     assert row["cls"] == "roadside_object" and row["original_cls"] == "person"
     assert row["classification_source"] == "semantic_review"
     assert "杆体/标牌" in row["classification_note"] and row["ttc_s"] == ""
+
+
+@pytest.mark.parametrize('human_first', [False, True])
+def test_human_and_fixture_votes_must_never_confirm_one_another(human_first):
+    review = PersonSemanticReview(load_config())
+    size = (1280, 720)
+    human = (ambiguous_object(7), context(.70, .08))
+    fixture = (person(7), context(.19, .34))
+    first, second = (human, fixture) if human_first else (fixture, human)
+    review.update([first[0]], first[1], size, 0.)
+    assert review.update([second[0]], second[1], size, .1)[0] is second[0]
+    assert review.update([second[0]], second[1], size, .2)[0].cls == (
+        "roadside_object" if human_first else "person")
+
+
+@pytest.mark.parametrize('invalid', ['nan', 'expired', 'held'])
+def test_missing_or_old_human_probabilities_cannot_confirm_a_person(invalid):
+    review = PersonSemanticReview(load_config())
+    ob = ambiguous_object()
+    review.update([ob], context(.7, .05), (1280, 720), 0.)
+    if invalid == 'expired':
+        ob.observation_age_s = .15
+    elif invalid == 'held':
+        ob.detection_source = 'tracker'
+    scene = context(float('nan') if invalid == 'nan' else .7, .05)
+    assert review.update([ob], scene, (1280, 720), .1)[0] is ob

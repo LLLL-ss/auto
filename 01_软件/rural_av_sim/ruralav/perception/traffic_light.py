@@ -242,6 +242,16 @@ def _warm_print_without_lens(image, box, score, color, shape='unknown'):
         paint = (hue >= 12) & (hue <= 38) & (sat >= 52) & (value >= 65)
         face = np.s_[2:-2, 2:-2]
         mid = np.s_[h//3:h-h//3, 1:-1]
+        # A highlight on a continuous print may exceed the brightness
+        # of its dark end caps. Compare it with the actual pigmented
+        # columns above it, retaining saturated and clipped apertures.
+        if (shape in ('unknown', 'arrow') and paint.mean() >= .55
+                and (paint[1:-2].mean(axis=0) >= .90).sum() >= w//3
+                and np.median(value[face]) >= 155 and value[mid].max() < 235
+                and not ((value[mid] >= 115) & (sat[mid] >= 210)).any()
+                and not ((value[mid] >= 210) & (sat[mid] < 60)).any()
+                and value[:h//3, 1:-1][paint[:h//3, 1:-1]].max(initial=0) >= value[mid].max()):
+            return True
         if (paint.mean() >= .45 and paint[1:-1].any(axis=1).mean() >= .95
                 and (value[face] < 75).mean() < .16
                 and not ((value[mid] >= 120) & (sat[mid] >= 210)).any()):
@@ -357,6 +367,19 @@ def _sim_red_texture(image, box, shape, score):
         return False
     crop = image[y:bottom, x:right]
     blue, green, red = cv2.split(crop.astype(np.int16))
+    # The HSV classifier includes a two-pixel border. A tall, dark panel
+    # can borrow its entire colour vote from a neighbouring sign. Require
+    # a dark upper aperture, no lit red interior and no bright rim.
+    if (shape == 'unknown' and w >= 10 and h >= 2*w and np.median(red) < 70
+            and red[:2*h//3, 1:-1].max() < 110 and (red-green).max() < 40):
+        pad = _LAMP_PAD
+        hue, sat, value = cv2.split(cv2.cvtColor(
+            image[y-pad:bottom+pad, x-pad:right+pad], cv2.COLOR_BGR2HSV))
+        warm = ((hue <= 12) | (hue >= 160)) & (sat >= 60) & (value >= 120)
+        inside = warm[pad:-pad, pad:-pad]
+        if (warm.sum() >= 6 and inside.sum() <= 1 and not inside[:, 1:-1].any()
+                and value[warm].max() < 160):
+            return True
     # Retain bright, saturated or compact red lenses, including arrows.
     if np.any((red >= 175) & (red-green >= 60)) or np.any((red >= 230) & (red-green >= 35)):
         return False
@@ -511,9 +534,19 @@ def _compact_lower_pair(cores, previous, r, g, b, x0, y0):
                 or low+1 >= len(g) or not 1 <= col < g.shape[1]-1):
             return False
         stack = np.s_[low-5:low-1, col-1:col+2]
-        if (g[stack][:, 1].max() > 85 or
-                ((r[stack] >= 225) & (r[stack] > g[stack]) & (r[stack]-b[stack] >= 50)).any()):
+        if ((r[stack] >= 225) & (r[stack] > g[stack]) & (r[stack]-b[stack] >= 50)).any():
             return False
+        if g[stack][:, 1].max() > 85:
+            # One painted divider can remain between two dark apertures.
+            # Require it between the measured cap and foot, with the
+            # previous red at the top slot and every other slot dark.
+            divider = low-4, col
+            dark = ([low-5, low-3, low-2], col)
+            if not (abs(py-(low-5+y0+.5)) <= .5
+                    and 130 <= r[divider] < 180 and 98 <= g[divider] < 140
+                    and r[divider]-g[divider] >= 15 and g[divider]-b[divider] >= 70
+                    and np.maximum.reduce((r[dark], g[dark], b[dark])).max() < 65):
+                return False
         lens = np.s_[low-1:low+1, col]
         if not ((g[lens] >= 238) & (g[lens]-r[lens] >= 20) &
                 (r[lens] > 130) & (b[lens] > 95) & (b[lens] < 231)).all():
@@ -760,16 +793,72 @@ def _upper_positions(cores, previous):
 def _red_faces(image, heads):
     """Save only the two compact housings, not the preceding camera frame."""
     step = round(.2*abs(heads[0][0]-heads[1][0]))
-    if not 5 <= step <= 7:
+    if not 5 <= step <= 8 or heads[0][1] % 1 != heads[1][1] % 1:
         return ()
     faces = []
     for cx, cy in sorted(heads):
         x, y = int(cx), int(cy)
-        if y != cy or x < 2 or x+2 > image.shape[1] or y < 1 or y+step >= len(image):
+        if cy-y not in (0., .5) or x < 2 or x+2 > image.shape[1] or y < 1 or y+step >= len(image):
             return ()
         # A one-column lens is centred half a pixel beyond its column index.
-        faces.append((cx, y, image[y-1:y+step+1, x-2:x+2].copy()))
+        faces.append((cx, cy, image[y-1:y+step+1, x-2:x+2].copy()))
     return faces
+
+
+def _single_row_change(before, after, cols):
+    """Two switched apertures with a dark middle and four stable separators."""
+    original, current = before[:, cols].astype(np.int16), after[:, cols].astype(np.int16)
+    blue, green, red = original[1].T
+    if not ((red >= 245) & (red-green >= 55) & (green < 205) & (blue < 165)).all():
+        return False
+    blue, green, red = current[5].T
+    if not ((green >= 241) & (green-red >= 23) & (red > 130)
+            & (blue > 95) & (blue < 220)).all():
+        return False
+    dark = np.vstack((original[[3, 5]], current[[1, 3]]))
+    if dark.max() >= 135 or np.ptp(dark, axis=-1).max() >= 55:
+        return False
+    blue, green, red = np.vstack((original[::2], current[::2])).transpose(2, 0, 1)
+    if not ((red > 175) & (green > 133) & (red > green) & (green-blue >= 55)).all():
+        return False
+    delta = cv2.absdiff(before, after)
+    delta[[1, 5], cols] = 0
+    return delta.max() <= 32
+
+
+def _vertical_switch(image, faces, cores):
+    """A one-row red may illuminate two columns above a single-column green."""
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        # Limit the half-pixel tolerance to the width of the *observed* red.
+        if cy-py != 4.5 or abs(cx-px) > .5 or before.shape != (7, 4, 3):
+            return False
+        x, y = int(px), int(py)
+        col = int(cx)-x+2
+        after = image[y-1:y+6, x-2:x+2]
+        if after.shape != before.shape:
+            return False
+        cols = slice(1 if px == x else 2, 3)
+        b, g, r = before[1, cols].astype(np.int16).T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        b, g, r = after[5:7, col].astype(np.int16).T
+        if not ((g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 220)).all():
+            return False
+        dark = np.vstack((before[5:7, col], before[3, cols], after[[1, 3], cols].reshape(-1, 3)))
+        if dark.max() >= 95 or np.ptp(dark, axis=-1).max() >= 50:
+            return False
+        for face in (before, after):
+            # Both horizontal dividers must be visible. The cap and lower
+            # divider can be beside the active column on a shaded housing.
+            b, g, r = face[:5:2, col-1:col+2].astype(np.int16).transpose(2, 0, 1)
+            warm = (r >= 130) & (r > g) & (g >= 98) & (g-b >= 55)
+            if not warm.any(axis=1).all() or not warm[1, 1]:
+                return False
+        change = cv2.absdiff(before, after)
+        change[1, cols] = change[5:7, col] = 0
+        if change.max() > 32:
+            return False
+    return True
 
 
 def _stationary_change(image, faces, cores):
@@ -778,8 +867,29 @@ def _stationary_change(image, faces, cores):
     lit_area = 0
     for (px, y, before), (cx, cy) in zip(faces, sorted(cores)):
         x, step = int(px), len(before)-2
-        one_row = cy != int(cy)
-        if px != cx or (abs(cy-y-expected) > 1. if one_row else cy != y+step):
+        if y % 1 == .5:
+            # The previous upper aperture and this lower one must cover
+            # exactly the same columns. Require both housings at this scale.
+            if not (px == cx and cy-y == 4. and abs(expected-4.) <= 1. and step == 5):
+                return False
+            row = int(y)
+            after = image[row-1:row+6, x-2:x+2]
+            cols = slice(1 if px == x else 2, 3)
+            if after.shape != before.shape or not _single_row_change(before, after, cols):
+                return False
+            lit_area += cols.stop-cols.start
+            continue
+        y = int(y)
+        # At larger separations the lower disc spans three scanlines.
+        # Its centroid is half a pixel above the two-row projection.
+        tall = step == 8
+        one_row = cy != int(cy) and not tall
+        if px != cx:
+            return False
+        if tall:
+            if px != x or cy != y+step-.5:
+                return False
+        elif (abs(cy-y-expected) > 1. if one_row else cy != y+step):
             return False
         after = image[y-1:y+step+1, x-2:x+2]
         if before.shape != after.shape or after.shape[1] != 4:
@@ -793,11 +903,14 @@ def _stationary_change(image, faces, cores):
                 or np.ptp(after[upper][red], axis=1).max() >= 65):
             return False
         start = int(cy)-y+int(one_row)
-        lower = np.s_[start:start+(1 if one_row else 2), cols]
+        height = 3 if tall else 1 if one_row else 2
+        lower = np.s_[start:start+height, cols]
         b, g, r = cv2.split(after[lower].astype(np.int16))
         green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
+        if tall and (not green.all() or red.sum() < 3 or np.ptp(before[lower], axis=-1).max() >= 60):
+            return False
         if (not green.any(axis=0).all() or (not one_row and green.sum() < 3)
-                or before[lower].max() > 145 or after[lower][~green].max(initial=0) > 145):
+                or before[lower].max() > (155 if tall else 145) or after[lower][~green].max(initial=0) > 145):
             return False
         # Only the two measured apertures may change. A shifted casing,
         # surviving red or newly lit middle aperture still vetoes release.
@@ -809,6 +922,68 @@ def _stationary_change(image, faces, cores):
             return False
         lit_area += int(green.sum())
     return lit_area >= 3
+
+
+def _shaded_switch(image, faces):
+    """Extra checks after a stationary colour change under a dim divider."""
+    for cx, cy, before in faces:
+        if cx % 1 or cy % 1 or len(before) != 8:
+            return False
+        x, y = int(cx), int(cy)
+        after = image[y-1:y+7, x-1:x+1]
+        b, g, r = before[:2, 1:3].astype(np.int16).transpose(2, 0, 1)
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        # Both two-pixel upper rows must go dark. Neither of the middle
+        # rows can light up. Preserve the dividers above and below them.
+        if (after[:2].max() >= 90 or after[3:5].max() >= 100 or before[6, 1:3].max() >= 90):
+            return False
+        b, g, r = after[[2, 7]].astype(np.int16).transpose(2, 0, 1)
+        if not ((r >= 130) & (r > g) & (g >= 98) & (g-b >= 55)).any(axis=1).all():
+            return False
+    return True
+
+
+def _green_transition_pair(image, cores, previous, r, g, b, x0, y0):
+    """Accept compact green after red when the lower lens overlapped the red frame."""
+    if len(cores) != 2 or len(previous) != 2:
+        return False
+    lit = 0
+    for (cx, cy), (px, py) in zip(sorted(cores), sorted(previous)):
+        col, upper, lower = int(cx)-x0, int(py)-y0, int(cy)-y0
+        if (abs(cx-px) > 1.5 or not 4 <= lower-upper <= 7
+                or not 1 <= col < g.shape[1]-1 or upper < 1 or lower+1 >= len(g)):
+            return False
+        stripe = slice(col-1, col+2)
+        upper_band = np.s_[upper-1:lower-1, stripe]
+        red = ((r[upper_band] >= 220) & (r[upper_band]-g[upper_band] >= 35)
+               & (r[upper_band]-b[upper_band] >= 55))
+        amber = ((r[upper_band] >= 225) & (g[upper_band] >= 165)
+                 & (r[upper_band] > g[upper_band]))
+        dim_rim = ((g[upper_band] >= 70) & (g[upper_band] < 130)
+                   & (r[upper_band] < 145) & (b[upper_band] < 180))
+        if red.any() or amber.any() or dim_rim.any():
+            return False
+        dark = np.maximum(np.maximum(r[upper_band], g[upper_band]), b[upper_band]) < 75
+        green = ((g[lower-1:lower+1, stripe] >= 241)
+                 & (g[lower-1:lower+1, stripe]-r[lower-1:lower+1, stripe] >= 23)
+                 & (r[lower-1:lower+1, stripe] > 130)
+                 & (b[lower-1:lower+1, stripe] > 95)
+                 & (b[lower-1:lower+1, stripe] < 231))
+        warm = ((r[upper_band] >= 145) & (g[upper_band] >= 90)
+                & (r[upper_band]-b[upper_band] >= 35))
+        divider_rows = (lower-4, lower-2)
+        divider = ((r[divider_rows, col-1:col+2] >= 145)
+                   & (g[divider_rows, col-1:col+2] >= 90)
+                   & (r[divider_rows, col-1:col+2]-b[divider_rows, col-1:col+2] >= 35))
+        foot = ((r[lower+1, col-1:col+2] >= 100)
+                & (g[lower+1, col-1:col+2] >= 80)
+                & (r[lower+1, col-1:col+2]-b[lower+1, col-1:col+2] >= 35))
+        if (dark.sum() < 2 or not warm.any() or not divider.any(axis=1).all()
+                or not foot.any() or not (green.sum(axis=0) >= 2).any()):
+            return False
+        lit += int(green.sum())
+    return lit >= 4
 
 
 def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_green=True,
@@ -937,15 +1112,31 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 if ((not distant and not 20 <= span <= 154) or abs(top-v) > max(2., .15*size)
                         or abs((u+left)/2-mid) > .072*width or max(w,h,other,bottom) > .50*size):
                     continue
-                switched = (compact_pair_recheck and color == "green" and prior_red and red_faces
-                            and max(w, other) <= 2 and h == bottom <= 2
+                vertical = (compact_pair_recheck and color == "green" and prior_red and red_faces
+                            and w == other == 1 and h == bottom == 2 and 23 <= span <= 27
+                            and all(cy % 1 == .5 and len(face) == 7 for _, cy, face in red_faces))
+                if vertical and not _vertical_switch(image, red_faces, ((u, v), (left, top))):
+                    continue
+                switched = vertical or (compact_pair_recheck and color == "green" and prior_red and red_faces
+                            and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
+                shaded = (switched and w == other == 2 and h == bottom == 1
+                          and all(cy == py+5.5 for (_, cy), (_, py, _) in
+                                  zip(sorted(((u, v), (left, top))), red_faces))
+                          and _shaded_switch(image, red_faces))
                 if compact_pair_recheck and color == "green" and not allow_new_green:
                     # A dim housing may be labelled amber. Veto a resolved
                     # amber lens at this level, a directional signal or red.
                     middle_y = (v+top)/2 - .10*span
+                    def same_housing(lamp):
+                        x1, y1, x2, y2 = lamp.box
+                        return (shaded and lamp.color == "yellow" and lamp.shape == "digits"
+                                and 2. <= x2-x1 <= 6. and 7. <= y2-y1 <= 12.
+                                and any(x1 <= x-1 and x+1 <= x2 and y1 <= y-1 and y2 >= y+6
+                                        for x, y, _ in red_faces))
                     if not prior_red or any(
-                            l.relevant and abs((l.box[0]+l.box[2]-u-left)/2) <= max(46., 1.1*span)
+                            l.relevant and not same_housing(l)
+                            and abs((l.box[0]+l.box[2]-u-left)/2) <= max(46., 1.1*span)
                             and (l.color == "red" or (l.color == "yellow" and
                                  (l.shape != "unknown" or
                                   (abs((l.box[1]+l.box[3])/2 - middle_y) <= .55*size
@@ -971,7 +1162,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                         end += 2
                     region = paint[max(0,start):end, max(0,a-pad):a+pad+1]
                     return len(region) >= .55*size and np.count_nonzero(region.any(axis=1)) >= max(2, round(.20*size))
-                bright_case = casing(u,v) and casing(left,top)
+                bright_case = vertical or shaded or (casing(u,v) and casing(left,top))
                 def nearby(cx):
                     return next((l for l in anchors if l.box[0]-2 <= cx <= l.box[2]+2
                                  and l.box[1]-2 <= v <= l.box[3]+2
@@ -1048,6 +1239,16 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                                     and g[middle, col-1:col+2].min() <= 120)
                         tracked = stack_pair or (bright_case and switched) or all(upper_dark(ox, oy, gy) for (ox, oy), (_, gy)
                                                     in zip(old, sorted(((u, v), (left, top)))))
+                        if (tracked and compact_pair_recheck and prior_red
+                                and _green_transition_pair(
+                                    image, sorted(((u, v), (left, top))), old,
+                                    r, g, b, x0, y0)):
+                            # The lower lens can already be lit in the last
+                            # red exposure. Keep current dark-upper and
+                            # saturated-green evidence without requiring the
+                            # lower patch to have changed between frames.
+                            switched = True
+                            stack_pair = True
                     if color == "green" and not tracked:
                         continue
                 # A low-score detector hit can locate a stop signal only. It
@@ -1336,6 +1537,30 @@ def _amber_background_edge(patch, pad):
     amber = (hue >= 14) & (hue <= 34) & (sat >= 60) & (value >= 120)
     housing = value[pad:-pad, pad:-pad]
     inside = amber[pad:-pad, pad:-pad]
+    # Before morphological closing, scattered yellow-green highlights on
+    # a dark background have no contiguous middle aperture. A two-pixel
+    # colour fringe and the padding can otherwise supply a whole lens.
+    if 8 <= w <= 18 and w < h <= 2 * w and (housing < 80).mean() >= .68:
+        face = np.s_[pad:-pad, pad:-pad]
+        warm = (((hue <= 38) | (hue >= 160)) & (sat >= 50) & (value >= 100))[face]
+        stop = ((hue <= 31) | (hue >= 160))[face] & warm
+        rows = slice(h//3, h-h//3)
+        center = np.s_[rows, (w-1)//2:w//2+1]
+        # Check the unpadded core and the surrounding face independently.
+        # Preserve even a single central sample, vivid warm point or
+        # clipped middle aperture. Greenish edge noise isn't a red core.
+        red = ((hue[face] <= 12) | (hue[face] >= 160)) & (sat[face] >= 60)
+        if (warm.sum() >= 5 and warm[:h//3, 1:-1].sum() >= 3
+                and housing[center].max() < 80
+                and housing[rows].max() < 200
+                and not (stop & (sat[face] >= 145)).any()
+                and not (red & (housing >= 110)).any()
+                and not (stop[rows] & (housing[rows] >= 185)).any()):
+            _, _, stats, _ = cv2.connectedComponentsWithStats(warm[rows, 1:-1].astype(np.uint8), 8)
+            if not ((stats[1:, cv2.CC_STAT_AREA] >= 3)
+                    & (stats[1:, cv2.CC_STAT_WIDTH] > 1)
+                    & (stats[1:, cv2.CC_STAT_HEIGHT] > 1)).any():
+                return True
     # Preserve a dim central aperture and bright or saturated off-centre cores.
     face = np.s_[middle, pad:-pad]
     margin = pad+w//4
@@ -1384,6 +1609,54 @@ def _bridge_shaded_paint(patch, amber, paint, value, glint):
     filled = paint.copy()
     filled[1:-1] |= muted[1:-1] & neighbor & paint[:-2] & paint[2:]
     return filled
+
+
+def _horizontal_red_trim(image, lamp):
+    """A single dull scanline of facade trim cannot measure a circular lens."""
+    if (lamp.shape != 'unknown' or lamp.color != 'red' or lamp.score >= .3
+            or lamp.size_px < 6):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if not (10 <= w <= 20 and 2*w <= h <= 3.5*w
+            and 0 <= x < right <= image.shape[1] and 0 <= y < bottom <= image.shape[0]):
+        return False
+    b, g, r = cv2.split(image[y:bottom, x:right].astype(np.int16))
+    if np.any((r >= 150) & (r-g >= 30)) or np.any(r >= 235):
+        return False
+    red = (r >= 105) & (r-g >= 35) & (r-b >= 35)
+    # Preserve the range veto even for a dim two-row core. The line must
+    # extend to the edge and lie below the upper aperture of the housing.
+    if (red[1:, 1:-1] & red[:-1, 1:-1]).any() or red[:h//3, 1:-1].any():
+        return False
+    for row in red[h//3:]:
+        cols = np.flatnonzero(row)
+        if (len(cols) >= max(lamp.size_px, w/2) and cols[-1]-cols[0]+1 == len(cols)
+                and (cols[0] <= 1 or cols[-1] >= w-2)):
+            return True
+    return False
+
+
+def _vertical_amber_strip(image, lamp):
+    """Reject a vertical extent as a lens diameter only for paired-red ranging."""
+    if lamp.shape != "unknown" or lamp.color != "yellow":
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    h, w = bottom-y, right-x
+    if not (4 <= w <= 6 and 2*w <= h <= 12 and lamp.size_px > 1.5*w
+            and 0 <= x < right <= image.shape[1] and 0 <= y < bottom <= image.shape[0]):
+        return False
+    patch = image[y:bottom, x:right]
+    hue, sat, value = cv2.split(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV))
+    amber = (hue >= 12) & (hue <= 38) & (sat >= 52) & (value >= 105)
+    columns = np.flatnonzero(amber.any(axis=0))
+    if (len(columns) != 2 or columns[1] != columns[0]+1 or columns[0] == 0 or columns[1] == w-1
+            or value[-1].max() >= 65 or value[:, columns].max() >= 180 or value.max() >= 200):
+        return False
+    # A dim stripe continues down most of the housing. A separate aperture,
+    # a bright core or an isolated patch must keep its conservative range.
+    strip = amber[:, columns] & (patch[:, columns, 1] >= 102)
+    return bool(strip[:-1].all(axis=0).any() and strip.all(axis=1).sum() >= h/2)
 
 
 def _thin_amber_edge(image, lamp, *, require_reflection=False):
@@ -1770,7 +2043,7 @@ def _small_amber_print(image, box):
             and ink.any(axis=1).mean() >= .80 and ink.mean() >= .36)
 
 
-def _printed_yellow_panel(image, box):
+def _printed_yellow_panel(image, box, *, weak_fallback=False):
     """Distinguish vertical printed surfaces from a compact amber lens."""
     x, y, right, bottom = (int(round(v)) for v in box)
     width, height = right - x, bottom - y
@@ -1781,6 +2054,22 @@ def _printed_yellow_panel(image, box):
     amber = (hue >= 14) & (hue <= 34) & (saturation >= 60) & (value >= 120)
     ink = (hue >= 12) & (hue <= 37) & (saturation >= 52) & (value >= 65)
     bright = (value >= 220) & (amber | (saturation < 60))
+    # The fallback's wide amber hue range also covers red ink. Require
+    # both pigments across a bright, tall surface with no distinct peak.
+    if weak_fallback and height >= 2 * width and width >= 8:
+        red = ((hue < 12) | (hue >= 160)) & (saturation >= 60) & (value >= 120)
+        warm = red | ink
+        third = height // 3
+        face = np.s_[third:-third, 1:-1]
+        if (red.mean() >= .20 and ink.mean() >= .20 and warm.mean() >= .55
+                and warm.any(axis=1).mean() >= .90 and (value >= 100).mean() >= .90
+                and np.median(value) >= 160 and value[face].max() < 240
+                and not ((saturation[face] >= 210) & (value[face] >= 120)
+                         & (hue[face] >= 12) & (hue[face] <= 38)).any()
+                and not ((saturation[face] >= 210) & (value[face] >= 120)
+                         & red[face] & (value[face] > np.median(value)+20)).any()
+                and value[face].max() < np.percentile(np.vstack((value[:third], value[-third:])), 95)+20):
+            return True
     # Autoware can return amber for a board rejected by the padded ROI
     # classifier. A multicolour vertical print can have narrow ochre bands
     # down both halves even when neither band fills the whole rectangle.
@@ -1978,7 +2267,9 @@ class TrafficLightRecognizer:
                 color, shape, size = "off", "unknown", 0.
             if color == "yellow":
                 if (not _distinct_amber_lens(img, ob.box)
-                        and (_printed_yellow_panel(img, ob.box) or _diffuse_amber_panel(img, ob.box)
+                        and (_printed_yellow_panel(img, ob.box, weak_fallback=(
+                            size == 0. and shape == 'unknown' and ob.score < .55))
+                             or _diffuse_amber_panel(img, ob.box)
                              or _yellow_housing(img, ob.box) or _small_amber_print(img, ob.box))):
                     color, shape, size = "off", "unknown", 0.
             u, bottom = (ob.box[0]+ob.box[2])/2, ob.box[3]
@@ -2174,6 +2465,10 @@ class TrafficLightRecognizer:
             pair_confirmed = self._vote_for_heads(self.pair_votes, t, raw_used, paired, max_gap)
             if (confirmed is None or raw_used == 'yellow') and pair_confirmed:
                 confirmed = raw_used
+            elif follow_green and raw_used == 'green' and not pair_confirmed:
+                # After a miss or a conflict, pre-gap votes still in the
+                # colour window must not make a returning pair fresh.
+                confirmed = None
         else:
             self.pair_votes.clear()
         if self.stop_heads is not None and raw_used == "green":
@@ -2235,9 +2530,11 @@ class TrafficLightRecognizer:
         matched = pair_confirmed and confirmed == raw_used
         for lamp in lit:
             if lamp.shape != "digits" and lamp.size_px > 0:
-                # Retain the amber vote and its green veto. Its vertical
-                # edge cannot replace the diameter of two current red lamps.
-                if matched and confirmed == "red" and _thin_amber_edge(img, lamp):
+                # Keep every colour vote and green veto. Thin structures
+                # cannot replace the diameter of two current red lamps.
+                if matched and confirmed == "red" and (
+                        _thin_amber_edge(img, lamp) or _vertical_amber_strip(img, lamp)
+                        or _horizontal_red_trim(img, lamp)):
                     continue
                 x1, y1, x2, y2 = lamp.box
                 center = ((x1+x2)*.5, (y1+y2)*.5)

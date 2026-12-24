@@ -19,6 +19,8 @@ class PaintedLaneGuidance(RoadGuidanceOutput):
     paired_dashes: bool = False
     # A stop bar can lie entirely between two continuous lane edges.
     clear_solid_bend: bool = False
+    green_crossing: bool = False
+    entry_markings: bool = False
 
 
 class MarkedLane:
@@ -346,7 +348,7 @@ class MarkedLane:
         if not side or bottom >= cam.height-3 or b-a < 100 or bottom-top < 60:
             return None
         inner = a if side > 0 else b
-        depth, _ = cam.image_to_ground([inner], [bottom])
+        depth, inner_lateral = cam.image_to_ground([inner], [bottom])
         start = self.stations[0]
         # As an outside car pulls ahead, its far corner moves towards
         # the image centre while the tyre is still beyond the divider.
@@ -376,6 +378,28 @@ class MarkedLane:
         extended = depth[0] < start-step
         if lane.residual_m >= .04 or not start-2*step <= depth[0] < start:
             return None
+        # A straight lane can be offset from the camera. At the bonnet the
+        # box of a parked car then spans more empty pavement than a fixed
+        # fraction of its width. Measure the required cut in the lane frame.
+        if (self.straight_entry and len(self.times) >= 2 and -side*inner_lateral[0] >= .4*self.body_width
+                and lane.reason == "tracking" and ob.classification_source == "detector"
+                and ob.score >= .60 and min(lane.left_rows, lane.right_rows) >= 12
+                and (lane.right_continuous_m if side > 0 else lane.left_continuous_m) >= 7.
+                and np.max(np.abs(lane.center(self.stations))) <= .45
+                and np.ptp(lane.center(self.stations)) < .15
+                and self._continuous_divider(lane, samples, side, inner, start)):
+            half = .5*self.width*math.hypot(1., lane.slope+2.*lane.quadratic*start)
+            boundary = max(half, half+side*lane.center(start))
+            edge, _ = cam.ground_to_image(depth, [-side*boundary])
+            cut = math.ceil(side*(edge[0]-inner))+3
+            _, row = cam.ground_to_image([start], [-lane.center(start)-side*1.75])
+            rows = np.arange(int(row[0]), math.ceil(bottom)+1)
+            if (0 < cut <= min(.45*(b-a), .16*cam.width) and len(rows)
+                    and self._clear_flank(image, lane, side, outer_only=True, start_m=depth[0])
+                    and self._visible_divider(image, rows, side, lane, False, road)):
+                span = self._empty_contact(ob, image, road, required_cut=cut, first_row=rows[0])
+                if span != (a, b):
+                    return span
         bend = not self.straight_entry or max(abs(lane.center(self.stations))) > .28
         # The far end of a neighbouring car projects towards the optical
         # axis on an outside bend. Require two long, current stripes and
@@ -474,7 +498,7 @@ class MarkedLane:
                 or not self.times or self.times[-1] != t or len(self.times) > 2
                 or not 0. < speed <= 3. or not cam.calibrated or road is None
                 or image.shape[:2] != (cam.height, cam.width) or not road.size or road.ndim != 2
-                or not lane.residual_m < .025 or min(lane.left_rows, lane.right_rows) < 8):
+                or not lane.residual_m < .04 or min(lane.left_rows, lane.right_rows) < 8):
             return set()
         offset = np.max(np.abs(lane.center(self.stations)))
         straight = (prediction is not None and prediction.valid and not prediction.wiper_guard_active
@@ -500,6 +524,22 @@ class MarkedLane:
             inner = a if side > 0 else b
             start = self.stations[0]
             depth, lateral = cam.image_to_ground([inner], [bottom])
+            # During a refit the full current band may already be clear
+            # although steering still needs a third observation. Only use
+            # this to avoid creating a new queue, never to validate a path.
+            if (len(self.times) == 2 and id(ob) in self.separated
+                    and self.separated_band is not None and self.separated_band.shape == road.shape
+                    and offset <= .25
+                    and ob.distance_status == 'partial' and start <= depth[0] <= 4.
+                    and -side*ob.distance_lateral_m > .5*self.body_width
+                    and -side*lateral[0] > .5*self.width
+                    and side*(-lateral[0]-lane.center(depth[0])) > .5*self.width+.15
+                    and np.all(road[self.separated_band] >= .95)
+                    and self._clear_flank(image, lane, side)):
+                confirmed.add(id(ob))
+                continue
+            if lane.residual_m >= .025:
+                continue
             # Use the current bearing and unfiltered depth. The displayed
             # range may include scaling and temporal limits near the camera.
             surface = -side*ob.distance_lateral_m/ob.distance_m*ob.distance_depth_m
@@ -872,16 +912,18 @@ class MarkedLane:
             return a, b
         return self._empty_contact(ob, image, road)
 
-    def _empty_contact(self, ob, image, road, *, divider=None):
+    def _empty_contact(self, ob, image, road, *, divider=None, required_cut=None, first_row=None):
         a, top, b, bottom = ob.box
         h, w = image.shape[:2]
         side = 1 if a > self.camera.cx else -1
         # Low-confidence ground contact on a clipped flank: compare a
         # rectangular patch of the bottom edge with the adjacent pavement.
         # Limit the correction and keep the whole box for display/ranging.
-        cut = round(min(.32*(b-a), .13*w))
+        cut = round(min(.32*(b-a), .13*w)) if required_cut is None else required_cut
         edge = round(a if side > 0 else b)
-        rows = np.arange(round(bottom)-max(14, cut//3), round(bottom)+1)
+        start = round(bottom)-max(14, cut//3)
+        rows = (np.arange(start, round(bottom)+1) if first_row is None
+                else np.arange(min(start, first_row), math.ceil(bottom)+1))
         cols = edge + side*np.arange(-14, cut+1)
         if (rows.min() < 0 or rows.max() >= h or cols.min() < 0 or cols.max() >= w
                 or not np.all(road[np.ix_(rows*road.shape[0]//h, cols*road.shape[1]//w)] >= .5)):
@@ -995,6 +1037,16 @@ class MarkedLane:
                 return False
         self.yellow_at = t
         return True
+
+    def _entry_markings(self, image, t):
+        # The speed cap survives a brief loss of stripes. Evidence for
+        # entering a crossing must come from the current exposure instead.
+        if not (self.straight_entry and self.zebra.seen == t and self.zebra.previous
+                and self.zebra.previous[1] is not None):
+            return False
+        bar = transverse_bar(image, self.camera, self.offset_m)
+        return (bar is not None and not bar.reached
+                and 1.45 <= self.zebra.previous[1] - (bar.distance_m + self.offset_m) <= 3.5)
 
     def _through_lane(self, lane, signal, t):
         if signal is None or signal.turning:
@@ -1176,8 +1228,8 @@ class MarkedLane:
                             and self._clear_of_crossings(image))
         self.locked = True
         self.boundary_hold = False
+        green = through and crossing_signal.state == crossing_signal.raw_state == "green"
         if through:
-            green = crossing_signal.state == crossing_signal.raw_state == "green"
             if green and self.zebra_at is None and self._near_zebra(image):
                 self.zebra_at = t
             if green or (self.yellow_at is not None and crossing_signal.raw_state == "yellow"):
@@ -1211,6 +1263,8 @@ class MarkedLane:
                        "停止线前直行路面连续" if phase == "bar" else "本帧双侧标线与路面一致")
         return PaintedLaneGuidance(valid=True, source="painted_lane", reason=description,
                                   paired_dashes=paired_dashes, clear_solid_bend=clear_solid_bend,
+                                  green_crossing=green,
+                                  entry_markings=green and self._entry_markings(image, t),
                                   speed_mps=speed, confidence=1.-lane.residual_m/.28,
                                   center_ground=np.column_stack((x, y)), polygon_ground=band, polygon_px=px,
                                   target_x_m=x[-1], target_y_m=y[-1], lookahead_m=x[-1],

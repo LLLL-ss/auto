@@ -12,6 +12,17 @@ import cv2
 import numpy as np
 
 
+def human_candidate(ob):
+    """Use the same current detector evidence before and after segmentation."""
+    if ob.cls == "person":
+        return True
+    if (ob.cls != "object" or ob.score >= .75 or ob.detection_source != "detector"
+            or ob.observation_age_s != 0.):
+        return False
+    x1, y1, x2, y2 = ob.box
+    return x2 > x1 and y2 - y1 >= max(20., 1.15 * (x2 - x1))
+
+
 class PersonSemanticReview:
     def __init__(self, cfg):
         opts = cfg.get("obstacles", {}).get("person_review", {})
@@ -30,6 +41,12 @@ class PersonSemanticReview:
         self.short_aspect = float(opts.get("short_min_aspect", 1.5))
         self.short_min_drop = float(opts.get("short_min_drop_px", 40.))
         self.camera_height = float(opts.get("camera_height_m", 1.47))
+        # A detector may emit a low-confidence generic object for a distant or
+        # partially occluded pedestrian. Semantic review may promote that
+        # label only with repeated, current human evidence.
+        self.object_human_min = float(opts.get("object_human_probability_min", .45))
+        self.object_human_margin = float(opts.get("object_human_fixture_margin", 1.25))
+        self.object_confirm_frames = int(opts.get("object_human_confirm_frames", 2))
         # Standing cattle and horses are also about camera height. Posts and
         # kerb stones detected as "cow" stay far below the horizon. Always two
         # frames. A lying animal is low too: it is relabelled but still shown.
@@ -139,10 +156,37 @@ class PersonSemanticReview:
         out, history = [], {}
         for ob in obstacles:
             animal = ob.cls in self.animal_classes
-            if ob.cls != "person" and not animal:
+            # The same ID can alternate between person and object. A vote
+            # for a human must never corroborate a pole (or vice versa).
+            key = (ob.track_id, ob.cls)
+            prior = self.history.get(key) if ob.track_id is not None else None
+            compatible = (prior is not None and 0 < t - prior[0] <= self.max_gap
+                          and self._overlap(ob.box, prior[1]) > .3)
+            ambiguous_object = ob.cls == "object" and human_candidate(ob)
+            if ob.cls != "person" and not animal and not ambiguous_object:
                 out.append(ob)
                 continue
             ev = None if animal else self.evidence(ob.box, context, width, height)
+            if ambiguous_object:
+                if (ev is None or ev["human"] < self.object_human_min
+                        or ev["human"] < self.object_human_margin * ev["fixture"]):
+                    out.append(ob)
+                    continue
+                votes = prior[2] + 1 if compatible else 1
+                revised = votes >= self.object_confirm_frames
+                if ob.track_id is not None:
+                    history[key] = (t, ob.box, votes)
+                self.last_reviews.append(dict(track_id=ob.track_id, box=ob.box, score=ob.score,
+                                              **ev, ambiguous_object=True, revised=bool(revised)))
+                if revised:
+                    note = ("当前帧语义复核：人体语义连续确认；"
+                            f"人体 {ev['human']:.2f}，设施 {ev['fixture']:.2f}；原检测类别为通用目标")
+                    out.append(replace(ob, cls="person", original_cls=ob.cls,
+                                       classification_source="semantic_review",
+                                       classification_note=note))
+                else:
+                    out.append(ob)
+                continue
             relative = self.relative_height(ob.box, horizon_v, height, obstacles,
                                             0. if animal else self.short_aspect)
             short = relative is not None and relative < (self.animal_ratio if animal else self.short_ratio)
@@ -162,11 +206,6 @@ class PersonSemanticReview:
             striped = (self.striped_posts and ev["fixture"] >= .06 and ev["human"] < .55
                        and self.striped_post(image, ob.box))
             fixture = fixture or striped or short
-            prior = self.history.get(ob.track_id) if ob.track_id is not None else None
-            # A track ID may be recycled or drift. Continuity alone never
-            # revises a label, and a real human observation clears the vote.
-            compatible = (prior is not None and 0 < t - prior[0] <= self.max_gap
-                          and self._overlap(ob.box, prior[1]) > .3)
             votes = prior[2] + 1 if fixture and compatible else int(fixture)
             decisive = (ev["fixture"] >= .4 and ev["human"] <= .20
                         and ev["fixture"] >= 2.5 * ev["human"]
@@ -177,11 +216,11 @@ class PersonSemanticReview:
             revised = fixture and (votes >= 2 or decisive)
             if ob.track_id is not None:
                 if fixture:
-                    history[ob.track_id] = (t, ob.box, votes)
+                    history[key] = (t, ob.box, votes)
                 elif compatible and ev["human"] < .55:
                     # Keep a positive vote briefly across an inconclusive
                     # frame, without extending its original timestamp.
-                    history[ob.track_id] = prior
+                    history[key] = prior
             self.last_reviews.append(dict(track_id=ob.track_id, box=ob.box, score=ob.score,
                                           **ev, striped_post=bool(striped), short=bool(short),
                                           relative_height=relative, revised=bool(revised)))

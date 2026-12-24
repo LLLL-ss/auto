@@ -16,7 +16,7 @@ from .geometry.calibration import build_camera, load_calibration, vehicle_params
 from .geometry.horizon import load_or_estimate
 from .perception.centerline import CenterlineTracker
 from .perception.obstacles import ObstacleDetector, apply_vehicle_observations, assign_zones
-from .perception.person_review import PersonSemanticReview
+from .perception.person_review import PersonSemanticReview, human_candidate
 from .perception.ranging import ObstacleRanger
 from .perception.metric_depth import build_metric_depth
 from .perception.road_extract import RoadExtractor
@@ -36,6 +36,7 @@ from .perception.side_opening import SideOpening
 from .perception.preview_verge import preview_road
 from .perception.wiper import WiperOcclusion
 from .perception.traffic_light import TrafficLightRecognizer, split_lights
+from .perception.passing import confirmed_low_profile
 from .perception.passing import BypassFinder, HazardAssessor
 from .perception.occlusion_support import OcclusionSupport, mask_boxes, mark_obstacles, resized_mask
 from .planning.advisory import AdvisoryFSM
@@ -811,6 +812,11 @@ class Pipeline:
         corridor = guidance.polygon_px if guidance else None
         assign_zones(obstacles, corridor, self.horizon_v, self.H, self.zone_mid, self.zone_near, self.cam)
         self.ranger.update(obstacles, t)
+        # This short path returns before the normal hazard assessment. Use
+        # the same tracker, size limits and observation window after ranging.
+        assessor = getattr(self, 'hazard_passing', None)
+        if assessor is not None and assessor.enabled and self.cam.calibrated:
+            assessor.update(obstacles, mask, self.cam, t, offset_m=self.ranger.offset, scale=1.)
         refine_lane_contacts(img, lane, obstacles)
         review_road_covers(img, obstacles, self.cam, local_lane=True)
         if signal is not None:
@@ -982,8 +988,8 @@ class Pipeline:
                         tm["loss_recovered_fraction"] = loss.last_fraction
             loss.commit(prob, t, usable=not wiper.active)
         review_start = time.perf_counter()
-        if self.person_review.enabled and any(ob.cls == "person" or ob.cls in self.person_review.animal_classes
-                                              for ob in obstacles):
+        if self.person_review.enabled and any(
+                human_candidate(ob) or ob.cls in self.person_review.animal_classes for ob in obstacles):
             context = person_context
             obstacles = self.person_review.update(obstacles, context, (self.W, self.H), t, img,
                                                   horizon_v=self.horizon_v)
@@ -1002,12 +1008,16 @@ class Pipeline:
         # range, pavement exclusions, advisory and the displayed rectangle.
         apply_vehicle_observations(obstacles, self.W, self.H)
         scraps, covers = set(), set()
+        low_candidates = set()
         # The same two-exposure check applies to every calibrated camera.
         # It never changes an object's class, distance or corridor occupancy.
         previous_image = getattr(self, "previous_surface_image", None)
         self.previous_surface_image = None
         if self.cam.calibrated and not wiper.active and occlusion is None:
             self.previous_surface_image = img.copy()
+            assessor = getattr(self, 'hazard_passing', None)
+            if isinstance(assessor, HazardAssessor):
+                low_candidates = assessor.pavement_candidates(obstacles, self.cam, t, previous_frame_t)
             if (previous_image is not None and motion.valid and previous_frame_t is not None
                     and any(ob.cls == "object" for ob in obstacles)):
                 from .perception.hazards import pavement_cover, pavement_patch
@@ -1021,6 +1031,9 @@ class Pipeline:
                     covers = {id(ob) for ob in obstacles
                               if pavement_cover(img, previous_image, prob, ob, obstacles, self.cam, warp)}
                     scraps.update(covers)
+        # Only pavement masking changes; keep every detection for ranging,
+        # corridor membership, signal checks and the final stop decision.
+        scraps.update(low_candidates)
         boxes = [o.box for o in obstacles if o.cls in self.vehicle_cls]
         recovery = getattr(self, "surface_recovery", None)
         primary_sidewalk=None
@@ -1511,6 +1524,12 @@ class Pipeline:
                                                      and not guidance.pavement_unverified
                                                      and not guidance.observation_age_s > 0.),
                               yaw_rate_deg_s=motion.yaw_rate_deg_s if motion.valid else math.nan)
+        if low_candidates and adv.state in ('CRUISE', 'SLOW', 'PASS'):
+            # Never let previous-frame geometry authorize a restart. A lost
+            # measurement, new obstruction or a changed cluster vetoes motion.
+            current = {id(ob) for ob in obstacles if confirmed_low_profile(ob)}
+            if not low_candidates.issubset(current):
+                adv = replace(adv, state='WAIT', reason='低矮障碍物待当前画面重新确认')
         if (self.steering_wheel.sensor_configured
                 or self.cfg.get("steering_wheel", {}).get("mode", "corridor") == "kinematic"):
             steering_wheel_turn = self.steering_wheel.update(

@@ -105,6 +105,7 @@ def test_playing_is_insufficient_to_arm_or_feed_an_unpaired_vehicle(app, opened,
 ])
 def test_matching_live_source_uses_fresh_observations_and_disarms_before_switching(app, opened, profile, path):
     win, link = opened(path, profile)
+    assert win.worker.preview_active and win.raw_camera.isVisible()
     if config.carla_live_vehicle(link.options):
         link._consume_reply(SIM_REPLY.replace('FRAME=81', 'FRAME=82'), visible=False)
     win.vehicle.auto_button.click()
@@ -119,6 +120,7 @@ def test_matching_live_source_uses_fresh_observations_and_disarms_before_switchi
     old.frame_ready.emit({})
     assert until(app, lambda: win.meta and not win._loading and win.worker is not old)
     assert not win.vehicle.auto_button.isEnabled()
+    assert win._live_preview is None and not win.raw_camera.isVisible()
     assert link.target.mode == 'hold'
 
 
@@ -147,7 +149,9 @@ def test_missing_or_old_capture_time_never_moves_a_connected_gui_camera(opened):
 
 def test_late_running_frame_cannot_cancel_pause_in_the_default_gui(app, opened):
     win, link = opened('live:0')
-    assert win._live_preview is None
+    from ruralav.gui.carla_preview import CameraPreview
+    assert isinstance(win._live_preview, CameraPreview)
+    assert win.worker.preview_active and win.raw_camera.isVisible()
     frames = []
     win.worker.frame_ready.connect(frames.append)
     win.vehicle.auto_button.click()

@@ -45,6 +45,7 @@ class VisualRoaming:
         self._last_exit = None
         self._closing_steps = 0
         self.through = False
+        self._crossing = False
         self._green_at = None
         self._lane_after_green = False
         self._stop_lane = None
@@ -120,6 +121,7 @@ class VisualRoaming:
     @staticmethod
     def _tracked_lane(lane, marked):
         return (marked and marked.valid and marked.source == 'painted_lane'
+                and not (isinstance(marked, PaintedLaneGuidance) and marked.green_crossing)
                 and not marked.partially_visible and marked.observation_age_s == 0. and not marked.pavement_unverified
                 and lane and lane.valid and lane.reason == 'tracking'
                 and min(lane.left_rows, lane.right_rows) >= 7 and lane.extent_m >= 9.5
@@ -136,6 +138,32 @@ class VisualRoaming:
         x = np.arange(2.25, 12.01, .25)
         y = -lane.center(x)
         return bool(np.max(np.abs(y)) < .9 and self._band(np.column_stack((x, y))) is not None)
+
+    def _straight_crossing(self, lane, marked, signal, speed, obstacles, continuing):
+        """Verify the entrance and the full path independently of the crossing fit."""
+        if (not isinstance(marked, PaintedLaneGuidance) or not marked.green_crossing
+                or not marked.valid or marked.source != 'painted_lane' or marked.partially_visible
+                or marked.observation_age_s != 0. or marked.pavement_unverified
+                or not (marked.target_x_m == 7. and abs(marked.target_y_m) < .28)
+                or not self.cam.calibrated or speed > 3. or obstacles or signal.stop is not None
+                or not front_pair(signal, self.cam, 'green') or signal.green_pair_frames < 4):
+            return False
+        heads = [l for l in signal.lamps if l.relevant and l.color != 'off']
+        centres = sorted(.5*(l.box[0]+l.box[2]) for l in heads)
+        if (len(heads) != 2 or any(l.color != 'green' or l.shape not in ('round', 'arrow_up') for l in heads)
+                or not centres[0] < self.cam.cx < centres[1]):
+            return False
+        # The near bar eventually passes out of sight. Only uninterrupted
+        # progress under current green heads may then carry the same path.
+        if not (continuing and speed > _AT_REST_MPS):
+            if not (marked.entry_markings and lane and lane.reason in ('tracking', 'one_side')
+                    and lane.extent_m >= 7. and lane.residual_m < .06
+                    and max(lane.left_rows, lane.right_rows) >= 16
+                    and max(lane.left_continuous_m, lane.right_continuous_m) >= 5.
+                    and max(abs(lane.center(d)) for d in (3., 5., 7.)) < .28):
+                return False
+        x = np.arange(2.25, 15.01, .25)
+        return self._band(np.column_stack((x, np.zeros_like(x)))) is not None
 
     def _marked_bend(self, lane, marked, signal, speed, obstacles, pavement):
         """Reacquire the measured lane on a bend beside a latched side opening."""
@@ -285,6 +313,7 @@ class VisualRoaming:
     def update(self, pavement, t, speed, *, signal, obstacles, marked, lane, blocked, verified_mask=None,
                unmarked_fork=False):
         self.through = False
+        continuing, self._crossing = self._crossing, False
         self._stop_lane = None
         self._flanks.clear()
         self.mask = None
@@ -292,6 +321,7 @@ class VisualRoaming:
         previous_exit, self._last_exit = self._last_exit, None
         closing_steps, self._closing_steps = self._closing_steps, 0
         if not math.isfinite(t) or (self.times and t <= self.times[-1]):
+            self.votes.pop('crossing', None)
             if not self.times or t != self.times[-1]:
                 self.votes.clear()
                 self._green_at = None
@@ -300,6 +330,7 @@ class VisualRoaming:
             self.times.clear()
             self.votes.clear()
             previous_exit = None
+            continuing = False
             closing_steps = 0
         self.times.append(t)
         # Yaw alone sets turning even on unlit roads. Only continue an
@@ -373,6 +404,10 @@ class VisualRoaming:
         if stopping:
             if self._continuation(lane, marked):
                 self._stop_lane = signal, lane
+            return None
+        if not committed and self._straight_crossing(lane, marked, signal, speed, obstacles, continuing):
+            self.votes = {k: v for k, v in self.votes.items() if k == 'crossing'}
+            self._crossing = self.through = self._confirmed('crossing', marked.target_y_m, t)
             return None
         clear = False
         if committed and len(exits) <= 1:

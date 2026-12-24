@@ -206,6 +206,7 @@ class AdvisoryFSM:
         self.waiting_for_green = False
         self.queue_lead = None
         self.blocker_clear_frames = self.release
+        self.hazard_in_path = False
         self.last_update = None
         self.restart_candidate = None
 
@@ -237,8 +238,13 @@ class AdvisoryFSM:
         if fresh_frame:
             self.last_update = t
         prior_queue = self.queue_lead
-        want, why, index, kind = self._evaluate(road, obs, t, calibrated, signal, speed_mps, corridor_available,
-                                                yaw_rate_deg_s, corridor_verified)
+        # Only a fresh approach can use the tracker's first-frame grace.
+        first_exposure = fresh_frame and not self.hazard_in_path
+        want, why, index, kind = self._evaluate(
+            road, obs, t, calibrated, signal, speed_mps, corridor_available,
+            yaw_rate_deg_s, corridor_verified, first_exposure=first_exposure)
+        if fresh_frame:
+            self.hazard_in_path = any(ob.in_corridor and ob.cls in HAZARD_CLASSES for ob in obs)
         if not fresh_frame:
             # Stale observations can raise an alarm but must not erase a
             # continuously observed queue on the active camera timeline.
@@ -321,7 +327,8 @@ class AdvisoryFSM:
 
     def _evaluate(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
                   speed_mps: float = math.nan, corridor_available: bool = True,
-                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False) -> tuple[str, str, int | None, str]:
+                  yaw_rate_deg_s: float = math.nan, corridor_verified: bool = False, *,
+                  first_exposure: bool = False) -> tuple[str, str, int | None, str]:
         known = math.isfinite(speed_mps)
         moving = known and speed_mps > self.moving
         state, reason = self._road(road, t, known and not moving, corridor_verified)
@@ -338,7 +345,9 @@ class AdvisoryFSM:
             cand = "STOP" if stop else "SLOW" if slow else None
             if self.emergency_enabled and ob.cls in HAZARD_CLASSES:
                 if ob.zone in ("near", "truncated") or (ob.distance_valid and ob.distance_m <= self.block_d):
-                    cand, desc = self._hazard(ob, name)
+                    cand, desc = self._hazard(
+                        ob, name, first_exposure=(first_exposure and moving and not stop
+                                                 and self.state not in ("WAIT", "STOP")))
                 elif stop:
                     # Further away a rock is a reason to slow down; the scale-change TTC of a small box is not
                     # a reason to stop.
@@ -424,7 +433,7 @@ class AdvisoryFSM:
             return "SLOW", f"道路几何置信度低（{road.confidence:.2f}）"
         return "CRUISE", ""
 
-    def _hazard(self, ob, name: str) -> tuple[str, str]:
+    def _hazard(self, ob, name: str, *, first_exposure: bool = False) -> tuple[str, str]:
         """Advice for a rock, debris or object close ahead: drive over, pass beside, or (only then) stop."""
         kind = getattr(ob, "clear_kind", "")
         where = f"{ZONE_TEXT[ob.zone]}，{ob.distance_text}"
@@ -446,6 +455,14 @@ class AdvisoryFSM:
             return "PASS", f"{name}挡在前方（{where}；{wide}），{free}：减速，从{s}侧绕行{care}"
         if kind == "pending":
             return "SLOW", f"{name}在前方（{where}）：减速接近，正在判断能否通过"
+        # An ID-less detection isn't necessarily new. Never renew this grace
+        # on every frame, on a truncated box, or when restarting from rest.
+        if (first_exposure and not kind and ob.track_id is None
+                and ob.observation_age_s == 0. and ob.detection_source == "detector"
+                and ob.zone in ("near", "mid") and not ob.distance_conflict
+                and not ob.distance_borrowed and not ob.wiper_contact_occluded
+                and not (ob.distance_valid and ob.distance_forward_m <= self.stop_d)):
+            return "SLOW", f"{name}在前方（{where}）：减速接近，正在确认障碍物"
         if kind == "blocked":
             note = f"（{ob.clear_note}）" if ob.clear_note else ""
             return "STOP", f"道路被{name}阻挡（{where}；{wide}），两侧空闲路面都不够一辆车通过{note}：建议停车"

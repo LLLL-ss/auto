@@ -27,28 +27,30 @@ def test_cleanup_dialog_scans_in_background(monkeypatch):
         return CleanupPlan(Path(root), datetime.now(), (), 0)
 
     monkeypatch.setattr(launch, "scan_old_files", slow_scan)
-    clock = QTimer()
-    clock.timeout.connect(lambda: ticks.append(time.monotonic()))
-    clock.start(20)
+    # The suite can own many hidden dialogs. Drive only this modal child
+    # and let its own event loop run, without quitting the shared QApplication.
+    parent = QDialog()
+    clock = QTimer(parent)
     started = time.monotonic()
-    state = {"done": False}
+    done = False
 
     def close_when_ready():
-        dialogs = [w for w in app.topLevelWidgets() if isinstance(w, QDialog)]
-        if dialogs:
-            summary = dialogs[-1].findChild(QLabel, "summary")
-            if summary is not None and "符合条件的文件" in summary.text():
-                assert len(ticks) >= 8
-                dialogs[-1].accept()
-                state["done"] = True
-                app.quit()
-                return
-        if time.monotonic() - started > 2.:
-            app.quit()
-            raise AssertionError("清理对话框没有在后台扫描完成")
-        QTimer.singleShot(20, close_when_ready)
+        nonlocal done
+        ticks.append(time.monotonic())
+        dialog = parent.findChild(QDialog)
+        if dialog is None or app.activeModalWidget() is not dialog:
+            return
+        summary = dialog.findChild(QLabel, "summary")
+        done = summary is not None and "符合条件的文件" in summary.text()
+        if done or ticks[-1] - started > 2.:
+            dialog.reject()
 
-    QTimer.singleShot(0, lambda: launch.cleanup_dialog())
-    QTimer.singleShot(20, close_when_ready)
-    app.exec_()
-    assert state["done"]
+    clock.timeout.connect(close_when_ready)
+    clock.start(20)
+    try:
+        launch.cleanup_dialog(parent)
+    finally:
+        clock.stop()
+        parent.deleteLater()
+    assert done, "清理对话框没有在后台扫描完成"
+    assert len(ticks) >= 8

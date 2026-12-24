@@ -27,6 +27,8 @@ from multiprocessing import shared_memory
 
 import numpy as np
 
+from .perception.person_review import human_candidate
+
 log = logging.getLogger(__name__)
 
 
@@ -48,8 +50,7 @@ def front_segment(segmenter, img, obstacles, person_enabled, surface_enabled):
     started = time.perf_counter()
     prob = segmenter.predict(img)
     person = surface = None
-    if (person_enabled and any(ob.cls == "person" for ob in obstacles)
-            and hasattr(segmenter, "person_context")):
+    if person_enabled and hasattr(segmenter, "person_context") and any(map(human_candidate, obstacles)):
         person = segmenter.person_context()
     if surface_enabled and hasattr(segmenter, "surface_context"):
         surface = segmenter.surface_context()

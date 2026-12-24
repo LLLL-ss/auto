@@ -15,6 +15,7 @@ from pathlib import Path
 
 from acceptance import BASE, CLIENT
 from run_acceptance import read_state, safe_state
+from traffic.vision_check import camera_display
 
 
 def _close_capture(window, clicked, local_lane, errors):
@@ -314,7 +315,8 @@ def run():
                          steering_corridor_curvature=number(turn.corridor_curvature_1pm),
                          steering_corridor_lookahead=number(turn.corridor_lookahead_m))
         if args.live_vision:
-            event.update(speed_source=result.prediction.speed_source, visual_frame=data['display_result'] is result,
+            event.update(speed_source=result.prediction.speed_source,
+                         visual_frame=camera_display(result, data['display_result']),
                          segmenter=window.meta['info']['segmenter'], road=result.road.status,
                          steering_note=turn.note if turn else None)
         frames.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + '\n')

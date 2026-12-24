@@ -179,28 +179,44 @@ class WiperOcclusion:
         # turning every dark local component into an obstruction.
         slopes = [0., *[value for step in np.arange(.05, self.max_slope+.001, .05)
                         for value in (step, -step)]]
+        # Nearest-neighbor shear moves each changed pixel to one of the
+        # two rows enclosing its projected y. Their combined population
+        # bounds the support of any row, including half-pixel ties.
+        sparse = 0. < changed_area < .10 and w + h < 16384 and self.max_slope <= 1.
+        if sparse:
+            points = cv2.findNonZero(darker).reshape(-1, 2)
+            shift = np.float32((w-1)/2.) - points[:, 0].astype(np.float32)
+            offsets = points[:, 1].astype(np.float32) + w
         for slope in slopes:
+            if sparse and slope:
+                bins = np.bincount((offsets + np.float32(slope)*shift).astype(np.int32))
+                if (bins[1:] + bins[:-1]).max(initial=0) / w < self.temporal_fraction:
+                    continue
             transform = np.array([[1., 0., 0.], [-slope, 1., slope*(w-1)/2.]], np.float32)
-            # Same tests as before, evaluated lazily: most shears have no row
-            # that is dark across the image, and then the two other warps and
-            # their row statistics cannot change the outcome.
             shear = (lambda image: image) if slope == 0. else (
                 lambda image: cv2.warpAffine(image, transform, (w, h), flags=cv2.INTER_NEAREST))
+            # Both thresholds are required. The newly dark mask is
+            # usually sparse, so reject unsupported slopes with one
+            # native reduction before computing either edge or dark warp.
+            t = shear(darker)
+            temporal = self._row_fraction(t)
+            rows = temporal >= self.temporal_fraction
+            if not rows.any():
+                continue
+            changed_left = self._row_fraction(t[:, :edge])
+            changed_right = self._row_fraction(t[:, -edge:])
+            supported = (changed_left >= .12) & (changed_right >= .12)
+            strong_edge = (temporal >= .65) & (np.maximum(changed_left, changed_right) >= .50)
+            if not (rows & (supported | strong_edge)).any():
+                continue
             d = shear(dark)
             fraction = self._row_fraction(d)
             left, right = self._row_fraction(d[:, :edge]), self._row_fraction(d[:, -edge:])
-            rows = (fraction >= self.span) & (left >= .35) & (right >= .35)
+            rows &= (fraction >= self.span) & (left >= .35) & (right >= .35)
             if not rows.any():
                 continue
-            t = shear(darker)
-            temporal = self._row_fraction(t)
-            changed_left = self._row_fraction(t[:, :edge])
-            changed_right = self._row_fraction(t[:, -edge:])
-            rows &= temporal >= self.temporal_fraction
-            supported = (changed_left >= .12) & (changed_right >= .12)
             aligned_gray = None
-            strong = (rows & ~supported & (temporal >= .65) & (fraction >= .98)
-                      & (np.maximum(changed_left, changed_right) >= .50)
+            strong = (rows & ~supported & strong_edge & (fraction >= .98)
                       & (np.arange(h) - abs(slope)*(w-1)/2. >= .40*h))
             if strong.any():
                 aligned_gray = shear(gray)

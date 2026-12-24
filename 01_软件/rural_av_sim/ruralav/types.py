@@ -298,6 +298,7 @@ class Obstacle:
     carla_road_cover: bool = False
     lane_outside: bool = False                # 当前帧经已确认车道标线证实在本车道外
     edge_flank: bool = False                  # 实时视觉无标线确认时，贴近画面边缘且未覆盖中心的旁车候选
+    low_profile_confirmed: bool = False  # 当前检测和连续有效观测均满足低矮物通行高度
 
     @property
     def distance_caveat(self) -> str:
