@@ -35,6 +35,12 @@ def drive(path, tmp_path, kind, *, speed=8.6, current=None, distance=8.2, source
     f.road_guidance = RoadGuidanceOutput(valid=True, vehicle_anchored=True, polygon_ground=band)
     if kind == 'zebra':
         f.signal = TrafficSignal()
+    elif kind == 'miss':
+        f.signal = TrafficSignal(state='red', raw_state='none', observation_age_s=.2,
+                                 stop=VisualStop('none', approach=True, coast_range_m=32.))
+    elif kind == 'crossing':
+        f.signal = TrafficSignal(state=color, raw_state=color,
+                                 stop=VisualStop('crosswalk', distance, approach=True))
     elif kind == 'pair':
         f.signal = TrafficSignal(state=color, raw_state=color, stop=VisualStop('none', approach=True),
                                  light_distance_m=32.)
@@ -73,6 +79,20 @@ def drive(path, tmp_path, kind, *, speed=8.6, current=None, distance=8.2, source
                 commands.append(command.text)
             controller.sent(now)
     return link.target, commands
+
+
+@pytest.mark.parametrize('path', PROFILES)
+@pytest.mark.parametrize('kind', ['miss', 'crossing'])
+def test_one_miss_only_coasts_and_zebra_needs_measured_vehicle_speed(path, kind, tmp_path):
+    target, commands = drive(path, tmp_path, kind, speed=4.5, distance=15.)
+    if path in PROFILES[:2]:
+        assert target.mode == 'hold' and commands == ['AT+Y254', 'AT+B200']
+    elif kind == 'miss':
+        assert target.mode == 'coast' and commands == ['AT+Y254']
+    else:
+        assert target.mode == 'slow' and not target.throttle_floor
+    target, commands = drive(path, tmp_path, kind, speed=4.5, distance=15., current=0.)
+    assert target.mode == 'hold' and commands == ['AT+Y254', 'AT+B200']
 
 
 @pytest.mark.parametrize('path', PROFILES)

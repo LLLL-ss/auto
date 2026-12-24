@@ -336,6 +336,14 @@ def _sim_red_texture(image, box, shape, score):
     """Distinguish weak boxes on printed panels and dark facades from emitting lenses."""
     x, y, right, bottom = map(round, box)
     w, h = right-x, bottom-y
+    # A side-on sunlit cabinet has two uninterrupted ochre columns
+    # and no red core. Padding from a neighbouring object can be red.
+    if (shape == "unknown" and score < .5 and 3 <= w <= 6 and 2*w <= h <= 16
+            and 0 <= x < right <= image.shape[1] and 0 <= y < bottom <= image.shape[0]):
+        b, g, r = cv2.split(image[y:bottom, x:right].astype(np.int16))
+        ochre = (r > 190) & (g >= 160) & (r-g >= 12) & (g-b >= 60)
+        if ((ochre.all(axis=0).sum() >= 2) and (r-g).max() < 55 and not (b >= 200).any()):
+            return True
     # Weak, almost square white placard between the lights. All three
     # aperture positions must be pale, with no bright red on the rim.
     if (shape == "unknown" and score < .3 and 8 <= w <= 14 and w <= h <= 1.5*w
@@ -1637,6 +1645,34 @@ def _horizontal_red_trim(image, lamp):
     return False
 
 
+def _nested_housing(lamp, lit):
+    """A weak full-housing box around a measured red lens is not a lens diameter."""
+    if lamp.color != 'yellow' or lamp.shape != 'unknown' or lamp.score >= .35:
+        return False
+    x, y, r, b = lamp.box
+    w, h = r-x, b-y
+    if not (0. < w and h >= 2.*w and lamp.size_px > 2.*w):
+        return False
+    for head in lit:
+        if head.color != 'red' or head.shape != 'round' or not 0. < head.size_px <= w:
+            continue
+        l, t, u, v = head.box
+        if x <= l < u <= r and y <= t < v <= b and abs((l+u-x-r)/2.) < .25*w:
+            return True
+    return False
+
+
+def _spans_side_housing(lamp, heads):
+    """A component taller than an entire side housing cannot size the front lenses."""
+    if len(heads) != 2 or lamp.color != "yellow" or lamp.score >= .5:
+        return False
+    x, y, right, bottom = lamp.box
+    w, h = right-x, bottom-y
+    separation = abs(heads[0][0]-heads[1][0])
+    return (0. < 2*w <= h < lamp.size_px and separation > 0.
+            and min(abs(.5*(x+right)-u) for u, _ in heads) > 2*separation)
+
+
 def _vertical_amber_strip(image, lamp):
     """Reject a vertical extent as a lens diameter only for paired-red ranging."""
     if lamp.shape != "unknown" or lamp.color != "yellow":
@@ -1875,6 +1911,13 @@ def _unlit_amber_box(image, box, score=1.):
             # Keep any separate dim, bright or clipped middle aperture.
             if score < .4 and w >= 3 and _small_amber_strip(patch, amber, paint, val):
                 return True
+            if score < .3 and w == 2 and h >= 5 and paint.all() and int(val.max())-int(val.min()) < 55:
+                # The entire two-column crop is continuous dull paint.
+                # Check both flanks too before ruling out an aperture.
+                if x > 0 and right < image.shape[1]:
+                    sides = image[y:bottom, [x-1, right]]
+                    if sides.max() < 180 and np.ptp(sides, axis=2).max() < 45:
+                        return True
             if h < 6 or h < 1.5*w:
                 return False
             mid = slice(h//3, h-h//3)
@@ -1953,6 +1996,14 @@ def _unlit_amber_box(image, box, score=1.):
         if score < .35 and 5 <= w <= 7 and h >= 2*w:
             margin = (w-2)//2
             face = np.s_[h//5:h-h//5, 1:-1]
+            # A reflection confined to the top of a dark post can be
+            # taller than the apparent lamp. Require a dark central
+            # aperture and preserve even a single dim coloured pixel.
+            if (score < .25 and warm[:h//3].sum() >= 3 and not warm[h//3:, 1:-1].any()
+                    and value[middle].max() < 125 and value[h//3:h-h//3, margin:-margin].max() < 100
+                    and not ((value[middle] >= 90) & (sat[middle] >= 90)).any()
+                    and not ((value >= 120) & (sat >= 120)).any()):
+                return True
             if (value[h//4:h-h//4, margin:-margin].max() < 100
                     and value[face].max() < 200 and not warm[face].any()):
                 return True
@@ -2167,6 +2218,7 @@ class TrafficLightRecognizer:
         self.state, self.detail, self.seen_t, self.last_t = "none", "", None, None
         self.sim_red_pending = False
         self.sim_red_heads = None
+        self._empty_red_exposure = None
         self.red_faces = ()
         self.green_reference = None
         self.pair_votes = deque(maxlen=max(1, self.confirm))
@@ -2176,6 +2228,7 @@ class TrafficLightRecognizer:
         self.stop_memory = None
         self.stop_candidate = None
         self.stop_timestamp = None
+        self.nearest_marking = math.inf
         self.reached_memory = None
         self.distance_memory = None
         self.lead_memory = None
@@ -2207,6 +2260,7 @@ class TrafficLightRecognizer:
                fx: float = math.nan) -> TrafficSignal:
         if not self.enabled:
             return TrafficSignal(enabled=False)
+        previous_t = self.last_t
         duplicate_frame = self.last_t is not None and t == self.last_t
         continuous = self.last_t is not None and 0. < t-self.last_t <= .4
         if self.last_t is not None and not 0 < t-self.last_t <= .5:
@@ -2341,6 +2395,10 @@ class TrafficLightRecognizer:
         heading = abs(sum(step for _, step in self.yaw_history))
         turning = (math.isfinite(yaw_rate_deg_s) and abs(yaw_rate_deg_s) > self.turn_rate) or heading > self.turn_heading
         lit = [l for l in lamps if l.relevant and l.color in ("red", "yellow", "green")]
+        previous_empty = self._empty_red_exposure
+        self._empty_red_exposure = (t if continuous and not turning and self.state == "red"
+                                    and not any(l.relevant and l.color != "off" for l in lamps)
+                                    and previous_t == self.seen_t and self.sim_red_pending else None)
         self._last_lamp_objects = tuple(lamps)
         straight_colors = {l.color for l in lit if l.shape in STRAIGHT_SHAPES}
         if len(straight_colors) == 1 and any(l.shape in TURN_SHAPES and l.color not in straight_colors for l in lit):
@@ -2463,6 +2521,17 @@ class TrafficLightRecognizer:
                       and self.seen_t == self.pair_votes[-1][0])
             max_gap = .40 if red_heads or steady or raw_used == "red" else .36
             pair_confirmed = self._vote_for_heads(self.pair_votes, t, raw_used, paired, max_gap)
+            # Once red is established, a fresh view of those same two
+            # red cores supports the restriction immediately. A single
+            # empty exposure may interrupt the vote, never a colour
+            # change. Do not add votes or shorten the green sequence.
+            if (continuous and raw_used == self.state == 'red' and self.sim_red_pending
+                    and previous and previous[0] == self.seen_t and 0. < t-self.seen_t <= .6
+                    and len(paired) == len(previous[1]) == 2
+                    and all(math.dist(a, b) <= 4. for a, b in zip(sorted(paired), sorted(previous[1])))
+                    and all(lamp.color == 'red' and lamp.shape in STRAIGHT_SHAPES for lamp in lit)
+                    and previous_t in (self.seen_t, previous_empty)):
+                confirmed = 'red'
             if (confirmed is None or raw_used == 'yellow') and pair_confirmed:
                 confirmed = raw_used
             elif follow_green and raw_used == 'green' and not pair_confirmed:
@@ -2527,14 +2596,19 @@ class TrafficLightRecognizer:
         # side housing cannot supply its range. Keep all current conflicts.
         if self.distance_memory is None:
             self.distance_memory = deque()
-        matched = pair_confirmed and confirmed == raw_used
+        # The colour window can confirm red before four consecutive
+        # pair votes. Once two current exposures agree geometrically,
+        # do not mix an earlier unrelated box into this pair's diameter.
+        matched = confirmed == raw_used and (pair_confirmed or (
+            confirmed == 'red' and paired and len(self.pair_votes) >= 2))
         for lamp in lit:
             if lamp.shape != "digits" and lamp.size_px > 0:
                 # Keep every colour vote and green veto. Thin structures
                 # cannot replace the diameter of two current red lamps.
                 if matched and confirmed == "red" and (
                         _thin_amber_edge(img, lamp) or _vertical_amber_strip(img, lamp)
-                        or _horizontal_red_trim(img, lamp)):
+                        or _horizontal_red_trim(img, lamp) or _nested_housing(lamp, lit)
+                        or (pair_confirmed and _spans_side_housing(lamp, paired))):
                     continue
                 x1, y1, x2, y2 = lamp.box
                 center = ((x1+x2)*.5, (y1+y2)*.5)
@@ -2643,6 +2717,7 @@ class TrafficLightRecognizer:
                    and cam is not None and cam.calibrated)
         if not priming and (not signal.enabled or signal.state not in ("red", "yellow")):
             self.stop_memory = self.lead_memory = self.stop_candidate = self.reached_memory = None
+            self.nearest_marking = math.inf
             return
         o = self.stop_options
         half = float(o.get("ahead_half_width_m", 1.3))
@@ -2672,7 +2747,7 @@ class TrafficLightRecognizer:
         elif self.lead_memory is not None and t-self.lead_memory[0] <= hold:
             lead = self.lead_memory[1]          # one missed association must not move the stop position to the far crossing
         marking = found = None
-        measured_line = False
+        measured_line = measured_crossing = False
         previous, self.stop_candidate = self.stop_candidate, None
         if cam is not None and o.get("markings", True):
             # When this instance also classified the lamps, verify that
@@ -2730,8 +2805,17 @@ class TrafficLightRecognizer:
                     agrees = abs(delta) <= float(o.get("agree_m", 3.))
                     measured_line = (metric and key == previous[2] and found.kind == "stop_line"
                                      and not previous[1].reached and agrees and -.5 <= delta <= 1.8)
-                    if measured_line or (agrees and t-previous[0] <= .3):
+                    # Only two current, calibrated observations of the same
+                    # near edge can support a rolling approach to a zebra.
+                    # Never advance the target to a crossing beyond a lost bar.
+                    measured_crossing = (metric and key == previous[2] and found.kind == "crosswalk"
+                                         and not previous[1].reached and agrees and -.25 <= delta <= 1.8
+                                         and found.distance_m <= self.nearest_marking+.25
+                                         and road_mask is not None and lead is None and supplied is None)
+                    if measured_line or measured_crossing or (agrees and t-previous[0] <= .3):
                         found.band_px = _band(cam, raw, o, self.W, self.H)
+                        if metric and key == previous[2] and not found.reached:
+                            self.nearest_marking = min(self.nearest_marking, found.distance_m)
                         self.stop_memory = (t, found)
                         marking = found
                 if fresh:
@@ -2765,10 +2849,10 @@ class TrafficLightRecognizer:
                 band_px=band)
         elif marking is not None:
             signal.stop = marking
-            signal.stop_measured = bool(fresh and marking.kind == "stop_line" and not marking.reached
+            signal.stop_measured = bool(fresh and not marking.reached
                                         and math.isfinite(marking.distance_m) and marking.distance_m > 0.
-                                        and ((marking is supplied and supplied_metric)
-                                             or (marking is found and measured_line)))
+                                        and ((marking is supplied and supplied_metric and marking.kind == "stop_line")
+                                             or (marking is found and (measured_line or measured_crossing))))
         else:
             signal.stop = StopTarget("none", math.nan, note="未识别到停止线或人行横道")
 

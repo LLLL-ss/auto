@@ -80,18 +80,6 @@ class VideoView(QLabel):
         self._img = None
         self._fit_image = False
         self.realtime_preview = False
-        self._analysis_image = None
-        self.analysis_inset = QFrame(self)
-        self.analysis_inset.setObjectName('analysisInset')
-        self.analysis_inset.setStyleSheet(
-            'QFrame#analysisInset{background:#102933;border:1px solid #78d6dc;}'
-            'QLabel{background:transparent;color:#f0faff;font-size:12px;font-weight:bold;}')
-        self.analysis_inset.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.analysis_label = QLabel(self.analysis_inset)
-        self.analysis_label.setAlignment(Qt.AlignCenter)
-        self.analysis_picture = QLabel(self.analysis_inset)
-        self.analysis_picture.setAlignment(Qt.AlignCenter)
-        self.analysis_inset.hide()
         self.loading = False
         self._elapsed = QElapsedTimer()
         self.loading_timer = QTimer(self)
@@ -189,23 +177,6 @@ class VideoView(QLabel):
     def _size_loading_card(self) -> None:
         self.loading_card.setFixedWidth(max(180, min(520, self.width() - 32)))
 
-    def set_analysis_inset(self, image) -> None:
-        """Scale a complete analysis only on replacement or resize, independently of camera paints."""
-        self._analysis_image = image
-        if image is None:
-            self.analysis_inset.hide()
-            self.analysis_picture.clear()
-            return
-        width = max(150, min(480, self.width() // 3))
-        height = max(52, self.height() * 2 // 5 - 24)
-        picture = image.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        width = max(150, picture.width())
-        self.analysis_inset.setGeometry(self.width() - width - 12, 8, width + 4, picture.height() + 26)
-        self.analysis_label.setGeometry(2, 1, width, 22)
-        self.analysis_picture.setGeometry(2, 24, width, picture.height())
-        self.analysis_picture.setPixmap(QPixmap.fromImage(picture))
-        self.analysis_inset.show()
-
     def set_image(self, qimg, *, fit=False) -> None:
         self.loading = False
         self.loading_timer.stop()
@@ -217,14 +188,25 @@ class VideoView(QLabel):
     def set_realtime_preview(self, enabled: bool) -> None:
         """Let the live camera paint at the device's native resolution."""
         self.realtime_preview = bool(enabled)
+        self._refresh()
 
     def paintEvent(self, event) -> None:
-        if not self.realtime_preview or self._fit_image or self._img is None:
+        if not self.realtime_preview or self._img is None or self._img.isNull():
             super().paintEvent(event)
             return
         # Scale directly to Qt's backing store. A pre-scaled QLabel pixmap
         # would be cropped, copied, then scaled again on high-DPI displays.
         width, height = self._img.width(), self._img.height()
+        if self._fit_image:
+            # Live annotations retain the whole exposure, including both
+            # edges. Fill the bars on resize and scale only in the paint pass.
+            scale = min(self.width() / width, self.height() / height)
+            w, h = width * scale, height * scale
+            painter = QPainter(self)
+            painter.fillRect(self.rect(), QColor("#10151a"))
+            painter.drawImage(QRectF((self.width()-w)/2, (self.height()-h)/2, w, h), self._img)
+            painter.end()
+            return
         scale = max(self.width() / width, self.height() / height)
         crop_w, crop_h = self.width() / scale, self.height() / scale
         source = QRectF((width - crop_w) / 2, (height - crop_h) / 2, crop_w, crop_h)
@@ -237,8 +219,6 @@ class VideoView(QLabel):
         if self.width() > 0 and self.height() > 0:
             self.aspect_changed.emit(self.width() / self.height())
         self._refresh()
-        if self._analysis_image is not None:
-            self.set_analysis_inset(self._analysis_image)
         if hasattr(self, "loading_overlay"):
             self.loading_overlay.setGeometry(self.rect())
             self._size_loading_card()
@@ -246,12 +226,12 @@ class VideoView(QLabel):
     def _refresh(self) -> None:
         if self._img is not None:
             width, height = self.width(), self.height()
+            if self.realtime_preview:
+                self.update()
+                return
             if self._fit_image:
                 self.setPixmap(QPixmap.fromImage(self._img).scaled(self.size(), Qt.KeepAspectRatio,
                                                                    Qt.SmoothTransformation))
-                return
-            if self.realtime_preview:
-                self.update()
                 return
             scaled = QPixmap.fromImage(self._img).scaled(self.size(), Qt.KeepAspectRatioByExpanding,
                                                          Qt.SmoothTransformation)

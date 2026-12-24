@@ -5,7 +5,7 @@ import pytest
 
 from ruralav.perception.traffic_light import TrafficLightRecognizer, _simulator_heads
 from ruralav.planning.advisory import AdvisoryFSM
-from ruralav.planning.visual_stop import VisualApproach
+from ruralav.planning.visual_stop import VisualApproach, front_pair
 from test_camera_stop_stability import PROFILES, profile
 from test_clipped_queue import dim_pair
 from test_live_flank import _approach_fixture
@@ -120,9 +120,11 @@ def test_a_thin_vertical_reflection_is_not_the_diameter_of_a_confirmed_red_pair(
     advice = AdvisoryFSM(cfg).update(ok_road(), [], .48, True, signal, 2.7, corridor_verified=True)
     if variant in ('strip', 'gap', 'two_tone'):
         assert signal.light_distance_m > 25.
+        assert front_pair(signal, CAM, 'red', image)
         assert advice.state == 'SLOW'
     else:
         assert signal.light_distance_m < 15.
+        assert not front_pair(signal, CAM, 'red', image)
         assert advice.state == 'WAIT'
 
 

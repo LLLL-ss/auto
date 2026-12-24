@@ -37,6 +37,102 @@ def exposure(distance, shape='round', camera=CAM):
     return pixels, (a, b, a+w, b+h+5)
 
 
+@pytest.mark.parametrize('case', ['round', 'hole', 'colored', 'box', 'stationary', 'lost_middle'])
+def test_short_motion_requires_three_consistent_lids(case):
+    from ruralav.perception.hazards import pavement_cover
+
+    image, box = exposure(4.1)
+    middle, _ = exposure(4.3, 'hole' if case == 'lost_middle' else 'round')
+    old, _ = exposure(4.5, case)
+    ob = Obstacle(17, 'object', .4, box)
+    warp = ego_ground_homography(CAM, 1., .2, 0.)
+    args = image, middle, np.ones((240, 320), np.float32), ob, [ob], CAM, warp
+    assert not pavement_cover(*args)
+    older = (image if case == 'stationary' else old, warp @ warp)
+    assert bool(pavement_cover(*args, older=[older])) == (case == 'round')
+
+
+@pytest.mark.parametrize('case', ['pitch', 'flat', 'one_side', 'opposite', 'sideways', 'too_far'])
+def test_ground_alignment_requires_both_sides_independent_of_the_cover(case):
+    from ruralav.perception.hazards import _ground_row_shift
+
+    previous = np.random.default_rng(341).integers(80, 175, (120, 240, 3), dtype=np.uint8)
+    if case == 'flat':
+        previous[:] = 120
+    current = np.roll(previous, 3 if case == 'too_far' else 2, axis=0)
+    if case == 'one_side':
+        current[:, 150:] = 120
+    if case == 'opposite':
+        current[:, 150:] = np.roll(previous[:, 150:], -2, axis=0)
+    if case == 'sideways':
+        current = np.roll(current, 2, axis=1)
+    # The lid itself cannot supply evidence for the correction.
+    current[40:80, 90:150] = 170
+    shift = _ground_row_shift(current, previous, np.eye(3), 90, 40, 60, 40)
+    assert shift == (2 if case == 'pitch' else 0)
+
+
+@pytest.mark.parametrize('shape', ['round', 'hole', 'colored', 'box'])
+def test_prior_roi_covers_the_entire_projected_distant_lid(shape):
+    from ruralav.perception.hazards import pavement_cover
+
+    image, (l, t, r, b) = exposure(5.8)
+    ob = Obstacle(17, 'object', .4, (l, t-3, r, b+4))
+    warp = ego_ground_homography(CAM, 1., .4, 0.)
+    valid = pavement_cover(image, exposure(6.2, shape)[0], np.ones((240, 320), np.float32),
+                           ob, [ob], CAM, warp)
+    assert bool(valid) == (shape == 'round')
+
+
+@pytest.mark.parametrize('prior_shape', ['round', 'box', 'hole', 'colored'])
+def test_reproject_measured_plate_without_enlarging_the_trailing_asphalt(prior_shape):
+    from ruralav.perception.hazards import pavement_cover
+
+    image, (l, t, r, b) = exposure(4.1)
+    ob = Obstacle(17, 'object', .4, (l-9, t-4, r+9, b+6))
+    warp = ego_ground_homography(CAM, 1., .5, 0.)
+    valid = pavement_cover(image, exposure(4.6, prior_shape)[0], np.ones((240, 320), np.float32),
+                           ob, [ob], CAM, warp)
+    assert bool(valid) == (prior_shape == 'round')
+
+
+@pytest.mark.parametrize('width', [104, 105])
+def test_closed_lid_measured_to_the_nearest_pixel(width):
+    from ruralav.carla_road_cover import vision_cover
+
+    image, (_, top, _, bottom) = exposure(4.1)
+    ob = Obstacle(17, 'object', .4, (268, top, 268+width, bottom))
+    assert bool(vision_cover(image, ob, CAM)) == (width == 104)
+
+
+@pytest.mark.parametrize('pixels', [2, 4])
+def test_count_real_pixels_at_the_edge_of_the_cover_review(pixels):
+    from ruralav.perception.hazards import pavement_cover
+
+    image, box = exposure(4.1)
+    ob = Obstacle(17, 'object', .4, box)
+    l, _, r, bottom = box
+    y, x = bottom + max(4, round(.1*(r-l))), (l+r)//2
+    image[y-2:y-2+pixels//2, x:x+2] = 5
+    warp = ego_ground_homography(CAM, 1., .5, 0.)
+    assert bool(pavement_cover(image, exposure(4.6)[0], np.ones((240, 320), np.float32),
+                               ob, [ob], CAM, warp)) == (pixels == 2)
+
+
+def test_crawling_cover_needs_parallax_without_skipping_an_intervening_obstruction():
+    from ruralav.perception.hazards import pavement_cover
+
+    image, box = exposure(4.1)
+    ob = Obstacle(17, 'object', .4, box)
+    warp = ego_ground_homography(CAM, 1., .12, 0.)
+    args = image, exposure(4.22)[0], np.ones((240, 320), np.float32), ob, [ob], CAM, warp
+    older = [(exposure(4.34)[0], warp @ warp), (exposure(4.46)[0], warp @ warp @ warp)]
+    assert not pavement_cover(*args, older=older[:1])
+    assert pavement_cover(*args, older=older)
+    older[0] = exposure(4.34, 'hole')[0], warp @ warp
+    assert not pavement_cover(*args, older=older)
+
+
 @pytest.mark.parametrize('path', PROFILES)
 def test_closed_cover_slows_down_without_hiding_a_lead_or_the_lane(replay, monkeypatch, path):
     motion = VisualMotion(valid=True, direction='straight', yaw_rate_deg_s=0., sd_rate_deg_s=.02,

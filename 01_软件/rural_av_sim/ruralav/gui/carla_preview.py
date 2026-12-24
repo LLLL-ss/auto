@@ -52,7 +52,7 @@ class CarlaPreview(QObject):
     analysis_only = False
     raw_camera = False
     MAX_AGE = .200
-    INSET_MAX_AGE = 2.
+    DISPLAY_MAX_AGE = 2.
 
     def __init__(self, window, navigation):
         super().__init__(window)
@@ -60,15 +60,15 @@ class CarlaPreview(QObject):
         self.navigation = navigation
         # Renderer caches its own tint buffer and text painter. Never share them across threads.
         self.renderer = Renderer(window.cfg)
-        self._inset_renderer = Renderer(window.cfg)
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='carla-inset')
+        self._analysis_renderer = Renderer(window.cfg)
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='camera-analysis')
         self._drawing = self._pending = self._snapshot = None
         self._discard_drawing = False
         self._latest = None
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.PreciseTimer)
         # Capture can wake the GUI directly. Keep a timer for overlay expiry,
-        # inset completion and frames that arrive before the previous paint.
+        # render completion and frames that arrive before the previous paint.
         self._wake_source = None
         self._camera_ready.connect(self._on_camera_ready, Qt.QueuedConnection)
         self.timer.setInterval(8)
@@ -115,7 +115,6 @@ class CarlaPreview(QObject):
         self._stop_preview()
         self._executor.shutdown(wait=False, cancel_futures=True)
         self._drawing = self._pending = None
-        self.window.view.set_analysis_inset(None)
         self.window.view.removeEventFilter(self)
         self.window.view.set_realtime_preview(False)
         self.deleteLater()
@@ -125,7 +124,7 @@ class CarlaPreview(QObject):
         self._paint_deadline = 0.
         self.last_delay = math.nan
         self.window.view.set_realtime_preview(True)
-        if self._snapshot:
+        if self.analysis_only and self._snapshot:
             self._show_analysis()
         self.timer.start()
         source = getattr(self.window.worker, 'src', None)
@@ -139,7 +138,6 @@ class CarlaPreview(QObject):
         if self._drawing:
             self._drawing.cancel()
         self._drawing = self._pending = None
-        self.window.view.set_analysis_inset(None)
         self.window.view.set_realtime_preview(False)
         self.painted.clear()
         self.window.btn_play.setText('开始 (空格)')
@@ -205,21 +203,6 @@ class CarlaPreview(QObject):
         self.window.view.set_image(image, fit=True)
         self.window.time_label.setText(f'实时  已暂停  分析帧 {sample.result.frame_idx}')
 
-    def _inset_label(self):
-        sample = self._snapshot[0]
-        age = time.perf_counter() - sample.clock
-        if not 0. <= age <= self.INSET_MAX_AGE:
-            # A cold model start can return a frame many seconds old. Keep
-            # it available to inspect on pause, out of the live view.
-            self.window.view.set_analysis_inset(None)
-            return False
-        self.window.view.analysis_label.setText(f'分析帧 {sample.result.frame_idx} · {age:.1f} 秒前')
-        return True
-
-    def _show_analysis(self):
-        if self._inset_label():
-            self.window.view.set_analysis_inset(self._snapshot[1])
-
     def _update_analysis(self, redraw=False):
         # One render in flight and one replaceable pending sample. Qt never
         # waits on a renderer, and the executor never touches a QWidget.
@@ -234,7 +217,8 @@ class CarlaPreview(QObject):
             try:
                 if not self._discard_drawing:
                     self._snapshot = self._drawing.result()
-                    self._show_analysis()
+                    if self.analysis_only:
+                        self._show_analysis()
             except Exception:
                 logging.exception('分析画面绘制失败')
             self._drawing = None
@@ -242,7 +226,7 @@ class CarlaPreview(QObject):
             view = self.window.view
             aspect = view.width() / max(1, view.height()) if self.analysis_only else None
             self._discard_drawing = False
-            self._drawing = self._executor.submit(self._pending.render, self._inset_renderer,
+            self._drawing = self._executor.submit(self._pending.render, self._analysis_renderer,
                                                   self._layers(), self.navigation, aspect)
             self._pending = None
             if self.analysis_only:
@@ -333,10 +317,9 @@ class CarlaPreview(QObject):
             return
         seq, clock, frame = self.current
         now = time.perf_counter()
-        if self.raw_camera and not 0. <= now - clock <= self.INSET_MAX_AGE:
+        if self.raw_camera and not 0. <= now - clock <= self.DISPLAY_MAX_AGE:
             if not self._stale:
                 self._stale = True
-                win.view.set_analysis_inset(None)
                 win.time_label.setText(f'相机帧 {seq} 已过期，等待新画面')
             return
         analysed, _, _, rate = self.analysis
@@ -349,7 +332,7 @@ class CarlaPreview(QObject):
                  and age <= self.MAX_AGE)
         expired = self._boxes_until and now > self._boxes_until
         if newer or redraw or expired or (self.overlay and not fresh):
-            # In raw mode every overlay, including boxes, stays in the paired inset.
+            # Raw camera mode never borrows overlays from the analysis.
             pixels = frame
             if not self.raw_camera:
                 layers = self._layers()
@@ -364,13 +347,9 @@ class CarlaPreview(QObject):
             if self.raw_camera and self._stale:
                 self._stale = False
                 self.last_label = 0.
-                if self._snapshot:
-                    self._show_analysis()
             self._paint_deadline = time.perf_counter() + 1. / 30.
         if running and now - self.last_label >= .2:
             self.last_label = now
-            if self._snapshot:
-                self._inset_label()
             delay = f'{self.last_delay:.0f}' if math.isfinite(self.last_delay) else '—'
             rate = rate if now - analysed < 1. else 0.
             win.time_label.setText(f'实时  相机帧 {seq}  显示 {self.fps(now):.1f}  分析 {rate:.1f}  '
@@ -378,46 +357,25 @@ class CarlaPreview(QObject):
 
 
 class CameraPreview(CarlaPreview):
-    """Keep slow analysis paired in an inset without slowing camera playback."""
+    """Show one synchronized analysis by default, or raw capture on explicit request."""
 
     analysis_only = True
 
     def __init__(self, window, *, navigation=False):
         super().__init__(window, navigation=navigation)
         self._stale = False
-        self._auto_preview = True
-        self._slow_frames = 0
         # Finished renders wake Qt directly. The timer only checks for stale
         # data and acts as a fallback when the UI thread has been busy.
         self.timer.setInterval(50)
 
-    def receive(self, data, *, superseded=False):
-        count = self.analysis_count
-        super().receive(data, superseded=superseded)
-        if (not self._auto_preview or not self.timer.isActive() or not data.get('playing')
-                or superseded or self.analysis_count == count):
-            return
-        source = self.window.worker.src
-        rate = data['fps']
-        # Ignore startup and isolated stalls. Switch only when distinct
-        # exposures repeatedly arrive much faster than completed analyses.
-        slow = (0. < rate < 15. and data['proc_ms'] >= 65.
-                and callable(getattr(source, 'preview_after', None))
-                and source.capture_fps() >= max(15., 1.5 * rate))
-        self._slow_frames = self._slow_frames + 1 if slow else 0
-        if self._slow_frames >= 3:
-            self.window.raw_camera.setChecked(True)
-
     def set_raw_camera(self, enabled):
         # An explicit selection lasts for this camera session, including pauses.
-        self._auto_preview = False
         if self.raw_camera == enabled:
             return
         # Capture sequences and analysis indices are independent. Never mix
         # their counters or let a camera wake-up revive an old display mode.
         running = self.timer.isActive()
         self._stop_preview()
-        self.window.view.set_analysis_inset(None)
         self.current = None
         self.overlay = False
         self.paint_count = self.last_painted = self.last_label = 0
@@ -429,7 +387,6 @@ class CameraPreview(CarlaPreview):
             self.refresh(redraw=True)
 
     def play(self):
-        self._slow_frames = 0
         if self.raw_camera:
             # The fitted pause snapshot is an analysis, never a camera paint.
             self.current = None
@@ -438,10 +395,6 @@ class CameraPreview(CarlaPreview):
         super().play()
 
     def _show_analysis(self):
-        if self.raw_camera:
-            if not self._stale:
-                super()._show_analysis()
-            return
         sample, image = self._snapshot
         self.current = (sample.result.frame_idx, sample.clock, sample.frame)
         self.window.view.set_image(image, fit=True)
@@ -461,6 +414,6 @@ class CameraPreview(CarlaPreview):
             return super().refresh(redraw)
         self._update_analysis(redraw)
         if (self.current and not self._stale
-                and time.perf_counter() - self.current[1] > self.INSET_MAX_AGE):
+                and time.perf_counter() - self.current[1] > self.DISPLAY_MAX_AGE):
             self._stale = True
             self.window.time_label.setText(f'识别画面  帧 {self.current[0]} 已过期，等待新画面')

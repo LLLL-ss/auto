@@ -54,7 +54,7 @@ def test_local_lane_keeps_matching_exposure_while_analysis_waits(
         # inference is busy. The displayed capture may already be newer than
         # the last finished analysis frame.
         assert preview.current[0] == 1 and preview.analysis_only
-        assert window.view._fit_image and not window.view.analysis_inset.isVisible()
+        assert window.view._fit_image and window.view.findChild(object, "analysisInset") is None
         assert not rendered  # no camera-only redraw over the annotated image
         assert controls == [(1, False)]
         assert preview.timer.isActive()

@@ -64,6 +64,8 @@ class TrackRange:
     log_hf: float = math.nan     # low-passed log box height used for the scale step
     depth_ratio: deque = field(default_factory=lambda: deque(maxlen=24))
     height_ratio: deque = field(default_factory=lambda: deque(maxlen=24))
+    contact_steps: int = 0
+    fixed_scale: bool = False
 
 
 class RangeConsistency:
@@ -294,6 +296,29 @@ class RangeConsistency:
             state.bias += (1.-math.exp(-dt/self.bias_tau))*(error-state.bias)
             if abs(state.bias) > self.bias_gate:
                 state.free_until = t+self.bias_hold
+        # Some trackers translate a rigid rectangle without resizing
+        # it. Repeated motion of a well-observed ground contact then
+        # carries information that the constant scale cannot supply.
+        fixed = (by_scale and absolute is not None and absolute[2] == ("ground",)
+                 and not absolute[3] and absolute[1] <= self.ratio_max_sigma
+                 and state.cls == ob.cls and ob.detection_source == "detector"
+                 and abs(raw_step) < 1e-6
+                 and abs((ob.box[2]-ob.box[0])-(state.box[2]-state.box[0])) < .01)
+        if fixed:
+            dy = ob.box[3]-state.box[3]
+            direction = 1 if dy > .25 else -1 if dy < -.25 else 0
+            state.contact_steps = (state.contact_steps+direction if state.contact_steps*direction > 0
+                                   else direction)
+            if abs(state.contact_steps) >= 4:
+                state.fixed_scale = True
+            if state.fixed_scale:
+                by_scale = False
+                if direction == 0:
+                    # The contact has stopped. Do not extrapolate past it.
+                    state.rate = 0.
+        else:
+            state.contact_steps = 0
+            state.fixed_scale = False
         if t < state.free_until:
             by_scale = False
         # Without an observation and without a usable box scale nothing is known

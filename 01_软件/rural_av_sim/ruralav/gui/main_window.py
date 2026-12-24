@@ -209,7 +209,7 @@ class MainWindow(QMainWindow):
         self.seek_hint.hide()
         self.time_label = QLabel("00:00 / 00:00")
         self.raw_camera = QCheckBox('实时原画')
-        self.raw_camera.setToolTip('分析持续较慢时自动显示实时原画，右上角保留独立的分析帧和标注。可手动切回，暂停可放大检查分析帧。')
+        self.raw_camera.setToolTip('默认显示带标注的识别画面。勾选后主画面只显示相机原图，取消勾选恢复标注。')
         self.raw_camera.toggled.connect(self._set_raw_camera)
         self.raw_camera.hide()
         seek = QHBoxLayout()

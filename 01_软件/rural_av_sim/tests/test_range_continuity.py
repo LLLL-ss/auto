@@ -151,11 +151,7 @@ def test_missing_observation_and_untracked_targets_never_get_prediction_only_dis
     assert unknown.distance_m == pytest.approx(direct.distance_m)
 
 
-@pytest.mark.parametrize("flat_box", [False, pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=(
-    "v0.22.0 known limitation: a detection box whose size stays fixed while the ground contact moves "
-    "pins the track-consistent range to the box scale. Releasing the scale on such disagreement was "
-    "tried (track_consistency.scale_bias_gate) and made the four development videos worse, so it is off; "
-    "the per-frame filter (track_consistency.enabled: false) passes this case.")))])
+@pytest.mark.parametrize("flat_box", [False, True])
 def test_closing_then_stopping_and_receding_does_not_keep_extrapolating_closer(flat_box):
     cam = camera()
     r = ranger(cam)
@@ -213,7 +209,7 @@ def test_out_of_range_spike_keeps_original_history_deadline_without_publishing_i
 
 
 def test_fixed_size_box_with_moving_contact_is_followed_by_the_per_frame_filter():
-    """The case the track-consistent range cannot follow (see the xfail above) still works when it is disabled."""
+    """The per-frame alternative must also follow moving ground contacts."""
     cam = camera()
     r = ObstacleRanger(load_config(overrides={"obstacles": {"distance": {
         "reference_scale": 1., "track_consistency": {"enabled": False}}}}), cam)

@@ -57,11 +57,15 @@ def front_segment(segmenter, img, obstacles, person_enabled, surface_enabled):
     return prob, person, surface, (time.perf_counter()-started)*1e3
 
 
-def front_motion(tracker, img, t, obstacles, occlusion_mask=None):
+def front_motion(tracker, img, t, obstacles, occlusion_mask=None, prepared=None):
     """Visual motion from the previous frame to this one, and the time the measurement took (ms)."""
     started = time.perf_counter()
-    result = (tracker.update(img, t, obstacles, occlusion_mask=occlusion_mask)
-              if occlusion_mask is not None else tracker.update(img, t, obstacles))
+    options = {}
+    if occlusion_mask is not None:
+        options["occlusion_mask"] = occlusion_mask
+    if prepared is not None:
+        options["prepared"] = prepared
+    result = tracker.update(img, t, obstacles, **options)
     return result, (time.perf_counter()-started)*1e3
 
 

@@ -10,6 +10,43 @@ from ruralav import config, live, pipeline
 from ruralav.types import Obstacle
 
 
+@pytest.mark.parametrize("case", ["clear", "wiper", "reset", "stale"])
+def test_overlap_selects_identical_corners_only_for_the_matching_unmasked_exposure(monkeypatch, case):
+    from ruralav.perception.motion import VisualMotionTracker
+    from test_marked_lane import CAM
+
+    image = np.random.default_rng(65).integers(0, 256, (480, 640, 3), np.uint8)
+    shifted = np.roll(image, 2, axis=1)
+    obstacle = Obstacle(2, "car", .9, (150., 140., 240., 260.))
+    trackers = [VisualMotionTracker(config.load_config(), CAM) for _ in range(2)]
+    for tracker in trackers:
+        tracker.update(image, 0., [obstacle])
+    first, second = trackers
+    ready = second.prepare_points()
+    if case in ("reset", "stale"):
+        for tracker in trackers:
+            tracker.reset()
+            if case == "stale":
+                tracker.update(np.roll(image, 1, axis=1), 0.)
+    observed = []
+    select = second._points
+    def points(gray, mask, spatial):
+        observed.append(spatial)
+        return select(gray, mask, spatial)
+    monkeypatch.setattr(second, "_points", points)
+    mask = None
+    if case == "wiper":
+        mask = np.zeros((480, 640), np.uint8)
+        mask[255:272] = 255
+    expected = first.update(shifted, .2, [obstacle], mask)
+    result = second.update(shifted, .2, [obstacle], mask, prepared=ready)
+    assert (False in observed) == (case in ("wiper", "stale"))
+    assert result.valid == expected.valid
+    assert result.n_tracks == expected.n_tracks
+    assert result.n_inliers == expected.n_inliers
+    assert result.yaw_rate_deg_s == pytest.approx(expected.yaw_rate_deg_s, nan_ok=True)
+
+
 @pytest.mark.parametrize("runtime_host", [None, "torch_npu", "torch"])
 @pytest.mark.parametrize("failure", [False, True])
 def test_depth_starts_before_road_fit_and_never_reuses_a_map(monkeypatch, failure, runtime_host):

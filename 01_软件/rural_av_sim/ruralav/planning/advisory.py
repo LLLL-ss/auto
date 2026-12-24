@@ -75,6 +75,8 @@ def stop_place_text(stop) -> str:
     if isinstance(stop, VisualStop):
         if stop.kind == "none":
             return stop.note
+        if stop.kind == "crosswalk":
+            return f"车头距人行横道近端约 {stop.distance_m:.1f} m，继续确认停止线"
         return f"车头距停止线约 {stop.distance_m:.1f} m"
     if stop.kind == 'stop_line':
         from ..carla_camera import LaneStop
@@ -105,13 +107,27 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
     rolling_floor = max(.3, .5 * moving)
     if (not verified_path or not rolling_floor < speed_mps < APPROACH_LIMIT_MPS
             or stop is None or stop.reached or not signal.enabled or signal.turning
-            or signal.state not in ('red', 'yellow') or signal.raw_state != signal.state
-            or signal.observation_age_s != 0.):
+            or signal.state not in ('red', 'yellow')):
         return False
     margin = speed_mps*reaction + speed_mps*speed_mps/(2.*decel) + 1.5
     tracked = isinstance(stop, VisualStop)
+    if tracked and math.isfinite(stop.coast_range_m):
+        if stop.kind == 'crosswalk':
+            return (stop.approach and signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
+                    and 0. <= signal.observation_age_s <= 1. and math.isfinite(stop.distance_m)
+                    and stop.distance_m > 15. and max(margin, 11.) < stop.coast_range_m < stop.distance_m)
+        return (stop.kind == 'none' and stop.approach and signal.state == 'red'
+                and signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4
+                and margin < 8. and stop.coast_range_m > max(signal_near, margin))
+    if signal.raw_state != signal.state or signal.observation_age_s != 0.:
+        return False
     if stop.kind == 'stop_line':
         return ((stop.approach if tracked else signal.stop_measured)
+                and math.isfinite(stop.distance_m) and stop.distance_m > max(2.65, margin))
+    if stop.kind == 'crosswalk':
+        if tracked:
+            return stop.approach and math.isfinite(stop.distance_m) and stop.distance_m > max(11., margin+3.6)
+        return (signal.stop_measured and stop.segment_px is not None and math.isfinite(stop.row_v)
                 and math.isfinite(stop.distance_m) and stop.distance_m > max(2.65, margin))
     # Only a currently observed distant lamp pair may bridge a subpixel bar.
     # A distance carried over by _light_distance is not a new measurement.
@@ -507,7 +523,7 @@ class AdvisoryFSM:
         if can_approach_stop(signal, speed_mps, verified_path=verified_path, moving=self.moving,
                              reaction=self.reaction, decel=self.decel, signal_near=self.signal_near):
             self.right_active = False
-            if stop.kind == 'none':
+            if isinstance(stop, VisualStop) or stop.kind == 'none':
                 return 'SLOW', f'前方{name}，低速接近，{place}'
             return 'SLOW', f'前方{name}，低速接近，准备在{place}停车'
         if isinstance(stop, VisualStop):

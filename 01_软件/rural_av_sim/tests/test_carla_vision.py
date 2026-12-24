@@ -174,11 +174,11 @@ def test_switch_to_vision_reuses_camera_window(app, fakes, tmp_path, monkeypatch
         assert not win._vision_preview.navigation
         assert until(app, lambda: win._vision_preview.last_painted > 1)
         assert '识别画面' in win.time_label.text()
-        assert not win.view.analysis_inset.isVisible() and win.view._fit_image
+        assert win.view.findChild(object, "analysisInset") is None and win.view._fit_image
         win._send('pause')
         assert until(app, lambda: not win.worker.playing)
         win.layer_boxes['mask'].click()
-        assert not win.view.analysis_inset.isVisible()
+        assert win.view.findChild(object, "analysisInset") is None
         win._send('play')
         assert until(app, lambda: '识别画面' in win.time_label.text())
         assert bar.selection() == bar.current == ('Town07', 'vision')
@@ -278,7 +278,7 @@ def test_usb_and_sim_use_same_preview_without_route(app, fakes, monkeypatch):
         win._send('pause')
         assert until(app, lambda: not worker.playing)
         assert not win._live_preview.timer.isActive()
-        assert not win.view.analysis_inset.isVisible()
+        assert win.view.findChild(object, "analysisInset") is None
     finally:
         win.close()
         assert until(app, lambda: win.worker is None and not win.isVisible())

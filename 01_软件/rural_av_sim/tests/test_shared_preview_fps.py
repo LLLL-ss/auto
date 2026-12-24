@@ -59,6 +59,29 @@ def test_local_blends_match_full_frame_including_clipping_and_occlusion(monkeypa
     assert frame.shape[:2] not in calls, 'local overlays should not blend the entire frame'
 
 
+def test_live_analysis_paints_full_frame_directly_and_centers_it(app):
+    from ruralav.gui.widgets import VideoView
+
+    view = VideoView()
+    view.resize(640, 360)
+    view.set_realtime_preview(True)
+    frame = np.full((480, 640, 3), (20, 60, 197), np.uint8)
+    frame[:20] = (7, 23, 229)
+    frame[-20:] = (10, 222, 11)
+    view.set_image(_display_image(frame), fit=True)
+    assert view.pixmap() is None or view.pixmap().isNull()
+    for width, height in ((640, 360), (480, 480)):
+        view.resize(width, height)
+        image = view.grab().toImage()
+        left, top = (width-480)//2, (height-360)//2
+        assert image.pixelColor(width//2, top+5).red() == 229
+        assert image.pixelColor(width//2, height-top-5).green() == 222
+        assert image.pixelColor(left+3, height//2).red() == 197
+        assert image.pixelColor(1, 1).red() < 75
+    view.set_realtime_preview(False)
+    assert view.pixmap() and not view.pixmap().isNull()
+
+
 def test_camera_only_crop_shares_pixels_until_qt_conversion():
     from types import SimpleNamespace
     from ruralav.gui.carla_preview import CarlaPreview
@@ -137,16 +160,16 @@ def test_raw_camera_switch_keeps_analysis_and_controls_on_the_original_exposure(
     try:
         preview.receive(dict(result=result, proc_ms=145., fps=5., analysis_frame=original, playing=False))
         preview.play()
-        assert preview.analysis_only and not window.view.analysis_inset.isVisible()
+        assert preview.analysis_only and window.view.findChild(object, "analysisInset") is None
         assert window.raw_camera.isVisible() and not window.raw_camera.isChecked()
+        annotated = window.view._img
+        assert annotated.pixelColor(annotated.width() // 2, annotated.height() * 2 // 3).green() > 51
         window.raw_camera.click()
-        assert until(app, lambda: preview.last_painted == 97 and window.view.analysis_inset.isVisible())
+        assert until(app, lambda: preview.last_painted == 97 and window.view.findChild(object, "analysisInset") is None)
         assert captured[-1] and preview.analysis[1] is result
         # Even when the analysis has the exact same exposure, raw mode stays unpainted.
         assert window.view._img.pixelColor(200, 260).getRgb() == (51, 51, 51, 255)
-        assert '分析帧 4' in window.view.analysis_label.text()
-        inset = window.view._analysis_image
-        assert inset.pixelColor(inset.width() // 2, inset.height() * 2 // 3).green() > 51
+        assert preview._snapshot[0].result.frame_idx == 4
         latest = (98, time.perf_counter(), np.full_like(original, 122))
         captured[-1]()
         assert until(app, lambda: preview.last_painted == 98)
@@ -158,13 +181,13 @@ def test_raw_camera_switch_keeps_analysis_and_controls_on_the_original_exposure(
                                  proc_ms=145., fps=5., analysis_frame=original, playing=True))
         assert preview.analysis_count == 2
         window.raw_camera.click()
-        assert captured[-1] is None and not window.view.analysis_inset.isVisible()
+        assert captured[-1] is None and window.view.findChild(object, "analysisInset") is None
         assert until(app, lambda: preview.last_painted == 9 and preview.current[2] is original)
         img = window.view._img
         assert window.view._fit_image and img.pixelColor(img.width() // 2, img.height() * 2 // 3).green() == 51
         window.raw_camera.click()
         preview.pause()
-        assert captured[-1] is None and not window.view.analysis_inset.isVisible()
+        assert captured[-1] is None and window.view.findChild(object, "analysisInset") is None
         assert '分析帧 9' in window.time_label.text()
         assert window.view._fit_image and not preview.timer.isActive()
     finally:
@@ -202,10 +225,10 @@ def test_raw_camera_keeps_painting_while_worker_waits_without_delivering_extra_c
         assert until(app, blocked.is_set)
         preview = window._live_preview
         assert until(app, lambda: len(preview.painted) >= 3)
-        assert window.view.analysis_inset.isVisible()
+        assert window.view.findChild(object, "analysisInset") is None
         assert worker.cur == first and controls == [(first, False)]
         window._send('pause')
-        assert not window.view.analysis_inset.isVisible() and window.view._fit_image
+        assert window.view.findChild(object, "analysisInset") is None and window.view._fit_image
         release.set()
         assert until(app, lambda: not worker.playing and len(controls) == 2)
         assert not controls[-1][1]
@@ -282,7 +305,7 @@ def test_raw_stale_capture_warning_resizes_and_paints_once_per_exposure(app, win
         now += 2.5
         preview.refresh()
         assert '已过期' in window.time_label.text()
-        assert not window.view.analysis_inset.isVisible()
+        assert window.view.findChild(object, "analysisInset") is None
         assert preview.paint_count == 1
         latest = 26, now, np.full_like(image, 201)
         preview.refresh()
@@ -294,7 +317,7 @@ def test_raw_stale_capture_warning_resizes_and_paints_once_per_exposure(app, win
         preview.play()
         now += .4
         preview.refresh()
-        assert '等待' in window.time_label.text() and not window.view.analysis_inset.isVisible()
+        assert '等待' in window.time_label.text() and window.view.findChild(object, "analysisInset") is None
     finally:
         window._close_carla_preview()
         window.worker = None
@@ -329,7 +352,7 @@ def test_switching_modes_during_a_layer_change_discards_the_previous_render(app,
 
     try:
         submit(1, False)
-        monkeypatch.setattr(preview._inset_renderer, 'draw', draw)
+        monkeypatch.setattr(preview._analysis_renderer, 'draw', draw)
         preview.play()
         submit(2, True)
         assert until(app, entered.is_set)
@@ -374,7 +397,7 @@ def test_camera_loss_recovery_and_source_change_drop_queued_raw_wakes(app, windo
     try:
         assert until(app, lambda: '实时画面中断' in window.holds, 4.)
         assert not current.timer.isActive() and worker.src._preview_wakeup is None
-        assert window.view._fit_image and not window.view.analysis_inset.isVisible()
+        assert window.view._fit_image and window.view.findChild(object, "analysisInset") is None
         frozen = current.paint_count
     finally:
         FakeCamera.fail = False
@@ -385,7 +408,7 @@ def test_camera_loss_recovery_and_source_change_drop_queued_raw_wakes(app, windo
     window.open_video('live:1')
     assert worker.src._preview_wakeup is None
     assert until(app, lambda: window.worker is not worker and window.meta and not window._loading)
-    assert not window.raw_camera.isChecked() and not window.view.analysis_inset.isVisible()
+    assert not window.raw_camera.isChecked() and window.view.findChild(object, "analysisInset") is None
     window.raw_camera.click()
     window._send('play')
     assert until(app, lambda: window._live_preview.paint_count > 2)
@@ -432,7 +455,7 @@ def test_stalled_gui_skips_superseded_displays_but_preserves_all_controls(app, w
 
 
 @pytest.mark.parametrize('simulated', [False, True])
-def test_sustained_slow_analysis_selects_live_preview_until_operator_overrides(
+def test_sustained_slow_analysis_keeps_single_annotated_view_until_explicit_switch(
         app, window, monkeypatch, simulated):
     from types import SimpleNamespace
     import time
@@ -467,8 +490,12 @@ def test_sustained_slow_analysis_selects_live_preview_until_operator_overrides(
         assert preview.analysis_only
         for i in range(8, 12):
             submit(i)
-        assert window.raw_camera.isChecked() and preview.raw_camera
-        assert until(app, lambda: preview.last_painted == 88 and window.view.analysis_inset.isVisible())
+        assert preview.analysis_only and not window.raw_camera.isChecked()
+        assert until(app, lambda: preview.last_painted == 11)
+        assert window.view._fit_image and preview.current[0] == 11
+        window.raw_camera.click()
+        assert until(app, lambda: preview.last_painted == 88)
+        assert window.view.findChild(object, "analysisInset") is None
         window.raw_camera.click()
         for i in range(12, 20):
             submit(i)

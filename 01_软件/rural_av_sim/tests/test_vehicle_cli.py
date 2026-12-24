@@ -48,10 +48,27 @@ def test_send_puts_exact_cr_terminated_commands_on_the_wire_and_spaces_gear_chan
     assert "实际发送" in capsys.readouterr().out
 
 
-def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys):
-    start = time.monotonic()
+def test_send_waits_the_gear_interval_and_rejects_bad_input(capsys, monkeypatch):
+    from ruralav.vehicle import cli
+    from ruralav.vehicle.transport import DryRunTransport
+
+    sent = []
+    clock = [0.]
+
+    def advance(seconds):
+        clock[0] += seconds
+
+    class TimedDryRunTransport(DryRunTransport):
+        def send(self, command):
+            sent.append((clock[0], command.text))
+            return super().send(command)
+
+    monkeypatch.setattr(cli.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(cli.time, 'sleep', advance)
+    monkeypatch.setattr(cli, 'create_transport', lambda options: TimedDryRunTransport(options))
     assert entry.main(["vehicle", "send", "B249", "D249", "--dry-run"]) == 0
-    assert time.monotonic() - start >= .6
+    assert [command for _, command in sent] == ["AT+B249", "AT+D249"]
+    assert sent[1][0] - sent[0][0] >= .6
     capsys.readouterr()
     # A throttle value outside the protocol range is refused before anything is sent, the commands before it included.
     assert entry.main(["vehicle", "send", "TM", "Y300", "--dry-run"]) == 2

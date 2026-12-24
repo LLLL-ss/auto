@@ -68,6 +68,50 @@ def test_a_vertical_strip_is_not_a_diameter(change):
     assert _vertical_amber_strip(patch, lamp) is (change == 'none')
 
 
+@pytest.mark.parametrize('defect', ['none', 'lens', 'strong', 'resolved'])
+def test_ochre_columns_require_an_unresolved_box_without_a_red_core(defect):
+    from ruralav.perception.traffic_light import _sim_red_texture
+    image = np.full((25, 20, 3), 42, np.uint8)
+    image[4:15, 9:11] = (55, 185, 219)
+    if defect == 'lens':
+        image[5:7, 8:10] = (5, 42, 213)
+    shape = 'round' if defect == 'resolved' else 'unknown'
+    score = .8 if defect == 'strong' else .35
+    assert bool(_sim_red_texture(image, (8, 4, 12, 15), shape, score)) == (defect == 'none')
+
+
+@pytest.mark.parametrize('defect', ['none', 'core', 'side', 'strong'])
+def test_dull_amber_columns_require_both_flanks_to_be_clear(defect):
+    from ruralav.perception.traffic_light import _unlit_amber_box
+    image = np.full((25, 20, 3), 42, np.uint8)
+    image[4:9, 9:11] = (33, 125, 161)
+    if defect == 'core':
+        image[6, 10] = (0, 183, 255)
+    if defect == 'side':
+        image[6, 11] = (0, 183, 255)
+    score = .8 if defect == 'strong' else .22
+    assert bool(_unlit_amber_box(image, (9, 4, 11, 9), score)) == (defect == 'none')
+
+
+@pytest.mark.parametrize('case', ['upper_glint', 'lit', 'dim', 'clipped', 'strong', 'red'])
+def test_top_reflection_and_dark_middle_on_a_weak_vertical_box(case):
+    from ruralav.perception.traffic_light import _unlit_amber_box
+    image = np.full((18, 11, 3), 45, np.uint8)
+    patch = image[2:16, 2:9]
+    patch[:3, 3:6] = (97, 143, 151)
+    patch[3, 5] = (52, 113, 115)
+    patch[9:11, 0] = (192, 209, 218)
+    patch[9, -1] = (105, 121, 134)
+    patch[5, 5] = (32, 84, 84)
+    patch[8, 2] = (71, 85, 97)
+    patch[11, 3:5] = (195, 208, 210)
+    if case in ('lit', 'dim', 'clipped', 'red'):
+        patch[6, 3] = {'lit': (15, 180, 242), 'dim': (5, 87, 111),
+                       'clipped': (240,)*3, 'red': (10, 20, 184)}[case]
+    score = .65 if case == 'strong' else .23
+    assert bool(_unlit_amber_box(image, (2, 2, 9, 16), score)) == (case == 'upper_glint')
+
+
 def _amber_frame(reader, frame, positions):
     image = np.full((480, 640, 3), 30, np.uint8)
     boxes = []

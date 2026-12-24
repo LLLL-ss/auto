@@ -7,6 +7,7 @@ import pytest
 
 from ruralav.config import load_config
 from ruralav.types import RoadGuidanceOutput, TrafficSignal
+from ruralav.vehicle.controller import DriveTarget
 from ruralav.vehicle.link import VehicleLink
 from ruralav.vehicle.transport import DryRunTransport
 from test_vehicle_link import frame
@@ -62,6 +63,22 @@ def test_frame_detail_tracks_start_veto_after_lamp_disappears_and_release_on_gre
     assert not veto["signal_state"] and not veto["guidance_source"]
     assert veto["steer_direction"] == "left"
     assert release["start_signal_pending"] is False and release["signal_state"] == "green"
+
+
+def test_late_unconfirmed_red_after_an_unrelated_stop_does_not_latch_start_veto():
+    """A weak red pixel seen long after an obstacle stop is not a confirmed signal stop."""
+    link = VehicleLink(load_config(), DryRunTransport(), clock=lambda: 20.)
+    link.controller.motion = "braked"
+    link.controller.gear = "D"
+    link.controller.last_rolling_brake_at = 10.
+    result = frame(4, .4, "SLOW", kmh=0.)
+    result.signal = TrafficSignal(state="none", raw_state="red")
+    target = DriveTarget("hold", None, "停车后等待本帧近处路面确认")
+
+    gated = link._guard_start_signal(result, target, False, 20., True)
+
+    assert gated == target
+    assert link._start_signal_pending is False
 
 
 def test_non_text_diagnostic_cannot_interrupt_an_emergency_target(tmp_path):

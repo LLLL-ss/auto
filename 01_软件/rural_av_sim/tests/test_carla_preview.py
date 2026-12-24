@@ -97,20 +97,19 @@ def test_late_analysis_stays_on_its_own_frame_and_pauses_at_full_size(app, windo
             worker.last = (image, result, 200.)
             worker._emit()
             assert until(app, lambda: preview.current and not preview.overlay)
-            assert until(app, lambda: view.analysis_inset.isVisible()
-                         and f'分析帧 {idx}' in view.analysis_label.text(), 2.)
-            key = view.analysis_picture.pixmap().cacheKey()
-            inset = view.analysis_picture.pixmap().toImage()
-            assert inset.width() / inset.height() == pytest.approx(4 / 3, abs=.02)
-            road = inset.pixelColor(inset.width() // 2, inset.height() * 2 // 3)
+            assert until(app, lambda: preview._snapshot and preview._snapshot[0].result.frame_idx == idx)
+            assert view.findChild(object, "analysisInset") is None
+            snapshot = preview._snapshot[1]
+            assert snapshot.width() / snapshot.height() == pytest.approx(4 / 3, abs=.02)
+            road = snapshot.pixelColor(snapshot.width() // 2, snapshot.height() * 2 // 3)
             assert road.green() > road.red() and road.green() > brightness
             previous = preview.current[0]
             assert until(app, lambda: preview.current[0] > previous + 2)
             assert view._img.pixelColor(640, 360).getRgb() == (18, 18, 18, 255)
-            assert view.analysis_picture.pixmap().cacheKey() == key
+            assert preview._snapshot[1] is snapshot
 
         preview.pause()
-        assert not view.analysis_inset.isVisible() and '分析帧 8' in window.time_label.text()
+        assert view.findChild(object, "analysisInset") is None and '分析帧 8' in window.time_label.text()
         assert view._img.width() / view._img.height() == pytest.approx(4 / 3)
         assert view.pixmap().width() / view.pixmap().height() == pytest.approx(4 / 3, abs=.02)
         assert view._img.pixelColor(640, 640).green() > brightness
@@ -119,14 +118,14 @@ def test_late_analysis_stays_on_its_own_frame_and_pauses_at_full_size(app, windo
         preview.refresh(redraw=True)
         assert view._img.pixelColor(640, 640).getRgb() == (140, 140, 140, 255)
         preview.play()
-        assert until(app, lambda: view.analysis_inset.isVisible())
+        assert view.findChild(object, "analysisInset") is None
     finally:
         preview.close()
         window.worker = None
-    assert not view.analysis_inset.isVisible()
+    assert view.findChild(object, "analysisInset") is None
 
 
-def test_layer_change_during_inset_render_keeps_newest_exposure(app, window):
+def test_layer_change_during_analysis_render_keeps_newest_exposure(app, window):
     preview = CarlaPreview(window, navigation=False)
     source = SimpleNamespace(preview_after=lambda seq: None,
                              capture_clock=lambda idx: time.perf_counter() - .5)
@@ -233,10 +232,11 @@ def test_live_preview_paints_directly_and_keeps_the_camera_crop(window, monkeypa
         preview.close()
 
 
-def test_preview_hides_an_expired_startup_inset_and_restores_on_new_analysis(app, window):
-    preview = CarlaPreview(window, False)
+def test_preview_marks_expired_startup_frame_and_restores_on_new_analysis(app, window):
+    from ruralav.gui.carla_preview import CameraPreview
+    preview = CameraPreview(window)
     source = SimpleNamespace(preview_after=lambda seq: None,
-                             capture_clock=lambda idx: time.perf_counter() - (14. if idx == 1 else .3))
+                             capture_fps=lambda: 20., capture_clock=lambda idx: time.perf_counter() - (14. if idx == 1 else .3))
     window.worker = SimpleNamespace(src=source, playing=True)
 
     def submit(idx):
@@ -247,10 +247,11 @@ def test_preview_hides_an_expired_startup_inset_and_restores_on_new_analysis(app
     try:
         submit(1)
         preview.play()
-        assert not window.view.analysis_inset.isVisible()
+        assert window.view.findChild(object, "analysisInset") is None
+        assert until(app, lambda: '已过期' in window.time_label.text())
         submit(2)
-        assert until(app, lambda: window.view.analysis_inset.isVisible())
-        assert '分析帧 2' in window.view.analysis_label.text()
+        assert until(app, lambda: preview.last_painted == 2)
+        assert '帧 2' in window.time_label.text() and '已过期' not in window.time_label.text()
     finally:
         preview.close()
         window.worker = None
@@ -381,7 +382,7 @@ def test_analysis_only_preview_stays_on_completed_frame_and_never_drives_vehicle
         # A later capture is being analysed in the worker. The camera view
         # remains paired to the last completed result until this one finishes.
         assert preview.current[0] == first_frame and window.view._fit_image
-        assert not window.view.analysis_inset.isVisible()
+        assert window.view.findChild(object, "analysisInset") is None
         assert preview.analysis[1].frame_idx == first_frame
         assert calls == [(first_frame, False)]
         assert window.worker.cur == first_frame

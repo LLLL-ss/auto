@@ -245,7 +245,7 @@ class VehicleLink:
         stop = getattr(signal, 'stop', None)
         if (result.advisory.state == 'SLOW' and not getattr(result.advisory, 'crosswalk_only', False)
                 and getattr(signal, 'state', None) in ('red', 'yellow')
-                and (getattr(stop, 'kind', None) == 'stop_line' or getattr(stop, 'approach', False))):
+                and (getattr(stop, 'kind', None) in ('stop_line', 'crosswalk') or getattr(stop, 'approach', False))):
             # A setpoint, recording or throttle estimate is not live vehicle
             # feedback. Only a matched speed adapter supplies speed_kmh.
             if speed_kmh is None or getattr(result.prediction, 'speed_source', None) != feedback_source:
@@ -260,7 +260,8 @@ class VehicleLink:
                                for speed in speeds)):
                 return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
             self._approach_signal = signal
-            mode = 'coast' if speed_kmh >= 5.5 or target.mode == 'coast' else 'slow'
+            coast_only = math.isfinite(getattr(stop, 'coast_range_m', math.nan))
+            mode = 'coast' if coast_only or speed_kmh >= 5.5 or target.mode == 'coast' else 'slow'
             return replace(target, mode=mode, reason=result.advisory.reason)
         if speed_kmh is None:
             return target
@@ -368,8 +369,27 @@ class VehicleLink:
         # Recheck every new image until the controller actually starts.
         was_pending = self._start_signal_pending or (
             self._awaiting_green_start and self.controller.motion != 'rolling')
+        # A single unresolved red/yellow pixel can appear long after an
+        # unrelated obstacle or road-quality stop. It must not create a new
+        # start veto once the braking event is over. Keep the conservative
+        # behavior for an active/recent brake, an explicit planner stop, or an
+        # already latched signal. Confirmed red/yellow states still go through
+        # pending_start_signal unchanged.
+        pending_signal = signal
+        if (signal is not None and not was_pending and not self._start_signal_pending
+                and getattr(signal, 'state', 'none') == 'none'
+                and getattr(signal, 'raw_state', 'none') in ('red', 'yellow')
+                and getattr(signal, 'stop', None) is None):
+            last_brake = getattr(self.controller, 'last_rolling_brake_at', -math.inf)
+            recent_brake = (self.controller.brake_in_flight
+                            or self.controller.camera_stop_pending(now)
+                            or (math.isfinite(last_brake) and 0. <= now-last_brake <= MAX_CAMERA_AGE_S))
+            cold_start = not math.isfinite(last_brake)
+            advisory_state = getattr(getattr(result, 'advisory', None), 'state', '')
+            if not recent_brake and not cold_start and advisory_state not in ('WAIT', 'STOP'):
+                pending_signal = replace(signal, raw_state='none')
         self._start_signal_pending = pending_start_signal(
-            signal, was_pending, stopped=stopped, can_release=moving_target and fresh)
+            pending_signal, was_pending, stopped=stopped, can_release=moving_target and fresh)
         self._awaiting_green_start = was_pending and not self._start_signal_pending
         if not self._start_signal_pending:
             self._yellow_recheck = None

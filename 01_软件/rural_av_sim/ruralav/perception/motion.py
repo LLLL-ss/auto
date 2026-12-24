@@ -370,8 +370,14 @@ class VisualMotionTracker:
                                       self.cam.K, self.cam.dist)[0][:, 0]
         return np.ascontiguousarray((projected/[self.sx, self.sy]).reshape(-1, 1, 2), dtype=np.float32)
 
+    def prepare_points(self):
+        """Select previous-frame corners while this exposure is being detected."""
+        if self.prev is None or self.prev_occlusion is not None:
+            return None
+        return self.prev, self._points(self.prev, self._feature_mask(self.boxes), False)
+
     def _measure(self, previous, gray, dt, previous_boxes, boxes, recovery=False, window=41,
-                 previous_occlusion=None, current_occlusion=None, swept_occlusion=None):
+                 previous_occlusion=None, current_occlusion=None, swept_occlusion=None, prepared=None):
         result = VisualMotion(note="有效静态光流不足")
         padding = (window if recovery else self.lk["winSize"][0])//2+2
         masks = [mask for mask in (previous_occlusion, current_occlusion, swept_occlusion) if mask is not None]
@@ -383,7 +389,10 @@ class VisualMotionTracker:
             blocked = cv2.dilate(blocked, np.ones((2*padding+1, 2*padding+1), np.uint8))
         # Current support is known before feature selection. Avoid spending the
         # entire corner budget on points that this frame's blade will obscure.
-        p0 = self._points(previous,self._feature_mask(previous_boxes, blocked),recovery)
+        if prepared is not None and prepared[0] is previous and not recovery and blocked is None:
+            p0 = prepared[1]
+        else:
+            p0 = self._points(previous,self._feature_mask(previous_boxes, blocked),recovery)
         if p0 is None or len(p0) < self.min_inliers:
             return result
         opts = {**self.lk,"winSize":(window,window),"maxLevel":4} if recovery else self.lk
@@ -437,7 +446,7 @@ class VisualMotionTracker:
             result.note = "低纹理恢复跟踪"
         return result
 
-    def update(self, img, t, obstacles=(), occlusion_mask=None):
+    def update(self, img, t, obstacles=(), occlusion_mask=None, *, prepared=None):
         if not math.isfinite(t):
             self.reset()
             return VisualMotion(note="帧时间无效", local_turn_horizon_s=self.local_horizon_s)
@@ -463,6 +472,8 @@ class VisualMotionTracker:
                     dt = anchor_dt
                     result.note = "跨帧恢复跟踪"
             if not result.valid:
+                if prepared is not None:
+                    adjacent_masks["prepared"] = prepared
                 result = self._measure(self.prev,gray,dt,self.boxes,boxes,**adjacent_masks)
             if not result.valid:
                 result = self._measure(self.prev,gray,dt,self.boxes,boxes,True,**adjacent_masks)

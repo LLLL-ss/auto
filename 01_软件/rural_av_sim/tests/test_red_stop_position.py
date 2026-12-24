@@ -1,0 +1,293 @@
+"""Camera-only red-light approaches, including a missing exposure and zebra fallback."""
+from dataclasses import replace
+import math
+
+import numpy as np
+import pytest
+
+from ruralav.perception.traffic_light import TrafficLightRecognizer, _nested_housing
+from ruralav.planning.advisory import AdvisoryFSM
+from ruralav.planning.visual_stop import VisualApproach, VisualStop
+from ruralav.types import TrafficLamp, TrafficSignal, StopTarget
+from test_camera_stop_stability import PROFILES, profile
+from test_live_flank import _approach_fixture
+from test_marked_lane import CAM
+from test_traffic_light import camera, ok_road, road_image, light, housing, RED
+
+
+@pytest.mark.parametrize('defect', ['none', 'unrelated', 'wide', 'strong', 'resolved', 'green', 'unlit'])
+def test_only_a_weak_nested_housing_is_excluded_from_lens_diameter(defect):
+    outer = TrafficLamp((40., 20., 45., 36.), .24, 'yellow', 'unknown', True, 15.)
+    inner = TrafficLamp((40.2, 25., 44., 34.), .5, 'red', 'round', True, 1.9)
+    if defect == 'unrelated':
+        inner.box = (46., 25., 50., 34.)
+    if defect == 'wide':
+        outer.box = (40., 20., 52., 36.)
+    if defect == 'strong':
+        outer.score = .8
+    if defect == 'resolved':
+        outer.shape = 'round'
+    if defect == 'green':
+        inner.color = 'green'
+    if defect == 'unlit':
+        inner.size_px = 0.
+    assert _nested_housing(outer, [inner, outer]) == (defect == 'none')
+
+
+@pytest.mark.parametrize('case', ['rim', 'central', 'compact', 'strong', 'green', 'single'])
+def test_side_housing_height_is_not_a_lens_diameter_for_a_confirmed_red_pair(case):
+    from ruralav.perception.traffic_light import _spans_side_housing
+
+    heads = [(314., 209.), (342., 209.)]
+    lamp = TrafficLamp((430., 201., 437., 218.), .41, 'yellow', 'arrow', True, 21.)
+    if case == 'central':
+        lamp.box = (336., 201., 343., 218.)
+    if case == 'compact':
+        lamp.size_px = 6.
+    if case == 'strong':
+        lamp.score = .8
+    if case == 'green':
+        lamp.color = 'green'
+    if case == 'single':
+        heads.pop()
+    assert _spans_side_housing(lamp, heads) == (case == 'rim')
+
+
+@pytest.mark.parametrize('path', PROFILES)
+def test_stop_at_near_edge_when_only_zebra_is_visible(path):
+    cfg, cam = profile(path), replace(camera(), pitch=.15)
+    reader, fsm = TrafficLightRecognizer(cfg, cam.width, cam.height), AdvisoryFSM(cfg)
+    states = []
+    lamp, box = housing(RED)
+    for i in range(30):
+        gap = 11.-.3*i
+        image = road_image(cam, crossing_m=gap+.8)
+        image[:300] = lamp[:300]
+        t = i*.2
+        signal = reader.update(image, [light(box)], t, 0., cam.fx)
+        reader.locate_stop(signal, image, cam, [], t, offset_m=.8, road_mask=np.ones(image.shape[:2], np.uint8))
+        advice = fsm.update(ok_road(), [], t, True, signal, 1.5, corridor_verified=True)
+        if signal.state == 'red':
+            assert signal.stop.kind == 'crosswalk' and signal.stop_measured
+            assert signal.stop.distance_m == pytest.approx(gap, abs=.2)
+            states.append((advice.state, gap))
+    assert states[0][0] == 'SLOW'
+    first = next(i for i, (s, _) in enumerate(states) if s == 'WAIT')
+    assert 3. <= states[first][1] <= 3.6
+    assert all(s == 'WAIT' for s, _ in states[first:])
+
+
+@pytest.mark.parametrize('path', PROFILES)
+def test_unlocated_red_keeps_the_conservative_lamp_fallback(path):
+    fsm = AdvisoryFSM(profile(path))
+    tracker = VisualApproach()
+    image, lane, signal = _approach_fixture()
+    image.fill(117)
+    for lamp in signal.lamps:
+        lamp.shape = 'round'
+    signal.state = signal.raw_state = 'red'
+    signal.light_distance_m = 40.
+    tracker.update(image, CAM, lane, signal, 0., 2.5, True, False)
+    signal.stop = tracker.current
+    assert isinstance(signal.stop, VisualStop) and signal.stop.approach
+    farther = fsm.update(ok_road(), [], 0., True, signal, 2.5, corridor_verified=True)
+    assert farther.state == 'SLOW'
+
+    # The lamp may be across the intersection, beyond the crossing.
+    signal.light_distance_m = 18.
+    tracker.update(image, CAM, lane, signal, .2, 2.5, True, False)
+    signal.stop = tracker.current
+    closer = fsm.update(ok_road(), [], .2, True, signal, 2.5, corridor_verified=True)
+    assert closer.state == 'WAIT'
+
+
+@pytest.mark.parametrize('path', PROFILES)
+def test_unlocated_red_cannot_approach_without_a_current_visual_pair(path):
+    fsm, tracker = AdvisoryFSM(profile(path)), VisualApproach()
+    image, lane, signal = _approach_fixture()
+    image.fill(117)
+    signal.state = signal.raw_state = 'red'
+    signal.light_distance_m = 18.
+    signal.lamps = []
+    tracker.update(image, CAM, lane, signal, 0., 2.5, True, False)
+    signal.stop = tracker.current
+    advice = fsm.update(ok_road(), [], 0., True, signal, 2.5, corridor_verified=True)
+    assert advice.state == 'WAIT'
+
+
+@pytest.mark.parametrize('defect', ['miss', 'replayed', 'lost_road', 'prior_bar', 'stopped', 'unverified'])
+def test_zebra_cannot_reset_a_nearer_stop_or_replace_a_current_measurement(defect):
+    cam, cfg = camera(), profile(None)
+    reader = TrafficLightRecognizer(cfg, cam.width, cam.height)
+    for i in range(4):
+        signal = TrafficSignal(state='red', raw_state='red')
+        image = road_image(cam, **({'stop_line_m': 5.} if defect=='prior_bar' and i<2 else {'crossing_m': 10.}))
+        mask = np.ones(image.shape[:2], np.uint8)
+        if i == 3 and defect == 'miss':
+            image.fill(90)
+        if i == 3 and defect == 'lost_road':
+            mask.fill(0)
+        t = .4 if i == 3 and defect == 'replayed' else i*.2
+        reader.locate_stop(signal, image, cam, [], t, offset_m=.8, road_mask=mask)
+    advice = AdvisoryFSM(cfg).update(ok_road(), [], t, True, signal, 0. if defect=='stopped' else 1.5,
+                                     corridor_verified=defect!='unverified')
+    assert advice.state == 'WAIT'
+
+
+@pytest.mark.parametrize('defect', ['clear', 'stopped', 'late', 'close', 'unverified', 'paint', 'one_side',
+                                    'conflict', 'queue', 'stale', 'twice', 'repeat'])
+def test_only_one_unobstructed_exposure_can_coast_on_a_distant_red(defect):
+    tracker, fsm = VisualApproach(), AdvisoryFSM(profile(None))
+    image, lane, red = _approach_fixture()
+    image.fill(117)
+    for lamp in red.lamps:
+        lamp.shape = 'round'
+    red.light_distance_m = 25.4 if defect == 'close' else 42.
+    tracker.update(image, CAM, lane, red, 1., 2.7, True, False)
+    red.stop = tracker.current
+    assert fsm.update(ok_road(), [], 1., True, red, 2.7, corridor_verified=True).state == 'SLOW'
+    if defect == 'paint':
+        image[310:316] = 245
+    if defect == 'one_side':
+        lane = replace(lane, right_rows=0)
+    speed = 0. if defect == 'stopped' else 2.7
+    missed = TrafficSignal(state='red', raw_state='yellow' if defect == 'conflict' else 'none',
+                           observation_age_s=.5 if defect == 'stale' else .2)
+    for t in ([1.2, 1.3] if defect == 'twice' else [{'late':1.5, 'repeat':1.}.get(defect, 1.2)]):
+        tracker.update(image, CAM, lane, missed, t, speed, True, False)
+        missed.stop = StopTarget('lead_vehicle', 5.) if defect == 'queue' else StopTarget()
+        if tracker.current:
+            missed.stop = tracker.current.reconcile(missed.stop, CAM)
+    state = fsm.update(ok_road(), [], t, True, missed, speed, corridor_verified=defect!='unverified').state
+    assert state == ('SLOW' if defect == 'clear' else 'WAIT')
+    if defect == 'clear':
+        assert isinstance(missed.stop, VisualStop) and math.isfinite(missed.stop.coast_range_m)
+        assert fsm.update(ok_road(), [], 1.4, True, missed, 0., corridor_verified=True).state == 'WAIT'
+        assert fsm.update(ok_road(), [], 1.6, True, red, 2., corridor_verified=True).state == 'WAIT'
+
+
+@pytest.mark.parametrize('color, conflict', [('red', 'green'), ('yellow', 'green'), ('green', 'red'),
+                                            ('green', 'yellow')])
+def test_conflicting_straight_signal_cannot_supply_an_approach_or_release(color, conflict):
+    from ruralav.planning.visual_stop import front_pair
+    _, _, signal = _approach_fixture(color=color)
+    signal.lamps.append(TrafficLamp((352, 184, 358, 202), .85, conflict, 'round', True, 5.))
+    assert not front_pair(signal, CAM, color)
+
+
+@pytest.mark.parametrize('case', ['same', 'shifted', 'stale', 'green', 'two_misses', 'repeat', 'turn'])
+def test_current_red_pair_after_a_single_miss_must_match_the_confirmed_heads(case):
+    from test_clipped_queue import dim_pair
+    from test_lamp_departure import _box
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    image = dim_pair('red')
+    boxes = [_box(286, 207, 4, 10, .84)]
+    for i in range(4):
+        initial = reader.update(image, boxes, i*.23, fx=268.)
+    assert initial.state == 'red' and initial.observation_age_s == 0.
+    blank = np.full_like(image, 110)
+    assert reader.update(blank, [], .92, fx=268., yaw_rate_deg_s=14. if case == 'turn' else 0.).observation_age_s > 0.
+    t = 1.15
+    if case == 'shifted':
+        image, boxes = np.roll(image, 12, axis=1), [_box(298, 207, 4, 10, .84)]
+    elif case == 'stale':
+        t = 1.39
+    elif case == 'green':
+        image = dim_pair('green')
+    elif case == 'two_misses':
+        reader.update(blank, [], 1.02, fx=268.)
+    elif case == 'repeat':
+        t = .92
+    result = reader.update(image, boxes, t, fx=268.)
+    assert result.state != 'green'
+    assert (result.state == result.raw_state == 'red' and result.observation_age_s == 0.) == (case == 'same')
+    if case == 'same':
+        for i in range(1, 4):
+            again = reader.update(image, boxes, t+.23*i, fx=268.)
+            assert again.state == 'red' and again.observation_age_s == 0.
+
+
+def painted_intersection(gap, *, bar=True, tinted=False):
+    """Low resolution crossing with one bar, without any extra parallel line."""
+    image = np.full((CAM.height, CAM.width, 3), 116, np.uint8)
+    v = np.arange(CAM.height)
+    depth, _ = CAM.image_to_ground(np.full(len(v), CAM.cx), v)
+    for y in np.flatnonzero((depth >= gap+2.84) & (depth <= gap+6.84)):
+        lateral = (np.arange(CAM.width)-CAM.cx)*depth[y]/CAM.fx
+        image[y, np.abs(lateral-np.rint(lateral)) < .25] = (70, 210, 235) if tinted else 190
+    if bar:
+        row = round(CAM.cy+CAM.fy*CAM.height_m/(gap+.84))
+        image[row-1:row+1] = 195
+    return image
+
+
+@pytest.mark.parametrize('case', ['yellow', 'red', 'green', 'miss', 'stale', 'shift', 'no_bar', 'no_road'])
+def test_yellow_vote_requires_a_current_bar_crossing_and_restrictive_lamp(case):
+    tracker = VisualApproach()
+    _, lane, light = _approach_fixture(color='yellow')
+    for i in range(3):
+        if i == 2:
+            light.observation_age_s = 1.1 if case == 'stale' else .25
+            if case in ('red', 'green'):
+                light.raw_state = case
+                light.lamps = [replace(head, color=case) for head in light.lamps]
+            if case == 'miss':
+                light.lamps = []
+            if case == 'shift':
+                light.lamps = [replace(light.lamps[0], box=(317., 185., 323., 201.))]
+        frame = painted_intersection(16., bar=not (i == 2 and case == 'no_bar'))
+        tracker.update(frame, CAM, lane, light, .25*i, 1.8, True, False)
+    light.stop = tracker.current or StopTarget()
+    decision = AdvisoryFSM(profile(None)).update(ok_road(), [], .5, True, light, 1.8,
+                                                  corridor_verified=case != 'no_road')
+    if case in ('red', 'yellow'):
+        assert decision.state == 'SLOW' and 11. < light.stop.coast_range_m < light.stop.distance_m
+    else:
+        assert decision.state == 'WAIT'
+
+
+@pytest.mark.parametrize('color', ['red', 'yellow'])
+def test_one_transverse_bar_and_a_zebra_provide_a_continuous_braking_target(color):
+    tracker, fsm = VisualApproach(), AdvisoryFSM(profile(None))
+    _, lane, _ = _approach_fixture()
+    decisions = []
+    for i in range(56):
+        gap, t = 16.-i*.25, i*.18
+        signal = TrafficSignal(state=color if i else 'none', raw_state=color)
+        phase = tracker.update(painted_intersection(gap), CAM, lane, signal, t, 1.4, True, False)
+        if i == 0:
+            assert tracker.current is None
+            continue
+        signal.stop = tracker.current
+        assert signal.stop is not None, gap
+        if gap > 13.:
+            assert signal.stop.kind == 'crosswalk'
+        if gap < 8.:
+            assert phase == 'bar' and signal.stop.kind == 'stop_line'
+            assert signal.stop.distance_m == pytest.approx(gap, abs=.16)
+        decisions.append((gap, fsm.update(ok_road(), [], t, True, signal, 1.4, corridor_verified=True).state))
+    first = next(i for i, (_, state) in enumerate(decisions) if state == 'WAIT')
+    assert 3. <= decisions[first][0] <= 3.5
+    assert all(state == 'SLOW' for _, state in decisions[:first])
+    assert all(state == 'WAIT' for _, state in decisions[first:])
+
+
+@pytest.mark.parametrize('case', ['unconfirmed', 'repeated', 'coloured', 'off_axis', 'interrupted',
+                                  'missing_lane', 'turning', 'stale', 'near', 'green_conflict'])
+def test_far_crossing_requires_current_repeated_evidence(case):
+    tracker = VisualApproach()
+    _, lane, _ = _approach_fixture()
+    image = painted_intersection(7. if case == 'near' else 16., bar=False, tinted=case == 'coloured')
+    cam = replace(CAM, yaw=.1) if case == 'off_axis' else CAM
+    signal = TrafficSignal(state='red', raw_state='red')
+    if case != 'unconfirmed':
+        tracker.update(image, cam, lane, signal, 0., 2., True, False)
+    if case == 'missing_lane':
+        lane = replace(lane, left_rows=0)
+    if case == 'green_conflict':
+        signal.lamps = _approach_fixture(color='green')[2].lamps
+    signal.turning = case == 'turning'
+    signal.observation_age_s = .2 if case == 'stale' else 0.
+    t = {'interrupted': .45, 'repeated': 0.}.get(case, .2)
+    tracker.update(image, cam, lane, signal, t, 2., True, False)
+    assert not (tracker.current and tracker.current.approach)

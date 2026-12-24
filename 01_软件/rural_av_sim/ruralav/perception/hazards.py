@@ -134,11 +134,34 @@ def pavement_patch(image, previous, pavement, ob, camera, transform):
     return np.count_nonzero(face(previous[y-pad:b+pad, x-pad:r+pad]) & mask) < .1*mask.sum()
 
 
-def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform):
+def _ground_row_shift(image, previous, transform, x, y, w, h):
+    """Estimate small pitch residuals from two independent strips of road."""
+    pad = 3
+    if (x-w < pad or x+2*w+pad > image.shape[1] or y < pad or y+h+pad > image.shape[0]
+            or w < 32 or h < 12):
+        return 0
+    local = np.array([[1., 0., pad-x+w], [0., 1., pad-y], [0., 0., 1.]]) @ transform
+    aligned = cv2.warpPerspective(previous, local, (3*w+2*pad, h+2*pad))
+    offsets = []
+    for j in (0, 2*w):
+        patch = cv2.cvtColor(image[y:y+h, x-w+j:x+j], cv2.COLOR_BGR2GRAY)
+        search = cv2.cvtColor(aligned[:, j:j+w+2*pad], cv2.COLOR_BGR2GRAY)
+        if patch.std() < 5. or search.min() == 0:
+            return 0
+        scores = cv2.matchTemplate(search, patch, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (u, v) = cv2.minMaxLoc(scores)
+        if score < .75 or max(abs(u-pad), abs(v-pad)) >= pad:
+            return 0
+        offsets.append((u-pad, pad-v))
+    (lx, ly), (rx, ry) = offsets
+    return ly if ly == ry and abs(lx+rx) <= 1 else 0
+
+
+def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, *, older=()):
     """Check a closed lid twice and require independent motion on the ground plane."""
     # Only the calibrated RGB geometry is shared with the older reviewer.
     # No simulator metadata or actor projection participates in this check.
-    from ..carla_road_cover import _matches_cover, vision_cover
+    from ..carla_road_cover import _matches_cover, vision_cover_box
 
     if (ob.cls != 'object' or ob.track_id is None or not 0. < ob.score < .75
             or ob.detection_source != 'detector' or ob.observation_age_s != 0.
@@ -151,13 +174,18 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform):
     def closed_lid(frame, target):
         # A directly measured footprint has no upper pixel-size limit.
         # The second check handles boxes that include trailing asphalt.
-        return _matches_cover(frame, target.box, camera) or vision_cover(frame, target, camera)
+        if _matches_cover(frame, target.box, camera):
+            return target.box
+        return vision_cover_box(frame, target, camera)
 
     l, t, r, b = map(round, ob.box)
     pad = max(4, round(.1*(r-l)))
     x, y, right, bottom = l-pad, t-pad, r+pad, b+pad
     h, w = image.shape[:2]
-    if min(x, y) < 0 or right >= w or bottom >= h or not closed_lid(image, ob):
+    if min(x, y) < 0 or right >= w or bottom >= h:
+        return False
+    plate = closed_lid(image, ob)
+    if not plate:
         return False
     if any(other is not ob and other.box[0] < right and other.box[2] > x
            and other.box[1] < bottom and other.box[3] > y for other in obstacles):
@@ -169,17 +197,33 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform):
     current = image[y:bottom, x:right]
     # Obstructions can lie between the sampled rings or on the trailing
     # edge. Require the whole footprint to be neutral with no dark cluster.
-    suspect = (current.min(axis=2) < 65) | (np.ptp(current, axis=2) > 36)
-    if cv2.boxFilter(suspect.astype(np.uint8), -1, (3, 3), normalize=False).max() >= 4:
+    def obstructed(patch):
+        suspect = (patch.min(axis=2) < 65) | (np.ptp(patch, axis=2) > 36)
+        # Reflected padding counts a pair of speckles on the penultimate
+        # row twice. Only measured pixels can establish a four-pixel cluster.
+        return cv2.boxFilter(suspect.astype(np.uint8), -1, (3, 3), normalize=False,
+                             borderType=cv2.BORDER_CONSTANT).max() >= 4
+
+    if obstructed(current):
         return False
     try:
         inverse = np.linalg.inv(transform)
     except np.linalg.LinAlgError:
         return False
-    corners = np.float32([[[l, t], [r, t], [l, b], [r, b]]])
+    # Match the measured plate across exposures. Projecting the asphalt
+    # allowance as part of the lid biases its width under perspective.
+    # Pavement, obstruction and overlap checks still span the padded box.
+    left, top, far_right, base = plate
+    corners = np.float32([[[left, top], [far_right, top], [left, base], [far_right, base]]])
     prior = cv2.perspectiveTransform(corners, inverse)[0]
-    prior_box = (*prior.min(axis=0), *prior.max(axis=0))
-    if not np.isfinite(prior).all() or not closed_lid(previous, replace(ob, box=prior_box)):
+    if not np.isfinite(prior).all():
+        return False
+    # Keep the same minimum inspection window used by vision_cover_box.
+    # The contour must still be measured independently on the older frame.
+    u, v = prior.min(axis=0)
+    r_max, b_max = prior.max(axis=0)
+    prior_box = (u, v, r_max, max(b_max, v+12.))
+    if not closed_lid(previous, replace(ob, box=prior_box)):
         return False
 
     gray = cv2.cvtColor(current, cv2.COLOR_BGR2GRAY)
@@ -193,7 +237,28 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform):
     local = np.array([[1., 0., -x], [0., 1., -y], [0., 0., 1.]]) @ transform
     predicted = cv2.warpPerspective(previous, local, (right-x, bottom-y))
     # An unchanged image (including at a standstill) cannot establish relief.
-    return overlap(predicted) >= .75 and overlap(previous[y:bottom, x:right]) <= .55
+    if obstructed(predicted):
+        return False
+    if overlap(predicted) < .75:
+        # Only road texture outside the box may compensate for camera
+        # pitch. Keep the same spatial, relief and obstruction thresholds.
+        shift = _ground_row_shift(image, previous, transform, x, y, right-x, bottom-y)
+        if not shift:
+            return False
+        local[1] += shift*local[2]
+        corrected = cv2.warpPerspective(previous, local, (right-x, bottom-y))
+        if obstructed(corrected) or overlap(corrected) < .75:
+            return False
+    if overlap(previous[y:bottom, x:right]) <= .55:
+        return True
+    # Both consecutive outlines already agree with the ground motion.
+    # The longer baseline must independently pass the complete test,
+    # including the original parallax threshold. Consume the bounded
+    # history in order, never skipping a contradictory intervening lid.
+    if not older:
+        return False
+    frame, warp = older[0]
+    return pavement_cover(image, frame, pavement, ob, obstacles, camera, warp, older=older[1:])
 
 
 class HazardDetector:

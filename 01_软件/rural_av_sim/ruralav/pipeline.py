@@ -445,6 +445,7 @@ class Pipeline:
         self.last_idx: int | None = None
         self.previous_road_prob = None
         self.previous_surface_image = None
+        self.surface_baseline = ()
         self.road_failures = 0
         c = self.cfg["camera"]
         self.dyn = bool(c.get("dynamic_horizon", True)) and not self.cam.calibrated   # 标定后以实测俯仰为准
@@ -629,6 +630,7 @@ class Pipeline:
         self.last_idx = self.last_t = None
         self.previous_road_prob = None
         self.previous_surface_image = None
+        self.surface_baseline = ()
         self.road_failures = 0
         self.prev_straight = False
         self._set_horizon(self.v0)
@@ -863,8 +865,21 @@ class Pipeline:
                 front = job.result()
             except FrontEndError as exc:
                 self._remote_failed(exc)
+        motion_tracker = getattr(self, "motion_tracker", None)
+        parallel_motion = motion_tracker and motion_ahead is None and self.cfg.get("parallel_motion", True)
+        prepared = None
         if front is None:
-            wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)
+            # Only the immutable previous exposure is needed for corner
+            # selection. The flow fit still waits for current masks and boxes.
+            corners = None
+            if (parallel_motion and isinstance(motion_tracker, VisualMotionTracker)
+                    and motion_tracker.prev is not None and motion_tracker.prev_occlusion is None):
+                corners = _MOTION_POOL.submit(motion_tracker.prepare_points)
+            try:
+                wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)
+            finally:
+                if corners is not None:
+                    prepared = corners.result()
         else:
             (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented, motion_ahead = front
         placeable = _placeable(obstacles)
@@ -889,10 +904,8 @@ class Pipeline:
         tm["wiper"] = wiper_ms
         tm["wiper_active"] = int(wiper.active)
         tm["wiper_coverage"] = wiper.coverage
-        motion_tracker = getattr(self, "motion_tracker", None)
-        motion_future = (_MOTION_POOL.submit(_timed_motion, motion_tracker, img, t, obstacles, occlusion)
-                         if motion_tracker and motion_ahead is None and self.cfg.get("parallel_motion", True)
-                         else None)
+        motion_future = (_MOTION_POOL.submit(_timed_motion, motion_tracker, img, t, obstacles, occlusion, prepared)
+                         if parallel_motion else None)
         if front is None:
             try:
                 segmented = self._front_segment(img, obstacles)
@@ -1012,24 +1025,33 @@ class Pipeline:
         # The same two-exposure check applies to every calibrated camera.
         # It never changes an object's class, distance or corridor occupancy.
         previous_image = getattr(self, "previous_surface_image", None)
+        baseline = getattr(self, "surface_baseline", ())
         self.previous_surface_image = None
+        self.surface_baseline = ()
         if self.cam.calibrated and not wiper.active and occlusion is None:
             self.previous_surface_image = img.copy()
             assessor = getattr(self, 'hazard_passing', None)
             if isinstance(assessor, HazardAssessor):
                 low_candidates = assessor.pavement_candidates(obstacles, self.cam, t, previous_frame_t)
-            if (previous_image is not None and motion.valid and previous_frame_t is not None
-                    and any(ob.cls == "object" for ob in obstacles)):
+            if previous_image is not None and motion.valid and previous_frame_t is not None:
                 from .perception.hazards import pavement_cover, pavement_patch
                 dt = t-previous_frame_t
                 speed, _ = self.speed.observed_at(t)
                 if (.05 <= dt <= .35 and abs(motion.observation_dt_s-dt) <= .01
-                        and .8 < speed <= 3. and abs(motion.yaw_rate_deg_s) < 6.):
+                        and .4 < speed <= 3. and abs(motion.yaw_rate_deg_s) < 6.):
                     warp = ego_ground_homography(self.cam, 1., speed*dt, math.radians(motion.yaw_rate_deg_s)*dt)
-                    scraps = {id(ob) for ob in obstacles
-                              if pavement_patch(img, previous_image, prob, ob, self.cam, warp)}
-                    covers = {id(ob) for ob in obstacles
-                              if pavement_cover(img, previous_image, prob, ob, obstacles, self.cam, warp)}
+                    # At crawl speed adjacent exposures overlap too much
+                    # to establish parallax. Chain at most three valid steps.
+                    older = [(stamp, frame, warp @ prior) for stamp, frame, prior in baseline
+                             if 0. < t-stamp <= .8]
+                    self.surface_baseline = [(previous_frame_t, previous_image, warp), *older[:1]]
+                    history = [(frame, matrix) for _, frame, matrix in older]
+                    objects = [ob for ob in obstacles if ob.cls == "object"]
+                    scraps = {id(ob) for ob in objects
+                              if speed > .8 and pavement_patch(img, previous_image, prob, ob, self.cam, warp)}
+                    covers = {id(ob) for ob in objects
+                              if pavement_cover(img, previous_image, prob, ob, obstacles, self.cam, warp,
+                                                older=history)}
                     scraps.update(covers)
         # Only pavement masking changes; keep every detection for ranging,
         # corridor membership, signal checks and the final stop decision.

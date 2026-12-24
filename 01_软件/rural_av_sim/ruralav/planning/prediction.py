@@ -29,17 +29,24 @@ def _clip_polygon(points, normal, offset):
     points = np.asarray(points, float)
     if not len(points):
         return points.reshape(0, 2)
-    out = []
-    previous = points[-1]
-    pd = float(previous @ normal + offset)
-    for point in points:
-        d = float(point @ normal + offset)
-        if (pd >= 0) != (d >= 0):
-            out.append(previous + pd / (pd - d) * (point - previous))
-        if d >= 0:
-            out.append(point)
-        previous, pd = point, d
-    return np.asarray(out, float).reshape(-1, 2)
+    distance = points @ normal + offset
+    inside = distance >= 0.
+    if inside.all():
+        return points
+    if not inside.any():
+        return points[:0]
+    # Each edge emits its intersection before its endpoint, including the
+    # closing edge. Evaluate the whole projection in NumPy on every frame.
+    crossing = inside != np.roll(inside, 1)
+    end = np.cumsum(inside.astype(np.intp) + crossing)
+    out = np.empty((end[-1], 2), dtype=float)
+    out[end[inside]-1] = points[inside]
+    i = np.flatnonzero(crossing)
+    previous = points[i-1]
+    pd = distance[i-1]
+    ratio = pd / (pd-distance[i])
+    out[end[i]-1-inside[i]] = previous + ratio[:, None]*(points[i]-previous)
+    return out
 
 
 def project_band(polygon_m, cam, metres_per_ground_unit):

@@ -311,6 +311,10 @@ def _distant_lid(image, camera, a, c, w, asphalt):
 
 
 def vision_cover(image, target, camera):
+    return bool(vision_cover_box(image, target, camera))
+
+
+def vision_cover_box(image, target, camera):
     """Check an over-tall generic box against a square plate with a round lid, from RGB only."""
     if (target.cls != "object" or target.detection_source != "detector" or target.observation_age_s
             or target.wiper_overlap or target.wiper_contact_occluded or target.score >= .75
@@ -335,7 +339,8 @@ def vision_cover(image, target, camera):
     tight = b-t < 12 or h < 7
     if tight and not distant:
         return False
-    if not (.80*(r-l) <= w <= 1.17*(r-l) and y <= 10 and
+    # The contour and projected box are sampled on integer pixel grids.
+    if not (round(.80*(r-l)) <= w <= 1.17*(r-l) and y <= 10 and
             ((h >= .35*(b-t) and h >= 8) or (distant and b-t <= 23))):
         return False
     extra = gray[y+h+1:-4, 4:-4]
@@ -347,7 +352,7 @@ def vision_cover(image, target, camera):
     a, c = x+l-4, y+t-4
     box = (a, c, a+w, c+max(12, h))
     if not tight and _matches_cover(image, box, camera):
-        return True
+        return box
     surface = gray[y+h+1:, 4:-4]
     if distant and surface.shape[0] >= 5:
         # At six or seven rows high the far rim may fall one row above the
@@ -356,11 +361,12 @@ def vision_cover(image, target, camera):
         low, median, high, peak = np.percentile(surface, [5, 50, 80, 95])
         if (110 <= median <= 135 and peak-low < 35 and high-median <= 9
                 and _distant_lid(image, camera, a, c, w, median)):
-            return True
+            return box
     if not tight and 8 <= h <= 16 and surface.shape[0] >= 5 and target.score < .5:
         asphalt = float(np.median(surface))
         if 100 <= asphalt <= 135 and np.ptp(np.percentile(surface, [5, 95])) < 40:
-            return _matches_cover(image, box, camera, asphalt=asphalt)
+            if _matches_cover(image, box, camera, asphalt=asphalt):
+                return box
     return False
 
 

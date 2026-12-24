@@ -13,6 +13,21 @@ from ruralav.speed import SpeedSource
 from ruralav.types import FrameResult, RoadGeometry, SteeringOutput, VisualMotion
 
 
+@pytest.mark.parametrize("offset", [-3., -1., 0., .3, 1., 3.])
+def test_band_clipping_preserves_crossings_and_vertex_order(offset):
+    from ruralav.planning.prediction import _clip_polygon
+
+    points = np.array([[1., 0.], [-1., 1.], [0., 2.], [-1., 3.], [1., 4.], [-2., 2.]])
+    reference = []
+    for a, b in zip(np.roll(points, 1, axis=0), points):
+        if (a[0] >= -offset) != (b[0] >= -offset):
+            reference.append(a + (a[0]+offset)/(a[0]-b[0])*(b-a))
+        if b[0] >= -offset:
+            reference.append(b)
+    clipped = _clip_polygon(points, np.array([1., 0.]), offset)
+    np.testing.assert_allclose(clipped, np.asarray(reference).reshape(-1, 2), atol=1e-12)
+
+
 def camera():
     return CameraModel(1280, 720, 2314.65, 2314.65, 640., 360., .008, -.012)
 
