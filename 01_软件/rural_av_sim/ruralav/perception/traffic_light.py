@@ -2828,7 +2828,12 @@ class TrafficLightRecognizer:
                 continue
             if vehicle_classes and ob.cls not in vehicle_classes:
                 continue
-            if ob.distance_valid and math.isfinite(ob.distance_lateral_m) and math.isfinite(ob.distance_forward_m):
+            # Do not use a partial or conflicting range as the stop point.
+            # Keep uncertain lane membership conservative above, while a
+            # malformed range cannot pull the queue target back to the bonnet.
+            range_usable = (ob.distance_valid and not ob.distance_conflict and not ob.distance_borrowed
+                            and ob.distance_status not in ("partial", "conflict"))
+            if range_usable and math.isfinite(ob.distance_lateral_m) and math.isfinite(ob.distance_forward_m):
                 if abs(ob.distance_lateral_m) <= half and ob.distance_forward_m > 0 \
                         and (lead is None or ob.distance_forward_m < lead[0]):
                     lead = (float(ob.distance_forward_m), ob)

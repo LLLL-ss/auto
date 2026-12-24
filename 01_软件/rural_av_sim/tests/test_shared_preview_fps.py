@@ -510,7 +510,13 @@ def test_autoplay_uses_capture_rate_without_changing_the_analysis_source(app, wi
     from test_live_mode_gui import open_live
     window.autoplay_live = True
     worker = open_live(app, window, pipelined=False)
-    assert window.raw_camera.isChecked() and window._live_preview.raw_camera
+    assert not window.raw_camera.isChecked() and not window._live_preview.raw_camera
+    assert window._live_preview.analysis_only
     assert until(app, lambda: worker.playing and window._live_preview.paint_count >= 2)
     window.raw_camera.click()
-    assert window._live_preview.analysis_only and worker.playing
+    assert window._live_preview.raw_camera and not window._live_preview.analysis_only
+    assert until(app, lambda: window._live_preview.paint_count >= 4)
+    window.raw_camera.click()
+    assert not window._live_preview.raw_camera and window._live_preview.analysis_only
+    assert until(app, lambda: window._live_preview.paint_count >= 6)
+    assert worker.playing

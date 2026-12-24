@@ -780,8 +780,8 @@ class MainWindow(QMainWindow):
         if self._live_preview and self.autoplay_live:
             # Drive the display from capture independently of inference.
             # Preserve the selected view across a scene change.
-            self.raw_camera.setChecked(getattr(self, '_next_preview_raw', True))
-        self._next_preview_raw = True
+            self.raw_camera.setChecked(getattr(self, '_next_preview_raw', False))
+        self._next_preview_raw = False
         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})
         if is_live(path):
             if carla_live_vehicle(self.cfg['vehicle']):

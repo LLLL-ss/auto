@@ -180,7 +180,8 @@ def test_stop_position_prefers_near_lead_vehicle_and_ignores_far_one():
     rec = TrafficLightRecognizer(cfg, W, H)
     img = road_image(cam)
     signal = TrafficSignal(state="red")
-    lead = Obstacle(7, "car", .9, (560, 380, 720, 520), distance_m=8., distance_forward_m=8., distance_lateral_m=.2)
+    lead = Obstacle(7, "car", .9, (560, 380, 720, 520), in_corridor=True,
+                    distance_m=8., distance_forward_m=8., distance_lateral_m=.2)
     rec.locate_stop(signal, img, cam, [lead], 0., ("car",))
     assert signal.stop.kind == "lead_vehicle" and abs(signal.stop.distance_m-6.) < 1e-6
     rec.reset()
@@ -191,6 +192,26 @@ def test_stop_position_prefers_near_lead_vehicle_and_ignores_far_one():
     signal = TrafficSignal(state="green")
     rec.locate_stop(signal, img, cam, [lead], 1., ("car",))
     assert signal.stop is None
+
+
+def test_signal_queue_uses_current_lane_lead_and_ignores_side_vehicle():
+    cfg = load_config(None)
+    cam = camera()
+    rec = TrafficLightRecognizer(cfg, W, H)
+    img = road_image(cam)
+    side = Obstacle(2, "car", .9, (740, 365, 790, 410), distance_m=.4,
+                    distance_forward_m=.4, distance_lateral_m=1.2,
+                    distance_source="metric3d", distance_status="partial", distance_confidence=.14)
+    lead = Obstacle(1, "car", .9, (560, 380, 720, 520), in_corridor=True,
+                    distance_m=8., distance_forward_m=8., distance_lateral_m=.2,
+                    distance_source="ground_depth_fused", distance_status="measured", distance_confidence=.9)
+    signal = TrafficSignal(state="red")
+
+    rec.locate_stop(signal, img, cam, [side, lead], 0., ("car",))
+
+    assert signal.stop.kind == "lead_vehicle"
+    assert signal.stop.note.startswith("前车#1约 8.0 m")
+    assert signal.stop.distance_m == pytest.approx(6.)
 
 
 def fsm():
