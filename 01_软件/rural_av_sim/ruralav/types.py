@@ -406,6 +406,7 @@ class TrafficSignal:
     stop_measured: bool = False               # 本帧米制停车点，缓存和灯径估距不计
     green_pair_frames: int = 0               # 已确认绿灯期间，连续复核到同一对绿灯的帧数
     distant_stop_candidate: bool = False    # 仅首帧远端未解红点，当前标定路面已排除近端停车依据
+    unresolved_amber: bool = False         # 单帧弱黄灯，色块大于灯箱且没有独立发光孔
 
 
 @dataclass

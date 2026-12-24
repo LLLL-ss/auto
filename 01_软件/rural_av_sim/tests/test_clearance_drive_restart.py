@@ -241,3 +241,41 @@ def test_green_must_still_be_visible_after_the_gear_delay(path, interruption, tm
     assert step(9, green) is protocol.START
     step(10, TrafficSignal())
     assert c.motion == 'rolling' and link.target.mode == 'cruise'
+
+
+@pytest.mark.parametrize("same_housing", [True, False])
+def test_unrelated_dark_box_does_not_latch_a_rejected_amber_vote(stopped, same_housing):
+    link, send = stopped
+    candidate = TrafficLamp((301, 204, 307, 218), .26, 'yellow', relevant=True)
+    dark = TrafficLamp((385, 208, 391, 222), .38, relevant=True)
+    assert send(TrafficSignal(raw_state='yellow', lamps=[candidate, dark])) is None
+    if same_housing:
+        dark.box = (302, 205, 308, 219)
+    for _ in range(7):
+        assert send(TrafficSignal(lamps=[dark])) is None
+    command = send(TrafficSignal(lamps=[dark]), kmh=5.)
+    assert command is (None if same_housing else protocol.START)
+    assert link._start_signal_pending == same_housing
+
+
+@pytest.mark.parametrize('case', ['clear', 'confirmed', 'prior_red', 'second_lens', 'same_box', 'stale'])
+def test_oversized_amber_recheck_never_clears_a_controlled_stop(stopped, case):
+    link, send = stopped
+    lamp = TrafficLamp((211, 212, 217, 226), .24, 'yellow', 'unknown', True, 17.)
+    vote = TrafficSignal(raw_state='yellow', lamps=[lamp], unresolved_amber=True)
+    if case == 'prior_red':
+        assert send(TrafficSignal(state='red', raw_state='red')) is None
+    assert send(vote) is None
+    if case == 'confirmed':
+        assert send(TrafficSignal(state='yellow', raw_state='yellow')) is None
+    if case == 'second_lens':
+        assert send(TrafficSignal(raw_state='yellow', lamps=[
+            TrafficLamp((260, 215, 266, 229), .82, 'yellow', 'round', True, 4.)])) is None
+    for i in range(12):
+        dark = TrafficLamp(lamp.box if case == 'same_box' else (310, 219, 316, 233), .4, relevant=True)
+        command = send(TrafficSignal(lamps=[dark]), kmh=5., fault='stale' if case == 'stale' else '')
+        if case == 'clear' and i == 7:
+            assert command is protocol.START
+            break
+        assert command is None
+    assert link._start_signal_pending == (case != 'clear')

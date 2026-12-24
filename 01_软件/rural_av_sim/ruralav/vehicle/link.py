@@ -120,6 +120,7 @@ class VehicleLink:
         self._start_signal_pending = False
         self._awaiting_green_start = False
         self._yellow_recheck: tuple[float, int] | None = None  # latest exposure, consecutive clear frames
+        self._amber_region = None
         self._yellow_release = max(8, int(cfg.get('advisory', {}).get('release_frames', 8)))
         self.steer_basis: tuple[float, float] | None = None   # 车辆跟的方向盘角、转向比（v0.34.0，只用于记录和显示）
         self.frame = (None, None, "")
@@ -308,10 +309,27 @@ class VehicleLink:
                 self._approach_signal, speed_kmh/3.6, verified_path=True, **self._signal_limits):
             self.hold('红黄灯前缓行条件不足，停车等待')
 
+    def _amber_region_clear(self, signal):
+        # A dark housing at the candidate itself prevents clearance. An
+        # unrelated unlit detection elsewhere is not a second colour vote.
+        for lamp in signal.lamps:
+            if not lamp.relevant:
+                continue
+            if self._amber_region is None or lamp.color != 'off':
+                return False
+            x, y, r, b = self._amber_region
+            left, top, right, bottom = lamp.box
+            pad = max(8., r-x, b-y)
+            if left < r+pad and right > x-pad and top < b+pad and bottom > y-pad:
+                return False
+        return True
+
     def _recheck_stationary_yellow(self, result, target, now, fresh):
         """Only an isolated, unconfirmed amber seen at rest can be ruled out without green."""
         signal, c = getattr(result, 'signal', None), self.controller
         expected_raw = 'yellow' if self._yellow_recheck is None else 'none'
+        if self._yellow_recheck is None:
+            self._amber_region = None
         if (c.motion not in ('unknown', 'braked') or c.brake_in_flight or c.remote
                 or c.estop_latched or c.camera_stop_pending(now) or target.mode == 'estop'
                 or (signal is not None and (signal.state != 'none' or signal.stop is not None
@@ -327,17 +345,19 @@ class VehicleLink:
                    and math.isfinite(speed) and type(captured) in (float, int)
                    and 0. <= now - captured <= MAX_CAMERA_AGE_S and captured > c.last_rolling_brake_at
                    and signal is not None and signal.enabled and not signal.turning and signal.observation_age_s == 0.
-                   and (self._yellow_recheck is None or not any(lamp.relevant for lamp in signal.lamps))
+                   and (self._yellow_recheck is None or self._amber_region_clear(signal))
                    and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
                    and guide.restart_path_verified and not guide.restart_path_blocked
                    and not guide.pavement_unverified and guide.observation_age_s == 0.)
         if self._yellow_recheck is None:
             # A resolved lens can be occluded. Missing its housing later
             # is never sufficient to dismiss that sighting.
-            if (current and speed < STOPPED_KMH
-                    and all(lamp.shape == 'unknown' and lamp.size_px == 0.
-                            for lamp in signal.lamps if lamp.relevant)):
-                self._yellow_recheck = (captured, 0)
+            if current and speed < STOPPED_KMH:
+                lit = [lamp for lamp in signal.lamps if lamp.relevant and lamp.color != 'off']
+                if all(lamp.shape == 'unknown' and lamp.size_px == 0. for lamp in lit):
+                    self._yellow_recheck = (captured, 0)
+                    if len(lit) == 1:
+                        self._amber_region = lit[0].box
             return
         previous, count = self._yellow_recheck
         if not current or captured <= previous:
@@ -394,7 +414,23 @@ class VehicleLink:
         if not self._start_signal_pending:
             self._yellow_recheck = None
         elif self._yellow_recheck is not None or not was_pending:
-            self._recheck_stationary_yellow(result, target, now, fresh)
+            # An oversized reflection may coincide with an obstacle brake.
+            # Keep the veto until the brake is complete AND the advisory and
+            # current road have independently cleared on fresh exposures.
+            # A previously confirmed latch never enters this branch.
+            candidates = [lamp for lamp in getattr(signal, 'lamps', ()) if lamp.relevant and lamp.color != 'off']
+            if (fresh and self.camera_control and getattr(signal, 'unresolved_amber', False)
+                    and len(candidates) == 1 and candidates[0].color == 'yellow'
+                    and candidates[0].shape == 'unknown' and not self._outage and not self.controller.link_down
+                    and signal.enabled and not signal.turning and signal.state == 'none'
+                    and signal.raw_state == 'yellow' and signal.stop is None
+                    and signal.observation_age_s == 0. and not self.controller.remote
+                    and not self.controller.estop_latched and target.mode != 'estop'
+                    and 0. <= _start_speed_kmh(result) < STOPPED_KMH):
+                self._yellow_recheck = (result.lane_capture_time, 0)
+                self._amber_region = candidates[0].box
+            else:
+                self._recheck_stationary_yellow(result, target, now, fresh)
         if not moving_target or not self._start_signal_pending:
             return target
         return DriveTarget("hold", None, START_SIGNAL_HOLD)
@@ -1253,6 +1289,12 @@ class VehicleLink:
             "near_pavement_fraction": number(guidance, "near_pavement_fraction"),
             "restart_path_verified": bool(getattr(guidance, "restart_path_verified", False)),
             "start_signal_pending": self._start_signal_pending,
+            "unresolved_amber": bool(getattr(signal, "unresolved_amber", False)),
+            "amber_clear_frames": self._yellow_recheck[1] if self._yellow_recheck else None,
+            "light_distance_m": number(signal, "light_distance_m"),
+            "signal_candidates": [
+                [text(lamp, "color"), text(lamp, "shape"), number(lamp, "score"), number(lamp, "size_px")]
+                for lamp in getattr(signal, "lamps", ()) if lamp.relevant and lamp.color != "off"],
             "guidance_source": text(guidance, "source"),
             "guidance_reason": text(guidance, "reason"),
             "guidance_speed_mps": number(guidance, "speed_mps"),

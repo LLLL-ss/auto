@@ -181,9 +181,13 @@ def front_pair(signal, camera, color, image=None):
         # A measured pair of red lenses remains actionable when an adjacent
         # yellow box is only a thin cabinet reflection in this same exposure.
         # Actual yellow/green/red lenses still veto every paired approach.
-        from ..perception.traffic_light import _thin_amber_edge
+        from ..perception.traffic_light import _thin_amber_edge, _nested_housing, _distinct_amber_lens
+        # A full casing enclosing the same measured red must not count
+        # again as a separate lens. Never apply this to green release.
         conflicts = [lamp for lamp in conflicts
-                     if not (lamp.color == "yellow" and _thin_amber_edge(image, lamp))]
+                     if not (lamp.color == "yellow" and (_thin_amber_edge(image, lamp)
+                             or (color == "red" and _nested_housing(lamp, signal.lamps)
+                                 and not _distinct_amber_lens(image, lamp.box))))]
     return bool(signal is not None and not signal.turning and signal.raw_state == signal.state == color
                 and not conflicts
                 and signal.observation_age_s == 0. and _pair_positions(signal, camera, color))
@@ -442,6 +446,24 @@ class VisualApproach:
             if clear:
                 self.current = VisualStop("none", note="远端红灯待复核，仅松油门", approach=True,
                                           coast_range_m=last_range-APPROACH_LIMIT_MPS*(t-self.distant_at))
+        # A short dash can temporarily spoil the fit beside a continuous
+        # edge. Allow a single coast exposure only, never seed the next one.
+        # Both current red heads, near pavement and a live path are required.
+        if (not distant and pair and color == "red" and self.distant_at is not None
+                and previous_pair and previous_pair.t == self.distant_at
+                and previous_pair.matches(t, heads, color) and math.isfinite(last_range)
+                and math.isfinite(signal.light_distance_m) and self.closest == math.inf
+                and not self.stopped and bar is None and crossing_gap is None
+                and straight and speed > 0. and lane.valid and lane.reason == "tracking"
+                and lane.extent_m >= 9.5 and min(rows) >= 4 and max(rows) >= 28
+                and min(lane.left_continuous_m, lane.right_continuous_m) >= .75
+                and max(lane.left_continuous_m, lane.right_continuous_m) >= 7.
+                and lane.residual_m < .09 and abs(lane.quadratic) < .007
+                and max(abs(lane.center(x)) for x in (3., 5., 7.)) < .32
+                and _clear_approach(image, camera, self.offset_m)):
+            remaining = min(signal.light_distance_m, last_range-APPROACH_LIMIT_MPS*(t-self.distant_at))
+            self.current = VisualStop("none", note="远端双红灯，复核短标线，仅松油门",
+                                      approach=True, coast_range_m=remaining)
         self.distant_at = t if distant else None
         if distant and self.stop_pair and bar is None and self.closest == math.inf:
             self.distant_range = signal.light_distance_m

@@ -234,3 +234,44 @@ def test_both_tracked_heads_need_current_lower_lenses_with_dark_upper_slots(mirr
         current = np.zeros_like(image) if defect == 'miss' and i == 3 else image
         signal = reader.update(current, [], .18*i)
         assert (signal.state == 'green') == (defect == 'clear' and i >= 4)
+
+
+@pytest.mark.parametrize("lens", [None, (0, 100, 145), (15, 175, 235), (225, 225, 225)])
+def test_padded_post_needs_an_amber_aperture(lens):
+    from ruralav.perception.traffic_light import _oversized_amber_glare
+    from ruralav.types import TrafficLamp
+
+    image = np.full((480, 640, 3), 20, np.uint8)
+    lamp = TrafficLamp((301, 211, 308, 225), .26, 'yellow', 'unknown', True, 13.)
+    image[217, 305] = (116, 136, 151)
+    image[224, 307] = (114, 138, 155)
+    if lens:
+        image[218, 304] = lens
+    assert _oversized_amber_glare(image, lamp) == (lens is None)
+    lamp.size_px = 3.
+    assert not _oversized_amber_glare(image, lamp)
+
+
+@pytest.mark.parametrize('width,height,face', [(4, 15, 191), (7, 12, 65)])
+@pytest.mark.parametrize('defect', ['rim', 'lit', 'hot', 'short', 'strong', 'resolved'])
+def test_vertical_amber_rim_requires_a_separate_lens(width, height, face, defect):
+    from ruralav.perception.traffic_light import _oversized_amber_glare
+    from ruralav.types import TrafficLamp
+
+    image = np.full((480, 640, 3), 55, np.uint8)
+    box = (218, 210, 218+width, 210+height)
+    post = image[210:210+height, 218:218+width]
+    post[:] = face
+    post[:, -1] = (66, 135, 175)
+    lamp = TrafficLamp(box, .23, 'yellow', 'unknown', True, height+1.)
+    if defect == 'lit':
+        post[height//2, width//2] = (0, 97, 135)
+    elif defect == 'hot':
+        post[height//2, width//2] = 235
+    elif defect == 'short':
+        lamp.size_px = 3.
+    elif defect == 'strong':
+        lamp.score = .83
+    elif defect == 'resolved':
+        lamp.shape = 'round'
+    assert _oversized_amber_glare(image, lamp) == (defect == 'rim')

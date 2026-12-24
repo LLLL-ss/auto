@@ -209,7 +209,7 @@ class MainWindow(QMainWindow):
         self.seek_hint.hide()
         self.time_label = QLabel("00:00 / 00:00")
         self.raw_camera = QCheckBox('实时原画')
-        self.raw_camera.setToolTip('默认显示带标注的识别画面。勾选后主画面只显示相机原图，取消勾选恢复标注。')
+        self.raw_camera.setToolTip('自动播放时优先显示流畅的实时原画。取消勾选可查看与分析帧同步的标注，控制逻辑不变。')
         self.raw_camera.toggled.connect(self._set_raw_camera)
         self.raw_camera.hide()
         seek = QHBoxLayout()
@@ -447,6 +447,7 @@ class MainWindow(QMainWindow):
         self._scene_id = None
         self._scene_deadline = time.monotonic() + 300
         self._scene_timer.start()
+        self._scene_raw = self.raw_camera.isChecked()
         self._close_carla_preview()
         self.controls.setEnabled(False)
         self.menuBar().setEnabled(False)
@@ -492,6 +493,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage('未接入新场景，请从启动软件.cmd 选择 CARLA 仿真重新启动。')
             return
         self._scene_timer.stop()
+        self._next_preview_raw = self._scene_raw
         self.cfg_path, self.cfg = str(path), cfg
         self._rebuild_live_options()
         self.vehicle.set_config(cfg)
@@ -775,6 +777,11 @@ class MainWindow(QMainWindow):
             # an independently matched camera, vehicle and fresh exposure.
             self._vision_preview = CameraPreview(self)
             self.worker.preview_active = True
+        if self._live_preview and self.autoplay_live:
+            # Drive the display from capture independently of inference.
+            # Preserve the selected view across a scene change.
+            self.raw_camera.setChecked(getattr(self, '_next_preview_raw', True))
+        self._next_preview_raw = True
         self.worker.layers.update({k: cb.isChecked() for k, cb in self.layer_boxes.items()})
         if is_live(path):
             if carla_live_vehicle(self.cfg['vehicle']):

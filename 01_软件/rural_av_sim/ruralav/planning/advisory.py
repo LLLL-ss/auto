@@ -116,8 +116,10 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
             return (stop.approach and signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
                     and 0. <= signal.observation_age_s <= 1. and math.isfinite(stop.distance_m)
                     and stop.distance_m > 15. and max(margin, 11.) < stop.coast_range_m < stop.distance_m)
+        current_red = (signal.raw_state == 'red' and signal.observation_age_s == 0.
+                       and math.isfinite(signal.light_distance_m) and signal.light_distance_m >= stop.coast_range_m)
         return (stop.kind == 'none' and stop.approach and signal.state == 'red'
-                and signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4
+                and (current_red or (signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4))
                 and margin < 8. and stop.coast_range_m > max(signal_near, margin))
     if signal.raw_state != signal.state or signal.observation_age_s != 0.:
         return False

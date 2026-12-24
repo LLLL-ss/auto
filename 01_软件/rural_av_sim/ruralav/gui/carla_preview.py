@@ -141,6 +141,8 @@ class CarlaPreview(QObject):
         self.window.view.set_realtime_preview(False)
         self.painted.clear()
         self.window.btn_play.setText('开始 (空格)')
+        if self.raw_camera and self._latest and (not self._snapshot or self._snapshot[0] is not self._latest):
+            self._snapshot = self._latest.render(self.renderer, self._layers(), self.navigation)
         if self._snapshot:
             self._latest = self._snapshot[0]
             self._show_paused()
@@ -188,8 +190,12 @@ class CarlaPreview(QObject):
             return
         self._latest = _Sample(clock, data['analysis_frame'], data['result'], data['proc_ms'])
         if self.timer.isActive():
-            self._pending = self._latest
-            self._update_analysis()
+            # Raw playback consumes only camera pixels. Keep the newest
+            # immutable sample for pause / switching back to annotations,
+            # without rendering a second, invisible view on every result.
+            if not self.raw_camera:
+                self._pending = self._latest
+                self._update_analysis()
         else:
             self.current = None
             self._snapshot = self._latest.render(self.renderer, self._layers(), self.navigation)
@@ -357,7 +363,7 @@ class CarlaPreview(QObject):
 
 
 class CameraPreview(CarlaPreview):
-    """Show one synchronized analysis by default, or raw capture on explicit request."""
+    """Switch between synchronized analysis and independent capture playback."""
 
     analysis_only = True
 

@@ -291,3 +291,21 @@ def test_far_crossing_requires_current_repeated_evidence(case):
     t = {'interrupted': .45, 'repeated': 0.}.get(case, .2)
     tracker.update(image, cam, lane, signal, t, 2., True, False)
     assert not (tracker.current and tracker.current.approach)
+
+
+@pytest.mark.parametrize("case", ["casing", "independent", "lit", "strong"])
+def test_nested_red_housing_and_lens_have_one_approach_vote(case):
+    from ruralav.planning.visual_stop import front_pair
+
+    image = np.full((CAM.height, CAM.width, 3), 40, np.uint8)
+    heads = [TrafficLamp((x, 209., x+4, 218.), .7, "red", "round", True, 1.9)
+             for x in (313., 341.)]
+    outer = TrafficLamp((340., 204., 346., 220.), .24, "yellow", "unknown", True, 15.)
+    if case == "independent":
+        outer.box = (333., 204., 339., 220.)
+    if case == "lit":
+        image[211:214, 342:345] = (15, 180, 245)
+    if case == "strong":
+        outer.score = .8
+    signal = TrafficSignal(state="red", raw_state="red", lamps=[*heads, outer])
+    assert front_pair(signal, CAM, "red", image) == (case == "casing")

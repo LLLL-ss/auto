@@ -223,6 +223,19 @@ def _warm_print_without_lens(image, box, score, color, shape='unknown'):
             or right > image.shape[1] or bottom > image.shape[0]):
         return False
     hue, sat, value = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
+    # The padded crop is useful for finding colour, but its border must
+    # not turn an unlit vertical panel into a stop signal. Check the actual
+    # aperture before counting a weak box. Keep tiny lights and bright,
+    # saturated and clipped cores, even if only one pixel survives.
+    if shape == 'unknown' and color == 'red' and h >= 2*w and w >= 9 and score < .5:
+        face = np.s_[1:-1, 1:-1]
+        warm = ((hue <= 38) | (hue >= 160)) & (sat >= 52) & (value >= 95)
+        vivid = warm & ((sat >= 100) | (value >= 185))
+        if np.median(value) < 85:
+            red = ((hue <= 12) | (hue >= 160)) & (sat >= 55) & (value >= 95)
+            if (not red[face].any() and not vivid.any()
+                    and value[:h//2, 1:-1].max() < 150 and red.sum() <= 2):
+                return True
     # The two-pixel classifier margin may pick up a continuous bright rim
     # on each side of an otherwise dark sign. Preserve even a single dim,
     # saturated aperture and any bright core, including at the margins.
@@ -917,9 +930,27 @@ def _stationary_change(image, faces, cores):
         green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
         if tall and (not green.all() or red.sum() < 3 or np.ptp(before[lower], axis=-1).max() >= 60):
             return False
-        if (not green.any(axis=0).all() or (not one_row and green.sum() < 3)
-                or before[lower].max() > (155 if tall else 145) or after[lower][~green].max(initial=0) > 145):
+        if not green.any(axis=0).all() or (not one_row and green.sum() < 3):
             return False
+        # On a fully resolved 2x2 lens, use the same neutral-background
+        # check as for a taller lamp. Require an actual rise on all four
+        # green pixels, not just an absolute brightness threshold.
+        complete = (green.shape == (2, 2) and green.all() and red.sum() >= 3
+                    and np.ptp(before[lower], axis=-1).max() < 60
+                    and np.min(g-before[lower][:, :, 1]) >= 90)
+        if before[lower].max() > (155 if tall or complete else 145) or after[lower][~green].max(initial=0) > 145:
+            # A lower corner can be a fixed piece of the yellow rim. It
+            # must be present and unchanged in both images. Require all
+            # four upper pixels to extinguish and all three other lower
+            # pixels to switch from dark to green on the same columns.
+            if (green.shape != (2, 2) or green.sum() != 3 or not green[0].all()
+                    or not red.all() or before[lower][green].max() > 145):
+                return False
+            rim = before[lower][~green].astype(np.int16)
+            blue, green_channel, red_channel = rim[0]
+            if (not (red_channel > green_channel >= 175 and green_channel-blue >= 55)
+                    or np.abs(after[lower][~green]-rim).max() > 12):
+                return False
         # Only the two measured apertures may change. A shifted casing,
         # surviving red or newly lit middle aperture still vetoes release.
         delta = cv2.absdiff(before, after).max(axis=2)
@@ -1389,8 +1420,17 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     side_case = (remote and span <= 48 and color == "red"
                                  and lamp.box[3]-lamp.box[1] <= 2.5*size
                                  and (lamp.box[3] <= v+size*.5 or lamp.score < .3))
+                    # A side cabinet can occupy twice the height of the
+                    # forward heads. Only separate it after tracking the
+                    # same two lower apertures on a verified phase change.
+                    # Never discard a red or a compact amber lens.
+                    side_height = lamp.box[3]-lamp.box[1]
+                    side_cabinet = (color == "green" and tracked and (switched or follow_green) and remote
+                                    and abs((lamp.box[0]+lamp.box[2]-u-left)/2.) > 3.5*span
+                                    and 1.8*size < side_height <= 2.5*size
+                                    and lamp.size_px >= side_height and lamp.box[3] < min(v, top))
                     if (not same_group(lamp) and lamp.color == "yellow"
-                            and (lamp.box[3]-lamp.box[1] <= 1.8*size or side_case)):
+                            and (side_height <= 1.8*size or side_case or side_cabinet)):
                         lamp.relevant = False
                 for cx, cy, lamp in zip((u,left), (v,top), pair):
                     if lamp is None:
@@ -1485,6 +1525,37 @@ def _small_lens(image, box):
                 and g[:cut, col].max() < 220 and g[:cut, col].min() < 90):
             return "green"
     return None
+
+
+def _oversized_amber_glare(image, lamp):
+    """Reject a full-height rim or padding-sized reflection without a lens."""
+    x, y, right, bottom = map(round, lamp.box)
+    h, w = bottom-y, right-x
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or lamp.score >= .55
+            or not (4 <= w and 1.5*w <= h and lamp.size_px >= max(1.5*w, .7*h))
+            or x < 0 or y < 0 or right > image.shape[1] or bottom > image.shape[0]):
+        return False
+    hue, sat, value = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
+    # An isolated pale JPEG fleck cannot account for a component as
+    # tall as the whole post. Preserve dim saturated, bright and white
+    # apertures, including those at the edge of the central slot.
+    slot = np.s_[h//3:h-h//3, :]
+    warm = ((hue <= 38) | (hue >= 160)) & (sat >= 52) & (value >= 95)
+    lit = warm & ((sat >= 90) | (value >= 190))
+    amber = (hue >= 14) & (hue <= 34) & (sat >= 60) & (value >= 120)
+    # A long vertical border can be brighter than the whole interior
+    # (posts beside banners, windows). Require continuity on the same
+    # edge and reject the hypothesis if the middle has its own aperture.
+    if lamp.score < .35 and lamp.size_px >= h and h >= 10:
+        rim = warm[:, (0, -1)].mean(axis=0)
+        center = np.s_[h//3:h-h//3, 1:-1]
+        if (rim.max() >= .7 and not lit[center].any() and value[center].max() < 210
+                and not _distinct_amber_lens(image, lamp.box)
+                and (np.median(value[center]) < 90 or np.median(sat[center]) < 45)):
+            return True
+    return bool(w >= 5 and (value < 80).mean() >= .65 and value.max() < 210
+                and not lit[slot].any() and not lit[1:-1, 1:-1].any()
+                and amber[1:-1, 1:-1].sum() <= 1 and amber.sum() < 4)
 
 
 def _reflected_amber_border(image, box, score, shape):
@@ -2334,6 +2405,11 @@ class TrafficLightRecognizer:
                 cut = True
             relevant = (not cut and abs(u-self.W/2) <= self.lateral*self.W and bottom <= self.max_bottom*self.H)
             lamps.append(TrafficLamp(tuple(ob.box), float(ob.score), color, shape, relevant, size))
+        # Do not remove a conflicting colour from a green vote. Only
+        # reject a solitary oversized amber when no other lens is lit.
+        visible = [lamp for lamp in lamps if lamp.relevant and lamp.color != 'off']
+        if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
+            visible[0].color, visible[0].size_px = 'off', 0.
         previous = self.sim_red_heads
         red_heads = None
         if previous:
@@ -2654,7 +2730,24 @@ class TrafficLightRecognizer:
         conflict = (not turning and raw == "unknown" and any(l.color == "green" for l in lit)
                     and any(l.color in ("red", "yellow") and l.shape != "digits" for l in lit))
         state = "unknown" if (arrow_only or conflict) and self.state in ("none", "green") else self.state
+        # Keep the immediate stop vote. A padded component larger than
+        # its entire housing is not a resolved lens diameter. Mark only
+        # isolated weak candidates, never a phase or a colour conflict.
+        unresolved_amber = False
+        if (state == "none" and raw == "yellow" and not turning and len(lit) == 1
+                and not self.sim_red_pending and self.stop_heads is None):
+            lamp = lit[0]
+            x, y, right, bottom = map(round, lamp.box)
+            if (lamp.shape == "unknown" and lamp.score < .35 and 4 <= right-x
+                    and lamp.size_px >= bottom-y >= 1.5*(right-x)
+                    and 0 <= x < right <= self.W and 0 <= y < bottom <= self.H
+                    and not _distinct_amber_lens(img, lamp.box)):
+                face = img[y:bottom, x:right]
+                middle = face[len(face)//3:len(face)-len(face)//3, 1:-1]
+                _, sat, value = cv2.split(cv2.cvtColor(middle, cv2.COLOR_BGR2HSV))
+                unresolved_amber = bool(value.max() < 210 and not ((sat >= 150) & (value >= 110)).any())
         return TrafficSignal(enabled=True, state=state, raw_state=raw, lamps=lamps,
+                             unresolved_amber=unresolved_amber,
                              note=detail if (arrow_only or conflict) and state == "unknown" else note,
                              green_pair_frames=len(self.pair_votes) if self.state == raw_used == "green" else 0,
                              observation_age_s=0. if confirmed is not None or self.seen_t is None else t-self.seen_t,

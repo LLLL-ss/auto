@@ -565,3 +565,45 @@ def test_full_height_print_with_a_reflective_border_is_distinct_from_a_lit_apert
         chip[len(chip)//2, chip.shape[1]//2] = lens
     signal = reader.update(image, [box], .2)
     assert signal.raw_state == ('yellow' if lens else 'none')
+
+
+@pytest.mark.parametrize('fault', ['none', 'new_amber', 'partial', 'changed', 'upper', 'middle', 'shifted'])
+def test_same_fixed_rim_pixel_cannot_be_counted_as_a_green_lens(fault):
+    from ruralav.perception.traffic_light import _red_faces, _stationary_change
+
+    before = np.full((480, 640, 3), 48, np.uint8)
+    after = before.copy()
+    for x in (306, 341):
+        before[199:201, x-1:x+1] = (70, 165, 255)
+        after[206:208, x-1:x+1] = (170, 254, 211)
+    before[207, 340] = (100, 206, 238)
+    after[207, 340] = (102, 210, 244)
+    if fault == 'new_amber':
+        before[207, 340] = 48
+    if fault == 'partial':
+        after[207, 341] = 48
+    if fault == 'changed':
+        after[207, 340] = (30, 188, 238)
+    if fault == 'upper':
+        after[199, 340] = before[199, 340]
+    if fault == 'middle':
+        after[203, 341] = (0, 180, 230)
+    if fault == 'shifted':
+        after = np.roll(after, 1, axis=1)
+    faces = _red_faces(before, [(306., 200.), (341., 200.)])
+    assert _stationary_change(after, faces, [(306., 207.), (341., 207.)]) == (fault == 'none')
+
+
+@pytest.mark.parametrize('background,accepted', [
+    ((112, 138, 154), True), ((40, 95, 154), False),
+    ((155, 155, 155), False), ((124, 145, 157), False)])
+def test_bright_background_needs_all_four_fresh_green_pixels(background, accepted):
+    from ruralav.perception.traffic_light import _red_faces, _stationary_change
+    before = np.full((480, 640, 3), 48, np.uint8)
+    after = before.copy()
+    for x in (306, 341):
+        before[199:201, x-1:x+1] = (70, 165, 255)
+        after[206:208, x-1:x+1] = (170, 243, 211)
+    before[207, 340] = background
+    faces = _red_faces(before, [(306., 200.), (341., 200.)])
+    assert _stationary_change(after, faces, [(306., 207.), (341., 207.)]) == accepted
