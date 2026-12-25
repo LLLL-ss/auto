@@ -138,10 +138,45 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
             and math.isfinite(light) and light > max(signal_near, margin))
 
 
-def pending_start_signal(signal, pending, *, stopped, can_release=True):
+def weak_unconfirmed_yellow(signal) -> bool:
+    """Identify a single low-score amber-shaped box without a stop target.
+
+    The detector can briefly classify a warm roadside reflection as a yellow
+    light.  It is not enough evidence to create a start veto while stopped.
+    Confirmed phases, multiple candidates, a measured stop target and the
+    recognizer's explicit amber-recheck flag remain conservative.
+    """
+    if (not getattr(signal, "enabled", False) or getattr(signal, "turning", False)
+            or getattr(signal, "state", None) != "none"
+            or getattr(signal, "raw_state", None) != "yellow"
+            or getattr(signal, "stop", None) is not None
+            or getattr(signal, "unresolved_amber", False)):
+        return False
+    lamps = [lamp for lamp in getattr(signal, "lamps", ())
+             if getattr(lamp, "relevant", False) and getattr(lamp, "color", "off") != "off"]
+    if len(lamps) != 1:
+        return False
+    lamp = lamps[0]
+    if getattr(lamp, "color", None) != "yellow" or getattr(lamp, "shape", "unknown") != "unknown":
+        return False
+    try:
+        x1, y1, x2, y2 = (float(value) for value in lamp.box)
+        width, height = x2 - x1, y2 - y1
+        score, size = float(lamp.score), float(lamp.size_px)
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return (score < .35 and 4. <= width <= 10. and 1.5*width <= height <= 2.4*width
+            and 0. < size <= 1.6*width)
+
+
+def pending_start_signal(signal, pending, *, stopped, can_release=True,
+                         after_non_signal_stop=False):
     """Only a current, confirmed green can cancel a pending start veto."""
     if (not getattr(signal, "enabled", False) or getattr(signal, "turning", False)):
         return pending
+    if (not pending and stopped and after_non_signal_stop
+            and weak_unconfirmed_yellow(signal)):
+        return False
     raw = getattr(signal, "raw_state", None)
     state = getattr(signal, "state", None)
     if (state == 'none' and raw == 'red' and getattr(signal, 'distant_stop_candidate', False)

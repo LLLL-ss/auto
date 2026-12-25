@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from ruralav.config import load_config
-from ruralav.types import RoadGuidanceOutput, TrafficSignal
+from ruralav.types import RoadGuidanceOutput, TrafficLamp, TrafficSignal
 from ruralav.vehicle.controller import DriveTarget
 from ruralav.vehicle.link import VehicleLink
 from ruralav.vehicle.transport import DryRunTransport
@@ -74,6 +74,25 @@ def test_late_unconfirmed_red_after_an_unrelated_stop_does_not_latch_start_veto(
     result = frame(4, .4, "SLOW", kmh=0.)
     result.signal = TrafficSignal(state="none", raw_state="red")
     target = DriveTarget("hold", None, "停车后等待本帧近处路面确认")
+
+    gated = link._guard_start_signal(result, target, False, 20., True)
+
+    assert gated == target
+    assert link._start_signal_pending is False
+
+
+def test_weak_single_amber_box_after_obstacle_stop_does_not_latch_start_veto():
+    """A low-score, unresolved yellow box without a stop target is not a signal stop."""
+    link = VehicleLink(load_config(), DryRunTransport(), clock=lambda: 20.)
+    link.connection = "dry_run"
+    link.controller.motion = "braked"
+    link.controller.gear = "D"
+    link.controller.last_rolling_brake_at = 19.8
+    result = frame(5, .5, "SLOW", kmh=0.)
+    result.signal = TrafficSignal(
+        state="none", raw_state="yellow",
+        lamps=[TrafficLamp((301, 204, 307, 218), .242, "yellow", "unknown", True, 9.)])
+    target = DriveTarget("hold", None, "等待制动指令发出后的新画面")
 
     gated = link._guard_start_signal(result, target, False, 20., True)
 

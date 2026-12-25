@@ -396,6 +396,7 @@ class VehicleLink:
         # already latched signal. Confirmed red/yellow states still go through
         # pending_start_signal unchanged.
         pending_signal = signal
+        after_non_signal_stop = False
         if (signal is not None and not was_pending and not self._start_signal_pending
                 and getattr(signal, 'state', 'none') == 'none'
                 and getattr(signal, 'raw_state', 'none') in ('red', 'yellow')
@@ -406,10 +407,12 @@ class VehicleLink:
                             or (math.isfinite(last_brake) and 0. <= now-last_brake <= MAX_CAMERA_AGE_S))
             cold_start = not math.isfinite(last_brake)
             advisory_state = getattr(getattr(result, 'advisory', None), 'state', '')
+            after_non_signal_stop = bool(recent_brake and advisory_state not in ('WAIT', 'STOP'))
             if not recent_brake and not cold_start and advisory_state not in ('WAIT', 'STOP'):
                 pending_signal = replace(signal, raw_state='none')
         self._start_signal_pending = pending_start_signal(
-            pending_signal, was_pending, stopped=stopped, can_release=moving_target and fresh)
+            pending_signal, was_pending, stopped=stopped, can_release=moving_target and fresh,
+            after_non_signal_stop=after_non_signal_stop)
         self._awaiting_green_start = was_pending and not self._start_signal_pending
         if not self._start_signal_pending:
             self._yellow_recheck = None
