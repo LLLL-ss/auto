@@ -34,14 +34,14 @@ FILES = (
     *(f"ruralav/{name}.py" for name in (
         "pipeline", "speed", "osd", "frontend_process", "selfcalib/__init__", "selfcalib/store",
         "selfcalib/egomotion", "selfcalib/tracks",
-        "carla_camera", "carla_path", "carla_traffic", "carla_road_cover",
         "geometry/__init__", "geometry/camera", "geometry/calibration", "geometry/horizon", "geometry/poly")),
     *(f"ruralav/planning/{name}.py" for name in (
         "advisory", "anchored_guidance", "corridor_steering", "geometric_reasoning", "guidance_selection",
         "local_cruise", "marked_lane", "observation", "paired_support", "prediction", "reference_filter",
         "road_guidance", "road_preview", "roaming", "steering_wheel", "steering", "verge_confidence", "visual_stop")),
     *(f"ruralav/perception/{name}.py" for name in (
-        "approach_path", "autoware_color", "centerline", "detection_trace", "display_centerline", "display_mask", "local_lane",
+        "approach_path", "autoware_color", "centerline", "detection_trace", "display_centerline", "display_mask",
+        "lamp_surface", "local_lane", "cover_geometry",
         "motion", "passing", "person_review", "preview_verge", "quality", "range_tracking", "ranging",
         "reference_offset", "road_extract", "road_loss", "road_motion", "shadow", "side_opening", "surface",
         "traffic_light", "turn_geometry", "verge_fit", "visible_verge", "wiper", "zebra")),

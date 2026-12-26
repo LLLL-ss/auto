@@ -85,13 +85,21 @@ python tools/download_models.py
 
 ## 2. 启动
 
+**实时相机和录像的差异**　快速和精细预设中的 `recording_inference` 只在分析录像时更换模型、检测尺寸和复核选项。即使从这些预设的窗口打开实时相机，也会恢复共用感知设置，保留设备、相机标定和明确指定的检测尺寸。CPU 降级和显式实验模型可能改变检测或转角，不能用不同模型的逐帧结果判断入口是否一致。
+
+**跨模式复测**　在本目录运行 `python tools/compare_camera_profiles.py "视频.mp4" --device cuda --start 620 --count 20 --stride 3 --speed-kmh 10 --strict --out "../../测试&运行缓存/对照-01.json"`。输出文件要使用新名称。装有适配的 CANN 和 torch_npu 时可选 `--device npu:0`。该命令在一个设备上用相同像素、时序、假设车速、标定及扫描范围，对照录像、相机预览、实车、三个仿真入口和三个离线部署配置。仅做离线推理，关闭车辆连接和输出。查看报告的 `divergent_profiles` 及各配置的 `vs_recording`，可定位灯色、停车目标、测量标志、道路引导、转向及起步条件不同的帧。严格模式遇到差异返回非零退出码。录像有对应标定时，增加 `--geometry-config` 并传入匹配该镜头的配置文件。核对 `common_control_angles` 是否覆盖了有效行驶帧，全部停车的视频无法验证转向一致性。
+
+**红灯与路面异物**　前方信号与本车道停车线、人行横道和排队车辆一同判断。近处边界、障碍物、停车后的起步保护和画面超时制动仍然生效。遇到明显提前停车、灯色冲突或不明确的岔路，请人工接管。小物体在连续画面中需要有相符的纹理和接近趋势。仅由 OpenCV 连通域确认的高反差小物体标为 `classification_source=contrast`，分数 0 表示没有检测网络置信度。低对比度物体仍可能漏检，标线、反光与异物也可能混淆。
+
+**时序约定**　每张画面从 `SpeedSource.sample_at` 读取一次车速、来源和采样标识。录像只使用当前或之前仍有效的记录。手工设定的车速保留操作员来源。仿真车速通过车端回报提供，地图、交通信号状态和仿真目标框不作为视觉决策输入。对照闭环时应包含开启自动输出前的连续画面和采集时间，避免丢失道路确认历史。停止后，相同或更早的画面不能撤销停车指令。仿真验证不能代替实车标定及封闭场地验收。
+
 | 用途 | 命令 |
 |---|---|
 | 图形界面 | `python main.py gui` 或 `python main.py gui "视频.mp4"` |
 | 实时摄像头 | `python main.py live 0`，也可在图形界面按 Ctrl+K 打开实时画面 |
 | CPU 降级 | `python main.py gui --config configs/cpu.yaml` |
-| GPU 快速模式（不运行 B2 复核） | `python main.py gui --config configs/fast.yaml` |
-| 全程 B2 精细分割 | `python main.py gui --config configs/accurate.yaml` |
+| 录像快速模式（不运行 B2 复核） | `python main.py gui --config configs/fast.yaml` |
+| 录像全程 B2 精细分割 | `python main.py gui --config configs/accurate.yaml` |
 | 批量导出（CSV + 标注视频） | `python main.py process 视频1.mp4 视频2.mp4 [--start 秒] [--end 秒] [--video on/off]` |
 | 查看相机模型 / 后端 | `python main.py info 视频.mp4` |
 | 读取画面叠加文字（车速、GPS） | `python tools/extract_osd.py 视频...`（默认写入项目根目录 `测试&运行缓存/运行数据/osd/`） |

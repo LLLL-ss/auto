@@ -374,6 +374,38 @@ def resolve_path(p: str | Path) -> Path:
     return p if p.is_absolute() else PROJECT_ROOT / p
 
 
+def _apply_recording_inference(cfg: dict, preset: dict, overrides: dict | None) -> None:
+    """Apply offline model choices, retaining only the leaves to restore for live capture."""
+    allowed = {
+        "segmentation": {"refinement": {"enabled": None},
+                         "segformer": {"model_dir": None, "input_size": None}},
+        "obstacles": {"imgsz": None, "distance": {"metric_depth": {"enabled": None}}},
+    }
+
+    def apply(target, values, schema, explicit):
+        if not isinstance(values, dict) or values.keys() - schema.keys():
+            raise ConfigError("recording_inference 仅支持录像模型、输入尺寸、复核和深度开关")
+        previous = {}
+        for key, value in values.items():
+            if schema[key] is not None:
+                previous[key] = apply(target[key], value, schema[key], explicit.get(key, {}))
+            elif key not in explicit:
+                previous[key], target[key] = target[key], value
+        return previous
+
+    cfg["_capture_inference"] = apply(cfg, preset, allowed, overrides or {})
+
+
+def capture_config(cfg: dict) -> dict:
+    """Copy a playback configuration for a camera session, preserving device constraints."""
+    out = copy.deepcopy(cfg)
+    restore = out.pop("_capture_inference", None)
+    if restore:
+        out = deep_merge(out, restore)
+        _apply_device_options(out)
+    return out
+
+
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict:
     cfg = _load_yaml(DEFAULT_CONFIG)
     src = _config_source(path)
@@ -441,6 +473,11 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
         except (ValueError, TypeError) as exc:
             raise ConfigError(f"方向盘设置无效：{wheel_settings}") from exc
     cfg = deep_merge(cfg, overrides)
+    cfg.pop("_capture_inference", None)
+    if "recording_inference" in cfg:
+        preset = cfg.pop("recording_inference")
+        if not camera_vision_active(cfg):
+            _apply_recording_inference(cfg, preset, overrides)
     if cfg['vehicle'].get('carla_navigation') is not carla_navigation:
         raise ConfigError('vehicle.carla_navigation 只能由 CARLA 配置文件启用')
     if cfg['vehicle'].get('carla_live_vision', False) is not overlay.get('vehicle', {}).get('carla_live_vision', False):
@@ -960,6 +997,7 @@ def with_detector_size(cfg: dict, size: int | None) -> dict:
         raise ConfigError("检测输入尺寸须为 32 的正整数倍")
     out = copy.deepcopy(cfg)
     out['obstacles']['imgsz'] = size
+    out.get('_capture_inference', {}).get('obstacles', {}).pop('imgsz', None)
     for profile in out.get('camera_profiles') or []:
         if 'imgsz' in profile.get('obstacles', {}):
             profile['obstacles']['imgsz'] = size

@@ -109,6 +109,8 @@ class VehicleAnchoredGuidance:
             value = float(np.median(np.linalg.norm(uv[ok]-pixels[ok], axis=1)))
             if value < error:
                 best, error = (camera, scale), value
+                if error == 0.:  # Exact match. Later projections cannot improve this tie.
+                    break
         return best if best is not None else (None, math.nan)
 
     def _base(self, camera, scale):
@@ -310,17 +312,28 @@ class VehicleAnchoredGuidance:
         mask = mask[:bottom]
         raster = np.zeros(mask.shape, np.uint8)
         cv2.fillPoly(raster, [np.rint(pixels*[w/camera.width, h/camera.height]).astype(np.int32)], 1)
-        covered = raster > 0
-        return (float(np.mean(mask[covered] >= .5)) if covered.any() else math.nan), raster
+        total = cv2.countNonZero(raster)
+        if not total:
+            return math.nan, raster
+        # A binary raster minus unsigned support saturates at zero exactly
+        # where the road reaches 0.5, including masks encoded as 2 or 255.
+        support = mask if mask.dtype == np.uint8 else (mask >= .5).astype(np.uint8)
+        misses = cv2.countNonZero(cv2.subtract(raster, support))
+        return (total-misses)/total, raster
 
     def _covered(self, pixels, camera, mask, *, bottom=None):
         """Same rule as the source band: visible pixels on this frame's pavement, interior fully."""
-        import cv2
         fraction, raster = self._fraction(pixels, camera, mask, bottom=bottom)
         if not math.isfinite(fraction) or fraction < .99:
             return False
-        interior = cv2.erode(raster, np.ones((3, 3), np.uint8)) > 0
-        return bool(np.all(mask[:bottom][interior] >= .5))
+        # Erosion is a subset of this exact raster. Even one missing pixel
+        # still needs the interior test, including the clipped bonnet row.
+        if fraction == 1.:
+            return True
+        interior = cv2.erode(raster, None)
+        if mask.dtype == np.uint8:
+            return not cv2.countNonZero(cv2.subtract(interior, mask[:bottom]))
+        return bool(np.all(mask[:bottom][interior > 0] >= .5))
 
     def _support(self, centre, corners, camera, scale, mask, mode):
         """Number of leading stations supported by this frame, and the near pavement fraction.
@@ -484,7 +497,7 @@ class VehicleAnchoredGuidance:
         length = float(np.sum(np.linalg.norm(np.diff(centre, axis=0), axis=1)))
         return polygon, pixels, length, partial
 
-    def _trim(self, built, centre, corners, camera, scale, mask, *, starting=False):
+    def _trim(self, built, centre, camera, scale, mask, *, starting=False):
         """Crawling: pull the sides of the near band in to this frame's pavement edge.
 
         The first metres of the band are the fixed base and are not checked against the
@@ -497,7 +510,10 @@ class VehicleAnchoredGuidance:
         """
         if mask is None or built is None:
             return built
-        left, right, _ = self._sides(centre, corners)
+        # _polygon already constructed these sides for this exact prefix.
+        # Keep the original polygon intact in case the trim is rejected.
+        left, right = np.split(built[0].copy(), 2)
+        right = right[::-1]
         near = centre[:, 0]-centre[0, 0] <= float(self.options.get("blend_m", 8.))+1e-9
         steps = np.linspace(0., 1., 9)
         h, w = mask.shape
@@ -685,11 +701,11 @@ class VehicleAnchoredGuidance:
         points = self._motion_points(prediction, speed_mps, t_s)
         if guidance.valid:
             camera, scale = self._camera_for(guidance)
-            steady = self._motion_points(prediction, speed_mps, t_s, smooth=True)
             # Steering follows paint directly. Preserve the same geometry
             # in the overlay even when the car is understeering.
             path = guidance.center_ground
             if guidance.source not in ("painted_lane", "visual_fork"):
+                steady = self._motion_points(prediction, speed_mps, t_s, smooth=True)
                 path = self._with_motion(path, steady)
             attempts.append(("source", path, camera, scale, maximum))
         if points is not None and self.cameras:
@@ -742,7 +758,7 @@ class VehicleAnchoredGuidance:
                 continue
             if (mode == "source" and math.isfinite(speed_mps)
                     and speed_mps <= float(self.options.get("low_speed_trim_mps", 2.))):
-                built = self._trim(built, centre[:shown], corners, camera, scale, mask,
+                built = self._trim(built, centre[:shown], camera, scale, mask,
                                    starting=0. <= speed_mps <= self.restart_speed)
             polygon, pixels, length, partial = built
             drawn = centre[:shown]

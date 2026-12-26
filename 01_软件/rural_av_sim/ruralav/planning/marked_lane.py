@@ -595,8 +595,6 @@ class MarkedLane:
         samples = None
         confirmed = set()
         for ob in obstacles:
-            if ob.carla_road_cover:
-                continue
             left, top, right, bottom = ob.box
             a, c = np.clip([int(left*w/self.camera.width)-3, int(right*w/self.camera.width)+4], 0, w)
             b, d = np.clip([int(top*h/self.camera.height)-3, int(bottom*h/self.camera.height)+4], 0, h)
@@ -799,6 +797,42 @@ class MarkedLane:
                 if self.separated_band is not None:
                     clear &= ~self.separated_band[patch]
                 anchor_mask[patch] |= clear
+
+    def queue_flanks(self, image, road, obstacles):
+        """Local paint evidence for stop placement when the full road band is blocked."""
+        lane = self.lane
+        if (self.band is None or self.times or not self.locked or self.crossing
+                or self.boundary_hold or not self.straight_entry or road is None
+                or lane is None or not lane.valid or lane.reason != "tracking"
+                or not (lane.residual_m < .04 and lane.extent_m >= 9.5)
+                or min(lane.left_rows, lane.right_rows) < 8
+                or not np.max(np.abs(lane.center(self.stations))) < .3):
+            return set()
+        # The current projection exists before _visible_pavement can reject
+        # the band. Do not infer the missing road or change lane occupancy.
+        outside = set()
+        for ob in obstacles:
+            if (ob.cls != "car" or ob.in_corridor or not ob.distance_valid
+                    or ob.track_id is None or ob.detection_source != "detector"
+                    or ob.classification_source != "detector" or ob.observation_age_s != 0.
+                    or not ob.score >= .6 or ob.wiper_overlap or ob.wiper_contact_occluded
+                    or ob.distance_conflict or ob.distance_borrowed or ob.ttc_s != math.inf):
+                continue
+            a, top, b, bottom = ob.box
+            side = 1 if a > self.camera.cx else -1 if b < self.camera.cx else 0
+            if (not side or not (b-a >= bottom-top > 0.) or not math.isfinite(ob.y_m)
+                    or side*ob.y_m > -2.):
+                continue
+            inner = a if side > 0 else b
+            depth, lateral = self.camera.image_to_ground([inner], [bottom+1.])
+            if (not self.stations[0] <= depth[0] < self.stations[-1]
+                    or not side*(-lateral[0]-lane.center(depth[0])) >= self.width/2+.25):
+                continue
+            if ob.detector_box is not None and tuple(ob.detector_box) != tuple(ob.box):
+                continue
+            if self._clear_dashed_flank(image, road, side, inner, float(depth[0])):
+                outside.add(id(ob))
+        return outside
 
     def beside_approach(self, image, road, obstacles):
         """IDs of flanking cars that cannot be a lead in the current straight band."""

@@ -39,6 +39,29 @@ def test_stop_or_speed_noise_cannot_authorize_an_approach(speed):
                                              corridor_verified=True).state == 'WAIT'
 
 
+def test_a_visible_queue_approaches_the_front_car_before_waiting():
+    fsm = AdvisoryFSM(profile(None))
+    far = TrafficSignal(state='red', raw_state='red', light_distance_m=45.,
+                        stop=StopTarget('lead_vehicle', 20., observation_age_s=0.))
+    assert fsm.update(ok_road(), [], .1, True, far, 2.7,
+                      corridor_verified=True).state == 'SLOW'
+
+    near = TrafficSignal(state='red', raw_state='red', light_distance_m=45.,
+                         stop=StopTarget('lead_vehicle', 4., observation_age_s=0.))
+    assert fsm.update(ok_road(), [], .2, True, near, 2.7,
+                      corridor_verified=True).state == 'WAIT'
+
+
+def test_an_unlocated_visual_approach_keeps_crawling_until_the_stop_margin():
+    fsm = AdvisoryFSM(profile(None))
+    signal = TrafficSignal(state='red', raw_state='red', light_distance_m=45.,
+                           stop=VisualStop('none', approach=True))
+    assert fsm.update(ok_road(), [], .1, True, signal, .39,
+                      corridor_verified=True).state == 'SLOW'
+    assert fsm.update(ok_road(), [], .2, True, signal, .20,
+                      corridor_verified=True).state == 'WAIT'
+
+
 @pytest.mark.parametrize('case', ['stale', 'unverified', 'unmeasured', 'too_close', 'turning'])
 def test_crawling_does_not_bypass_evidence_or_stopping_margin(case):
     signal = TrafficSignal(state='red', raw_state='red', turning=case == 'turning',

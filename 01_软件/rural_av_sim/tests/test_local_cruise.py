@@ -191,12 +191,17 @@ def test_local_link_requires_camera_capture_and_current_mode(tmp_path):
     assert link.target.mode == 'hold'
     result = replace(camera_frame(.017), lane_capture_time=99.9)
     link.update(result)
+    # Re-analysing the legacy exposure cannot release its hold, even if
+    # the new pipeline has a valid steering estimate and another frame ID.
+    assert link.target.mode == 'hold'
+    result = replace(result, frame_idx=3, t_s=.5, lane_capture_time=now[0])
+    link.update(result)
     assert link.target.mode in ('cruise', 'slow') and link.target.steer_units < 0
     now[0] += .81
-    link.update(replace(result, frame_idx=3, t_s=.6))
+    link.update(replace(result, frame_idx=4, t_s=.6))
     assert link.target.mode == 'hold'
     link._consume_reply(REPLY + ' GUIDE=-4', False)
-    link.update(replace(result, frame_idx=4, t_s=.8, lane_capture_time=now[0]))
+    link.update(replace(result, frame_idx=5, t_s=.8, lane_capture_time=now[0]))
     assert link.target.mode == 'hold'
 
 

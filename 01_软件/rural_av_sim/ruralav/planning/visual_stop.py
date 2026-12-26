@@ -17,16 +17,34 @@ class VisualStop(StopTarget):
     confirm_with_marking: bool = False
     previous_bar_m: float = math.inf
     coast_range_m: float = math.nan
+    side_arrow_only: bool = False
 
     def reconcile(self, other, camera, offset_m=.84, *, measured=False):
         """Keep queues and close markings, using the same bumper origin for a distant bar."""
         if other is None or other.reached:
             return other
         if other.kind == "lead_vehicle":
-            # While already holding at the bar, do not display a distant
-            # stop point beyond it. Never grant approach past a queue.
-            if (self.kind == "stop_line" and not self.approach and 0. < self.distance_m <= 2.65
-                    and math.isfinite(other.distance_m) and other.distance_m > self.distance_m+2.):
+            # The queue distance already includes the stand-off. A car
+            # beyond the painted boundary cannot extend our stopping range.
+            # Never turn an aged queue into fresh permission to roll.
+            if not math.isfinite(other.distance_m):
+                return other
+            if self.kind == "none" and self.previous_bar_m <= other.distance_m:
+                return self
+            if self.kind != "stop_line" or not 0. <= self.distance_m < math.inf:
+                return other
+            if (self.segment_px is not None and camera is not None and camera.calibrated
+                    and 0. <= self.row_v < camera.height):
+                if other.distance_m < self.distance_m:
+                    # Keep the queue label and gap, but a near bar still
+                    # requires braking even at a very low rolling speed.
+                    return replace(other, stop_bar_m=self.distance_m) if self.distance_m <= 2.65 else other
+                if self.approach and other.observation_age_s != 0.:
+                    return replace(self, approach=False)
+                return self
+            # A near bar without pixel support may label an existing
+            # hold only when it is well separated from the lead.
+            if not self.approach and 0. < self.distance_m <= 2.65 and other.distance_m > self.distance_m+2.:
                 return self
             return other
         # A wider stripe beyond a lost bar can remain continuously visible
@@ -184,9 +202,12 @@ def front_pair(signal, camera, color, image=None):
         from ..perception.traffic_light import _thin_amber_edge, _nested_housing, _distinct_amber_lens
         # A full casing enclosing the same measured red must not count
         # again as a separate lens. Never apply this to green release.
+        # frame_state already excludes countdown displays from the straight
+        # colour. Do the same only on a restrictive vote, never on green.
         conflicts = [lamp for lamp in conflicts
                      if not (lamp.color == "yellow" and (_thin_amber_edge(image, lamp)
-                             or (color == "red" and _nested_housing(lamp, signal.lamps)
+                             or (color == "red" and (lamp.shape == "digits"
+                                                    or _nested_housing(lamp, signal.lamps))
                                  and not _distinct_amber_lens(image, lamp.box))))]
     return bool(signal is not None and not signal.turning and signal.raw_state == signal.state == color
                 and not conflicts
@@ -274,6 +295,21 @@ def _bar_before_zebra(image, camera, offset_m, gap):
                               segment_px=(float(cols[i, 0]), v, float(cols[i, -1]), v),
                               note="人行横道前横线近端，已扣除镜头至车头距离")
     return None
+
+
+def _side_arrow_only(signal, camera, heads):
+    """A turn arrow well outside the previous straight pair is not its new colour."""
+    visible = [lamp for lamp in signal.lamps if lamp.relevant and lamp.color != "off"]
+    if signal.raw_state != "yellow" or len(visible) != 1 or len(heads) != 2:
+        return False
+    arrow = visible[0]
+    if arrow.color != "yellow" or arrow.shape not in ("arrow_left", "arrow_right"):
+        return False
+    x, y, u, v = arrow.box
+    # Require the whole box to be separated, even with a wide or off-centre pair.
+    return (0 <= x < u <= camera.width and 0 <= y < v < camera.horizon_v()
+            and (u < min(camera.cx-.12*camera.width, heads[0][0]-.04*camera.width)
+                 or x > max(camera.cx+.12*camera.width, heads[1][0]+.04*camera.width)))
 
 
 def _clear_approach(image, camera, offset_m):
@@ -374,7 +410,7 @@ class VisualApproach:
         if self.last and not 0. < t-self.last[0] <= .58:
             self.last = None
         bar = transverse_bar(image, camera, self.offset_m)
-        if (bar is None and crossing_gap is not None and crossing_gap <= 14.
+        if (bar is None and crossing_gap is not None and (crossing_gap <= 14. or self.closest < math.inf)
                 and transverse_bar(image, camera, self.offset_m, split_only=True) is None):
             # Leave split stripes to the single-frame recovery below.
             bar = _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
@@ -435,9 +471,11 @@ class VisualApproach:
         if (not distant and self.distant_at is not None and previous_pair
                 and previous_pair.t == self.distant_at and previous_pair.color == "red"
                 and 0. < t-self.distant_at <= .4 and math.isfinite(last_range)
-                and signal.state == "red" and signal.raw_state == "none"
-                and 0. <= signal.observation_age_s <= .4 and not self.stopped
-                and not any(l.relevant and l.color != "off" for l in signal.lamps)
+                and signal.state == "red" and 0. <= signal.observation_age_s <= .4 and not self.stopped
+                and ((signal.raw_state == "none" and not any(
+                    l.relevant and l.color != "off" for l in signal.lamps))
+                     or (0. < signal.observation_age_s and lane.valid
+                         and _side_arrow_only(signal, camera, previous_pair.heads)))
                 and self.closest == math.inf and bar is None and long_lane and straight
                 and lane.reason == "tracking" and speed > 0.):
             # This image must still show plain pavement out to the
@@ -445,6 +483,7 @@ class VisualApproach:
             clear = _clear_approach(image, camera, self.offset_m)
             if clear:
                 self.current = VisualStop("none", note="远端红灯待复核，仅松油门", approach=True,
+                                          side_arrow_only=signal.raw_state == "yellow",
                                           coast_range_m=last_range-APPROACH_LIMIT_MPS*(t-self.distant_at))
         # A short dash can temporarily spoil the fit beside a continuous
         # edge. Allow a single coast exposure only, never seed the next one.
@@ -475,22 +514,31 @@ class VisualApproach:
         # a current, independent bar *and* zebra before coasting. Never
         # continue from the age of the colour or a cached range alone.
         coast = math.nan
-        if (bar is None and crossing_gap is not None and crossing_gap > 15.
-                and self.closest == math.inf and long_lane and not self.stopped
+        if (crossing_gap is not None and crossing_gap > 11.
+                and self.closest > 8. and long_lane and not self.stopped
                 and speed > 0. and signal.state == 'yellow' and color in ('yellow', 'red')
                 and 0. <= signal.observation_age_s <= 1. and lane.reason == 'tracking'
                 and not any(l.relevant and l.color not in ('off', 'red', 'yellow') for l in signal.lamps)):
             centers = [(.5*(l.box[0]+l.box[2]), l.box[3]) for l in signal.lamps
                        if l.relevant and l.color == color and l.shape in ('round', 'arrow_up', 'unknown')
                        and abs(.5*(l.box[0]+l.box[2])-camera.cx) < .1*camera.width]
-            near = _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
-            if centers and near is not None and near.distance_m > 11.:
+            near = bar or _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
+            if (centers and near is not None and 8. < near.distance_m <= self.closest+.55
+                    and 1. <= crossing_gap-near.distance_m <= 3.6):
                 if observed_stop:
-                    self.crossing_vote = t, near.distance_m, centers
-                elif (previous_vote and 0. < t-previous_vote[0] <= .4
-                      and -.5 <= previous_vote[1]-near.distance_m <= 1.8
-                      and any(math.dist(a, b) <= 8. for a in centers for b in previous_vote[2])):
-                    self.crossing_vote = t, near.distance_m, centers
+                    self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)
+                elif (previous_vote and previous_vote.color == "yellow" and 0. < t-previous_vote.t <= .4
+                      and -.5 <= previous_vote.gap_m-near.distance_m <= 1.8
+                      and any(math.dist(a, b) <= 8. for a in centers for b in previous_vote.heads)):
+                    self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)
+                    # A vote must not interrupt a rolling approach just as
+                    # the nearer transverse stripe becomes resolvable. Both
+                    # markings and the same restrictive head are present now.
+                    if bar is not None or crossing_gap <= 15. or self.closest < math.inf:
+                        self.closest = min(self.closest, near.distance_m)
+                        self.last = (t, near.distance_m)
+                        self.current = replace(near, approach=True, coast_range_m=near.distance_m)
+                        return None
                     coast = near.distance_m
         if (bar is None and crossing_gap is not None and crossing_gap > 11.
                 and self.closest == math.inf and long_lane and not self.stopped
@@ -498,6 +546,19 @@ class VisualApproach:
             # Reserve space for a subpixel bar in front of the zebra.
             # Never steer from this far observation or use it to restart.
             self.last = None
+            # A far bar may occupy just one row. Refine an existing zebra
+            # approach only after the same two red heads AND the bar were
+            # observed on adjacent frames. No propagation to a missing frame
+            # and no use of this coarse observation for steering or restart.
+            if (crossing_gap > 14. and observed_stop and color == "red"
+                    and self.stop_pair and pair and straight and lane.reason == "tracking"):
+                near = _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
+                if near is not None and near.distance_m > 11.:
+                    self.crossing_vote = _StopPair(t, heads, color, near.distance_m)
+                    if (previous_vote and previous_vote.matches(t, heads, color)
+                            and -.5 <= previous_vote.gap_m-near.distance_m <= 1.8):
+                        self.current = replace(near, approach=True)
+                        return None
             self.current = VisualStop("crosswalk", crossing_gap, row_v=row, approach=speed > 0.,
                                       coast_range_m=coast, note="连续两帧人行横道近端，预留前方停止线空间")
             return None

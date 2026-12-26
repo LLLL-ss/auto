@@ -466,7 +466,7 @@ obstacles:
     cuda_only: true              # CPU 上不运行（每帧多一次 1280 输入的检测）
   traffic_lights:                # 信号灯：灯箱框取自通用检测器同一次前向（traffic light 类），不另跑网络；不是障碍物
     enabled: true
-    color_backend: autoware_hsv_fallback  # 复用 Autoware ColorClassifier，旧 ROI 规则只作未判定时回退
+    color_backend: autoware_hsv_fallback  # 先用本地 ROI 规则，结果为 off 时才考虑 Autoware HSV 补判
     autoware_min_confidence: 0.15
     compact_pair_recheck: true   # 所有视频源共用。仅离线基线对照时关闭
     min_conf: 0.20               # 灯箱检测门槛；另需框内有明确的红/黄/绿发光区域
@@ -513,6 +513,8 @@ obstacles:
       ahead_half_width_m: 1.3    # 正前方目标的横向范围
       band_half_width_m: 0.95    # 显示的停车带半宽
       hold_s: 0.6
+      lead_hold_s: 1.5           # 前车短时漏检时继续保持队尾位置
+      queue_extension_m: 6.0     # 仅粗估横道与队尾重叠时容忍的距离差，不延伸已识别的停车边界
   instant_near:                  # 近处高置信目标当帧即显示（无跟踪编号），不等跟踪器第二帧确认；下一帧由跟踪器接管
     enabled: true
     min_conf: 0.60

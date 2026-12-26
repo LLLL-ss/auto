@@ -86,6 +86,14 @@ def decode_frame(packet):
 class LaneStop(StopTarget):
     """Distance from the simulated front bumper to this exact lane's stop waypoint."""
 
+    @property
+    def display_place(self):
+        if self.reached:
+            return '已到地图停止点，不再前行'
+        if np.isfinite(self.distance_m):
+            return f'车头距地图停止点约 {self.distance_m:.2f} m'
+        return '地图停止点前'
+
 
 def lane_signal(image, visual):
     signal = getattr(image, 'carla_signal', None)

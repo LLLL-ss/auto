@@ -195,6 +195,20 @@ def test_a_tracked_top_lamp_can_lose_its_cap_but_not_its_stack(defect):
     assert all(lamp.color == 'red' for lamp in lamps)
 
 
+def test_green_transition_uses_tracked_cores_when_a_warm_rim_and_side_glint_are_present():
+    image = lower_lenses()
+    # The upper slot contains alternating warm rim pixels from the rendered
+    # housing. They are not a compact lit red lens.
+    image[211, 319] = (7, 215, 237)
+    image[213, 319] = (47, 210, 242)
+    image[215, 319] = (33, 211, 234)
+    # An unrelated green glint must not make the tracked pair ambiguous.
+    image[215:217, 350:352] = (169, 255, 205)
+    pair = _simulator_heads(image, [], ((294., 211.), (319., 211.)),
+                            compact_pair_recheck=True)
+    assert pair
+
+
 @pytest.mark.parametrize('mirror', [False, True])
 @pytest.mark.parametrize('sample', [(82, 105, 151), (94, 100, 135), (0, 97, 135), (5, 158, 221), (225,)*3])
 def test_a_desaturated_sample_beside_a_continuous_reflection_vs_an_actual_lens(mirror, sample):

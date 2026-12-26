@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from copy import deepcopy
 import gc
 import hashlib
 import json
@@ -21,18 +20,20 @@ if __name__ == "__main__":
 from ruralav import config, live
 from ruralav.video import recorded_frame_times
 from tools.benchmark_perception import benchmark_options
-from tools.benchmark_pipeline import compare, reset_replay, trace_frame
+from tools.benchmark_pipeline import SAFETY_FIELDS, compare, match_camera_geometry, reset_replay, trace_frame
 
 
-def profiles(reference, device, speed):
+def profiles(reference, device, speed, *, include_presets=False):
     carla = ROOT.parents[1] / "09_模拟软件" / "CARLA"
+    presets = (("fast_to_camera", "configs/fast.yaml", True),
+               ("accurate_to_camera", "configs/accurate.yaml", True)) if include_presets else ()
     for name, path, streaming in (
         ("recording", None, False), ("camera_preview", None, True),
         ("camera_vehicle", config.LIVE_VEHICLE_CONFIG, True),
         ("lane", carla/"client_lane.yaml", True), ("vision", carla/"client_vision.yaml", True),
         ("route", carla/"client_carla.yaml", True), ("carla_replay", "configs/carla_cuda.yaml", False),
         ("cloud_replay", "configs/cloud_ascend.yaml", False),
-        ("vehicle_replay", "configs/vehicle_ascend.yaml", False),
+        ("vehicle_replay", "configs/vehicle_ascend.yaml", False), *presets,
     ):
         cfg = config.load_config(path, overrides={"device": device})
         if streaming:
@@ -41,8 +42,7 @@ def profiles(reference, device, speed):
         cfg["vehicle"]["enabled"] = False
         cfg["vehicle"]["transport"].update(dry_run=True, host="127.0.0.1", control_api_host="")
         # All sources see the original lens/crop. Preserve source-specific decision options.
-        for key in ("calibration", "road"):
-            cfg[key] = deepcopy(reference[key])
+        match_camera_geometry(cfg, reference)
         # Pipeline applies the matching lens profile later. Keep that lens,
         # but never re-open its logged speed or steering for this comparison.
         for options in (cfg, *(cfg.get("camera_profiles") or [])):
@@ -111,6 +111,18 @@ def process(cfg, path, frames, speed):
         pipe.close()
 
 
+def matches_reference(diffs):
+    """Exact same-device check. Older incomplete traces cannot certify parity."""
+    required = (*SAFETY_FIELDS, "light", "advice", "raw_light", "stop_kind", "stop_distance_m", "stop_measured",
+                "stop_reached", "stop_approach", "display_angle", "control_angle", "guidance",
+                "restart_path_blocked", "restart_path_verified", "pavement_unverified",
+                "steering_valid", "objects")
+    return (all(key + "_differences" in diffs for key in required)
+            and not diffs.get("unavailable_fields")
+            and diffs.get("max_angle_delta_deg") in (None, 0.)
+            and not any(rows for key, rows in diffs.items() if key.endswith("_differences")))
+
+
 def main():
     os.environ.update(YOLO_AUTOINSTALL="false", YOLO_OFFLINE="true", HF_HUB_OFFLINE="1")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -120,12 +132,18 @@ def main():
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--speed-kmh", type=float, default=12.)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--geometry-config", type=Path,
+                        help="Use the recording camera calibration and scan grid for every profile")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--strict", action="store_true", help="Write the report and fail on any decision difference")
     args = parser.parse_args()
     if not 0 <= args.speed_kmh <= 120 or args.out.exists():
         parser.error("Use 0..120 km/h and a new output file")
     frames, fps = read_clip(args.video, args.start, args.count, args.stride)
     reference = config.load_config(overrides={"device": args.device})
+    if args.geometry_config is not None:
+        geometry = config.load_config(args.geometry_config, overrides={"device": args.device})
+        match_camera_geometry(reference, geometry)
     device = config.resolve_device(reference)
     sha = hashlib.sha256()
     for number, t, image in frames:
@@ -133,7 +151,7 @@ def main():
         sha.update(image.tobytes())
     reports = {}
     base = None
-    for name, cfg in profiles(reference, device, args.speed_kmh):
+    for name, cfg in profiles(reference, device, args.speed_kmh, include_presets=True):
         print(f"{name} on {device}", flush=True)
         trace = process(cfg, args.video, frames, args.speed_kmh)
         # Shared in-process frames and model configuration, no network or file-backed telemetry.
@@ -149,12 +167,19 @@ def main():
         reports[name] = dict(trace=trace, vs_recording=diffs, advice=dict(Counter(r["advice"] for r in trace)))
         print(json.dumps(diffs), flush=True)
         gc.collect()
-    data = dict(device=device, fps=fps, start=args.start, frames=len(frames), stride=args.stride,
-                assumed_speed_kmh=args.speed_kmh, inputs_sha256=sha.hexdigest(), profiles=reports)
+    divergent = [name for name, report in reports.items() if not matches_reference(report["vs_recording"])]
+    data = dict(divergent_profiles=divergent, device=device, fps=fps, start=args.start, frames=len(frames),
+                stride=args.stride, assumed_speed_kmh=args.speed_kmh, inputs_sha256=sha.hexdigest(),
+                geometry_config=args.geometry_config.name if args.geometry_config else None, profiles=reports)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf8") as stream:
         stream.write(json.dumps(data, indent=2, allow_nan=False)+"\n")
 
+    if args.strict and divergent:
+        print("Decision differences: " + ", ".join(divergent), file=sys.stderr)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
