@@ -486,11 +486,11 @@ class VisualApproach:
             near = _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
             if centers and near is not None and near.distance_m > 11.:
                 if observed_stop:
-                    self.crossing_vote = t, near.distance_m, centers
-                elif (previous_vote and 0. < t-previous_vote[0] <= .4
-                      and -.5 <= previous_vote[1]-near.distance_m <= 1.8
-                      and any(math.dist(a, b) <= 8. for a in centers for b in previous_vote[2])):
-                    self.crossing_vote = t, near.distance_m, centers
+                    self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)
+                elif (previous_vote and previous_vote.color == "yellow" and 0. < t-previous_vote.t <= .4
+                      and -.5 <= previous_vote.gap_m-near.distance_m <= 1.8
+                      and any(math.dist(a, b) <= 8. for a in centers for b in previous_vote.heads)):
+                    self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)
                     coast = near.distance_m
         if (bar is None and crossing_gap is not None and crossing_gap > 11.
                 and self.closest == math.inf and long_lane and not self.stopped
@@ -498,6 +498,19 @@ class VisualApproach:
             # Reserve space for a subpixel bar in front of the zebra.
             # Never steer from this far observation or use it to restart.
             self.last = None
+            # A far bar may occupy just one row. Refine an existing zebra
+            # approach only after the same two red heads AND the bar were
+            # observed on adjacent frames. No propagation to a missing frame
+            # and no use of this coarse observation for steering or restart.
+            if (crossing_gap > 14. and observed_stop and color == "red"
+                    and self.stop_pair and pair and straight and lane.reason == "tracking"):
+                near = _bar_before_zebra(image, camera, self.offset_m, crossing_gap)
+                if near is not None and near.distance_m > 11.:
+                    self.crossing_vote = _StopPair(t, heads, color, near.distance_m)
+                    if (previous_vote and previous_vote.matches(t, heads, color)
+                            and -.5 <= previous_vote.gap_m-near.distance_m <= 1.8):
+                        self.current = replace(near, approach=True)
+                        return None
             self.current = VisualStop("crosswalk", crossing_gap, row_v=row, approach=speed > 0.,
                                       coast_range_m=coast, note="连续两帧人行横道近端，预留前方停止线空间")
             return None
