@@ -435,6 +435,9 @@ class VehicleLink:
         self._refresh_thread = None
         self.last_reply = ""
         self._last_reply_at = None
+        # Keep the frame number across reconnects. Only an advancing
+        # camera frame can restore the measurement after a link loss.
+        self._lane_frame_at = -math.inf
         self._reported_vehicle = {}
         self._reported_at = self._pressure_at = -math.inf
         self._server_stamp = 0
@@ -1008,6 +1011,7 @@ class VehicleLink:
             "signal_state": text(signal, "state"),
             "signal_raw_state": text(signal, "raw_state"),
             "speed_mps": number(getattr(result, "prediction", None), "raw_speed_mps"),
+            "speed_source": text(getattr(result, "prediction", None), "speed_source"),
             "stop_kind": text(stop, "kind"),
             "stop_distance_m": number(stop, "distance_m"),
             "stop_measured": bool(getattr(signal, "stop_measured", False)),

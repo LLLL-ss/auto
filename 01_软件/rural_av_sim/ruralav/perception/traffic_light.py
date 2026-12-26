@@ -34,7 +34,7 @@ import numpy as np
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing,
-                           is_amber_surface, side_housing_strip)
+                           is_amber_surface, side_amber_reflection, side_housing_strip)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -238,6 +238,19 @@ def _warm_print_without_lens(image, box, score, color, shape='unknown'):
     # not turn an unlit vertical panel into a stop signal. Check the actual
     # aperture before counting a weak box. Keep tiny lights and bright,
     # saturated and clipped cores, even if only one pixel survives.
+    # An elongated, low-confidence print can be assigned an arrow shape
+    # by the colour extending beyond the detector box. Require a light
+    # background over the entire face and ink from top to bottom. A single
+    # saturated sample, luminous centre or dark lens slot vetoes rejection.
+    if (color == 'red' and shape in ('unknown', 'arrow_left', 'arrow_right', 'arrow')
+            and score < .28 and 5 <= w <= 9 and 2.5*w <= h <= 4*w
+            and value.min() >= 130 and value.max() < 235 and sat.max() < 200
+            and sat[:, 1:-1].max() < 175 and np.median(value) >= 170):
+        red_ink = ((hue <= 12) | (hue >= 160)) & (sat >= 45)
+        if (red_ink.mean() >= .55 and red_ink.any(axis=1).mean() >= .95
+                and value[red_ink].max() <= np.median(value)+25
+                and not ((value >= 210) & (sat >= 120)).any()):
+            return True
     if shape == 'unknown' and color == 'red' and h >= 2*w and w >= 9 and score < .5:
         face = np.s_[1:-1, 1:-1]
         warm = ((hue <= 38) | (hue >= 160)) & (sat >= 52) & (value >= 95)
@@ -968,6 +981,45 @@ def _asymmetric_switch(image, faces, cores):
     return sorted(widths) == [1, 2]
 
 
+def _narrow_upper_change(image, faces, cores):
+    """Test two vertical red cores and a single lit row under each."""
+    if len(faces) != 2 or len(cores) != 2:
+        return False
+    lit = 0
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        if (px % 1 != .5 or py % 1 or cy-py != 4.5 or abs(cx-px) > .5
+                or before.shape != (7, 4, 3)):
+            return False
+        x, y = int(px), int(py)
+        after = image[y-1:y+6, x-2:x+2]
+        if before.shape != after.shape:
+            return False
+        # The former red column must be part of the new disc. One of
+        # the two bottom discs also needs an adjacent bright sample.
+        left = int(cx)-x+2 if cx % 1 else int(cx)-x+1
+        cols = slice(left, left+(1 if cx % 1 else 2))
+        b, g, r = before[:2, 2].astype(np.int16).T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        b, g, r = after[5, cols].astype(np.int16).T
+        if not ((g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 220)).all():
+            return False
+        lit += len(g)
+        dark = np.vstack((after[:4, 2], after[3, cols], before[5, cols]))
+        if (dark.max() > 150 or np.ptp(dark, axis=1).max() >= 60
+                or after[0, 2].max() >= 95 or after[3, cols].max(axis=1).min() >= 90):
+            return False
+        for face in (before, after):
+            b, g, r = face[[4, 6], cols].astype(np.int16).transpose(2, 0, 1)
+            if not ((r > 175) & (g > 133) & (r > g) & (g-b >= 55)).all():
+                return False
+        delta = cv2.absdiff(before, after)
+        delta[:2, 2] = delta[5, cols] = 0
+        if delta.max() > 32:
+            return False
+    return lit >= 3
+
+
 def _mixed_row_change(image, faces, cores):
     """Two compact red apertures of unequal sampled height in fixed housings."""
     if len(faces) != 2 or len(cores) != 2 or abs(faces[0][1]-faces[1][1]) != .5:
@@ -1008,6 +1060,83 @@ def _mixed_row_change(image, faces, cores):
         delta = cv2.absdiff(before, after)
         delta[upper] = delta[lower] = 0
         if delta.max() > 32:
+            return False
+    return True
+
+
+def _resampled_rim(before, after, green):
+    """A narrow rim can move across a pixel without moving either aperture."""
+    if before.shape != (9, 4, 3) or green.shape != (3, 2) or green.sum() != 4:
+        return False
+    old = before[:, 1:3].astype(np.int16)
+    new = after[:, 1:3].astype(np.int16)
+    # The top divider must stay anchored across both lens columns. There
+    # must also be an identifiable lower separator and two unlit middle rows.
+    b, g, r = new.transpose(2, 0, 1)
+    rim = (r > 175) & (g > 133) & (r > g+10) & (g-b >= 55)
+    if (not rim[2].all() or np.abs(old[2]-new[2]).max() > 32 or not rim[5].any()
+            or new[3:5].max() > 145 or np.ptp(new[3:5], axis=-1).max() >= 65
+            or new[3:5].max(axis=-1).min(axis=1).max() > 90):
+        return False
+    # Reject another active colour at an edge or behind a partial green.
+    b, g, r = after.astype(np.int16).transpose(2, 0, 1)
+    if ((r >= 150) & (r-g >= 55) & (b < 165)).any():
+        return False
+    b, g, r = old[-3:].transpose(2, 0, 1)
+    return not ((g > 220) & (g-r > 12)).any()
+
+
+def _sampled_aperture_change(image, faces, cores, rows):
+    """Verify both lens transitions, including partially visible round discs."""
+    if len(faces) != 2 or len(cores) != 2 or rows not in (2, 3):
+        return False
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        x, y = int(px), int(py)
+        step = len(before)-2
+        if px != cx or y != py or cy-py != step-(rows-2)*.5 or not 6 <= step <= 8:
+            return False
+        after = image[y-1:y+step+1, x-2:x+2]
+        if before.shape != after.shape or before.shape[1] != 4:
+            return False
+        # Odd-width components have half-pixel centres. Test exactly the
+        # columns covered by both the old upper and the new lower disc.
+        end = 3 if px == x else 4
+        old = before[:, 1:end].astype(np.int16)
+        new = after[:, 1:end].astype(np.int16)
+        b, g, r = old[:2].transpose(2, 0, 1)
+        red = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        # Retain the same minimum used for a previously tracked red pixel.
+        # Three neighbours must pass the original saturation threshold.
+        if rows == 3 and red.sum() >= 3:
+            red |= (r >= 242) & (r-g >= 55) & (g < 196) & (b < 155)
+        b, g, r = new[-rows:].transpose(2, 0, 1)
+        green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
+        if (red.sum() < end or not red.any(axis=0).all()
+                or green.sum() < end or not green.any(axis=0).all()
+                or not green.any(axis=1).all() or not red.any(axis=1).all()):
+            return False
+        if rows == 3:
+            # A partial disc needs a full vertical chord and a wider centre
+            # row. Demand a complete red disc, extinguished on every pixel.
+            if (step != 7 or not red.all() or green.sum() != 4
+                    or not green.all(axis=0).any() or not green[1].all()
+                    or (old[:2, :, 2]-new[:2, :, 2]).min() < 90
+                    or new[:2].max() > 155 or new[0].max() > 100):
+                return False
+        elif new[:2][red].max() > 145:
+            return False
+        if (np.ptp(new[:2][red], axis=1).max() >= 65
+                or old[-rows:][green].max() > 145 or np.ptp(old[-rows:][green], axis=1).max() >= 65):
+            return False
+        # Compare the full housing first. Only a fully resolved three-row
+        # transition has enough information to check a resampled rim.
+        delta = cv2.absdiff(before, after).max(axis=2)
+        delta[:2, 1:end][red] = delta[-rows:, 1:end][green] = 0
+        middle = new[1+step//2]
+        if delta.max() > 32 and (rows != 3 or not _resampled_rim(before, after, green)):
+            return False
+        if (middle.max() > 145 or np.ptp(middle, axis=1).max() >= 65
+                or middle.max(axis=1).min() >= 90):
             return False
     return True
 
@@ -1345,6 +1474,19 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and sorted((w, other)) == [1, 2] and h == bottom == 2 and 22 <= span <= 28):
                     vertical = _asymmetric_switch(image, red_faces, ((u, v), (left, top)))
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and h == bottom and ((h == 2 and sorted((w, other)) == [2, 3])
+                                             or (h == 3 and w == other == 2))):
+                    vertical = _sampled_aperture_change(image, red_faces, ((u, v), (left, top)), h)
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and max(w, other) <= 2 and h == bottom == 1
+                        and all(px % 1 == .5 and not py % 1 and len(face) == 7
+                                for px, py, face in red_faces)
+                        and all(cy-py == 4.5 for (_, cy), (_, py, _) in
+                                zip(sorted(((u, v), (left, top))), red_faces))):
+                    vertical = _narrow_upper_change(image, red_faces, ((u, v), (left, top)))
+                    if not vertical and not allow_new_green:
+                        continue
                 switched = vertical or (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
@@ -1620,7 +1762,9 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                                     and 1.8*size < side_height <= 2.5*size
                                     and lamp.size_px >= side_height and lamp.box[3] < min(v, top))
                     if (not same_group(lamp) and lamp.color == "yellow"
-                            and (side_height <= 1.8*size or side_case or side_cabinet)):
+                            and (side_height <= 1.8*size or side_case or side_cabinet
+                                 or (color == "green" and lamp.relevant
+                                     and side_amber_reflection(image, lamp, ((u, v), (left, top)))))):
                         lamp.relevant = False
                 for cx, cy, lamp in zip((u,left), (v,top), pair):
                     if lamp is None:
@@ -2172,6 +2316,25 @@ def _unlit_amber_box(image, box, score=1.):
     w, h = right-x, bottom-y
     pad = _LAMP_PAD
     if 0 <= x < right <= image.shape[1] and 0 <= y < bottom <= image.shape[0]:
+        # A band outside the detector rectangle can dominate the padded
+        # colour vote under an overpass. Require a dark, achromatic face,
+        # a continuous horizontal band above it, and no bright or saturated
+        # point inside. Keep even a dim coloured point in the shadow.
+        if (score < .35 and 6 <= w <= 10 and 1.8*w <= h <= 2.6*w
+                and min(x, y) >= pad and right+pad <= image.shape[1]
+                and bottom+pad <= image.shape[0]):
+            crop = image[y-pad:bottom+pad, x-pad:right+pad]
+            hue, sat, val = cv2.split(cv2.cvtColor(crop, cv2.COLOR_BGR2HSV))
+            face = np.s_[pad:-pad, pad:-pad]
+            dark = val[face] < 55
+            band = (hue <= 35) & (val >= 65) & (sat >= 95)
+            if (band[:pad].all(axis=1).any() and dark.mean() > .60
+                    and val.max() < 200 and val[face].max() < 180
+                    and not ((sat[face] >= 95) & (val[face] >= 45)).any()
+                    and not ((np.ptp(crop[face], axis=2) >= 22) & (val[face] < 45)).any()
+                    and not ((val >= 100) & (sat >= 185)).any()
+                    and (val[face] >= 135).sum() >= 3):
+                return True
         if score < .65 and w >= 1.8*h and h >= 8:
             # A dark street luminaire has a pale reflector. Sparse, barely
             # saturated pixels there and in the crop padding can add up to

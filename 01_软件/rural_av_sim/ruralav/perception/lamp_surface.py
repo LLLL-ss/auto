@@ -82,6 +82,58 @@ def side_housing_strip(image, lamp, pair):
     return False
 
 
+def side_amber_reflection(image, lamp, pair):
+    """Only inspect a secondary yellow candidate after both front lenses are resolved."""
+    if (image is None or lamp.color != 'yellow' or lamp.shape not in ('unknown', 'digits', 'arrow')
+            or not 0. < lamp.score < .35 or len(pair) != 2):
+        return False
+    (left, a), (other, b) = sorted(pair)
+    span = other-left
+    x, y, right, bottom = map(round, lamp.box)
+    h, w = bottom-y, right-x
+    if not (18 <= span <= 42 and abs(a-b) <= 3 and (right < left-span or x > other+span)
+            and 6 <= w <= 9 and 2*w <= h <= 20 and lamp.size_px >= h
+            and y <= (a+b)/2 <= bottom+2):
+        return False
+    hsv = _channels(image, lamp.box)
+    if hsv is None:
+        return False
+    hue, sat, val = hsv
+    # A slim painted edge and its paler reflection share a vertical extent.
+    # A separate saturated point, however dim, may be an unresolved lens.
+    paint = (hue >= 23) & (hue <= 29) & (sat >= 185) & (val >= 200)
+    glint = (hue >= 18) & (hue <= 25) & (sat >= 90) & (sat < 150) & (val >= 225)
+    # Require a pale interior without a dark aperture. Only the outer
+    # border can include black background with unstable chromaticity.
+    face = np.s_[1:-1, 1:-1]
+    if (val[face].min() < 145 or ((sat >= 150) & (val >= 40) & ~paint).any()
+            or ((sat[face] >= 80) & (val[face] < 160)).any()
+            or ((sat[face] >= 100) & ((hue[face] <= 5) | (hue[face] >= 35))).any()):
+        return False
+    for edge, inner in ((1, 2), (w-2, w-3)):
+        rows = np.flatnonzero(paint[:, edge])
+        if (len(rows) < max(6, .4*h) or len(rows) != paint.sum()
+                or glint[rows, inner].sum() < len(rows)-2
+                or np.ptp(hue[rows, edge]) > 3):
+            continue
+        # Allow one interruption only if an occluding band crosses the
+        # entire crop. A break confined to the stripe is ambiguous.
+        gaps = np.flatnonzero(~paint[rows[0]:rows[-1]+1, edge]) + rows[0]
+        if len(gaps) > 1 or (len(gaps) and val[gaps].max() >= 180):
+            continue
+        bright = (val >= 225) & ~paint
+        bright[rows, inner] &= ~glint[rows, inner]
+        # At the tip the reflection can fade into pale paint. It must
+        # be dimmer and less saturated than the preceding striped rows.
+        end = rows[-1]
+        if (end >= h-2 and val[end, edge] < 220 and 35 <= sat[end, inner] < 60
+                and val[end, inner] < val[rows[:-1], edge].min()):
+            bright[end, inner] = False
+        if not bright[face].any() and not (bright & (val >= 245)).any():
+            return True
+    return False
+
+
 def _distinct_amber_lens(image, box):
     hsv = _channels(image, box)
     return hsv is not None and _has_lens(*hsv)
@@ -122,12 +174,41 @@ def is_amber_surface(image, box, *, fallback, score):
             return False
         if mixed:
             return True
+        if fallback and score < .35 and _cool_center_print(*hsv):
+            return True
         if not fallback and score < .35 and _edge_glare(*hsv):
             return True
         if not fallback and score < .4 and _faded_print(*hsv):
             return True
     return (_printed_yellow_panel(*hsv)
             or _diffuse_amber_panel(*hsv) or _housing(*hsv) or _small_print(*hsv))
+
+
+def _cool_center_print(hue, sat, value):
+    """Two broad warm bands around a muted blue graphic, without a lit aperture."""
+    h, w = value.shape
+    if w < 10 or h < 2*w:
+        return False
+    middle = np.s_[h//3:h-h//3, 1:-1]
+    if (sat[middle].max() >= 120 or value[middle].max() >= 215 or value[middle].min() < 75
+            or ((sat >= 150) & (value >= 65))[1:-1, 1:-1].any()):
+        return False
+    cool = (hue >= 90) & (hue <= 150) & (sat >= 12) & (sat <= 80)
+    warm = (hue >= 6) & (hue <= 30) & (sat >= 60) & (value >= 120)
+    quarter = h//4
+    upper, lower = warm[:quarter, 1:-1].mean(), warm[-quarter:, 1:-1].mean()
+    center = np.s_[2*h//5:h-2*h//5, w//4:w-w//4]
+    spot = ((hue <= 38) | (hue >= 160)) & (sat >= 50)
+    if cool[middle].mean() < .5 or min(upper, lower) < .45 or (upper+lower)/2 < .65:
+        return False
+    # Allow fading from the edge only. An independent coloured sample
+    # or a local peak in either brightness or saturation vetoes removal.
+    edge = warm & (sat >= 75)
+    edge[center] = False
+    kernel = np.ones((3, 3), np.uint8)
+    brighter = cv2.dilate(np.where(edge, value, 0), kernel)
+    stronger = cv2.dilate(np.where(edge, sat, 0), kernel)
+    return not (spot & ((value >= brighter) | (sat >= stronger)))[center].any()
 
 
 def _faded_print(hue, sat, value):

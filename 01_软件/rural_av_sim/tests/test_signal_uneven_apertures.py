@@ -1,0 +1,198 @@
+"""A change of phase must be visible in both previously observed housings."""
+import numpy as np
+import pytest
+
+from ruralav.perception.traffic_light import TrafficLightRecognizer
+from ruralav.planning.advisory import AdvisoryFSM
+from test_camera_stop_stability import PROFILES, profile
+from test_traffic_light import light, ok_road
+
+
+def phase(green=False, mirror=False, fault=None):
+    image = np.full((480, 640, 3), 54, np.uint8)
+    for x, w in [(301, 2), (333, 3)]:
+        face = image[198:209, x-1:x+w+1]
+        face[:, 0] = face[:, -1] = (10, 211, 245)
+        face[[1, 4, 7, 10], 1:-1] = (20, 211, 244)
+        if green:
+            face[8, 1+(w-2)] = (167, 255, 206)
+            face[9, 1:-1] = (174, 253, 214)
+        else:
+            face[2, 1+(w-2)] = (87, 170, 253)
+            face[3, 1:-1] = (88, 171, 255)
+    if green:
+        if fault == 'red':
+            image[201, 333] = (66, 132, 250)
+        elif fault == 'middle':
+            image[204, 334] = (0, 110, 170)
+        elif fault == 'white':
+            image[204, 334] = 250
+        elif fault == 'partial':
+            image[207, 301] = 54
+        elif fault == 'lost':
+            image[206:208, 333:336] = 54
+        elif fault == 'glare':
+            image[206:208, 333:336] = 251
+        elif fault == 'motion':
+            image = np.roll(image, 2, axis=1)
+        elif fault == 'divider':
+            image[202, 301:303] = 55
+    x = 640-302 if mirror else 302
+    if mirror:
+        image = image[:, ::-1].copy()
+    return image, [] if green else [light((x-2, 198, x+2, 210), .52)]
+
+
+@pytest.mark.parametrize("path", PROFILES)
+@pytest.mark.parametrize("mirror", [True, False])
+def test_previous_red_and_four_current_green_pairs_allow_release(path, mirror):
+    cfg = profile(path)
+    reader = TrafficLightRecognizer(cfg, 640, 480)
+    fsm = AdvisoryFSM(cfg)
+    for i in range(12):
+        image, lamps = phase(i >= 5, mirror)
+        signal = reader.update(image, lamps, i*.18)
+        advice = fsm.update(ok_road(), [], i*.18, True, signal, 0., corridor_verified=True)
+        if i == 4:
+            assert signal.state == "red"
+        if 4 <= i < 8:
+            assert advice.state == "WAIT"
+        if i >= 8:
+            assert signal.state == signal.raw_state == "green"
+            assert signal.observation_age_s == 0.
+            assert advice.state == "CRUISE"
+
+
+@pytest.mark.parametrize("fault", ["red", "middle", "partial", "lost", "white", "glare",
+                                    "motion", "divider", "conflict", "duplicate", "stale", "turn"])
+def test_incomplete_switch_never_releases_the_red(fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(12):
+        green = i >= 5
+        image, lamps = phase(green, False, fault)
+        if green and fault == "conflict":
+            image[199:203, 316:319] = (5, 22, 255)
+            lamps.append(light((314, 197, 321, 212), .87))
+        t = .18*i
+        if green and fault == "duplicate":
+            t = .9
+        if green and fault == "stale":
+            t += 3.
+        signal = reader.update(image, lamps, t, 23. if green and fault == "turn" else 0.)
+        if i == 4:
+            assert signal.state == "red"
+        assert signal.state != "green"
+
+
+def three_rows(green, fault=None, mirrored=False):
+    """Below a fully lit top disc a round lamp may project onto 1/2/1 pixels."""
+    image = np.full((480, 640, 3), 54, np.uint8)
+    for x, column in [(295, 0), (330, 1)]:
+        face = image[198:211, x-1:x+3]
+        face[:, 0] = face[:, -1] = (5, 211, 244)
+        face[[1, 4, 11], 1:-1] = (12, 210, 244)
+        face[7, 2-column] = (10, 208, 242)
+        face[10, 2-column] = (105, 219, 249)
+        if green:
+            face[3, 2] = (108, 129, 148)
+            face[8:11, 1+column] = (171, 253, 207)
+            face[9, 2-column] = (160, 253, 213)
+        else:
+            face[2:4, 1:3] = (85, 170, 254)
+            if fault == 'already_green':
+                face[8:11, 1+column] = (171, 253, 207)
+    if green:
+        if fault == 'single':
+            image[206:209, 330:332] = 54
+        elif fault == 'red':
+            image[201, 331] = (47, 102, 251)
+        elif fault == 'amber':
+            image[204, 331] = (8, 169, 231)
+        elif fault == 'dark_red':
+            image[201, 331] = (14, 27, 149)
+        elif fault == 'glare':
+            image[207, 330] = 255
+        elif fault == 'motion':
+            image = np.roll(image, 1, axis=1)
+        elif fault == 'divider':
+            image[202, 330:332] = 66
+        elif fault == 'broken_column':
+            image[208, 330:332] = [(172, 251, 210), (54,)*3]
+    if mirrored:
+        image = image[:, ::-1].copy()
+    x = 640-296 if mirrored else 296
+    return image, [] if green else [light((x-2, 198, x+2, 211), .55)]
+
+
+@pytest.mark.parametrize("path", PROFILES)
+@pytest.mark.parametrize("mirrored", [False, True])
+def test_complete_three_row_change_requires_four_consecutive_votes(path, mirrored):
+    reader = TrafficLightRecognizer(profile(path), 640, 480)
+    for i in range(12):
+        image, boxes = three_rows(i >= 5, mirrored=mirrored)
+        sig = reader.update(image, boxes, i*.17)
+        if i == 4:
+            assert sig.state == "red"
+        if i < 8:
+            assert sig.state != 'green'
+        else:
+            assert sig.state == sig.raw_state == 'green'
+            assert sig.observation_age_s == 0.
+
+
+@pytest.mark.parametrize("fault", ["red", "dark_red", "amber", "single", "glare", "motion",
+                                    "divider", "broken_column", "already_green", "duplicate", "stale"])
+def test_invalid_three_row_change_cannot_restart(fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(12):
+        image, boxes = three_rows(i >= 5, fault)
+        t = i*.17
+        if i >= 5 and fault == "duplicate":
+            t = .85
+        if i >= 5 and fault == "stale":
+            t += 3.
+        sig = reader.update(image, boxes, t)
+        assert sig.state != 'green'
+
+
+def changed_rim(green, fault=None):
+    image, boxes = three_rows(green)
+    for x, column in [(295, 0), (330, 1)]:
+        face = image[200:209, x-1:x+3]
+        if not green:
+            face[0, 1] = (94, 170, 244)
+            face[5, 1:3] = 27
+        else:
+            face[3, 0] = (156, 171, 201)
+            face[5, 1+column] = 36
+        if fault == 'more_red' and not green:
+            face[0, 2] = (98, 185, 244)
+        if fault == 'old_green' and not green:
+            face[6, 2] = (172, 252, 210)
+        if fault == 'red' and green:
+            face[0, 2] = (50, 103, 209)
+        if fault == 'warm_edge' and green:
+            face[1, 0] = (3, 77, 243)
+        if fault == 'glare' and green:
+            face[3, 1] = 220
+        if fault == 'divider' and green:
+            face[2, 1] = 85
+        if fault == 'single' and green and x == 295:
+            face[6:9, 1:3] = 36
+        if fault == 'lower' and green:
+            face[5, 1:3] = 29
+        if fault == 'middle' and green:
+            face[4, 1] = (30, 161, 191)
+    return image, boxes
+
+
+@pytest.mark.parametrize("fault", [None, "more_red", "red", "glare", "warm_edge",
+                                    "divider", "old_green", "single", "lower", "middle", "gap"])
+def test_resampling_may_change_the_rim_but_not_the_lens_columns(fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(10):
+        image, boxes = changed_rim(i >= 5, fault)
+        sig = reader.update(image, boxes, i*.17 + (2.5 if i >= 5 and fault == "gap" else 0.))
+        if i == 4 and fault is None:
+            assert sig.state == 'red'
+        assert (sig.state == 'green') == (i >= 8 and fault is None)
