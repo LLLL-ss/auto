@@ -386,6 +386,8 @@ class StopTarget:
     note: str = ""
     band_px: np.ndarray | None = None         # 车头正前方到停车位置的车宽带（仅显示）
     reached: bool = False                     # 标线从可见地面最近处就开始：近端已在车头下方或已越过
+    observation_age_s: float = math.inf        # 队列目标距上次被当前相机画面看见的时间
+    stop_bar_m: float = math.inf               # 选中前车时保留本帧停止线对缓行的限制
 
 
 @dataclass

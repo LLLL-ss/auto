@@ -33,6 +33,8 @@ import numpy as np
 
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
+from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing,
+                           is_amber_surface, side_housing_strip)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -109,7 +111,8 @@ def _current_detection(ob):
             and not ob.wiper_overlap and not ob.wiper_contact_occluded)
 
 
-def classify_lamp(img: np.ndarray, box, options: dict | None = None) -> tuple[str, str, float]:
+def classify_lamp(img: np.ndarray, box, options: dict | None = None,
+                  detector_score: float | None = None) -> tuple[str, str, float]:
     """(colour, shape, lit size in px) of the lamp inside one detected housing."""
     o = options or {}
     H, W = img.shape[:2]
@@ -183,6 +186,14 @@ def classify_lamp(img: np.ndarray, box, options: dict | None = None) -> tuple[st
                     and centre.max() < np.percentile(flank, 90)+45):
                 return "off", "board", 0.
         return "off", "unknown", 0.
+    # A low-score, tall yellow region spanning half of a detector box is
+    # usually a printed facade panel. A real weak arrow still has a compact
+    # aperture inside a dark housing. Reject the broad panel before shape
+    # classification so it cannot latch a start veto while stopped.
+    if (color == "yellow" and (detector_score is not None and detector_score < .3)
+            and box_h >= 1.9*box_w and long_side >= 32
+            and along >= .5*long_side):
+        return "off", "board", 0.
     if min(bw, bh) < int(o.get("shape_min_px", 9)):
         return color, "unknown", size
     blob = labels[by:by+bh, bx:bx+bw] == k
@@ -315,34 +326,6 @@ def _warm_print_without_lens(image, box, score, color, shape='unknown'):
     background = np.median(value)
     peak = v[warm & (s >= 60)].max(initial=0)
     return background >= 150 and peak < min(205, background+35)
-
-
-def _diffuse_amber_panel(image, box):
-    """A long, nearly solid strip of pigment has no distinct illuminated lens."""
-    x, y, right, bottom = (round(v) for v in box)
-    w, h = right-x, bottom-y
-    if (w < 5 or h < 14 or h < 1.75*w or x < 0 or y < 0
-            or right > image.shape[1] or bottom > image.shape[0]):
-        return False
-    hue, sat, value = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
-    ink = (hue >= 12) & (hue <= 37) & (sat >= 52) & (value >= 65)
-    # Keep white cores and bright or compact coloured lenses, including dim signals.
-    # Test for an elongated coloured surface. A compact lens in the
-    # middle third, even blurred, should never meet the aspect test.
-    rows = np.flatnonzero(ink.mean(axis=1) >= .5)
-    if len(rows) < max(1.4*w, .55*h) or ink.mean() < .45:
-        # A second common print has a broad blue header above a vertical
-        # ochre strip. Require the two regions and rule out a luminous core.
-        header = (hue >= 100) & (hue <= 150) & (sat >= 30) & (value >= 35)
-        if (header[:h//3].mean() < .25 or ink.mean() < .18
-                or np.count_nonzero(ink[:, w//4:w-w//4].any(axis=1)) < .48*h):
-            return False
-        return _printed_yellow_panel(image, box)
-    core = (value >= 215) & (sat < 60)
-    margin = max(1, w//3)
-    if core[h//5:h-h//5, margin:w-margin].any() or np.mean(value >= 230) > .12:
-        return False
-    return bool(np.ptp(rows)+1 >= max(1.5*w, .55*h))
 
 
 def _sim_red_texture(image, box, shape, score):
@@ -726,6 +709,57 @@ def _find_divided_red(image, lamps, lights, previous):
     return None
 
 
+def _pale_rim_phase(image, upper):
+    """Read both columns of a tracked pair beside matching pale side rims."""
+    (left, y), (right, other) = sorted(upper)
+    if (not 20 <= right-left <= 24 or y != other or y % 1
+            or left % 1 != .5 or right % 1 != .5 or left < 1 or right+1 >= image.shape[1]
+            or y < 1 or y+5 > len(image)):
+        return None
+    columns = np.array([int(left), int(right)])[:, None] + np.arange(-1, 2)
+    face = image[int(y)-1:int(y)+5, columns].astype(np.int16)
+    # Allow washed-out paint on alternating rows, but require a warm
+    # vertical rim on the same side of both faces. A separate lit core
+    # in either adjacent column invalidates the whole observation.
+    b, g, r = face[:, :, ::2].transpose(3, 0, 1, 2)
+    rim = ((r >= 205) & (g >= 175) & (g < 230) & (r-g >= 8)
+           & (r-g < 55) & (g-b >= 26) & (b >= 85))
+    # One warm sample may remain part of a continuous pale edge. It must
+    # lie between two good rim pixels on that same edge, well away from
+    # clipped or strongly coloured light. Never repair a slot or a pair.
+    unexpected = (np.maximum(g, r) >= 210) & ~rim
+    if unexpected.any():
+        if np.count_nonzero(unexpected) != 1:
+            return None
+        row, head, side = np.argwhere(unexpected)[0]
+        if not (0 < row < len(rim)-1 and rim[row-1, head, side] and rim[row+1, head, side]
+                and 140 <= b[row, head, side] and 185 <= g[row, head, side]
+                and g[row, head, side]-b[row, head, side] >= 26
+                and 55 <= r[row, head, side]-g[row, head, side] <= 60
+                and r[row, head, side] < 250):
+            return None
+        rim[row, head, side] = True
+        if not rim[1::2, :, side].all():
+            return None
+    if not rim[1::2].all(axis=(0, 1)).any():
+        return None
+    slots = face[:, :, 1].reshape(3, 2, 2, 3)
+    dark = ((slots.max(axis=(1, 2, 3)) < 135)
+            & (slots[:, 0].max(axis=(1, 2)) < 90)
+            & (np.ptp(slots, axis=-1).max(axis=(1, 2)) < 60))
+    b, g, r = slots.transpose(3, 0, 1, 2)
+    if dark[1] and dark[2] and ((r[0] >= 240) & (r[0]-g[0] >= 55)
+                                & (g[0] < 205) & (b[0] < 165)).all() and r[0].max() >= 245:
+        return 'red'
+    if dark[0] and dark[2] and ((r[1] >= 240) & (g[1] >= 235) & (np.abs(r[1]-g[1]) < 18)
+                                & (g[1]-b[1] >= 50)).all():
+        return 'yellow'
+    if dark[0] and dark[1] and ((g[2] >= 241) & (g[2]-r[2] >= 23) & (r[2] > 130)
+                                & (b[2] > 95) & (b[2] < 220)).all():
+        return 'green'
+    return None
+
+
 def _bright_rim_pair(image, upper):
     """Resolve two tracked lower or middle apertures beside continuous bright rims."""
     (left, y), (right, other) = sorted(upper)
@@ -814,7 +848,13 @@ def _upper_positions(cores, previous):
 def _red_faces(image, heads):
     """Save only the two compact housings, not the preceding camera frame."""
     step = round(.2*abs(heads[0][0]-heads[1][0]))
-    if not 5 <= step <= 8 or heads[0][1] % 1 != heads[1][1] % 1:
+    # At a four-row separation keep the base below the lower aperture.
+    # A one-row red has a half-integer centre in image coordinates.
+    if step == 4 and heads[0][1] % 1 == .5:
+        step = 5
+    # A single scanline on one head and two on the other give their
+    # centroids different fractional parts. Retain both original crops.
+    if not 5 <= step <= 8 or (step != 5 and heads[0][1] % 1 != heads[1][1] % 1):
         return ()
     faces = []
     for cx, cy in sorted(heads):
@@ -826,8 +866,8 @@ def _red_faces(image, heads):
     return faces
 
 
-def _single_row_change(before, after, cols):
-    """Two switched apertures with a dark middle and four stable separators."""
+def _single_row_change(before, after, cols, *, foreshortened=False):
+    """Check both apertures, dark centre and unchanged separators on a fixed housing."""
     original, current = before[:, cols].astype(np.int16), after[:, cols].astype(np.int16)
     blue, green, red = original[1].T
     if not ((red >= 245) & (red-green >= 55) & (green < 205) & (blue < 165)).all():
@@ -839,7 +879,11 @@ def _single_row_change(before, after, cols):
     dark = np.vstack((original[[3, 5]], current[[1, 3]]))
     if dark.max() >= 135 or np.ptp(dark, axis=-1).max() >= 55:
         return False
-    blue, green, red = np.vstack((original[::2], current[::2])).transpose(2, 0, 1)
+    # The cap may fall above the housing on the smallest pair. Both
+    # dividers and the base must be complete in both views. Still compare
+    # the cap pixels against the original and reject a newly lit slot.
+    start = 2 if foreshortened else 0
+    blue, green, red = np.vstack((original[start::2], current[start::2])).transpose(2, 0, 1)
     if not ((red > 175) & (green > 133) & (red > green) & (green-blue >= 55)).all():
         return False
     delta = cv2.absdiff(before, after)
@@ -882,8 +926,96 @@ def _vertical_switch(image, faces, cores):
     return True
 
 
+def _asymmetric_switch(image, faces, cores):
+    """Two broad upper apertures switch to a narrow and a wider lower lens.
+
+    At this scale the bounding-box centre can move by half a pixel as one
+    column disappears. Compare the actual pixels in the original two columns.
+    The two separators may be bright amber, but must not have changed.
+    """
+    widths = []
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        if (px % 1 or py % 1 != .5 or cy-py != 4.5 or abs(cx-px) > .5
+                or before.shape != (7, 4, 3)):
+            return False
+        x, y = int(px), int(py)
+        after = image[y-1:y+6, x-2:x+2]
+        if after.shape != before.shape:
+            return False
+        old = before[:, 1:3].astype(np.int16)
+        new = after[:, 1:3].astype(np.int16)
+        b, g, r = old[1].T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        dark = np.vstack((old[3], new[[1, 3]].reshape(-1, 3)))
+        if dark.max() >= 110 or np.ptp(dark, axis=1).max() >= 55:
+            return False
+        for patch in (old, new):
+            b, g, r = patch[[2, 4]].transpose(2, 0, 1)
+            if not ((r > 175) & (g > 133) & (r > g) & (g-b >= 55)).any(axis=1).all():
+                return False
+        b, g, r = new[5:7].transpose(2, 0, 1)
+        green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
+        if (not green.all(axis=0).any() or old[5:7][green].max() > 150
+                or np.ptp(old[5:7][green], axis=1).max() >= 60):
+            return False
+        widths.append(int(green.any(axis=0).sum()))
+        delta = cv2.absdiff(before, after).max(axis=2)
+        delta[1, 1:3] = 0
+        delta[5:7, 1:3][green] = 0
+        if delta.max() > 32:
+            return False
+    return sorted(widths) == [1, 2]
+
+
+def _mixed_row_change(image, faces, cores):
+    """Two compact red apertures of unequal sampled height in fixed housings."""
+    if len(faces) != 2 or len(cores) != 2 or abs(faces[0][1]-faces[1][1]) != .5:
+        return False
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        # Both lower cores must occupy two columns on the same projected
+        # row. The upper aperture can occupy one or both of those columns.
+        x, y = int(px), int(py)
+        if (len(before) != 7 or cx % 1 or abs(cx-px) > .5 or cy != int(cy)+.5
+                or int(cy)-y != (5 if py % 1 else 4)):
+            return False
+        after = image[y-1:y+6, x-2:x+2]
+        if after.shape != before.shape:
+            return False
+        upper = np.s_[1:2, 1:3] if py % 1 else np.s_[:2, 2:3]
+        # A one-column upper core can lie above either lower column.
+        left = int(cx)-x+1
+        cols = slice(left, left+2)
+        lower = np.s_[int(cy)-y+1, cols]
+        b, g, r = cv2.split(before[upper].astype(np.int16))
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        b, g, r = after[lower].astype(np.int16).T
+        if not ((g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)).all():
+            return False
+        if (before[lower].max() > 125 or after[upper].max() > 150
+                or np.ptp(after[upper], axis=-1).max() >= 55):
+            return False
+        middle = after[int(cy)-y-1, upper[1]]
+        if middle.max() >= 165 or np.ptp(middle, axis=-1).max() >= 65:
+            return False
+        # Keep the rest of each face fixed, including the separator above
+        # the lower slot. A new light, glare or a camera shift vetoes the vote.
+        divider = after[int(cy)-y, cols].astype(np.int16)
+        b, g, r = divider.T
+        if not ((r > 175) & (g > 133) & (r > g) & (g-b >= 55)).all():
+            return False
+        delta = cv2.absdiff(before, after)
+        delta[upper] = delta[lower] = 0
+        if delta.max() > 32:
+            return False
+    return True
+
+
 def _stationary_change(image, faces, cores):
     """Check a red-to-green transition against unchanged sunlit housings."""
+    if faces[0][1] % 1 != faces[1][1] % 1:
+        return _mixed_row_change(image, faces, cores)
     expected = .2*abs(faces[0][0]-faces[1][0])
     lit_area = 0
     for (px, y, before), (cx, cy) in zip(faces, sorted(cores)):
@@ -896,7 +1028,8 @@ def _stationary_change(image, faces, cores):
             row = int(y)
             after = image[row-1:row+6, x-2:x+2]
             cols = slice(1 if px == x else 2, 3)
-            if after.shape != before.shape or not _single_row_change(before, after, cols):
+            if after.shape != before.shape or not _single_row_change(
+                    before, after, cols, foreshortened=round(expected) == 4):
                 return False
             lit_area += cols.stop-cols.start
             continue
@@ -983,6 +1116,17 @@ def _shaded_switch(image, faces):
     return True
 
 
+def _compact_phase_conflict(mask):
+    """Treat a connected 2-pixel warm patch as a lit slot, not a rim glint."""
+    mask = np.asarray(mask, dtype=bool)
+    if not mask.any():
+        return False
+    if mask.ndim == 1:
+        return bool(mask.sum() <= 1 or (mask[:-1] & mask[1:]).any())
+    return bool(mask.sum() <= 1 or (mask[:-1] & mask[1:]).any()
+                or (mask[:, :-1] & mask[:, 1:]).any())
+
+
 def _green_transition_pair(image, cores, previous, r, g, b, x0, y0):
     """Accept compact green after red when the lower lens overlapped the red frame."""
     if len(cores) != 2 or len(previous) != 2:
@@ -1001,7 +1145,23 @@ def _green_transition_pair(image, cores, previous, r, g, b, x0, y0):
                  & (r[upper_band] > g[upper_band]))
         dim_rim = ((g[upper_band] >= 70) & (g[upper_band] < 130)
                    & (r[upper_band] < 145) & (b[upper_band] < 180))
-        if red.any() or amber.any() or dim_rim.any():
+        span = abs(previous[0][0]-previous[1][0])
+        dim_conflict = _compact_phase_conflict(dim_rim)
+        # The rendered lower edge can leave a two-pixel horizontal dark rim
+        # immediately above the green core. It is a housing edge when it is
+        # confined to the last row of the upper slot.
+        if dim_rim[-1].any() and not dim_rim[:-1].any():
+            dim_conflict = False
+        elif (23.5 <= span <= 25.5 and dim_rim.sum() == 1
+              and (red.any() or amber.any())
+              and not _compact_phase_conflict(red)
+              and not _compact_phase_conflict(amber)):
+            # At this compact render scale, one isolated dim sample can sit
+            # inside the alternating warm housing rim. A real lit slot still
+            # has a connected red or amber core and remains a conflict.
+            dim_conflict = False
+        if (_compact_phase_conflict(red) or _compact_phase_conflict(amber)
+                or dim_conflict):
             return False
         dark = np.maximum(np.maximum(r[upper_band], g[upper_band]), b[upper_band]) < 75
         green = ((g[lower-1:lower+1, stripe] >= 241)
@@ -1018,8 +1178,12 @@ def _green_transition_pair(image, cores, previous, r, g, b, x0, y0):
         foot = ((r[lower+1, col-1:col+2] >= 100)
                 & (g[lower+1, col-1:col+2] >= 80)
                 & (r[lower+1, col-1:col+2]-b[lower+1, col-1:col+2] >= 35))
-        if (dark.sum() < 2 or not warm.any() or not divider.any(axis=1).all()
-                or not foot.any() or not (green.sum(axis=0) >= 2).any()):
+        relaxed = (23.5 <= span <= 25.5 and dark.sum() >= 4 and warm.any()
+                   and green.sum() >= 2 and (divider.any() or foot.any()))
+        strict = (dark.sum() >= 2 and warm.any()
+                  and divider.any(axis=1).all() and foot.any()
+                  and green.sum() >= 2)
+        if not (strict or relaxed):
             return False
         lit += int(green.sum())
     return lit >= 4
@@ -1053,7 +1217,16 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
         # only be bridged by a fresh, complete pair in the current image.
         striped = _bright_rim_pair(image, prior_red)
         divided = _divided_heads(image, prior_red)
-        fixed = striped or _one_column_pair(image, prior_red) or (divided if divided != 'red' else None)
+        fixed = (striped or _one_column_pair(image, prior_red) or _pale_rim_phase(image, prior_red)
+                 or (divided if divided != 'red' else None))
+        # A small change in pitch can move both upper apertures by a row.
+        # Move the reference only on two fully observed red stacks.
+        if not fixed and not follow_green and 20 <= abs(prior_red[0][0]-prior_red[1][0]) <= 24:
+            for delta in (-1, 1):
+                shifted = tuple((x, y+delta) for x, y in prior_red)
+                if _pale_rim_phase(image, shifted) == 'red':
+                    fixed, prior_red = 'red', shifted
+                    break
         if fixed and (not red_only or fixed == 'red'):
             def on_rim(lamp):
                 x, y, right, bottom = lamp.box
@@ -1130,6 +1303,19 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
         candidates = []
         contours = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
         cores = [cv2.boundingRect(contour) for contour in contours]
+        if color == "green" and prior_red:
+            # Only pair current lower cores that still sit below one of the
+            # previously confirmed upper heads. An unrelated green glint in
+            # the same central window cannot become the second head.
+            expected = tuple(prior_red)
+            filtered = []
+            for core in cores:
+                x, y, w, h = core
+                cx, cy = x+w/2+x0, y+h/2+y0
+                if any(abs(cx-ox) <= 5. and 2. <= cy-oy <= 12.
+                       for ox, oy in expected):
+                    filtered.append(core)
+            cores = filtered
         if color == "red":
             # Contour order depends on the lowest lit pixel. Prefer the
             # two previously aligned heads over a pair with a side lamp.
@@ -1156,6 +1342,9 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             and all(cy % 1 == .5 and len(face) == 7 for _, cy, face in red_faces))
                 if vertical and not _vertical_switch(image, red_faces, ((u, v), (left, top))):
                     continue
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and sorted((w, other)) == [1, 2] and h == bottom == 2 and 22 <= span <= 28):
+                    vertical = _asymmetric_switch(image, red_faces, ((u, v), (left, top)))
                 switched = vertical or (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
@@ -1271,9 +1460,10 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             amber = ((r[upper] >= 230) & (g[upper] >= 180)
                                      & (r[upper] > g[upper]))
                             conflict = red[upper] | (amber & (g[upper]-b[upper] >= 55))
-                            if amber[:, 1].any():
+                            if (_compact_phase_conflict(amber)
+                                    or _compact_phase_conflict(red[upper])):
                                 return False
-                            return (not conflict.any() and middle < len(g)
+                            return (not _compact_phase_conflict(conflict) and middle < len(g)
                                     and g[row-1:row+2, col-1:col+2].min() <= 115
                                     and g[middle, col-1:col+2].min() <= 120)
                         tracked = stack_pair or (bright_case and switched) or all(upper_dark(ox, oy, gy) for (ox, oy), (_, gy)
@@ -1547,6 +1737,20 @@ def _oversized_amber_glare(image, lamp):
     # (posts beside banners, windows). Require continuity on the same
     # edge and reject the hypothesis if the middle has its own aperture.
     if lamp.score < .35 and lamp.size_px >= h and h >= 10:
+        # On tiny detections a single column of background in the colour
+        # crop can span the entire housing. Require a continuous *outside*
+        # stripe and a dark face with no luminous or deeply coloured core.
+        # Even a dim saturated point in the original box vetoes removal.
+        if (w <= 9 and (value < 65).mean() >= .6 and value.max() < 180
+                and not ((sat >= 100) & (value >= 75))[1:-1, 1:-1].any()
+                and not ((sat >= 140) & (value >= 75)).any()
+                and not lit[slot].any() and not amber.any()
+                and 0 < x and right < image.shape[1]):
+            sides = image[y:bottom, [x-1, right]]
+            sh, ss, sv = cv2.split(cv2.cvtColor(sides, cv2.COLOR_BGR2HSV))
+            stripe = (sh >= 12) & (sh <= 38) & (ss >= 60) & (sv >= 120)
+            if stripe.mean(axis=0).max() >= .65 and sv.max() < 210:
+                return True
         rim = warm[:, (0, -1)].mean(axis=0)
         center = np.s_[h//3:h-h//3, 1:-1]
         if (rim.max() >= .7 and not lit[center].any() and value[center].max() < 210
@@ -1556,6 +1760,15 @@ def _oversized_amber_glare(image, lamp):
     return bool(w >= 5 and (value < 80).mean() >= .65 and value.max() < 210
                 and not lit[slot].any() and not lit[1:-1, 1:-1].any()
                 and amber[1:-1, 1:-1].sum() <= 1 and amber.sum() < 4)
+
+
+def _amber_supported_outside(amber, support, face, pad):
+    """Each amber edge sample needs supporting colour beyond the box."""
+    exterior = support.astype(np.uint8)
+    exterior[face] = 0
+    near = cv2.dilate(exterior, np.ones((3, 2*pad+1), np.uint8))
+    near |= cv2.dilate(exterior, np.ones((2*pad+1, 3), np.uint8))
+    return not (amber[face] & (near[face] == 0)).any()
 
 
 def _reflected_amber_border(image, box, score, shape):
@@ -1571,7 +1784,7 @@ def _reflected_amber_border(image, box, score, shape):
     face = np.s_[pad:-pad, pad:-pad]
     inner = np.s_[pad+1:-pad-1, pad+1:-pad-1]
     amber = (hue >= 14) & (hue <= 34) & (sat >= 60) & (value >= 120)
-    if amber.sum() < max(6, 3*amber[face].sum()):
+    if amber.sum() < 6:
         return False
     # The detector may clip the side of the middle slot. Even a single
     # vivid or white-hot sample at that edge still vetoes a start.
@@ -1581,6 +1794,17 @@ def _reflected_amber_border(image, box, score, shape):
     if stop[middle].any() or white[middle].any() or value[middle].max() >= 230:
         return False
     warm = ((hue <= 38) | (hue >= 160)) & (sat >= 52) & (value >= 105)
+    # A dark panel can pick up a dim colour stripe from just outside
+    # the box. Check the unpadded pixels before closing joins the stripe
+    # to a glint along the bottom. Preserve even a single interior lens.
+    if (score < .3 and shape == 'unknown' and w >= 8
+            and (value[inner] < 75).mean() >= .8 and value[inner].max() < 105
+            and not stop[face].any() and not white[pad:-pad-1, pad:-pad].any()
+            and amber.sum() >= 2*amber[face].sum()):
+        if _amber_supported_outside(amber, warm & (hue >= 10) & (hue <= 38), face, pad):
+            return True
+    if amber.sum() < 3*amber[face].sum():
+        return False
     if h >= 2*w:
         # A pale, continuous reflection along a dark post can join the
         # upper border across the padding and even take on an arrow shape.
@@ -1600,11 +1824,7 @@ def _reflected_amber_border(image, box, score, shape):
     # Check the raw pixels before closing connects a sparse reflection
     # into an apparent lens. Each amber edge sample must have adjacent
     # support beyond the box, even if there is one dull row in between.
-    exterior = amber.astype(np.uint8)
-    exterior[face] = 0
-    near = cv2.dilate(exterior, np.ones((3, 2*pad+1), np.uint8))
-    near |= cv2.dilate(exterior, np.ones((2*pad+1, 3), np.uint8))
-    return not (amber[face] & (near[face] == 0)).any()
+    return _amber_supported_outside(amber, amber, face, pad)
 
 
 def _amber_background_edge(patch, pad):
@@ -2108,120 +2328,6 @@ def _unlit_amber_box(image, box, score=1.):
                 and value.max() < 180)
 
 
-def _yellow_housing(image, box):
-    """A side/rear view of a yellow signal casing has no isolated lit lens."""
-    x, y, right, bottom = map(round, box)
-    w, h = right-x, bottom-y
-    if (w < 3 or h < 8 or h < 1.7*w or x < 0 or y < 0
-            or right > image.shape[1] or bottom > image.shape[0]):
-        return False
-    hue, sat, val = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
-    amber = (hue >= 12) & (hue <= 38) & (sat >= 50) & (val >= 110)
-    if (amber.mean() < .65 or amber.any(axis=1).mean() < .90 or (val < 65).mean() > .15):
-        return False
-    # Preserve bright, compact cores in the central third.
-    core = (val >= 225) & (sat < 55)
-    return not core[h//3:2*h//3, w//4:w-w//4].any()
-
-
-def _distinct_amber_lens(image, box):
-    """Preserve a compact luminous center against a similarly colored housing."""
-    x, y, right, bottom = map(round, box)
-    w, h = right-x, bottom-y
-    if (w < 3 or h < 1.55*w or x < 0 or y < 0
-            or right > image.shape[1] or bottom > image.shape[0]):
-        return False
-    hue, sat, val = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
-    mid = np.s_[h//3:h-h//3, w//4:w-w//4]
-    background = np.median(np.vstack((val[:h//4], val[-h//4:])))
-    if h >= 8 and w <= 7:
-        # On a tiny housing the outermost rows can be entirely background.
-        # Compare the same central columns above and below the candidate
-        # aperture, so one continuous yellow strip is not a local peak.
-        columns = slice(w//4, w-w//4)
-        upper = val[1:h//3, columns]
-        lower = val[h-h//3:-1, columns]
-        background = max(background, min(np.median(upper), np.median(lower)))
-    lens = ((hue >= 14) & (hue <= 34) & (sat >= 60)) | ((val >= 215) & (sat < 60))
-    return np.count_nonzero(lens[mid] & (val[mid] >= max(205., background+45.))) >= 3
-
-
-def _small_amber_print(image, box):
-    """Distant vertical banners have a dull face spanning the full housing."""
-    x, y, right, bottom = map(round, box)
-    w, h = right-x, bottom-y
-    if (not 4 <= w <= 8 or not max(10, 1.7*w) <= h <= 16 or x < 0 or y < 0
-            or right > image.shape[1] or bottom > image.shape[0]):
-        return False
-    hue, sat, val = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
-    ink = (hue >= 12) & (hue <= 37) & (sat >= 52) & (val >= 65)
-    # A bright edge at the base of a small rust-coloured banner can
-    # survive the whole-box test. Still veto a lit middle aperture.
-    rust = (hue >= 6) & (hue <= 19) & (sat >= 65) & (val >= 95)
-    if (rust.mean() >= .75 and ink.any(axis=1).mean() >= .9 and
-            val[h//4:h-h//4].max() < 205 and val.max() < 235):
-        return True
-    return (val[:,1:-1].max() < 215 and val[h//3:2*h//3].max() < 220
-            and ink.any(axis=1).mean() >= .80 and ink.mean() >= .36)
-
-
-def _printed_yellow_panel(image, box, *, weak_fallback=False):
-    """Distinguish vertical printed surfaces from a compact amber lens."""
-    x, y, right, bottom = (int(round(v)) for v in box)
-    width, height = right - x, bottom - y
-    if (width < 6 or height < 16 or height < 1.4 * width or x < 0 or y < 0
-            or right > image.shape[1] or bottom > image.shape[0]):
-        return False
-    hue, saturation, value = cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
-    amber = (hue >= 14) & (hue <= 34) & (saturation >= 60) & (value >= 120)
-    ink = (hue >= 12) & (hue <= 37) & (saturation >= 52) & (value >= 65)
-    bright = (value >= 220) & (amber | (saturation < 60))
-    # The fallback's wide amber hue range also covers red ink. Require
-    # both pigments across a bright, tall surface with no distinct peak.
-    if weak_fallback and height >= 2 * width and width >= 8:
-        red = ((hue < 12) | (hue >= 160)) & (saturation >= 60) & (value >= 120)
-        warm = red | ink
-        third = height // 3
-        face = np.s_[third:-third, 1:-1]
-        if (red.mean() >= .20 and ink.mean() >= .20 and warm.mean() >= .55
-                and warm.any(axis=1).mean() >= .90 and (value >= 100).mean() >= .90
-                and np.median(value) >= 160 and value[face].max() < 240
-                and not ((saturation[face] >= 210) & (value[face] >= 120)
-                         & (hue[face] >= 12) & (hue[face] <= 38)).any()
-                and not ((saturation[face] >= 210) & (value[face] >= 120)
-                         & red[face] & (value[face] > np.median(value)+20)).any()
-                and value[face].max() < np.percentile(np.vstack((value[:third], value[-third:])), 95)+20):
-            return True
-    # Autoware can return amber for a board rejected by the padded ROI
-    # classifier. A multicolour vertical print can have narrow ochre bands
-    # down both halves even when neither band fills the whole rectangle.
-    # Require a bright background throughout, and preserve a local aperture.
-    if (height >= 1.8*width and ink.mean() >= .26 and ink.any(axis=1).mean() >= .90
-            and (value >= 100).mean() >= .75 and np.median(value) >= 145):
-        middle = np.s_[height//3:height-height//3, width//4:width-width//4]
-        if not bright[middle].any() and value[middle].max() < np.median(value)+55:
-            return True
-    # A detector can crop the bottom off a banner. Require a dull middle
-    # with no compact lens and a persistent vertical strip of pigment.
-    if height < 1.6 * width:
-        middle = np.s_[height//4:height-height//4, width//4:width-width//4]
-        return bool(ink.mean() >= .4 and ink.any(axis=1).mean() >= .85
-                    and ink.mean(axis=0).max() >= .75 and value[middle].max() < 145
-                    and not np.any(amber & (value >= 200)))
-    if not bright.any() and not np.any(amber & (value >= 200)):
-        return bool(np.mean(ink.any(axis=1)) >= .55)
-    margin = (width + 3) // 4
-    center_rows = np.mean(ink[:, margin:width-margin].any(axis=1))
-    if center_rows < .50 or bright[height//4:height-height//4, width//4:width-width//4].any():
-        return False
-    orange_print = ink & (hue <= 19)
-    if center_rows >= .90 and ink.mean() >= .65 and orange_print.mean() >= .30:
-        return True
-    blue = (hue >= 100) & (hue <= 150) & (saturation >= 30) & (value >= 35)
-    return bool(blue[:height//3].mean() >= .20 and ink.mean() >= .18
-                and ink[height//3:2*height//3].mean() >= .30)
-
-
 def frame_state(lamps: list[TrafficLamp], arrows_separate: bool = False) -> tuple[str, str]:
     """State for going straight from the lamps of one frame, and the reason.
 
@@ -2282,6 +2388,11 @@ class TrafficLightRecognizer:
         self.arrow_memory = float(o.get("arrow_memory_s", 6.))
         self.lamp_m = float(o.get("lamp_diameter_m", .30))
         self.stop_options = o.get("stop_position") or {}
+        advisory = cfg.get("advisory") or {}
+        self.protected_range_m = max(float(advisory.get("slow_dist_m", 12.)),
+                                     float(advisory.get("stop_dist_m", 5.)),
+                                     float((advisory.get("emergency") or {}).get("ahead_stop_m", 6.)))
+        self.vehicle_half_m = .5 * float((cfg.get("road_guidance") or {}).get("width_m", 1.8))
         self.reset()
 
     def reset(self) -> None:
@@ -2362,7 +2473,7 @@ class TrafficLightRecognizer:
             if any(_inside_fraction(ob.box, kept.box) >= .6 or _inside_fraction(kept.box, ob.box) >= .6
                    for kept in lamps):
                 continue
-            color, shape, size = classify_lamp(img, ob.box, self.options)
+            color, shape, size = classify_lamp(img, ob.box, self.options, float(ob.score))
             amber_board = shape == "board"
             if amber_board:
                 shape = "unknown"
@@ -2390,13 +2501,9 @@ class TrafficLightRecognizer:
             if color == "yellow" and (_reflected_amber_border(img, ob.box, ob.score, shape)
                                       or (shape == "unknown" and _unlit_amber_box(img, ob.box, ob.score))):
                 color, shape, size = "off", "unknown", 0.
-            if color == "yellow":
-                if (not _distinct_amber_lens(img, ob.box)
-                        and (_printed_yellow_panel(img, ob.box, weak_fallback=(
-                            size == 0. and shape == 'unknown' and ob.score < .55))
-                             or _diffuse_amber_panel(img, ob.box)
-                             or _yellow_housing(img, ob.box) or _small_amber_print(img, ob.box))):
-                    color, shape, size = "off", "unknown", 0.
+            if color == "yellow" and is_amber_surface(
+                    img, ob.box, fallback=size == 0. and shape == "unknown", score=ob.score):
+                color, shape, size = "off", "unknown", 0.
             u, bottom = (ob.box[0]+ob.box[2])/2, ob.box[3]
             # A housing cut by the image border shows part of its lamps: neither colour set nor shape is reliable.
             cut = ob.box[1] <= 1 or ob.box[0] <= 1 or ob.box[2] >= self.W-2
@@ -2425,17 +2532,22 @@ class TrafficLightRecognizer:
                 if (color == "green" and first <= deadline and t-first <= self.pair_window
                         and 0. < t-self.pair_votes[-1][0] <= .40):
                     red_heads = previous[1]
-        # Only the search coordinates may survive a missed detection.
-        # Votes below still break on a miss, conflict or turn.
+        # Keep the last two verified positions across a short unresolved
+        # phase. After the normal green tracking window they can ONLY seed
+        # a search for current red cores. Never extend green permission.
+        if self.green_reference and not 0. < t-self.green_reference[0] <= 4.:
+            self.green_reference = None
         follow_green = (not red_heads and not self.sim_red_pending and self.state == "green"
                         and self.green_reference is not None and 0. < t-self.green_reference[0] <= .6)
         if follow_green:
             red_heads = self.green_reference[1]
-        else:
-            self.green_reference = None
         paired = bool(lamps or red_heads or weak_red) and _simulator_heads(
             img, lamps, red_heads, allow_new_green=not self.sim_red_pending, follow_green=follow_green,
             compact_pair_recheck=self.compact_pair_recheck, weak_red=weak_red, red_faces=self.red_faces)
+        if (not paired and not red_heads and self.compact_pair_recheck and self.green_reference
+                and not self.sim_red_pending and not any(l.relevant and l.color != 'off' for l in lamps)):
+            paired = _simulator_heads(img, lamps, self.green_reference[1], red_only=True,
+                                      compact_pair_recheck=True)
         if not paired and not red_heads and self.pair_votes:
             last, previous_color, positions = self.pair_votes[-1]
             if previous_color == "red" and 0. < t-last <= .40:
@@ -2589,6 +2701,7 @@ class TrafficLightRecognizer:
         # Slow cameras can exceed the ordinary colour window. Count only
         # consecutive observations of the same two heads. A missed exposure,
         # turn, conflicting colour or excessive gap breaks the sequence.
+        reacquired_red = False
         pair_confirmed = False
         if not duplicate_frame and paired and raw_used in ("red", "yellow", "green"):
             # Only tracked greens or stop colours get the jitter margin.
@@ -2605,9 +2718,19 @@ class TrafficLightRecognizer:
                     and previous and previous[0] == self.seen_t and 0. < t-self.seen_t <= .6
                     and len(paired) == len(previous[1]) == 2
                     and all(math.dist(a, b) <= 4. for a, b in zip(sorted(paired), sorted(previous[1])))
-                    and all(lamp.color == 'red' and lamp.shape in STRAIGHT_SHAPES for lamp in lit)
                     and previous_t in (self.seen_t, previous_empty)):
-                confirmed = 'red'
+                # Scope the exclusion to this already restrictive frame. Keep
+                # the original colour vote and all conflicts on any green.
+                forward = [l for l in lit if l.color == 'red' and l.shape in STRAIGHT_SHAPES]
+                if len(forward) == 2 and len(lit) == 3:
+                    for lamp in lit:
+                        if side_housing_strip(img, lamp, paired):
+                            lamp.relevant = False
+                            lit = forward
+                            break
+                if all(l.color == 'red' and l.shape in STRAIGHT_SHAPES for l in lit):
+                    confirmed = 'red'
+                    reacquired_red = previous_t == previous_empty
             if (confirmed is None or raw_used == 'yellow') and pair_confirmed:
                 confirmed = raw_used
             elif follow_green and raw_used == 'green' and not pair_confirmed:
@@ -2676,7 +2799,7 @@ class TrafficLightRecognizer:
         # pair votes. Once two current exposures agree geometrically,
         # do not mix an earlier unrelated box into this pair's diameter.
         matched = confirmed == raw_used and (pair_confirmed or (
-            confirmed == 'red' and paired and len(self.pair_votes) >= 2))
+            confirmed == 'red' and paired and (len(self.pair_votes) >= 2 or reacquired_red)))
         for lamp in lit:
             if lamp.shape != "digits" and lamp.size_px > 0:
                 # Keep every colour vote and green veto. Thin structures
@@ -2688,13 +2811,27 @@ class TrafficLightRecognizer:
                     continue
                 x1, y1, x2, y2 = lamp.box
                 center = ((x1+x2)*.5, (y1+y2)*.5)
+                if (paired and raw_used == "red" and lamp.color == "red"
+                        and lamp.shape == "unknown" and lamp.score < .4
+                        and min(abs(center[0]-x) for x, _ in paired) > abs(paired[0][0]-paired[1][0])
+                        and sum(head.color == "red" and head.shape == "round" for head in lit) == 2):
+                    continue
                 self.distance_memory.append((t, lamp.size_px, center, lamp.shape in STRAIGHT_SHAPES))
         while self.distance_memory and t-self.distance_memory[0][0] > self.hold:
             self.distance_memory.popleft()
         if self.distance_memory and math.isfinite(fx) and fx > 0:
-            sizes = [size for stamp, size, center, resolved_head in self.distance_memory
-                     if not matched or stamp == t or (resolved_head and any(
-                         math.dist(center, head) <= 8. for head in paired))]
+            if paired and raw_used in ("red", "yellow", "green"):
+                # Apply the pair's horizontal gate to history. Keep current
+                # potential stop lenses even outside it. An unresolved, weak
+                # third red blob cannot size two resolved forward reds.
+                left, right = sorted(paired, key=lambda point: point[0])
+                span = right[0] - left[0]
+                sizes = [size for stamp, size, center, resolved_head in self.distance_memory
+                         if stamp == t or (resolved_head and left[0]-span <= center[0] <= right[0]+span)]
+            else:
+                sizes = [size for stamp, size, center, resolved_head in self.distance_memory
+                         if not matched or stamp == t or (resolved_head and any(
+                             math.dist(center, head) <= 8. for head in paired))]
             if sizes:
                 distance = fx*self.lamp_m/max(sizes)
         # Right turn on red: follow each red lamp over time and read its shape from many frames.
@@ -2785,9 +2922,57 @@ class TrafficLightRecognizer:
                 known["votes"].popleft()
 
     # ------------------------------------------------------------------ stop position
+    def _distant_side_car(self, ob, cam, offset_m):
+        """Check the whole ground contact before a weak range can seed the queue."""
+        if (ob.cls != "car" or ob.in_corridor or ob.zone != "far" or ob.ttc_s != math.inf
+                or ob.distance_status != "low" or ob.distance_limited or ob.distance_source == "track_predicted"
+                or ob.detection_source != "detector" or ob.observation_age_s != 0.
+                or ob.wiper_contact_occluded or ob.wiper_overlap != 0.
+                or not abs(ob.distance_lateral_m) > self.vehicle_half_m
+                or cam is None or not cam.calibrated or (cam.width, cam.height) != (self.W, self.H)
+                or not 0. <= offset_m < math.inf):
+            return False
+        # At the far end of a wide-angle image, a tiny car's bottom corners
+        # project several metres sideways even when its visible centre is in
+        # the forward lane.  A current detector box near the optical centre,
+        # with no explicit lane-outside/edge-flank evidence, is the queue car
+        # shown by the camera and must not be discarded by that unstable
+        # corner projection.
+        centre_u = .5 * (float(ob.box[0]) + float(ob.box[2]))
+        if (not ob.lane_outside and not ob.edge_flank
+                and abs(centre_u - .5 * self.W) <= .10 * self.W
+                and math.isfinite(ob.distance_forward_m)
+                and ob.distance_forward_m <= float(self.stop_options.get("lead_max_m", 25.))):
+            return False
+        # A nearby reading from any current visual estimate takes precedence
+        # over a more distant filtered range.
+        ranges = (ob.distance_m, ob.distance_forward_m, ob.distance_ground_m, ob.distance_depth_m,
+                  ob.distance_height_m, ob.distance_observation_m, ob.distance_unadjusted_m)
+        if any(d <= self.protected_range_m for d in ranges):
+            return False
+        # A small box near the horizon can get a short, low-confidence
+        # range. Require both bottom corners, including the unsmoothed
+        # detection if available, beyond the queue range and on the same
+        # side outside the entire lane. Keep a pixel for edge uncertainty.
+        o = self.stop_options
+        lane = max(float(o.get("lane_half_width_m", 1.75)), float(o.get("ahead_half_width_m", 1.3)))
+        far = max(float(o.get("lead_max_m", 25.)), self.protected_range_m) + offset_m
+        side = math.copysign(1., ob.distance_lateral_m)
+        boxes = (ob.box,) if ob.detector_box is None else (ob.box, ob.detector_box)
+        for left, top, right, bottom in boxes:
+            if not (1. < left < right < self.W-2 and 0. < top < bottom < self.H-2
+                    and (right-left)*far < cam.fx*lane and (bottom-top)*far < cam.fy*lane):
+                return False
+            depth, lateral = cam.image_to_ground([left-1., right+1.]*2,
+                                                  [bottom-1., bottom-1., bottom+1., bottom+1.])
+            if not (np.isfinite(depth).all() and np.isfinite(lateral).all()
+                    and (depth > far).all() and (side*lateral > lane).all()):
+                return False
+        return True
+
     def locate_stop(self, signal: TrafficSignal, img, cam, obstacles: list[Obstacle], t: float,
                     vehicle_classes=(), offset_m: float = 0., scale: float = 1., road_mask=None,
-                    outside_lane=()) -> None:
+                    outside_lane=(), *, visual_stop=None, visual_camera=None) -> None:
         """Fill signal.stop when the light requires stopping (red or yellow).
 
         `cam` projects the ground in metres from the camera's ground point (None = no metric
@@ -2814,6 +2999,23 @@ class TrafficLightRecognizer:
             return
         o = self.stop_options
         half = float(o.get("ahead_half_width_m", 1.3))
+        cleared_lead = False
+        # A side vehicle can be identified one frame after it first entered
+        # the queue calculation.  Do not keep the old lead target once the
+        # same tracked vehicle has current, explicit outside-lane evidence.
+        # A missing association still keeps the normal short memory below.
+        if self.lead_memory is not None and outside_lane:
+            remembered = self.lead_memory[1][1]
+            outside_tracks = {
+                ob.track_id for ob in obstacles
+                if id(ob) in outside_lane and not ob.in_corridor
+                and ob.track_id is not None
+            }
+            if (id(remembered) in outside_lane
+                    or (remembered.track_id is not None
+                        and remembered.track_id in outside_tracks)):
+                self.lead_memory = None
+                cleared_lead = True
         lead = None
         for ob in obstacles:
             # Keep all boxes for masking the paint below, including a
@@ -2826,6 +3028,12 @@ class TrafficLightRecognizer:
                          and ob.detection_source == "detector")
             if not ob.in_corridor and (id(ob) in outside_lane or separated):
                 continue
+            # Do not seed a queue from a tiny, central car during the colour
+            # vote itself. It must still be visible on a confirmed red/yellow
+            # exposure before it can become the stopping position.
+            if (priming and not ob.in_corridor and not ob.lane_outside and not ob.edge_flank
+                    and abs(.5 * (float(ob.box[0]) + float(ob.box[2])) - .5 * self.W) <= .10 * self.W):
+                continue
             if vehicle_classes and ob.cls not in vehicle_classes:
                 continue
             # Do not use a partial or conflicting range as the stop point.
@@ -2836,13 +3044,26 @@ class TrafficLightRecognizer:
             if range_usable and math.isfinite(ob.distance_lateral_m) and math.isfinite(ob.distance_forward_m):
                 if abs(ob.distance_lateral_m) <= half and ob.distance_forward_m > 0 \
                         and (lead is None or ob.distance_forward_m < lead[0]):
+                    if fresh and not signal.turning and self._distant_side_car(ob, cam, offset_m):
+                        continue
                     lead = (float(ob.distance_forward_m), ob)
             elif ob.zone == "truncated" and ob.box[0] <= self.W/2 <= ob.box[2] and lead is None:
                 lead = (0., ob)
         hold = float(o.get("hold_s", .6))
+        # A queue car can be missed for several camera exposures while the
+        # vehicle is braking. Keep its position long enough to avoid falling
+        # back to a more distant crosswalk during that brief detector gap.
+        lead_age = 0.
+        lead_hold = float(o.get("lead_hold_s", max(1.5, hold)))
         if lead is not None:
-            self.lead_memory = (t, lead)
-        elif self.lead_memory is not None and t-self.lead_memory[0] <= hold:
+            # A flow-propagated box is still useful for masking and braking,
+            # but its last detector exposure is the origin of the hold.
+            age = lead[1].observation_age_s
+            lead_age = age if math.isfinite(age) and age >= 0. else math.inf
+            if fresh and lead_age <= lead_hold:
+                self.lead_memory = (t-lead_age, lead)
+        elif self.lead_memory is not None and 0. <= t-self.lead_memory[0] <= lead_hold:
+            lead_age = t-self.lead_memory[0]
             lead = self.lead_memory[1]          # one missed association must not move the stop position to the far crossing
         marking = found = None
         measured_line = measured_crossing = False
@@ -2931,6 +3152,12 @@ class TrafficLightRecognizer:
             return
         # A current range accompanying the exposure is independent of paint.
         # Do not erase it on a miss or displace a closer stop or queue.
+        if cleared_lead and supplied is not None and supplied.kind == "lead_vehicle":
+            # The previous queue target was produced by the same vehicle that
+            # is now explicitly outside the lane. It must not be re-used as a
+            # supplied stop after the live association has been rejected.
+            supplied = None
+            signal.stop_measured = False
         if supplied is not None and supplied.kind != "none":
             if (marking is None or (not marking.reached and (supplied.reached
                     or not math.isfinite(supplied.distance_m) or supplied.distance_m < marking.distance_m))):
@@ -2938,13 +3165,33 @@ class TrafficLightRecognizer:
         gap = float(o.get("lead_gap_m", 2.0))
         if lead is not None and marking is None and lead[0] > float(o.get("lead_max_m", 25.)):
             lead = None         # a vehicle far ahead may be beyond the junction: it does not mark where to stop
-        if lead is not None and (marking is None or lead[0] <= marking.distance_m+float(o.get("lead_margin_m", 1.))):
+        lead_margin = float(o.get("lead_margin_m", 1.))
+        same_lane_queue = bool(lead is not None and (
+            getattr(lead[1], "in_corridor", False)
+            or (not getattr(lead[1], "lane_outside", False)
+                and not getattr(lead[1], "edge_flank", False)
+                and getattr(lead[1], "detection_source", "detector") == "detector"
+                and float(getattr(lead[1], "observation_age_s", 0.)) == 0.
+                and float(getattr(lead[1], "score", 0.)) >= .20
+                and math.isfinite(getattr(lead[1], "distance_lateral_m", math.nan))
+                and abs(lead[1].distance_lateral_m) <= half
+                and not self._distant_side_car(lead[1], cam, offset_m))))
+        queue_extension = float(o.get("queue_extension_m", 6.))
+        # A rough crossing estimate can overlap the queue. Never extend a
+        # stop past a visible boundary, or revive a gap once it was reached.
+        overlaps_estimated_crossing = bool(
+            same_lane_queue and marking is not None and marking.kind == "crosswalk"
+            and marking.segment_px is None and not (marking is supplied and supplied_metric)
+            and math.isfinite(marking.distance_m)
+            and 0. <= lead[0]-marking.distance_m <= queue_extension)
+        if lead is not None and (marking is None or (not marking.reached and (
+                lead[0] <= marking.distance_m + min(lead_margin, gap) or overlaps_estimated_crossing))):
             distance = max(0., lead[0]-gap) if lead[0] > 0 else 0.
             name = f"#{lead[1].track_id}" if lead[1].track_id is not None else ""
             band = _band(cam, distance/max(scale, 1e-6)+offset_m, o, self.W, self.H) if cam is not None else None
             signal.stop = StopTarget("lead_vehicle", distance, note=(
                 f"前车{name}约 {lead[0]:.1f} m，留 {gap:g} m 间距" if lead[0] > 0 else f"前车{name}贴近车头"),
-                band_px=band)
+                band_px=band, observation_age_s=lead_age)
         elif marking is not None:
             signal.stop = marking
             signal.stop_measured = bool(fresh and not marking.reached
@@ -2953,6 +3200,14 @@ class TrafficLightRecognizer:
                                              or (marking is found and (measured_line or measured_crossing))))
         else:
             signal.stop = StopTarget("none", math.nan, note="未识别到停止线或人行横道")
+        if visual_stop is not None:
+            # Keep the lane tracker's own calibration. A replacement carries
+            # its own approach evidence, never the previous target's range flag.
+            camera = visual_camera if visual_camera is not None else cam
+            selected = visual_stop.reconcile(signal.stop, camera, offset_m,
+                                             measured=signal.stop_measured and camera is not None)
+            if selected is not signal.stop:
+                signal.stop, signal.stop_measured = selected, False
 
 
 def _band(cam, distance_m: float, options: dict, width: int, height: int):

@@ -49,12 +49,79 @@ def _same_object(track_box, box) -> bool:
     return (dx*dx+dy*dy)**.5 <= .75*max(tw, th)+6.
 
 
+def _appearance(img, box):
+    # Only keep a small grayscale crop. Flat patches have no identity and
+    # produce a spurious perfect correlation in normalized template matching.
+    x, y, u, v = map(round, box)
+    if min(u-x, v-y) < 10 or max(u-x, v-y) > 96:
+        return None
+    crop = cv2.cvtColor(img[y:v, x:u], cv2.COLOR_BGR2GRAY)
+    patch = cv2.resize(crop, (16, 16), interpolation=cv2.INTER_AREA)
+    return patch if patch.std() >= 7. else None
+
+
 class _Track:
-    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown")
+    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown", "previous", "patch")
 
     def __init__(self, tid, box, cls, t, window):
         self.tid, self.box, self.cls, self.last_t, self.shown = tid, box, cls, t, False
         self.hits = deque([True], maxlen=window)
+        self.previous = self.patch = None
+
+    def same_texture(self, img, box, name, t):
+        """Verify a large shift of a small confirmed detection against its last crop."""
+        if (name != self.cls or self.patch is None or not self.hits[-1]
+                or not 0. < t-self.last_t <= .25):
+            return False
+        x, y, u, v = self.box
+        w, h = u-x, v-y
+        if not (.85*w <= box[2]-box[0] <= 1.5*w and .8*h <= box[3]-box[1] <= 1.5*h
+                and abs(box[0]-x) <= 2.25*w and -.4*h <= box[3]-v <= 2.*h):
+            return False
+        current = _appearance(img, box)
+        return (current is not None and
+                cv2.matchTemplate(current, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0] >= .75)
+
+    def compact_step(self, box, t):
+        """A low, growing footprint can travel almost its height between samples."""
+        x, y, u, v = self.box
+        w, h = u-x, v-y
+        if not (self.hits[-1] and 0. < t-self.last_t <= .35
+                and w < box[2]-box[0] <= 1.4*w and h < box[3]-box[1] <= 1.4*h
+                and abs(box[0]+box[2]-x-u) <= .5*w and 0. < box[3]-v <= 1.1*h):
+            return False
+        if self.previous is None:
+            return not self.shown and len(self.hits) == 1
+        old, stamp = self.previous
+        if old[3] >= v or not 0. < self.last_t-stamp <= .35:
+            return False
+        scale = (t-self.last_t)/(self.last_t-stamp)
+        predicted = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
+        return .6 <= scale <= 1.6 and _iou(predicted, box) >= .45
+
+    def approaching(self, box, name, t):
+        """Match an already visible, growing footprint across two short intervals."""
+        if (not self.shown or name != self.cls or self.previous is None
+                or not self.hits[-1] or not 0. < t-self.last_t <= .35):
+            return False
+        old, stamp = self.previous
+        if not 0. < self.last_t-stamp <= .35:
+            return False
+        # Only accept forward motion with consistent expansion on both axes.
+        x, y, u, v = self.box
+        w, h = u-x, v-y
+        nw, nh = box[2]-box[0], box[3]-box[1]
+        if not (old[3] < v < box[3] and old[2]-old[0] < w < nw <= 1.55*w
+                and old[3]-old[1] < h < nh <= 1.65*h and h >= 8.):
+            return False
+        scale = (t-self.last_t)/(self.last_t-stamp)
+        if not .6 <= scale <= 1.6:
+            return False
+        # Extrapolation associates IDs only. Range and the published box
+        # always come from this exposure, never a prediction.
+        projected = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
+        return _iou(projected, box) >= .30
+
 
 
 def simulator_paper(img, box, cls, score):
@@ -161,7 +228,7 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
     """Check a closed lid twice and require independent motion on the ground plane."""
     # Only the calibrated RGB geometry is shared with the older reviewer.
     # No simulator metadata or actor projection participates in this check.
-    from ..carla_road_cover import _matches_cover, vision_cover_box
+    from .cover_geometry import _matches_cover, vision_cover_box
 
     if (ob.cls != 'object' or ob.track_id is None or not 0. < ob.score < .75
             or ob.detection_source != 'detector' or ob.observation_age_s != 0.
@@ -318,9 +385,16 @@ class HazardDetector:
         found = []
         for row in data[np.argsort(-data[:, 4])] if len(data) else []:
             box = tuple(float(v) for v in np.clip(row[:4], [0, 0, 0, 0], [W-1, H-1, W-1, H-1]))
-            if min(box[2]-box[0], box[3]-box[1]) < self.min_side or box_overlap(occlusion_mask, np.asarray(box)) > .5:
+            short, long = sorted((box[2]-box[0], box[3]-box[1]))
+            # A low obstacle can span many columns but only a few rows.
+            # Keep a full-sized axis and require repeated overlapping
+            # detections before publishing a new compact candidate.
+            compact = short < self.min_side
+            if compact and (short < .625*self.min_side or long < self.min_side or long > 4*short):
                 continue
-            area = (box[2]-box[0])*(box[3]-box[1])
+            if box_overlap(occlusion_mask, np.asarray(box)) > .5:
+                continue
+            area = short*long
             inside = False
             for ob in others:
                 # A flow track may still cover pavement just exposed by a
@@ -334,37 +408,68 @@ class HazardDetector:
                     break
             if inside or any(_iou(box, f[0]) > .6 for f in found):
                 continue
-            found.append((box, float(row[4]), self.names[int(row[5])]))
+            found.append((box, float(row[4]), self.names[int(row[5])], compact))
 
         # Expire before association. Otherwise one weak detection after a
         # vehicle clears can refresh an already expired, confirmed track.
         self.tracks = [k for k in self.tracks if t-k.last_t <= self.max_gap+1e-9]
         out, used = [], set()
-        for track in self.tracks:
+        # Give the immediately preceding exposure first choice. A missed
+        # track must not steal a new detection from a visible neighbour.
+        for track in sorted(self.tracks, key=lambda k: k.last_t, reverse=True):
             best = None
-            for i, (box, score, _) in enumerate(found):
-                if i not in used and _same_object(track.box, box) and (best is None or score > found[best][1]):
+            for i, (box, score, name, compact) in enumerate(found):
+                if i in used:
+                    continue
+                # The ordinary pixel tolerance exceeds the width of some
+                # boxes. Do not merge nearby specks into a confirmed track.
+                overlap = _iou(track.box, box)
+                if compact and (name != track.cls or (overlap < .3 and not (
+                        score >= self.conf and self.confirm >= 3 and track.compact_step(box, t)))):
+                    continue
+                if not _same_object(track.box, box):
+                    continue
+                # Prefer the box still covering this footprint to a more
+                # confident neighbour within the centre-distance tolerance.
+                if best is None or (overlap, score) > (_iou(track.box, found[best][0]), found[best][1]):
                     best = i
+            if best is None and track.shown:
+                matches = [i for i, (box, score, name, compact) in enumerate(found)
+                           if i not in used and not compact and score >= self.conf
+                           and (track.approaching(box, name, t)
+                                or (score >= self.instant and track.same_texture(img, box, name, t)))
+                           and not any(k is not track and k.hits[-1] and k.last_t < t
+                                       and _same_object(k.box, box) for k in self.tracks)]
+                if len(matches) == 1:
+                    best = matches[0]
             if best is None:
+                track.previous = None
                 track.hits.append(False)
                 continue
             used.add(best)
-            box, score, name = found[best]
+            box, score, name, compact = found[best]
+            # A class vote can change on an ordinary association. Keep its
+            # measured geometry, but still demand the current class on any
+            # later non-overlapping match.
+            track.previous = (track.box, track.last_t) if track.hits[-1] else None
             track.box, track.cls, track.last_t = box, name, t
             track.hits.append(True)
-            if score >= self.instant or sum(track.hits) >= self.confirm:
+            if (not compact and score >= self.instant) or sum(track.hits) >= self.confirm:
                 track.shown = True
             if track.shown:
                 out.append(Obstacle(track_id=track.tid, cls=name, score=score, box=box))
-        for i, (box, score, name) in enumerate(found):
+        for i, (box, score, name, compact) in enumerate(found):
             if i in used or score < self.conf:
                 continue
             track = _Track(self.next_id, box, name, t, self.window)
             self.next_id += 1
             self.tracks.append(track)
-            if score >= self.instant:
+            if score >= self.instant and not compact:
                 track.shown = True
                 out.append(Obstacle(track_id=track.tid, cls=name, score=score, box=box))
+        for track in self.tracks:
+            if track.shown and track.last_t == t:
+                track.patch = _appearance(img, track.box)
         return out
 
     def describe(self) -> dict:

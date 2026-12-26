@@ -95,7 +95,8 @@ def test_first_transverse_edge_cannot_cancel_a_stop_veto(case):
     # cannot turn a first sighting into a tracked approach.
     kind = {'queue': 'lead_vehicle', 'crosswalk': 'crosswalk'}.get(case, 'stop_line')
     target = StopTarget(kind, {'wrong_range': 6.9, 'nearer': 2.}.get(case, 7.28),
-                        row_v=280. if case == 'wrong_row' else 284.66, reached=case == 'reached')
+                        row_v=280. if case == 'wrong_row' else 284.66, reached=case == 'reached',
+                        observation_age_s=0. if case == 'queue' else float('inf'))
     camera = replace(CAM, calibrated=case != 'uncalibrated')
     signal.stop = target
     signal.stop_measured = case != 'unmeasured' and kind == 'stop_line' and not target.reached
@@ -108,4 +109,5 @@ def test_first_transverse_edge_cannot_cancel_a_stop_veto(case):
                           in_corridor=True, zone='truncated')] if case == 'pedestrian' else []
     advice = AdvisoryFSM(profile(None)).update(ok_road(), obstacles, t, True, signal, speed,
                                                corridor_verified=case != 'unverified')
-    assert advice.state == ('STOP' if case == 'pedestrian' else 'WAIT')
+    expected = 'STOP' if case == 'pedestrian' else 'SLOW' if case == 'queue' else 'WAIT'
+    assert advice.state == expected

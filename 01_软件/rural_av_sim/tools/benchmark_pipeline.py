@@ -27,13 +27,45 @@ def reset_replay(pipe):
         pipe.roaming.rng.seed(0)
 
 
+def match_camera_geometry(cfg, reference):
+    """Match only the lens calibration and scan grid for the same RGB recording."""
+    cfg["calibration"] = deepcopy(reference["calibration"])
+    for key in ("horizon_margin_ratio", "roi_bottom_ratio", "scan_rows"):
+        cfg["road"][key] = reference["road"][key]
+    cfg["road"]["fit"]["x_max_h"] = reference["road"]["fit"]["x_max_h"]
+
+
+# A matching advisory alone cannot establish the same stop/restart behavior.
+SAFETY_FIELDS = ("crosswalk_only", "crosswalk", "blocker_kind", "observation_age_s",
+                 "turning", "unresolved_amber", "guidance_age_s", "vehicle_anchored",
+                 "in_corridor", "distant_stop_candidate")
+
+
+def _finite_or_none(value):
+    return float(value) if value is not None and math.isfinite(value) else None
+
+
 def trace_frame(frame, out, cfg):
     """Compare the selected wheel target before actuator scaling or any vehicle I/O."""
     from ruralav.planning.steering_wheel import steer_basis
 
     turn, guide = out.steering_wheel_turn, out.road_guidance
     basis = steer_basis(out, cfg["vehicle"], cfg["steering_wheel"]["steering_ratio"])
-    return dict(frame=frame, light=out.signal.state, advice=out.advisory.state,
+    stop = out.signal.stop
+    gap = stop.distance_m if stop is not None else math.nan
+    return dict(frame=frame, light=out.signal.state, raw_light=out.signal.raw_state, advice=out.advisory.state,
+                crosswalk_only=bool(out.advisory.crosswalk_only), crosswalk=bool(out.advisory.crosswalk),
+                blocker_kind=out.advisory.blocker_kind,
+                observation_age_s=_finite_or_none(out.signal.observation_age_s),
+                turning=bool(out.signal.turning), unresolved_amber=bool(out.signal.unresolved_amber),
+                distant_stop_candidate=bool(out.signal.distant_stop_candidate),
+                guidance_age_s=_finite_or_none(guide.observation_age_s),
+                vehicle_anchored=bool(guide.vehicle_anchored),
+                in_corridor=sorted(ob.cls for ob in out.obstacles if ob.in_corridor),
+                stop_kind=stop.kind if stop is not None else None,
+                stop_distance_m=float(gap) if math.isfinite(gap) else None,
+                stop_measured=bool(out.signal.stop_measured),
+                stop_reached=bool(stop and stop.reached), stop_approach=bool(getattr(stop, "approach", False)),
                 objects=sorted(ob.cls for ob in out.obstacles), guidance=bool(guide.valid),
                 steering_valid=bool(turn.valid),
                 angle_deg=float(turn.angle_deg) if turn.valid and math.isfinite(turn.angle_deg) else None,
@@ -58,7 +90,8 @@ def compare(reference, current):
     result.update(common_angles=len(angles), max_angle_delta_deg=max(angles, default=None))
     # Older reference kits recorded display angles only. An absent field is
     # different from an explicit null (this frame has no usable target).
-    for key in ("control_angle_deg", "restart_path_blocked", "restart_path_verified", "pavement_unverified"):
+    for key in (*SAFETY_FIELDS, "control_angle_deg", "restart_path_blocked", "restart_path_verified", "pavement_unverified",
+                "raw_light", "stop_kind", "stop_distance_m", "stop_measured", "stop_reached", "stop_approach"):
         if not all(key in row for row in chain(a, b)):
             if any(key in row for row in chain(a, b)):
                 result.setdefault("unavailable_fields", []).append(key)
@@ -68,6 +101,9 @@ def compare(reference, current):
         if key == "control_angle_deg":
             deltas = [abs(x[key] - y[key]) for x, y in zip(a, b) if x[key] is not None and y[key] is not None]
             result.update(common_control_angles=len(deltas), max_control_angle_delta_deg=max(deltas, default=None))
+    # Only add the frame list to modern traces. Keep the legacy report schema.
+    if "control_angle_deg" in a[0] and "control_angle_deg" in b[0]:
+        result["display_angle_differences"] = [y["frame"] for x, y in zip(a, b) if x["angle_deg"] != y["angle_deg"]]
     return result
 
 
@@ -99,8 +135,7 @@ def run(config, device):
         raise ValueError("Only offline profiles are accepted")
     # Same simulated lens and crop on every machine. No signal, map or actor metadata.
     camera = load_config(ROOT/"configs/carla_cuda.yaml")
-    for key in ("calibration", "camera", "road"):
-        cfg[key] = camera[key]
+    match_camera_geometry(cfg, camera)
     cfg["camera"]["auto_horizon"] = False
     cfg["live"].update(active=True, pipelined=False)
     cfg["frontend_process"] = False
@@ -140,7 +175,7 @@ def run(config, device):
             if pipe.metric_depth.last_error:
                 raise RuntimeError(pipe.metric_depth.last_error)
             stages.append(out.timing_ms)
-            trace.append(dict(trace_frame(row["frame"], out, cfg), raw_light=out.signal.raw_state,
+            trace.append(dict(trace_frame(row["frame"], out, cfg),
                               opening=pipe.side_opening.confirmed if pipe.side_opening else "", ms=round(ms, 3)))
         dt = [r["ms"] for r in trace]
         return dict(device=pipe.device, manifest=hashlib.sha256(manifest).hexdigest(), models=models,

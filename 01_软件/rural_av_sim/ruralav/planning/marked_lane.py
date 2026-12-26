@@ -595,8 +595,6 @@ class MarkedLane:
         samples = None
         confirmed = set()
         for ob in obstacles:
-            if ob.carla_road_cover:
-                continue
             left, top, right, bottom = ob.box
             a, c = np.clip([int(left*w/self.camera.width)-3, int(right*w/self.camera.width)+4], 0, w)
             b, d = np.clip([int(top*h/self.camera.height)-3, int(bottom*h/self.camera.height)+4], 0, h)

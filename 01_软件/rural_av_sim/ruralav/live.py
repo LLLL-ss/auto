@@ -28,7 +28,7 @@ from urllib.request import Request, urlopen
 import cv2
 import numpy as np
 
-from .config import resolve_path
+from .config import capture_config, resolve_path
 
 log = logging.getLogger(__name__)
 
@@ -148,7 +148,7 @@ def live_config(cfg: dict, options: dict | None) -> dict:
     - 不读某段录像的方向盘传感器 CSV、OSD 车速 CSV（时间对不上）；
     - 车速取自 SpeedSource，未接入测速的摄像头使用操作员设定值。
     """
-    out = copy.deepcopy(cfg)
+    out = capture_config(cfg)
     out.setdefault("camera", {})["auto_horizon"] = False
     out["camera"].setdefault("detect_side_opening", True)
     out.setdefault("steering_wheel", {})["sensor_csv"] = None
