@@ -112,3 +112,25 @@ def test_texture_does_not_latch_a_stop_or_mask_a_second_lens(path, core):
         advice = fsm.update(ok_road(), [], .15*i, True, signal, 0., corridor_verified=True)
         assert signal.raw_state == ('yellow' if core else 'none')
         assert advice.state == ('WAIT' if core else 'CRUISE')
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("defect", ["clear", "white", "dim", "amber", "red", "strong", "partial"])
+def test_padding_around_a_dark_opening_cannot_supply_a_lamp(mirror, defect):
+    from ruralav.perception.lamp_surface import is_amber_surface
+
+    image = np.full((240, 320, 3), (24, 140, 210), np.uint8)
+    patch = image[70:86, 145:152]
+    patch[:] = (12, 14, 18)
+    patch[6:9, 2] = (128, 146, 164)
+    patch[4:9, 5:] = (91, 103, 120)
+    patch[10, 5] = (170, 204, 220)
+    patch[-1, 3:] = (118, 130, 155)
+    if defect in ("white", "dim", "amber", "red"):
+        patch[7, 3] = {"white": (235,)*3, "dim": (0, 97, 135),
+                       "amber": (4, 171, 250), "red": (12, 28, 175)}[defect]
+    if mirror:
+        patch[:] = patch[:, ::-1].copy()
+    box = (145, 70, 152, 86) if defect != "partial" else (145, 70, 147, 86)
+    answer = is_amber_surface(image, box, fallback=False, score=.64 if defect == 'strong' else .22)
+    assert bool(answer) == (defect == "clear")

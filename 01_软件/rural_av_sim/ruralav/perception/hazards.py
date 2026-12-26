@@ -50,11 +50,36 @@ def _same_object(track_box, box) -> bool:
 
 
 class _Track:
-    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown")
+    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown", "previous")
 
     def __init__(self, tid, box, cls, t, window):
         self.tid, self.box, self.cls, self.last_t, self.shown = tid, box, cls, t, False
         self.hits = deque([True], maxlen=window)
+        self.previous = None
+
+    def approaching(self, box, name, t):
+        """Match an already visible, growing footprint across two short intervals."""
+        if (not self.shown or name != self.cls or self.previous is None
+                or not self.hits[-1] or not 0. < t-self.last_t <= .35):
+            return False
+        old, stamp = self.previous
+        if not 0. < self.last_t-stamp <= .35:
+            return False
+        # Only accept forward motion with consistent expansion on both axes.
+        x, y, u, v = self.box
+        w, h = u-x, v-y
+        nw, nh = box[2]-box[0], box[3]-box[1]
+        if not (old[3] < v < box[3] and old[2]-old[0] < w < nw <= 1.55*w
+                and old[3]-old[1] < h < nh <= 1.65*h and h >= 8.):
+            return False
+        scale = (t-self.last_t)/(self.last_t-stamp)
+        if not .6 <= scale <= 1.6:
+            return False
+        # Extrapolation associates IDs only. Range and the published box
+        # always come from this exposure, never a prediction.
+        projected = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
+        return _iou(projected, box) >= .30
+
 
 
 def simulator_paper(img, box, cls, score):
@@ -358,11 +383,23 @@ class HazardDetector:
                     continue
                 if _same_object(track.box, box) and (best is None or score > found[best][1]):
                     best = i
+            if best is None and track.shown:
+                matches = [i for i, (box, score, name, compact) in enumerate(found)
+                           if i not in used and not compact and score >= self.conf
+                           and track.approaching(box, name, t)
+                           and not any(k is not track and _same_object(k.box, box) for k in self.tracks)]
+                if len(matches) == 1:
+                    best = matches[0]
             if best is None:
+                track.previous = None
                 track.hits.append(False)
                 continue
             used.add(best)
             box, score, name, compact = found[best]
+            # A class vote can change on an ordinary association. Keep its
+            # measured geometry, but still demand the current class on any
+            # later non-overlapping match.
+            track.previous = (track.box, track.last_t) if track.hits[-1] else None
             track.box, track.cls, track.last_t = box, name, t
             track.hits.append(True)
             if (not compact and score >= self.instant) or sum(track.hits) >= self.confirm:

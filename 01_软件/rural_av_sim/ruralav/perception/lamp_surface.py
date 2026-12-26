@@ -104,6 +104,16 @@ def is_amber_surface(image, box, *, fallback, score):
         return False
     hue, sat, value = hsv
     h, w = value.shape
+    # The padded colour crop may include an illuminated sign beside an
+    # otherwise dark opening. Check the original detector footprint. Even
+    # one saturated warm sample, a bright core or a dim lens vetoes removal.
+    if (not fallback and score < .25 and 5 <= w <= 9 and 1.8*w <= h <= 3*w
+            and (value < 65).mean() > .60 and value.max() < 225
+            and not ((value >= 100) & (sat >= 100)).any()
+            and not (value[h//3:h-h//3, w//3:w-w//3] >= 190).any()
+            and np.count_nonzero(value >= 190) <= 1
+            and not _dim_aperture(*hsv)):
+        return True
     if w >= 8 and h >= 1.6*w:
         # A single saturated pixel or a flat rectangular ink patch can
         # otherwise bypass all surface checks, even beside a real signal.

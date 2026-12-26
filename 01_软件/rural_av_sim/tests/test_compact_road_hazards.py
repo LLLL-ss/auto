@@ -45,3 +45,52 @@ def test_unreliable_small_candidates_cannot_confirm(case):
                           confidence=.15 if case == "weak" else .65,
                           others=[truck] if case == "inside" else (),
                           mask=np.ones(FRAME.shape[:2], np.uint8) if case == "masked" else None)
+
+
+def test_approaching_hazard_survives_accelerating_image_motion():
+    detector = _detector()
+    found = []
+    for i, box in enumerate(((324, 335, 345, 344), (330, 353, 355, 365), (338, 376, 371, 394))):
+        detector.model.rows = [[*box, .72, 2]]
+        ob, = detector.detect(FRAME, .22*i)
+        assert ob.box == box
+        found.append(ob.track_id)
+    assert found[0] == found[1] == found[2]
+
+
+@pytest.mark.parametrize("fault", ["side", "farther", "miss", "class", "tiny"])
+def test_a_different_object_does_not_inherit_an_approaching_track(fault):
+    detector = _detector()
+    for i, box in enumerate(((324, 335, 345, 344), (330, 353, 355, 365))):
+        detector.model.rows = [[*box, .72, 2]]
+        previous, = detector.detect(FRAME, .22*i)
+    if fault == "miss":
+        detector.model.rows = []
+        assert detector.detect(FRAME, .3) == []
+    box = {"side": (365, 376, 398, 394), "farther": (338, 315, 371, 333),
+           "tiny": (338, 383, 349, 391)}.get(fault, (338, 376, 371, 394))
+    detector.model.rows = [[*box, .72, 0 if fault == 'class' else 2]]
+    new, = detector.detect(FRAME, .44)
+    assert new.track_id != previous.track_id
+
+
+def test_initial_rock_vote_does_not_reset_the_geometry_of_a_current_object():
+    detector = _detector()
+    # The first two exposures are still below the confirmation count.
+    # The model settles on object as the surface comes into view.
+    observations = (
+        (0., (317.75, 323.5, 336.25, 330.), .27, 0),
+        (.24, (323.5, 335.5, 344.5, 344.5), .27, 0),
+        (.46, (330., 352.75, 355., 364.75), .51, 2),
+        (.69, (338., 376., 371., 394.), .83, 2),
+    )
+    frames = []
+    for stamp, box, score, kind in observations:
+        detector.model.rows = [[*box, score, kind]]
+        frames.append(detector.detect(FRAME, stamp))
+    assert frames[:2] == [[], []]
+    first, = frames[2]
+    last, = frames[3]
+    assert first.cls == last.cls == 'object'
+    assert last.box == (338., 376., 371., 394.)
+    assert last.track_id == first.track_id
