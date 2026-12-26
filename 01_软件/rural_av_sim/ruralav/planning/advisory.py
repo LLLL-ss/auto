@@ -78,14 +78,10 @@ def stop_place_text(stop) -> str:
         if stop.kind == "crosswalk":
             return f"车头距人行横道近端约 {stop.distance_m:.1f} m，继续确认停止线"
         return f"车头距停止线约 {stop.distance_m:.1f} m"
-    if stop.kind == 'stop_line':
-        from ..carla_camera import LaneStop
-        if isinstance(stop, LaneStop):
-            if stop.reached:
-                return '已到地图停止点，不再前行'
-            if math.isfinite(stop.distance_m):
-                return f'车头距地图停止点约 {stop.distance_m:.2f} m'
-            return '地图停止点前'
+    # Optional presentation for archived reports. Current camera stops
+    # carry only measured image geometry and require no adapter imports.
+    if stop.kind == 'stop_line' and getattr(stop, 'display_place', None):
+        return stop.display_place
     text = STOP_PLACE.get(stop.kind, STOP_PLACE["none"])
     if stop.kind == "lead_vehicle":
         return f"{text}（{stop.note}）" if stop.note else text
@@ -100,17 +96,36 @@ def stop_place_text(stop) -> str:
 def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, decel, signal_near):
     """Check this exposure's stopping margin, also used when fresher speed feedback arrives."""
     stop = getattr(signal, 'stop', None)
+    tracked = isinstance(stop, VisualStop)
+    # A queue target is the safe gap behind a visible vehicle. It needs a
+    # rolling approach based on the braking margin, rather than the generic
+    # signal-near window. The same low-speed allowance keeps an unlocated
+    # visual approach from turning into an early stationary hold.
+    queue_or_unlocated_approach = bool(
+        stop is not None and (stop.kind == 'lead_vehicle'
+                              or (tracked and stop.kind == 'none' and stop.approach)))
     # Coasting down to the regulated speed can cross the ordinary 0.8 m/s
     # motion threshold. A confirmed approach gets a lower rolling threshold
     # while the actuator still requires rolling state and live speed feedback.
     # Leave a dead band above sensor noise and never re-start a stopped car.
-    rolling_floor = max(.3, .5 * moving)
+    rolling_floor = (max(.2, .25 * moving) if queue_or_unlocated_approach
+                     else max(.3, .5 * moving))
     if (not verified_path or not rolling_floor < speed_mps < APPROACH_LIMIT_MPS
             or stop is None or stop.reached or not signal.enabled or signal.turning
             or signal.state not in ('red', 'yellow')):
         return False
     margin = speed_mps*reaction + speed_mps*speed_mps/(2.*decel) + 1.5
-    tracked = isinstance(stop, VisualStop)
+    if stop.kind == 'lead_vehicle':
+        fresh_signal = signal.raw_state == signal.state and signal.observation_age_s == 0.
+        held_signal = (signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4)
+        queue_age = getattr(stop, 'observation_age_s', math.inf)
+        if not (fresh_signal or held_signal) or not 0. <= queue_age <= 1.5:
+            return False
+        # A brief lamp miss may bridge a camera exposure only while the same
+        # queue target is still recent. Subtract the possible travel during
+        # that gap so a cached range cannot authorize driving past the car.
+        distance = stop.distance_m - max(speed_mps, 0.) * max(queue_age, signal.observation_age_s)
+        return math.isfinite(distance) and distance > margin
     if tracked and math.isfinite(stop.coast_range_m):
         if stop.kind == 'crosswalk':
             return (stop.approach and signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
@@ -169,6 +184,14 @@ def weak_unconfirmed_yellow(signal) -> bool:
             and 0. < size <= 1.6*width)
 
 
+def _turn_only_yellow(signal) -> bool:
+    """A lone turn arrow does not regulate a straight-ahead restart."""
+    lamps = [lamp for lamp in getattr(signal, "lamps", ())
+             if getattr(lamp, "relevant", False) and getattr(lamp, "color", None) == "yellow"]
+    return bool(lamps) and all(getattr(lamp, "shape", "") in ("arrow_left", "arrow_right", "digits")
+                               for lamp in lamps)
+
+
 def pending_start_signal(signal, pending, *, stopped, can_release=True,
                          after_non_signal_stop=False):
     """Only a current, confirmed green can cancel a pending start veto."""
@@ -179,6 +202,8 @@ def pending_start_signal(signal, pending, *, stopped, can_release=True,
         return False
     raw = getattr(signal, "raw_state", None)
     state = getattr(signal, "state", None)
+    if stopped and raw == "yellow" and _turn_only_yellow(signal):
+        return pending
     if (state == 'none' and raw == 'red' and getattr(signal, 'distant_stop_candidate', False)
             and signal.observation_age_s == 0. and signal.stop is None):
         # The recognizer retained the pixel for confirmation. A first,
@@ -192,6 +217,68 @@ def pending_start_signal(signal, pending, *, stopped, can_release=True,
     if can_release and state == raw == "green" and getattr(signal, "observation_age_s", None) == 0.:
         return False
     return pending
+
+
+class AmberRecheck:
+    """One unconfirmed yellow observation, independent of the brake phase.
+
+    The planner and sender see different clocks and may have different vetoes.
+    Both require the same independent visual evidence to dismiss a candidate.
+    A missing review means only a fresh green can release the signal stop.
+    """
+
+    def __init__(self, release_frames):
+        self.required = max(8, release_frames)
+        self.reset()
+
+    def reset(self):
+        self.last = None
+        self.count = 0
+        self.region = None
+
+    def _near(self, box):
+        if self.region is None:
+            return True
+        x, y, r, b = self.region
+        left, top, right, bottom = box
+        pad = max(8., r-x, b-y)
+        return left < r+pad and right > x-pad and top < b+pad and bottom > y-pad
+
+    def observe(self, signal, stamp, *, first, fresh, stationary, clear, allowed):
+        """Register on the candidate frame, count only later verified frames."""
+        if first:
+            self.reset()
+        elif self.last is None:
+            return False
+        observed = (signal is not None and signal.enabled and not signal.turning
+                    and signal.observation_age_s == 0.)
+        if signal is not None and (signal.state != 'none' or signal.stop is not None
+                                   or signal.stop_measured or signal.raw_state not in ('none', 'yellow')):
+            self.reset()
+            return False
+        if signal is not None and signal.raw_state == 'yellow':
+            lit = [l for l in signal.lamps if l.relevant and l.color != 'off']
+            lamp = lit[0] if len(lit) == 1 else None
+            isolated = lamp is not None and lamp.color == 'yellow' and lamp.shape == 'unknown'
+            unresolved = isolated and lamp.size_px == 0.
+            # A repeated, consecutive vote or a second housing can be a real
+            # signal. A lone flicker in the same region after clean exposures
+            # restarts the count, never shortens it.
+            repeat = (self.count > 0 and unresolved and self.region is not None and self._near(lamp.box))
+            eligible = unresolved or (stationary and (not lit or (isolated and signal.unresolved_amber)))
+            if fresh and observed and eligible and (first or repeat):
+                self.last, self.count = stamp, 0
+                self.region = lamp.box if lamp is not None else None
+            else:
+                self.reset()
+            return False
+        if (self.last is None or not fresh or not observed or not clear or stamp <= self.last
+                or any(l.relevant and (l.color != 'off' or self._near(l.box)) for l in signal.lamps)):
+            self.count = 0
+            return False
+        self.count = self.count + 1 if stamp - self.last <= .6 else 1
+        self.last = stamp
+        return allowed and self.count >= self.required
 
 
 class _QueueLead(NamedTuple):
@@ -254,8 +341,7 @@ class AdvisoryFSM:
         self.right_active = False
         self.light_memory = None
         self.start_signal_pending = False
-        self.start_signal_confirmed = False
-        self.start_signal_clear_frames = 0
+        self._amber = AmberRecheck(self.release)
         self.waiting_for_green = False
         self.queue_lead = None
         self.blocker_clear_frames = self.release
@@ -329,31 +415,13 @@ class AdvisoryFSM:
             prior_pending = self.start_signal_pending
             self.start_signal_pending = pending_start_signal(
                 signal, prior_pending, stopped=stopped, can_release=fresh_frame)
-            if (stopped and fresh_frame and self.start_signal_pending
-                    and signal is not None and getattr(signal, "enabled", False)
-                    and not getattr(signal, "turning", False)
-                    and signal.state in ("red", "yellow")):
-                self.start_signal_confirmed = True
-                self.start_signal_clear_frames = 0
-            elif (self.start_signal_pending and not self.start_signal_confirmed
-                  and fresh_frame and signal is not None
-                  and getattr(signal, "enabled", False) and not getattr(signal, "turning", False)
-                  and signal.state == signal.raw_state == "none"
-                  and signal.observation_age_s == 0.):
-                # A single-frame red/yellow candidate while stationary can be
-                # a reflection or a side lamp. Keep the immediate veto, then
-                # release it after fresh clear exposures when no regulated
-                # stop was ever confirmed. Confirmed red/yellow remains
-                # latched until a current green, as required by the rule.
-                self.start_signal_clear_frames += 1
-                if self.start_signal_clear_frames >= self.release:
-                    self.start_signal_pending = False
-                    self.start_signal_clear_frames = 0
-            elif fresh_frame and self.start_signal_pending:
-                self.start_signal_clear_frames = 0
+            if self.start_signal_pending and self._amber.observe(
+                    signal, t, first=not prior_pending, fresh=fresh_frame, stationary=stopped,
+                    clear=not opening and corridor_available and (corridor_verified or road.status == 'ok'),
+                    allowed=want in ('CRUISE', 'SLOW', 'PASS') and not self.waiting_for_green):
+                self.start_signal_pending = False
             if not self.start_signal_pending:
-                self.start_signal_confirmed = False
-                self.start_signal_clear_frames = 0
+                self._amber.reset()
             if stopped and self.start_signal_pending and want in ("CRUISE", "SLOW", "PASS"):
                 want, why = "WAIT", "起步时检测到红黄灯，等待当前画面确认绿灯"
                 index, kind = None, ""

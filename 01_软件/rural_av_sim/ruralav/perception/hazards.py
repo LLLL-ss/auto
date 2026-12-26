@@ -161,7 +161,7 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
     """Check a closed lid twice and require independent motion on the ground plane."""
     # Only the calibrated RGB geometry is shared with the older reviewer.
     # No simulator metadata or actor projection participates in this check.
-    from ..carla_road_cover import _matches_cover, vision_cover_box
+    from .cover_geometry import _matches_cover, vision_cover_box
 
     if (ob.cls != 'object' or ob.track_id is None or not 0. < ob.score < .75
             or ob.detection_source != 'detector' or ob.observation_age_s != 0.
@@ -318,9 +318,16 @@ class HazardDetector:
         found = []
         for row in data[np.argsort(-data[:, 4])] if len(data) else []:
             box = tuple(float(v) for v in np.clip(row[:4], [0, 0, 0, 0], [W-1, H-1, W-1, H-1]))
-            if min(box[2]-box[0], box[3]-box[1]) < self.min_side or box_overlap(occlusion_mask, np.asarray(box)) > .5:
+            short, long = sorted((box[2]-box[0], box[3]-box[1]))
+            # A low obstacle can span many columns but only a few rows.
+            # Keep a full-sized axis and require repeated overlapping
+            # detections before publishing a new compact candidate.
+            compact = short < self.min_side
+            if compact and (short < .625*self.min_side or long < self.min_side or long > 4*short):
                 continue
-            area = (box[2]-box[0])*(box[3]-box[1])
+            if box_overlap(occlusion_mask, np.asarray(box)) > .5:
+                continue
+            area = short*long
             inside = False
             for ob in others:
                 # A flow track may still cover pavement just exposed by a
@@ -334,7 +341,7 @@ class HazardDetector:
                     break
             if inside or any(_iou(box, f[0]) > .6 for f in found):
                 continue
-            found.append((box, float(row[4]), self.names[int(row[5])]))
+            found.append((box, float(row[4]), self.names[int(row[5])], compact))
 
         # Expire before association. Otherwise one weak detection after a
         # vehicle clears can refresh an already expired, confirmed track.
@@ -342,27 +349,33 @@ class HazardDetector:
         out, used = [], set()
         for track in self.tracks:
             best = None
-            for i, (box, score, _) in enumerate(found):
-                if i not in used and _same_object(track.box, box) and (best is None or score > found[best][1]):
+            for i, (box, score, name, compact) in enumerate(found):
+                if i in used:
+                    continue
+                # The ordinary pixel tolerance exceeds the width of some
+                # boxes. Do not merge nearby specks into a confirmed track.
+                if compact and (name != track.cls or _iou(track.box, box) < .3):
+                    continue
+                if _same_object(track.box, box) and (best is None or score > found[best][1]):
                     best = i
             if best is None:
                 track.hits.append(False)
                 continue
             used.add(best)
-            box, score, name = found[best]
+            box, score, name, compact = found[best]
             track.box, track.cls, track.last_t = box, name, t
             track.hits.append(True)
-            if score >= self.instant or sum(track.hits) >= self.confirm:
+            if (not compact and score >= self.instant) or sum(track.hits) >= self.confirm:
                 track.shown = True
             if track.shown:
                 out.append(Obstacle(track_id=track.tid, cls=name, score=score, box=box))
-        for i, (box, score, name) in enumerate(found):
+        for i, (box, score, name, compact) in enumerate(found):
             if i in used or score < self.conf:
                 continue
             track = _Track(self.next_id, box, name, t, self.window)
             self.next_id += 1
             self.tracks.append(track)
-            if score >= self.instant:
+            if score >= self.instant and not compact:
                 track.shown = True
                 out.append(Obstacle(track_id=track.tid, cls=name, score=score, box=box))
         return out

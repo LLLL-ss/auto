@@ -71,7 +71,10 @@ def test_either_unverified_or_old_pavement_blocks_restart_until_new_frame(path, 
     link = camera_link(path, tmp_path, motion, speed=9.)
     link.update(sample(age=age, unverified=unverified))
     assert link.target.mode == 'hold' and link.target.steer_units is None
+    # Reanalysing the same exposure under a new ID cannot clear the veto.
     link.update(sample(age=0., unverified=False, idx=2))
+    assert link.target.mode == 'hold'
+    link.update(replace(sample(age=0., unverified=False, idx=3), lane_capture_time=9.98))
     assert link.target.mode == 'cruise'
     if motion == 'braked':
         assert link.controller.poll(10.) is protocol.START

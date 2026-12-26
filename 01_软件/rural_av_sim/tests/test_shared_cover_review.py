@@ -202,3 +202,46 @@ def test_near_cover_and_higher_resolution_require_the_same_evidence(scale, dista
     warp = ego_ground_homography(camera, 1., .4, 0.)
     mask = np.ones((240, 320), np.float32)
     assert bool(pavement_cover(image, previous, mask, ob, [ob], camera, warp)) == (case == 'round')
+
+
+@pytest.mark.parametrize('path', PROFILES)
+@pytest.mark.parametrize('change', ['same', 'hole', 'new_track', 'lost', 'overlap', 'weak_road'])
+def test_confirmed_lid_during_braking_still_requires_current_evidence(replay, monkeypatch, path, change):
+    from ruralav.speed import SpeedSource
+    sample = SpeedSource.sample_at
+
+    def stop(self, t):
+        value, origin, key = sample(self, t)
+        return (0. if t >= 9*.228 else value), origin, key
+
+    monkeypatch.setattr(SpeedSource, 'sample_at', stop)
+    motion = VisualMotion(valid=True, direction='straight', yaw_rate_deg_s=0., sd_rate_deg_s=.02,
+                          n_tracks=150, n_inliers=130, confidence=.9, observation_dt_s=.228)
+    monkeypatch.setattr(VisualMotionTracker, 'update', lambda *_a, **_k: replace(motion))
+    mask = np.zeros((240, 320), np.float32)
+    mask[124:211] = 1.
+
+    def frames():
+        for i in range(12):
+            image, box = exposure(7.6-min(i, 8)*.456, 'hole' if change == 'hole' and i == 10 else 'round')
+            track = 19 if change == 'new_track' and i >= 10 else 17
+            observations = [(track, 'object', .35, box)] if i >= 5 else []
+            if i == 10 and change == 'lost':
+                observations = []
+            if i == 10 and change == 'overlap':
+                observations.append((11, 'car', .95, (245., 220., 395., 375.)))
+            if i == 10 and change == 'weak_road':
+                mask[158:180, 153:165] = .3
+            yield image, observations, 'none'
+
+    trace = replay(path, mask, frames(), speed_kmh=7.2)
+    assert trace[8].obstacles[0].clear_kind == 'low'
+    assert trace[9].prediction.raw_speed_mps == 0.
+    if change == 'same':
+        for result in trace[9:]:
+            assert result.obstacles[0].clear_kind == 'low'
+            assert result.road_guidance.valid and result.advisory.state == 'SLOW'
+    else:
+        assert not any('井盖' in o.clear_note for result in trace[10:] for o in result.obstacles)
+        if change == 'overlap':
+            assert trace[10].advisory.state == 'STOP'

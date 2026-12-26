@@ -20,21 +20,16 @@ import re
 import threading
 import time
 from collections import deque
-from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 from . import protocol
 from .carla_status import MAX_LANE_STATUS_AGE_S, MAX_REPLY_AGE_S, CarlaStatus, parse_carla_status
 from .controller import MODE_TEXT, DriveTarget, VehicleController
-from .mapping import MOVING_MODES, STOPPED_KMH, recorded_speed_kmh, steer_basis, target_from_result
+from .mapping import MOVING_MODES, steer_basis, target_from_result
 from .transport import UDP_REJECTED, RemoteRejected, SendResult, ServerControlApi, create_transport, estop_repeat
 from ..config import camera_vision_active, carla_live_vehicle
-from ..planning.advisory import can_approach_stop, pending_start_signal
-
-# Includes analysis, result queue and any prior exposure used for guidance.
-MAX_CAMERA_AGE_S = .6
-START_SIGNAL_HOLD = "起步信号待确认，等待当前画面确认绿灯或人工接管"
+from .camera_policy import CameraFeedback, CameraPolicy, MAX_CAMERA_AGE_S, START_SIGNAL_HOLD
 
 CONNECTION_TEXT = {
     "idle": "未连接", "checking": "正在等待服务端状态回包…", "online": "已连接（状态回包已确认）",
@@ -61,25 +56,11 @@ PRECISION_COLUMNS = ("steer_wheel_deg", "steer_ratio", "steer_units_exact", "ste
                      "steer_sent_units", "steer_round_err", "steer_track_err")
 
 
-def _start_speed_kmh(result):
-    from ..planning.steering_wheel import SteeringWheelEstimator
-    speed = recorded_speed_kmh(result)
-    source = getattr(result.prediction, 'speed_source', None)
-    if source in SteeringWheelEstimator.OBSERVED_SPEED_SOURCES and 0. <= speed < math.inf:
-        return speed
-    return math.nan
-
-
 class VehicleLink:
     def __init__(self, cfg: dict, transport=None, clock=time.monotonic, log_dir: str | Path | None = None):
         self.options = cfg["vehicle"]
         self.camera_control = (camera_vision_active(cfg) or self.options.get("live_camera", False)
                                or carla_live_vehicle(self.options))
-        signal = cfg.get('advisory', {}).get('signal') or {}
-        self._signal_limits = dict(moving=float(signal.get('moving_speed_mps', .8)),
-                                   reaction=float(signal.get('reaction_s', 1.)),
-                                   decel=float(signal.get('comfort_decel_mps2', 2.5)),
-                                   signal_near=float(signal.get('stop_within_m', 25.)))
         self.default_ratio = float(cfg.get("steering_wheel", {}).get("steering_ratio") or 15.)
         self.controller = VehicleController(self.options)
         self._injected_transport = transport is not None
@@ -114,14 +95,7 @@ class VehicleLink:
         self.events: deque = deque(maxlen=300)
         self.event_total = 0
         self.target = DriveTarget()
-        self._rolling_only = False
-        self._unverified_rolling_frame = False
-        self._approach_signal = None
-        self._start_signal_pending = False
-        self._awaiting_green_start = False
-        self._yellow_recheck: tuple[float, int] | None = None  # latest exposure, consecutive clear frames
-        self._amber_region = None
-        self._yellow_release = max(8, int(cfg.get('advisory', {}).get('release_frames', 8)))
+        self.camera_policy = CameraPolicy(cfg, self.controller, self.camera_control)
         self.steer_basis: tuple[float, float] | None = None   # 车辆跟的方向盘角、转向比（v0.34.0，只用于记录和显示）
         self.frame = (None, None, "")
         log = self.options.get("log", {})
@@ -145,7 +119,6 @@ class VehicleLink:
         self._alive_at = -math.inf                  # 最近一次有证据表明对端在接收的时刻
         self._estop_at: float | None = None         # 最近一次发出急刹的时刻
         self._last_video_t: float | None = None
-        self._latest_exposure = -math.inf
         self._last_frame: tuple | None = None       # 最近一次提交的（帧号, 视频时间）；开启自动输出时不清除
         self._hold_until = 0.
 
@@ -204,239 +177,21 @@ class VehicleLink:
                     self._event("INFO", detail="关闭自动输出：停车并挂空挡" + (f"（{reason}）" if reason else ""))
         self._wake.set()
 
-    def _camera_target(self, result, target, now):
-        """Use the timestamp of the evidence, even when the UI carries a band forward."""
-        from ..planning.corridor_steering import CorridorSteeringEstimator
-        captured = getattr(result, 'lane_capture_time', None)
-        guidance = getattr(result, 'road_guidance', None)
-        # Telemetry can establish standstill but cannot supply a path for
-        # starting. A steering sample alone may outlive a lost corridor.
-        if guidance is None and getattr(result.prediction, "raw_speed_mps", None) == 0.:
-            return DriveTarget('hold', None, '起步等待本帧视觉走廊')
-        # A turn computed before a road or speed dropout may still look
-        # valid. Releasing a brake requires both inputs on this exposure.
-        if self.controller.engaged and self.controller.motion in ('braked', 'estop'):
-            if not getattr(guidance, 'enabled', False):
-                return DriveTarget('hold', None, '起步等待本帧视觉走廊')
-            if not math.isfinite(_start_speed_kmh(result)):
-                return DriveTarget('hold', None, '起步等待本帧有效车速')
-        age = getattr(guidance, 'observation_age_s', 0.)
-        turn = getattr(result, 'steering_wheel_turn', None)
-        # steer_basis accepts the current filtered changeover target even
-        # when the display is waiting for the old angle to cross zero.
-        if (not isinstance(captured, (float, int)) or not isinstance(age, (float, int))
-                or not 0. <= age <= MAX_CAMERA_AGE_S or not 0. <= now - captured <= MAX_CAMERA_AGE_S - age
-                or getattr(turn, 'source', None) != CorridorSteeringEstimator.SOURCE
-                or target.steer_units is None or not math.isfinite(target.steer_units)
-                or (guidance is not None and not guidance.valid)):
-            return DriveTarget('hold', None, '等待新鲜视觉转向建议')
-        # A result can arrive during the send or just after it. Its image
-        # may still predate the brake even if it meets the normal age limit.
-        observed = captured - age
-        if (self.controller.camera_stop_pending(now) or self.controller.brake_in_flight
-                or observed <= self.controller.last_rolling_brake_at):
-            return DriveTarget('hold', None, '等待制动指令发出后的新画面')
-        if self.controller.motion != 'rolling' and getattr(guidance, 'restart_path_blocked', False):
-            return DriveTarget('hold', None, '停车后等待本帧近处路面确认')
-        return replace(target, valid_until=observed + MAX_CAMERA_AGE_S)
+    def _camera_feedback(self, now):
+        """Translate the connected adapter's measurements. Never use a UI setpoint as feedback."""
+        if not carla_live_vehicle(self.options):
+            return None
+        status = self._fresh_carla_status(now)
+        if not self._camera_status_ready(status) or self._collision_latched:
+            return CameraFeedback(veto='等待本机 CARLA 相机回报')
+        return CameraFeedback(status.speed_kmh, 'carla_telemetry', self._lane_frame_at + MAX_LANE_STATUS_AGE_S)
 
-    def _camera_speed_target(self, result, target, speed_kmh, feedback_source):
-        """Apply the same stop envelope to new feedback without promoting a WAIT or STOP."""
-        signal = getattr(result, 'signal', None)
-        stop = getattr(signal, 'stop', None)
-        if (result.advisory.state == 'SLOW' and not getattr(result.advisory, 'crosswalk_only', False)
-                and getattr(signal, 'state', None) in ('red', 'yellow')
-                and (getattr(stop, 'kind', None) in ('stop_line', 'crosswalk') or getattr(stop, 'approach', False))):
-            # A setpoint, recording or throttle estimate is not live vehicle
-            # feedback. Only a matched speed adapter supplies speed_kmh.
-            if speed_kmh is None or getattr(result.prediction, 'speed_source', None) != feedback_source:
-                return DriveTarget('hold', None, '红黄灯前缺少实测车速，停车等待')
-            guide = result.road_guidance
-            verified = (result.calibrated and guide is not None and guide.valid and guide.vehicle_anchored
-                        and guide.polygon_ground is not None and not guide.pavement_unverified
-                        and guide.observation_age_s == 0.)
-            speeds = (recorded_speed_kmh(result), speed_kmh)
-            if (self.controller.motion != 'rolling'
-                    or not all(can_approach_stop(signal, speed/3.6, verified_path=verified, **self._signal_limits)
-                               for speed in speeds)):
-                return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
-            self._approach_signal = signal
-            coast_only = math.isfinite(getattr(stop, 'coast_range_m', math.nan))
-            mode = 'coast' if coast_only or speed_kmh >= 5.5 or target.mode == 'coast' else 'slow'
-            return replace(target, mode=mode, reason=result.advisory.reason)
-        if speed_kmh is None:
-            return target
-        if self._restart_needs_road(speed_kmh):
-            return DriveTarget('hold', None, '停车后等待本帧近处路面确认')
-        # Actuator calibration for the feedback-equipped simulator. A zebra
-        # alone can limit gas, but never substitutes for the stop-bar checks.
-        zebra = target.mode == 'slow' and getattr(result.advisory, 'crosswalk', False)
-        if zebra and speed_kmh < 11. and getattr(result.advisory, 'crosswalk_only', False):
-            floor = round(max(204., min(233., 219. + 3.*(speed_kmh-7.))))
-            return replace(target, reason=result.advisory.reason, throttle_floor=floor)
-        if speed_kmh >= (9. if target.mode == 'slow' else 12.):
-            return replace(target, mode='coast', reason='仿真控速')
-        return replace(target, reason=result.advisory.reason, throttle_floor=219 if zebra else 0)
-
-    def _restart_needs_road(self, speed_kmh):
-        # A post-brake image may have used the last rolling speed. A halt
-        # reported before or after analysis must veto the same pending start.
-        return (self._unverified_rolling_frame and self.controller.motion in ('braked', 'estop')
-                and speed_kmh < STOPPED_KMH)
-
-    def _guard_rolling_only(self, result, target, speed_kmh):
-        """A held display corridor may bridge a short gap, never authorize a restart."""
-        guidance = getattr(result, 'road_guidance', None)
-        self._rolling_only = bool(target.valid_until is not None and guidance is not None and
-                                  (guidance.pavement_unverified or guidance.observation_age_s > 0.))
-        if not self._rolling_only:
-            return target
-        c = self.controller
-        braking = c._pending is not None and c._pending.command.kind in ('brake', 'estop')
-        # Initial gear and motion are unknown until the mandatory brake was
-        # sent. Check again before issuing a command, including during setup.
-        stopped = (c.motion in ('braked', 'estop') or (c.motion != 'rolling' and c.gear == 'D')
-                   or recorded_speed_kmh(result) < STOPPED_KMH
-                   or (speed_kmh is not None and speed_kmh < STOPPED_KMH))
-        if stopped or braking:
-            return DriveTarget('hold', None, '起步等待本帧路面确认')
-        return target
-
-    def _guard_approach_feedback(self, speed_kmh):
-        # Between images the chassis can veto an already verified approach.
-        # Feedback alone must never refresh the exposure or permit a start.
-        if self._approach_signal is not None and not can_approach_stop(
-                self._approach_signal, speed_kmh/3.6, verified_path=True, **self._signal_limits):
-            self.hold('红黄灯前缓行条件不足，停车等待')
-
-    def _amber_region_clear(self, signal):
-        # A dark housing at the candidate itself prevents clearance. An
-        # unrelated unlit detection elsewhere is not a second colour vote.
-        for lamp in signal.lamps:
-            if not lamp.relevant:
-                continue
-            if self._amber_region is None or lamp.color != 'off':
-                return False
-            x, y, r, b = self._amber_region
-            left, top, right, bottom = lamp.box
-            pad = max(8., r-x, b-y)
-            if left < r+pad and right > x-pad and top < b+pad and bottom > y-pad:
-                return False
-        return True
-
-    def _recheck_stationary_yellow(self, result, target, now, fresh):
-        """Only an isolated, unconfirmed amber seen at rest can be ruled out without green."""
-        signal, c = getattr(result, 'signal', None), self.controller
-        expected_raw = 'yellow' if self._yellow_recheck is None else 'none'
-        if self._yellow_recheck is None:
-            self._amber_region = None
-        if (c.motion not in ('unknown', 'braked') or c.brake_in_flight or c.remote
-                or c.estop_latched or c.camera_stop_pending(now) or target.mode == 'estop'
-                or (signal is not None and (signal.state != 'none' or signal.stop is not None
-                                            or signal.raw_state != expected_raw))):
-            self._yellow_recheck = None
-            return
-        # WAIT may be the advisory's own amber veto. Inspect the exposure
-        # directly, but only a fully authorised target can remove the veto.
-        captured = getattr(result, 'lane_capture_time', None)
-        guide = getattr(result, 'road_guidance', None)
-        speed = _start_speed_kmh(result)
-        current = (self.camera_control and fresh and not self._outage and not c.link_down
-                   and math.isfinite(speed) and type(captured) in (float, int)
-                   and 0. <= now - captured <= MAX_CAMERA_AGE_S and captured > c.last_rolling_brake_at
-                   and signal is not None and signal.enabled and not signal.turning and signal.observation_age_s == 0.
-                   and (self._yellow_recheck is None or self._amber_region_clear(signal))
-                   and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
-                   and guide.restart_path_verified and not guide.restart_path_blocked
-                   and not guide.pavement_unverified and guide.observation_age_s == 0.)
-        if self._yellow_recheck is None:
-            # A resolved lens can be occluded. Missing its housing later
-            # is never sufficient to dismiss that sighting.
-            if current and speed < STOPPED_KMH:
-                lit = [lamp for lamp in signal.lamps if lamp.relevant and lamp.color != 'off']
-                if all(lamp.shape == 'unknown' and lamp.size_px == 0. for lamp in lit):
-                    self._yellow_recheck = (captured, 0)
-                    if len(lit) == 1:
-                        self._amber_region = lit[0].box
-            return
-        previous, count = self._yellow_recheck
-        if not current or captured <= previous:
-            self._yellow_recheck = (previous, 0)
-            return
-        count = count + 1 if captured - previous <= MAX_CAMERA_AGE_S else 1
-        self._yellow_recheck = (captured, count)
-        if count >= self._yellow_release and target.mode in MOVING_MODES and target.valid_until is not None:
-            self._start_signal_pending = False
-            self._yellow_recheck = None
+    @property
+    def _start_signal_pending(self):
+        return self.camera_policy.start_signal_pending
 
     def _guard_start_signal(self, result, target, was_approaching, now, fresh):
-        """Veto a new start during a stop-colour vote. Never issue a movement command."""
-        signal = getattr(result, "signal", None)
-        # A WAIT frame can carry the only stop-colour observation. Latch
-        # it even when another gate already vetoed motion. A green can
-        # clear it only after age, pause, route, steering and obstacle gates.
-        moving_target = target.mode in MOVING_MODES
-        # A stop for a car can coincide with the last sighting of a signal.
-        # The controller still reports rolling until the brake is sent.
-        stopped = (not moving_target or self.controller.motion != 'rolling'
-                   or self.controller.brake_in_flight or self.controller.camera_stop_pending(now))
-        # A watchdog brake or intervening obstacle may catch the light
-        # above the image. Require a new green before moving off again.
-        if was_approaching and stopped:
-            self._start_signal_pending = True
-            self._yellow_recheck = None
-        # A green can permit shifting or steering without sending START.
-        # Recheck every new image until the controller actually starts.
-        was_pending = self._start_signal_pending or (
-            self._awaiting_green_start and self.controller.motion != 'rolling')
-        # A single unresolved red/yellow pixel can appear long after an
-        # unrelated obstacle or road-quality stop. It must not create a new
-        # start veto once the braking event is over. Keep the conservative
-        # behavior for an active/recent brake, an explicit planner stop, or an
-        # already latched signal. Confirmed red/yellow states still go through
-        # pending_start_signal unchanged.
-        pending_signal = signal
-        after_non_signal_stop = False
-        if (signal is not None and not was_pending and not self._start_signal_pending
-                and getattr(signal, 'state', 'none') == 'none'
-                and getattr(signal, 'raw_state', 'none') in ('red', 'yellow')
-                and getattr(signal, 'stop', None) is None):
-            last_brake = getattr(self.controller, 'last_rolling_brake_at', -math.inf)
-            recent_brake = (self.controller.brake_in_flight
-                            or self.controller.camera_stop_pending(now)
-                            or (math.isfinite(last_brake) and 0. <= now-last_brake <= MAX_CAMERA_AGE_S))
-            cold_start = not math.isfinite(last_brake)
-            advisory_state = getattr(getattr(result, 'advisory', None), 'state', '')
-            after_non_signal_stop = bool(recent_brake and advisory_state not in ('WAIT', 'STOP'))
-            if not recent_brake and not cold_start and advisory_state not in ('WAIT', 'STOP'):
-                pending_signal = replace(signal, raw_state='none')
-        self._start_signal_pending = pending_start_signal(
-            pending_signal, was_pending, stopped=stopped, can_release=moving_target and fresh,
-            after_non_signal_stop=after_non_signal_stop)
-        self._awaiting_green_start = was_pending and not self._start_signal_pending
-        if not self._start_signal_pending:
-            self._yellow_recheck = None
-        elif self._yellow_recheck is not None or not was_pending:
-            # An oversized reflection may coincide with an obstacle brake.
-            # Keep the veto until the brake is complete AND the advisory and
-            # current road have independently cleared on fresh exposures.
-            # A previously confirmed latch never enters this branch.
-            candidates = [lamp for lamp in getattr(signal, 'lamps', ()) if lamp.relevant and lamp.color != 'off']
-            if (fresh and self.camera_control and getattr(signal, 'unresolved_amber', False)
-                    and len(candidates) == 1 and candidates[0].color == 'yellow'
-                    and candidates[0].shape == 'unknown' and not self._outage and not self.controller.link_down
-                    and signal.enabled and not signal.turning and signal.state == 'none'
-                    and signal.raw_state == 'yellow' and signal.stop is None
-                    and signal.observation_age_s == 0. and not self.controller.remote
-                    and not self.controller.estop_latched and target.mode != 'estop'
-                    and 0. <= _start_speed_kmh(result) < STOPPED_KMH):
-                self._yellow_recheck = (result.lane_capture_time, 0)
-                self._amber_region = candidates[0].box
-            else:
-                self._recheck_stationary_yellow(result, target, now, fresh)
-        if not moving_target or not self._start_signal_pending:
-            return target
-        return DriveTarget("hold", None, START_SIGNAL_HOLD)
+        return self.camera_policy._guard_start_signal(result, target, was_approaching, now, fresh)
 
     def update(self, result, live: bool = True) -> None:
         """提交一帧分析结果。只有播放中送来的新画面才是行驶目标：
@@ -450,57 +205,32 @@ class VehicleLink:
         target = target_from_result(result, self.options, self.default_ratio)
         basis = steer_basis(result, self.options, self.default_ratio)
         with self._lock:
-            if frame == self._last_frame:
+            now = self.clock()
+            captured = getattr(result, "lane_capture_time", None)
+            current_exposure = type(captured) in (int, float) and 0. <= now - captured <= MAX_CAMERA_AGE_S
+            duplicate = frame == self._last_frame
+            # Redraws cannot renew a target. A newly discovered emergency on
+            # this live exposure must still reach the pending-stop latch.
+            if duplicate and not (live and current_exposure and target.mode == "estop"
+                                  and self.target.mode != "estop"):
                 return
             self._last_frame = frame
-            now = self.clock()
             previous, self._last_video_t = self._last_video_t, result.t_s
             video_step = result.t_s - previous if previous is not None else 0.
             if not 0. <= video_step <= self.video_gap:
                 self._hold_until = now + self.video_gap
             # 实时相机也会跳帧。仅让当前曝光的急停优先，录像跳转、倒退和暂停仍刹车等待。
-            captured = getattr(result, "lane_capture_time", None)
             stop_until = None
-            if (live and target.mode == "estop" and (previous is None or 0. < video_step < math.inf)
-                    and type(captured) in (int, float) and 0. <= now - captured <= MAX_CAMERA_AGE_S):
+            if live and current_exposure and target.mode == "estop" and (duplicate or previous is None or 0. < video_step < math.inf):
                 stop_until = captured + MAX_CAMERA_AGE_S
             if now < self._hold_until and stop_until is None:
                 target = DriveTarget("hold", None, "视频跳转")
             elif not live:
                 target = DriveTarget("hold", None, "播放暂停")
-            elif target.mode in MOVING_MODES and (self.camera_control or captured is not None):
-                target = self._camera_target(result, target, now)
-            speed_kmh = feedback_source = None
-            if carla_live_vehicle(self.options) and target.mode in MOVING_MODES:
-                status = self._fresh_carla_status(now)
-                if not self._camera_status_ready(status) or self._collision_latched:
-                    target = DriveTarget('hold', None, '等待本机 CARLA 相机回报')
-                elif not status.vision_tl14:
-                    target = DriveTarget('hold', None, '仿真转向标尺不匹配，请从启动菜单重新启动 CARLA')
-                elif status.speed_kmh >= 16.:
-                    target = DriveTarget('hold', None, '仿真限速制动')
-                else:
-                    deadline = min(target.valid_until, self._lane_frame_at + MAX_LANE_STATUS_AGE_S)
-                    target = replace(target, valid_until=deadline)
-                    speed_kmh = status.speed_kmh
-                    feedback_source = 'carla_telemetry'
-            was_approaching = self._approach_signal is not None
-            self._approach_signal = None
-            self._unverified_rolling_frame = (speed_kmh is not None and recorded_speed_kmh(result) >= STOPPED_KMH
-                                              and not getattr(result.road_guidance, 'restart_path_verified', False))
-            if target.mode in MOVING_MODES and target.valid_until is not None:
-                target = self._camera_speed_target(result, target, speed_kmh, feedback_source)
-            target = self._guard_rolling_only(result, target, speed_kmh)
             fresh = live and now >= self._hold_until and (previous is None or video_step > 0.)
-            # A new frame ID can refer to another analysis of the same exposure.
-            # It can still veto motion but cannot undo a more recent signal stop.
-            if self.camera_control or captured is not None:
-                if type(captured) in (int, float) and 0. <= now - captured <= MAX_CAMERA_AGE_S:
-                    fresh = fresh and captured > self._latest_exposure
-                    self._latest_exposure = max(self._latest_exposure, captured)
-                else:
-                    fresh = False
-            target = self._guard_start_signal(result, target, was_approaching, now, fresh)
+            target = self.camera_policy.evaluate(
+                result, target, now, fresh=fresh, outage=self._outage,
+                feedback=self._camera_feedback(now) if target.mode in MOVING_MODES else None)
             self.target = target
             self.steer_basis = basis if target.steer_units is not None else None
             self.frame = (result.frame_idx, result.t_s, result.advisory.state)
@@ -515,9 +245,7 @@ class VehicleLink:
         走不到，不在这里刹车就要等看门狗。之后的新帧照常按 update 的规则决定目标。"""
         with self._lock:
             target = DriveTarget("hold", None, reason)
-            if self._approach_signal is not None:
-                self._start_signal_pending = True
-                self._approach_signal = None
+            self.camera_policy.interrupt_approach()
             if self.target == target:
                 return
             self.target = target
@@ -996,7 +724,7 @@ class VehicleLink:
         while not self._stop:
             now = self.clock()
             with self._lock:
-                if (self._rolling_only and self.controller.engaged and self.controller.motion != 'rolling'
+                if (self.camera_policy.rolling_only and self.controller.engaged and self.controller.motion != 'rolling'
                         and self.target.mode in MOVING_MODES):
                     self.hold('起步等待本帧路面确认')
                 command = self.controller.poll(now)
@@ -1171,12 +899,10 @@ class VehicleLink:
                     self.hold('仿真回报失效')
                 elif not status.vision_tl14:
                     self.hold('仿真转向标尺不匹配')
-                elif self._rolling_only and status.speed_kmh < STOPPED_KMH:
-                    self.hold('起步等待本帧路面确认')
-                elif self._restart_needs_road(status.speed_kmh):
-                    self.hold('停车后等待本帧近处路面确认')
                 else:
-                    self._guard_approach_feedback(status.speed_kmh)
+                    reason = self.camera_policy.feedback_veto(status.speed_kmh)
+                    if reason:
+                        self.hold(reason)
         self._answers, self._unanswered = True, 0
         changed = self._alive("dry_run" if self.transport.kind == "dry_run" else "online")
         self._handle_carla_status(self._carla_status)
@@ -1293,7 +1019,7 @@ class VehicleLink:
             "restart_path_verified": bool(getattr(guidance, "restart_path_verified", False)),
             "start_signal_pending": self._start_signal_pending,
             "unresolved_amber": bool(getattr(signal, "unresolved_amber", False)),
-            "amber_clear_frames": self._yellow_recheck[1] if self._yellow_recheck else None,
+            "amber_clear_frames": self.camera_policy.amber_clear_frames,
             "light_distance_m": number(signal, "light_distance_m"),
             "signal_candidates": [
                 [text(lamp, "color"), text(lamp, "shape"), number(lamp, "score"), number(lamp, "size_px")]

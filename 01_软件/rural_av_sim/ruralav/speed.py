@@ -6,6 +6,7 @@ import logging
 import math
 import threading
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -24,6 +25,17 @@ def operator_speed_kmh(kmh) -> float:
     except (TypeError, ValueError, OverflowError):
         return math.nan
     return value if 0. <= value <= 120. else math.nan
+
+
+class SpeedSample(NamedTuple):
+    """Immutable speed, provenance and observation identity for one exposure."""
+
+    mps: float
+    source: str
+    key: float | int | None = None
+
+
+_UNAVAILABLE = SpeedSample(math.nan, "unavailable")
 
 
 class SpeedSource:
@@ -139,6 +151,7 @@ class SpeedSource:
             return self._live_mps
 
     def at(self, t_s: float) -> float:
+        """Legacy interpolated reference for offline plots. Decisions use sample_at."""
         if self.live:
             # Pure Pursuit rejects a missing speed. Preserve a measured zero.
             return self._live_speed()
@@ -146,30 +159,28 @@ class SpeedSource:
             return self.const
         return float(np.interp(t_s, self.t, self.v))
 
-    def observed_at(self, t_s: float) -> tuple[float, str]:
-        """Use only current/past OSD; gaps never become the configured 30 km/h."""
+    def sample_at(self, t_s: float) -> SpeedSample:
+        """Read the value and its identity together, without looking ahead."""
         if self.live:
-            v = self._live_speed()
-            source = 'carla_telemetry' if self._carla else 'live_operator'
-            return (v, source) if math.isfinite(v) else (math.nan, 'unavailable')
+            with self._live_lock:
+                if not math.isfinite(self._live_mps):
+                    return _UNAVAILABLE
+                if self._carla:
+                    return SpeedSample(self._live_mps, "carla_telemetry", self._carla_frame)
+                return SpeedSample(self._live_mps, "live_operator")
         if self.prediction_speed_source == "constant":
-            return self.const, "constant_assumption"
+            return SpeedSample(self.const, "constant_assumption")
         if self.observation_t is None or not math.isfinite(t_s):
-            return math.nan, "unavailable"
+            return _UNAVAILABLE
         index = int(np.searchsorted(self.observation_t, t_s, side="right")) - 1
         if index < 0 or t_s - self.observation_t[index] > self.max_age:
-            return math.nan, "unavailable"
-        return float(self.observation_v[index]), "osd_csv_causal"
+            return _UNAVAILABLE
+        return SpeedSample(float(self.observation_v[index]), "osd_csv_causal", float(self.observation_t[index]))
 
-    def observation_key_at(self, t_s: float) -> float | None:
-        """Identify the causal OSD row, so held rows are not new evidence."""
-        if self._carla:
-            with self._live_lock:
-                return self._carla_frame
-        if self.live:
-            return None       # 操作员设定值没有逐行样本；改值按经过时间确认（_ObservedSpeedFilter 的无键行为）
-        _, source = self.observed_at(t_s)
-        if source != "osd_csv_causal":
-            return None
-        index = int(np.searchsorted(self.observation_t, t_s, side="right")) - 1
-        return float(self.observation_t[index])
+    def observed_at(self, t_s: float) -> tuple[float, str]:
+        sample = self.sample_at(t_s)
+        return sample.mps, sample.source
+
+    def observation_key_at(self, t_s: float) -> float | int | None:
+        """Held rows retain their identity. Operator settings have no sample key."""
+        return self.sample_at(t_s).key

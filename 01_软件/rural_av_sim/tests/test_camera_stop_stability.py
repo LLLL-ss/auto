@@ -9,7 +9,7 @@ import pytest
 from ruralav import config, live
 from ruralav.perception.side_opening import SideOpening
 from ruralav.perception.traffic_light import TrafficLightRecognizer
-from ruralav.planning.advisory import AdvisoryFSM
+from ruralav.planning.advisory import AdvisoryFSM, can_approach_stop
 from ruralav.planning.anchored_guidance import VehicleAnchoredGuidance
 from ruralav.planning.visual_stop import VisualApproach, front_pair, transverse_bar
 from ruralav.types import Obstacle, RoadGeometry, RoadGuidanceOutput, StopTarget, TrafficLamp, TrafficSignal
@@ -185,12 +185,17 @@ def test_no_approach_on_unreliable_or_blocked_frames(case):
     kind = {"queue": "lead_vehicle", "crosswalk": "crosswalk", "unlocated": "none"}.get(case, "stop_line")
     signal = TrafficSignal(state="red", raw_state="green" if case == "conflict" else "red",
                            observation_age_s=.4 if case == "stale" else 0.,
-                           stop=StopTarget(kind, 12., reached=case == "reached"), stop_measured=True)
+                           stop=StopTarget(kind, 12., reached=case == "reached", observation_age_s=0.),
+                           stop_measured=case != "queue")
     obstacles = [Obstacle(1, "person", .96, (2, 3, 4, 5), in_corridor=True, zone="truncated")]
     advice = AdvisoryFSM(cfg).update(RoadGeometry(status="ok"), obstacles if case == "pedestrian" else [],
                                      .1, True, signal, speed, corridor_verified=case != "unverified",
                                      opening="左" if case == "junction" else "")
-    assert advice.state == ("STOP" if case == "pedestrian" else "WAIT")
+    # A visible queue is approached using the same braking margin as a
+    # measured visual stop. Holding 12 m behind the car leaves the vehicle
+    # stranded well before the queue position shown by the camera.
+    expected = "STOP" if case == "pedestrian" else "SLOW" if case == "queue" else "WAIT"
+    assert advice.state == expected
 
 
 @pytest.mark.parametrize("scale,offset", [(1, .35), (2, 1.35)])
@@ -402,3 +407,18 @@ def test_visual_stop_approach_accepts_a_forward_signal_pair_slightly_left_of_ima
     tracker.update(image, CAM, lane, signal, 0., 2.2, True, False)
     assert tracker.current is not None and tracker.current.kind == "none"
     assert tracker.current.approach
+
+@pytest.mark.parametrize(("distance", "queue_age", "expected"), [
+    (20., .15, True), (20., .5, True), (2.5, .15, False), (20., 1.6, False),
+])
+def test_recent_red_lamp_miss_only_keeps_a_fresh_safe_queue_approach(distance, queue_age, expected):
+    stop = StopTarget("lead_vehicle", distance)
+    stop.observation_age_s = queue_age
+    signal = TrafficSignal(state="red", raw_state="none", observation_age_s=.15, stop=stop,
+                           light_distance_m=50.)
+
+    assert can_approach_stop(signal, 1.83, verified_path=True, moving=.8,
+                             reaction=.35, decel=3., signal_near=25.) is expected
+    advice = AdvisoryFSM(profile(None)).update(
+        RoadGeometry(status="ok"), [], 1., True, signal, 1.83, corridor_verified=True)
+    assert advice.state == ("SLOW" if expected else "WAIT")
