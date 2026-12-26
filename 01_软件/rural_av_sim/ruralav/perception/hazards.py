@@ -72,8 +72,8 @@ def _contrast_boxes(image):
     _, saturation, value = cv2.split(hsv)
     # A reflective face touching a distinct coloured face. Neither
     # uniform road paint nor a grey patch can generate a proposal.
-    bright = cv2.inRange(hsv, (0, 0, 189), (179, 48, 255))
-    colour = cv2.inRange(hsv, (0, 78, 142), (179, 255, 255))
+    bright = cv2.inRange(hsv, (0, 0, 182), (179, 60, 255))
+    colour = cv2.inRange(hsv, (0, 65, 140), (179, 255, 255))
     if not cv2.countNonZero(colour):
         return
     mask = cv2.bitwise_or(bright, colour)
@@ -95,7 +95,9 @@ def _contrast_boxes(image):
             continue
         blob = labels[y:v, x:u] == j
         count = cv2.countNonZero(colour[y:v, x:u] * blob)
-        if not max(2, .10*area) <= count <= .70*area:
+        # A thin, foreshortened face may cover just two pixels. Never
+        # accept a single coloured speck at a road-marking boundary.
+        if not max(2, .06*area) <= count <= .70*area:
             continue
         ring = (slice(y-pad, v+pad), slice(x-pad, u+pad))
         outside = np.ones(mask[ring].shape, bool)
@@ -213,7 +215,7 @@ class _Track:
         predicted = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
         return .6 <= scale <= 1.6 and _iou(predicted, box) >= .45
 
-    def growing_texture(self, box, patch, t):
+    def growing_texture(self, box, patch, t, *, padding=0):
         """Two successive downward steps and net growth before a weak start."""
         x, y, u, v = self.box
         w, h = u-x, v-y
@@ -227,7 +229,16 @@ class _Track:
         if self.previous is not None:
             old, stamp = self.previous
             ratio = (t-self.last_t)/(self.last_t-stamp)
-            if not (.5 <= ratio <= 1.8 and nw >= 1.15*(old[2]-old[0]) and nh > old[3]-old[1]
+            # The alignment ring has fixed width. Measure relative growth
+            # on the component itself, including at least two new columns.
+            growth = nw-(old[2]-old[0])
+            # Once a component has been published, a single extra column
+            # and an increase in height can maintain it. Never borrow a
+            # detector track's ID or reuse this for an initial confirmation.
+            continuing = (padding and self.tid is not None and growth == 1
+                          and nw > w and nh > h and nw-2*padding <= 15)
+            enlarged = growth >= .15*(old[2]-old[0]-2*padding) and (not padding or growth >= 2)
+            if not (.5 <= ratio <= 1.8 and (continuing or enlarged) and nh > old[3]-old[1]
                     and .45 <= dy/((v-old[3])*ratio) <= 2.
                     and abs(dx-ratio*(x+u-old[0]-old[2])/2) <= .35*w):
                 return False
@@ -384,9 +395,11 @@ def pavement_patch(image, previous, pavement, ob, camera, transform):
     return np.count_nonzero(face(previous[y-pad:b+pad, x-pad:r+pad]) & mask) < .1*mask.sum()
 
 
-def _ground_row_shift(image, previous, transform, x, y, w, h):
+def _ground_row_shift(image, previous, transform, x, y, w, h, *, preceding_shift=0):
     """Estimate small pitch residuals from two independent strips of road."""
-    pad = 3
+    # Across a longer baseline the two strips may move one more row
+    # in the same direction. Never extrapolate from the lid itself.
+    pad = 4 if abs(preceding_shift) == 2 else 3
     if (x-w < pad or x+2*w+pad > image.shape[1] or y < pad or y+h+pad > image.shape[0]
             or w < 32 or h < 12):
         return 0
@@ -400,14 +413,43 @@ def _ground_row_shift(image, previous, transform, x, y, w, h):
             return 0
         scores = cv2.matchTemplate(search, patch, cv2.TM_CCOEFF_NORMED)
         _, score, _, (u, v) = cv2.minMaxLoc(scores)
-        if score < .75 or max(abs(u-pad), abs(v-pad)) >= pad:
+        if score < .75 or abs(u-pad) > 2 or abs(v-pad) >= pad:
+            return 0
+        if abs(v-pad) == 3 and abs(pad-v-preceding_shift) != 1:
             return 0
         offsets.append((u-pad, pad-v))
     (lx, ly), (rx, ry) = offsets
     return ly if ly == ry and abs(lx+rx) <= 1 else 0
 
 
-def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, *, older=()):
+def same_stopped_cover(image, anchor, box, ob, camera):
+    """Compare against the last verified moving footprint, never an updated box."""
+    from .cover_geometry import vision_cover_box
+
+    overlap = _iou(box, ob.box)
+    if overlap >= .9:
+        return True
+    if overlap < .8 or anchor.shape != image.shape:
+        return False
+    # Brake pitch and a different amount of trailing asphalt can change
+    # the detector's box. Measure the plate itself in both exposures.
+    # Only textured road outside the padded area may shift the reference.
+    old = vision_cover_box(anchor, replace(ob, box=box), camera)
+    now = vision_cover_box(image, ob, camera)
+    if not old or not now:
+        return False
+    x, y, u, v = map(round, box)
+    pad = max(4, round(.1*(u-x)))
+    dy = _ground_row_shift(image, anchor, np.eye(3), x-pad, y-pad,
+                           u-x+2*pad, v-y+2*pad)
+    if not dy:
+        return False
+    a, b, c, d = old
+    return _iou((a, b+dy, c, d+dy), now) >= .9
+
+
+def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, *, older=(),
+                   _preceding_shift=0):
     """Check a closed lid twice and require independent motion on the ground plane."""
     # Only the calibrated RGB geometry is shared with the older reviewer.
     # No simulator metadata or actor projection participates in this check.
@@ -489,10 +531,12 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
     # An unchanged image (including at a standstill) cannot establish relief.
     if obstructed(predicted):
         return False
+    shift = 0
     if overlap(predicted) < .75:
         # Only road texture outside the box may compensate for camera
         # pitch. Keep the same spatial, relief and obstruction thresholds.
-        shift = _ground_row_shift(image, previous, transform, x, y, right-x, bottom-y)
+        shift = _ground_row_shift(image, previous, transform, x, y, right-x, bottom-y,
+                                  preceding_shift=_preceding_shift)
         if not shift:
             return False
         local[1] += shift*local[2]
@@ -508,7 +552,8 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
     if not older:
         return False
     frame, warp = older[0]
-    return pavement_cover(image, frame, pavement, ob, obstacles, camera, warp, older=older[1:])
+    return pavement_cover(image, frame, pavement, ob, obstacles, camera, warp, older=older[1:],
+                          _preceding_shift=shift)
 
 
 class HazardDetector:
@@ -571,7 +616,7 @@ class HazardDetector:
             if patch is None or patch.std() < 16.:
                 continue
             matches = [tr for tr in prior if t-tr.last_t <= self.max_gap
-                       and tr.growing_texture(padded, patch, t)]
+                       and tr.growing_texture(padded, patch, t, padding=3)]
             candidates.append((box, padded, patch, matches))
             if len(candidates) > 12:
                 return  # cluttered road markings

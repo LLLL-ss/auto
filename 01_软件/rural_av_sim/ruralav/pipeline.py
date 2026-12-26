@@ -990,18 +990,19 @@ class Pipeline:
                               if pavement_cover(img, previous_image, prob, ob, obstacles, self.cam, warp,
                                                 older=history)}
                     if covers:
-                        checked_reference = (previous_image, warp, history)
+                        checked_reference = (previous_image, warp, history, self.previous_surface_image)
             if (cover_reference is not None and 0. <= speed_mps <= .03
                     and previous_frame_t is not None and 0. < t-previous_frame_t <= .35):
                 # At rest there is no new parallax. Re-run the full test
                 # against the original moving exposure, never against a
                 # rolling chain of stationary predictions. Losing one view
                 # or the original footprint invalidates that track.
-                from .perception.hazards import pavement_cover, _iou
+                from .perception.hazards import pavement_cover, same_stopped_cover
                 tracks, checked_reference = cover_reference
-                prior, transform, history = checked_reference
+                prior, transform, history, anchor = checked_reference
                 covers = {id(ob) for ob in obstacles
-                          if ob.track_id in tracks and _iou(tracks[ob.track_id], ob.box) >= .9
+                          if ob.track_id in tracks and same_stopped_cover(
+                              img, anchor, tracks[ob.track_id], ob, self.cam)
                           and pavement_cover(img, prior, prob, ob, obstacles, self.cam, transform,
                                              older=history)}
             scraps.update(covers)

@@ -479,6 +479,10 @@ class AdvisoryFSM:
             name = f"{CLS_TEXT.get(ob.cls, ob.cls)}#{ob.track_id if ob.track_id is not None else '-'}"
             ttc = f"，TTC≈{ob.ttc_s:.1f} s" if math.isfinite(ob.ttc_s) else ""
             dist = f"，距离 {ob.x_m:.1f} m" if calibrated and math.isfinite(ob.x_m) else ""
+            if calibrated and ob.cls in HAZARD_CLASSES:
+                # x_m is a camera projection. It may be finite even when
+                # the small contact patch cannot support a metric range.
+                dist = f"，{ob.distance_text}"
             desc = f"{name} 在走廊内（{ZONE_TEXT[ob.zone]}{dist}{ttc}）"
             stop = ob.zone == "truncated" or ob.ttc_s < self.stop_ttc or (calibrated and ob.x_m < self.stop_d)
             slow = ob.zone in ("near", "mid") or ob.ttc_s < self.slow_ttc or (calibrated and ob.x_m < self.slow_d)

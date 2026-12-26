@@ -35,8 +35,8 @@ from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing,
                            is_amber_surface, paired_red_stack_pixel, repeated_red_trim, repeating_facade,
-                           side_amber_reflection, side_housing_strip,
-                           side_casing, unlit_side_candidate)
+                           duplicate_lower_box, side_amber_reflection, side_housing_strip,
+                           separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -1209,6 +1209,165 @@ def _paired_disc_change(image, faces, cores):
     return True
 
 
+def _associate_enclosing_box(image, lit, paired, votes, previous_t, t):
+    """Maintain a previously green pair with one extra loose casing detection."""
+    if not votes or len(lit) != 3 or len(paired) != 2:
+        return
+    stamp, color, old = votes[-1]
+    if (color != "green" or previous_t != stamp or not 0. < t-stamp <= .36
+            or len(old) != 2 or not 20 <= abs(paired[1][0]-paired[0][0]) <= 32
+            or any(math.dist(a, b) > 1.5 for a, b in zip(sorted(paired), sorted(old)))):
+        return
+    green = [l for l in lit if l.color == "green" and l.shape == "round"]
+    if len(green) != 2 or not (min(l.score for l in green) == 0. < max(l.score for l in green)):
+        return
+    amber, = [l for l in lit if l not in green]
+    for lamp, core in zip(sorted(green, key=lambda l: l.box[0]), sorted(paired)):
+        if (lamp.score == 0. and amber.box[0] <= lamp.box[0] < lamp.box[2] <= amber.box[2]
+                and amber.box[1] <= lamp.box[1] < lamp.box[3] <= amber.box[3]
+                and duplicate_lower_box(image, amber, core)):
+            amber.relevant = False
+            lit.remove(amber)
+            return
+
+
+def _red_cores_persist(image, faces, cores):
+    """Verify the same two upper lenses on the current exposure despite a shaded rim."""
+    if (len(faces) != 2 or len(cores) != 2 or sorted(cores) != [(a, b) for a, b, _ in faces]
+            or not 22 <= faces[1][0]-faces[0][0] <= 27
+            or sorted((x % 1, y % 1) for x, y in cores) != [(0., .5), (.5, 0.)]
+            or abs(faces[0][1]-faces[1][1]) != .5):
+        return False
+    for cx, cy, old in faces:
+        x, y = int(cx), int(cy)
+        if (x < 2 or x+2 > image.shape[1] or y < 1 or y+6 > len(image)
+                or old.shape != (7, 4, 3)):
+            return False
+        now = image[y-1:y+6, x-2:x+2]
+        cols = slice(2 if cx % 1 else 1, 3)
+        rows = slice(0 if cx % 1 else 1, 2)
+        for roi in (old, now):
+            b, g, r = roi[rows, cols].astype(np.int16).reshape(2, 3).T
+            if not ((r >= 242) & (r-g >= 55) & (g < 196) & (b < 155)).all():
+                return False
+        if cv2.absdiff(old[rows, cols], now[rows, cols]).max() > 30:
+            return False
+        # The middle and lower slots must remain unlit on a common
+        # column. Reject a competing bright source across either lens.
+        slots = now[[2, 4] if cx % 1 else [3, 5]].astype(np.int16)
+        if slots[:, cols].max(axis=(0, 2)).min() > 100 or slots[:, cols].max() >= 175:
+            return False
+        b, g, r = now[2:].astype(np.int16).transpose(2, 0, 1)
+        if ((g >= 220) & (g > r+10)).any() or ((r >= 235) & (g >= 230)).any():
+            return False
+    return True
+
+
+def _staggered_apertures(image, faces, cores):
+    """Check two lower apertures after a small common change in camera pitch."""
+    if len(faces) != 2 or len(cores) != 2:
+        return False
+    ordered = sorted(cores)
+    if (not 24 <= faces[1][0]-faces[0][0] <= 28
+            or faces[0][1] != faces[1][1] or ordered[0][1] != ordered[1][1]
+            or sorted(x % 1 for x, _, _ in faces) != [0., .5]):
+        return False
+    for (px, py, before), (cx, cy) in zip(faces, ordered):
+        # At subpixel resolution a diagonal two-pixel core can widen
+        # by one column. Both heads must shift by the very same row.
+        if (py % 1 or cy-py not in (4., 5.) or abs(cx-px) > 1.
+                or px % 1 != cx % 1 or before.shape != (7, 4, 3)):
+            return False
+        narrow = bool(px % 1)
+        prev = before[:, 2:3] if narrow else before[:, 1:3]
+        b, g, r = prev[:2].astype(np.int16).transpose(2, 0, 1)
+        upper = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        if not (upper.any(axis=1).all() and upper.any(axis=0).all()
+                and prev[3].max() < 155 and prev[5:].max(axis=2).max(axis=0).min() < 145):
+            return False
+        if (prev[5:, :, 1] >= 235).any():
+            return False
+        b, g, r = prev[[2, 4]].astype(np.int16).transpose(2, 0, 1)
+        if not ((r > 205) & (g >= 165) & (r > g) & (g-b >= 55)).all():
+            return False
+        x, y = int(cx), int(cy)
+        left = x if narrow else x-1
+        if not (1 <= left and x+2 <= image.shape[1] and 6 <= y and y+1 < len(image)):
+            return False
+        patch = image[y-6:y+2, left-1:x+2].astype(np.int16)
+        b, g, r = patch.transpose(2, 0, 1)
+        if ((r >= 160) & (r-g >= 55) & (g < 170) & (b < 155)).any():
+            return False
+        green = (g >= 241) & (g-r >= 23) & (130 < r) & (95 < b) & (b < 221)
+        if not green[-3:-1, 1:-1].all() or green[:-3].any():
+            return False
+        # A central amber or a washed-out top on either side is a veto.
+        # Only the rows between the apertures can contain bright paint.
+        active = patch[:, 1:-1]
+        if (active[:2].max() >= 160 or active[3].max() >= 120
+                or np.ptp(active[[0, 1, 3]], axis=2).max() >= 65
+                or active[2].max(axis=1).min() >= 225):
+            return False
+        paint = (r >= 205) & (g >= 155) & (g < 231) & (r > g) & (g-b >= 55)
+        if not (paint[7, 1:-1].any() and paint[2:5].any(axis=1).sum() >= 2
+                and ((active[2].max(axis=1) < 225) | paint[2, 1:-1]).all()
+                and ((active[4].max(axis=1) < 110) | paint[4, 1:-1]).all()):
+            return False
+    return True
+
+
+def _narrow_phase_change(image, faces, cores):
+    """Confirm two tiny lower lenses against differently sampled upper lenses."""
+    if (len(faces) != 2 or len(cores) != 2 or not 22 <= faces[1][0]-faces[0][0] <= 27
+            or sorted((px % 1, py % 1) for px, py, _ in faces) != [(0., .5), (.5, 0.)]
+            or int(faces[0][1]) != int(faces[1][1])):
+        return False
+    # Rounding can change a two-pixel core from horizontal to vertical.
+    # The same old columns must now have a dark top, a separate dark
+    # middle slot and a newly illuminated lower aperture on both heads.
+    for (px, py, old), (cx, cy) in zip(faces, sorted(cores)):
+        if (old.shape != (7, 4, 3) or abs(cx-px) > .5 or not 3.5 <= cy-py <= 5.
+                or (cy % 1, cx % 1) not in ((.5, 0.), (0., .5))):
+            return False
+        x = int(px)
+        upper = old[1:2, 1:3] if py % 1 else old[:2, 2:3]
+        b, g, r = upper.astype(np.int16).reshape(-1, 3).T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return False
+        # Both previous dark slots and both separators must belong to
+        # the same column as the newly bright pixels.
+        columns = (int(cx),) if cx % 1 else (int(cx)-1, int(cx))
+        col = min(columns, key=lambda n: abs(n+.5-px))
+        if col != x and not (px == x and col == x-1):
+            return False
+        j = col-x+2
+        previous = old[:, j].astype(np.int16)
+        if previous[[3, 5]].max() > 120:
+            return False
+        b, g, r = previous[[2, 4]].T
+        if not ((r > 205) & (g > 155) & (r > g) & (g-b > 55)).all():
+            return False
+        low = int(cy) if cy % 1 else int(cy)-1
+        if not (low >= 5 and low+1 < len(image) and 2 <= col < image.shape[1]-2):
+            return False
+        pair = (image[low:low+1, columns[0]:columns[-1]+1] if cy % 1
+                else image[low:low+2, col:col+1])
+        b, g, r = pair.astype(np.int16).reshape(-1, 3).T
+        if not ((g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 221)).all():
+            return False
+        strip = image[low-5:low, col].astype(np.int16)
+        b, g, r = strip.T
+        paint = (r >= 210) & (g >= 165) & (r > g+6) & (g-b >= 55)
+        dark = (strip.max(axis=1) < 155) & (np.ptp(strip, axis=1) < 70)
+        if not (dark[1] and paint[2] and dark[3] and (paint[4] or dark[4])
+                and (paint[0] or dark[0])):
+            return False
+        b, g, r = image[low-4:low, col-1:col+2].astype(np.int16).transpose(2, 0, 1)
+        if ((r >= 175) & (r-g >= 58) & (g < 165) & (b < 145)).any():
+            return False
+    return True
+
+
 def _mixed_row_change(image, faces, cores):
     """Two compact red apertures of unequal sampled height in fixed housings."""
     if len(faces) != 2 or len(cores) != 2 or abs(faces[0][1]-faces[1][1]) != .5:
@@ -1827,7 +1986,12 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             continue
                     elif 22 <= span <= 28:
                         vertical = _asymmetric_switch(image, red_faces, ((u, v), (left, top)))
-                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                narrow = (compact_pair_recheck and color == "green" and prior_red and red_faces
+                          and not allow_new_green and w*h == other*bottom == 2
+                          and _narrow_phase_change(image, red_faces, ((u, v), (left, top))))
+                if narrow:
+                    vertical = True
+                elif (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and sorted(((w, h), (other, bottom))) == [(1, 2), (2, 1)]
                         and 22 <= span <= 28):
                     vertical = _mixed_row_change(image, red_faces, ((u, v), (left, top)))
@@ -1851,7 +2015,11 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and w == other == 2 and {h, bottom} == {1, 2} and 28 <= span <= 32):
                     vertical = _unequal_disc_change(image, red_faces, ((u, v), (left, top)))
-                switched = vertical or (compact_pair_recheck and color == "green" and prior_red and red_faces
+                staggered = (compact_pair_recheck and color == "green" and prior_red and red_faces
+                             and h == bottom == 2 and sorted((w, other)) == [1, 2]
+                             and (not allow_new_green or follow_green)
+                             and _staggered_apertures(image, red_faces, ((u, v), (left, top))))
+                switched = vertical or staggered or (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
                 shaded = (switched and w == other == 2 and h == bottom == 1
@@ -1866,7 +2034,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     middle_y = (v+top)/2 - .10*span
                     def same_housing(lamp):
                         x1, y1, x2, y2 = lamp.box
-                        return (shaded and lamp.color == "yellow" and lamp.shape == "digits"
+                        return ((shaded or staggered) and lamp.color == "yellow" and lamp.shape == "digits"
                                 and 2. <= x2-x1 <= 6. and 7. <= y2-y1 <= 12.
                                 and any(x1 <= x-1 and x+1 <= x2 and y1 <= y-1 and y2 >= y+6
                                         for x, y, _ in red_faces))
@@ -1988,6 +2156,13 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             stack_pair = True
                     if color == "green" and not tracked:
                         continue
+                if (tracked and compact_pair_recheck and color == "red" and not bright_case
+                        and not follow_green and not allow_new_green and red_faces
+                        and sorted(((w, h), (other, bottom))) == [(1, 2), (2, 1)]
+                        and (casing(u, v) or casing(left, top))
+                        and not any(l.relevant and l.color not in ("red", "off") for l in lamps)
+                        and _red_cores_persist(image, red_faces, ((u, v), (left, top)))):
+                    stack_pair = True
                 # A low-score detector hit can locate a stop signal only. It
                 # cannot classify another colour or vote on a missing frame.
                 if (compact_pair_recheck and color == "red" and 20 <= span <= 27
@@ -2104,6 +2279,11 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     continue
                 for lamp in background:
                     lamp.relevant = False
+                if color == "green" and compact_pair_recheck and allow_new_green and any(pair):
+                    for lamp in lamps:
+                        if (lamp.relevant and not same_group(lamp)
+                                and side_paint_without_red(image, lamp, ((u, v), (left, top)))):
+                            lamp.relevant = False
                 middle_y = (v+top)/2 + (.10 if color == 'red' else -.10)*span
                 for lamp in lamps:
                     # The face of another housing below the tracked group
@@ -3130,11 +3310,22 @@ class TrafficLightRecognizer:
         heading = abs(sum(step for _, step in self.yaw_history))
         turning = (math.isfinite(yaw_rate_deg_s) and abs(yaw_rate_deg_s) > self.turn_rate) or heading > self.turn_heading
         lit = [l for l in lamps if l.relevant and l.color in ("red", "yellow", "green")]
+        if (paired and self.compact_pair_recheck and self.state == "green"
+                and not self.sim_red_pending and not self.stop_heads and not turning
+                and self.seen_t is not None and 0. < t-self.seen_t <= 1.):
+            _associate_enclosing_box(img, lit, paired, self.pair_votes, previous_t, t)
         previous_empty = self._empty_red_exposure
         self._empty_red_exposure = (t if continuous and not turning and self.state == "red"
                                     and not any(l.relevant and l.color != "off" for l in lamps)
                                     and previous_t == self.seen_t and self.sim_red_pending else None)
         self._last_lamp_objects = tuple(lamps)
+        # A detector crop spanning two disconnected painted rims does
+        # not measure a bulb diameter. Keep the restrictive raw vote,
+        # but let the existing isolated-amber review inspect later frames.
+        if (img is not None and self.state == "none" and not self.sim_red_pending
+                and not turning and not paired and len(lit) == 1
+                and separated_yellow_rims(img, lit[0])):
+            lit[0].size_px = 0.
         straight_colors = {l.color for l in lit if l.shape in STRAIGHT_SHAPES}
         if len(straight_colors) == 1 and any(l.shape in TURN_SHAPES and l.color not in straight_colors for l in lit):
             self.arrows_separate_t = t

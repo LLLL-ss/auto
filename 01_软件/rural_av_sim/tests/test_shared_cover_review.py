@@ -245,3 +245,42 @@ def test_confirmed_lid_during_braking_still_requires_current_evidence(replay, mo
         assert not any('井盖' in o.clear_note for result in trace[10:] for o in result.obstacles)
         if change == 'overlap':
             assert trace[10].advisory.state == 'STOP'
+
+
+@pytest.mark.parametrize('prior,shift,expected', [(0, 3, 0), (1, 3, 0), (2, 3, 3),
+                                                   (-2, -3, -3), (-2, 3, 0), (2, 4, 0)])
+def test_pitch_change_over_multiple_exposures(prior, shift, expected):
+    from ruralav.perception.hazards import _ground_row_shift
+
+    previous = np.random.default_rng(341).integers(80, 175, (120, 240, 3), dtype=np.uint8)
+    current = np.roll(previous, shift, axis=0)
+    args = current, previous, np.eye(3), 90, 40, 60, 40
+    assert _ground_row_shift(*args, preceding_shift=prior) == expected
+    current[:, 150:] = 120
+    assert not _ground_row_shift(*args, preceding_shift=prior)
+
+
+@pytest.mark.parametrize('case', ['ok', 'asphalt', 'lid_only', 'hole', 'box', 'translated'])
+def test_stopped_cover_stays_on_the_original_road_patch(case):
+    from ruralav.perception.hazards import same_stopped_cover
+
+    image, (x, y, u, v) = exposure(5.5)
+    textured = np.random.default_rng(67).integers(99, 135, image.shape, dtype=np.uint8)
+    anchor = image.copy()
+    for patch in (slice(None, x-4), slice(u+4, None)):
+        anchor[:, patch] = textured[:, patch]
+    current = np.roll(anchor, 2, axis=0)
+    if case == 'asphalt':
+        # The projected fixture includes lane markings. Remove them
+        # on both sides to leave a truly uniform road texture.
+        anchor[:, :x-4] = 125
+        anchor[:, u+4:] = 125
+        current = np.roll(anchor, 2, axis=0)
+    if case == 'lid_only':
+        current[:, :x-4] = anchor[:, :x-4]
+    if case in ('hole', 'box'):
+        current[:, x:u] = np.roll(exposure(5.5, case)[0], 2, axis=0)[:, x:u]
+    if case == 'translated':
+        current = np.roll(current, 5, axis=1)
+    ob = Obstacle(19, 'object', .4, (x, y+1, u, v+3))
+    assert bool(same_stopped_cover(current, anchor, (x, y, u, v), ob, CAM)) == (case == 'ok')

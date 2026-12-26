@@ -216,6 +216,124 @@ def side_housing_strip(image, lamp, pair):
     return False
 
 
+def duplicate_lower_box(image, lamp, core):
+    """An oversized box enclosing a lower lens and its painted surround."""
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown'
+            or not 0. < lamp.score < .25 or not lamp.relevant):
+        return False
+    left, top, right, bottom = map(round, lamp.box)
+    w, h = right-left, bottom-top
+    cx, cy = core
+    x, y = int(cx), int(cy)
+    if not (5 <= w <= 8 and 2*w <= h <= 3*w and lamp.size_px >= h
+            and 0 < left < right < image.shape[1] and 0 < top < bottom < len(image)
+            and cx == x and cy == y+.5 and abs(x-(left+right)/2) <= .5
+            and y-top >= 6 and bottom-y >= 5 and abs(cy-(top+bottom)/2) <= 1.5):
+        return False
+    b, g, r = cv2.split(image[top:bottom, left:right].astype(np.int16))
+    row, col = y-top, x-left
+    green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 221)
+    if green.sum() != 2 or not green[row, col-1:col+1].all():
+        return False
+    paint = (r >= 228) & (g >= 190) & (g < 229) & (r > g+10) & (g-b >= 65)
+    # No separate warm, white, or dim saturated spot outside the casing.
+    area = np.zeros_like(paint)
+    area[row-6:row+2, col-2:col+2] = True
+    if (((r >= 135) & (r-g >= 55) & (g < 175)).any()
+            or ((r >= 230) & ~green & ~(area & paint)).any()
+            or ((g >= 230) & ~green).any() or (paint & ~area).any()):
+        return False
+    # The active columns must show two dim slots between the
+    # continuous side stripe, the divider and the base of the lamp.
+    if not (paint[row-1, col-1:col+1].all() and paint[row+1, col-1:col+1].all()):
+        return False
+    for direction in (-1, 1):
+        inner = col-1 if direction == -1 else col
+        outer = inner+direction
+        slot = np.s_[row-4:row-1, inner]
+        dark = np.maximum.reduce([r[slot], g[slot], b[slot]])
+        if (paint[row-5:row+2, outer].all() and dark.max() < 125 and dark[1] < 75
+                and not paint[row-5:row-1, inner].any()
+                and paint[row-4:row-1, inner-direction].all()):
+            return True
+    return False
+
+
+def side_paint_without_red(image, lamp, pair):
+    """Check a faint colour vote against an uninterrupted yellow casing."""
+    if (lamp.color != 'red' or lamp.shape != 'unknown' or lamp.size_px > 1.
+            or not 0. < lamp.score < .50 or len(pair) != 2):
+        return False
+    (left, a), (right, b) = sorted(pair)
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (20 <= right-left <= 40 and abs(a-b) <= 2
+            and max(x-right, left-u) > 1.9*(right-left)
+            and 4 <= w <= 6 and 8 <= h <= 14 and 1.7*w <= h <= 3*w
+            and 2 <= x and u+2 <= image.shape[1] and 2 <= y and v+2 <= len(image)):
+        return False
+    # The classifier sees a padded crop. Even a single distinct red
+    # pixel in the padding must keep its veto.
+    patch = image[y-2:v+2, x-2:u+2]
+    hue, sat, value = cv2.split(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV))
+    red = ((hue < 12) | (hue >= 165)) & (sat >= 60) & (value >= 85)
+    # Pale edge reflections have little chroma. They must not explain
+    # any pixel inside the lens columns or any saturated red outside.
+    if (red[2:-2, 3:-3].any() or (red & ((sat >= 80) | (value >= 230))).any()
+            or red.sum() > 1):
+        return False
+    if ((value >= 245) & (sat < 80))[2:-2, 2:-2].any():
+        return False
+    paint = (hue >= 18) & (hue <= 31) & (sat >= 185) & (value >= 205)
+    face = paint[2:-2, 2:-2]
+    col = int(face.sum(axis=0).argmax())
+    rows = np.flatnonzero(face[:, col])
+    if (not 0 < col < w-1 or len(rows) < .80*h or np.ptp(rows)+1 != len(rows)
+            or np.ptp(value[rows+2, col+2]) > 38
+            or np.ptp(hue[rows+2, col+2]) > 7):
+        return False
+    # No second luminous region may sit alongside the strip.
+    hot = (value[2:-2, 2:-2] >= 245) & (sat[2:-2, 2:-2] >= 100)
+    hot[:, col] = False
+    # A reflection may touch the painted edge directly. Do not remove
+    # an isolated or differently coloured aperture.
+    adjacent = np.zeros_like(hot)
+    adjacent[:, [col-1, col+1]] = face[:, col, None]
+    reflection = adjacent & (np.abs(hue[2:-2, 2:-2].astype(np.int16)
+                                   - hue[2:-2, col+2:col+3]) <= 2)
+    return bool(hot.sum() <= 1 and not (hot & ~reflection).any())
+
+
+def separated_yellow_rims(image, lamp):
+    """Two isolated paint strokes separated by an unlit central slot."""
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (lamp.color == "yellow" and lamp.shape == "unknown"
+            and 0. < lamp.score < .25 and 3 <= w <= 6 and 6 <= h <= 10
+            and 1.5*w <= h <= 2.5*w and .75*h <= lamp.size_px <= h+2
+            and 0 < x < u < image.shape[1] and 0 < y < v < len(image)):
+        return False
+    b, g, r = cv2.split(image[y-1:v+1, x-1:u+1].astype(np.int16))
+    if ((r >= 160) & (r-g >= 50) & (g < 175)).any() or (g >= 235).any():
+        return False
+    paint = (r > 210) & (g >= 180) & (r > g) & (g-b >= 65)
+    rows = np.flatnonzero(paint.any(axis=1))
+    if (len(rows) != 4 or not np.array_equal(np.diff(rows), [1, 2, 1])
+            or rows[0] < 1 or rows[-1] > h):
+        return False
+    middle = rows[1]+1
+    stripe = paint[rows].all(axis=0)
+    if (stripe.sum() != 1 or not stripe[2:-2].any()
+            or (paint[rows].sum(axis=1) > 2).any()):
+        return False
+    # A distinct red, amber, white or green source between the two
+    # strokes must retain the ordinary start veto.
+    return bool(r[middle].max() < 220 and g[middle].max() < 200
+                and (r[middle]-g[middle]).max() < 45
+                and (g[middle]-b[middle]).max() < 45
+                and (r[middle, 2:-2] < 110).any())
+
+
 def side_casing(image, lamp):
     """A tall, oblique strip on a distant flank, outside the forward pair."""
     x, y, u, v = map(round, lamp.box)
@@ -447,8 +565,15 @@ def _dim_aperture(hue, sat, value, *, mixed=False):
             continue
         # The fallback colour classifier can pick up texture on red-orange
         # prints. Check every other component independently for a real lens.
-        if mixed and width == height == 2 and _ink_fleck(hue, sat, value, labels == label):
-            continue
+        if mixed:
+            # A diagonal stroke can occupy three rows with exactly one
+            # sample per row. Require the same unbroken pigment around it,
+            # without a bright core elsewhere on the print.
+            stroke = (width == 2 and height == area == 3 and w >= 10
+                      and not ((value >= 205) & (sat >= 100)).any()
+                      and (labels == label).sum(axis=1).max() == 1)
+            if (width == height == 2 or stroke) and _ink_fleck(hue, sat, value, labels == label):
+                continue
         # Keep tiny unresolved cores. A larger solid block filling all
         # four corners has no curved boundary separating a lens from print.
         if min(width, height) >= 4 and area == width * height:

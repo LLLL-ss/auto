@@ -55,3 +55,73 @@ def test_compact_contrast_needs_current_views(colour, case):
             assert not detector.detect(np.zeros_like(img), .45)
     else:
         assert not results[2]
+
+
+@pytest.mark.parametrize("coloured_pixels", [0, 1, 2, 3])
+def test_foreshortened_object_requires_two_coloured_pixels(coloured_pixels):
+    from ruralav.perception.hazards import _contrast_boxes
+
+    img = np.full((480, 640, 3), 128, np.uint8)
+    img[320:323, 305:315] = (164, 178, 188)
+    img[320, 309:309+coloured_pixels] = (118, 125, 164)
+    expected = [(305, 320, 315, 323)] if coloured_pixels >= 2 else []
+    assert list(_contrast_boxes(img)) == expected
+
+
+@pytest.mark.parametrize("width", [11, 12, 13])
+def test_alignment_border_does_not_mask_two_columns_of_growth(width):
+    detector = _detector()
+    detector.model.rows = []
+    boxes = []
+    for i, (w, h) in enumerate(((11, 3), (11, 3), (width, 5))):
+        img = np.full((480, 640, 3), 110, np.uint8)
+        y = 306+8*i
+        img[y:y+h, 312:312+w] = 229
+        img[y, 314:319] = (60, 99, 200)
+        boxes.append(detector.detect(img, .18*i))
+    assert boxes[:2] == [[], []]
+    assert len(boxes[2]) == int(width == 13)
+
+
+@pytest.mark.parametrize("status", ["unavailable", "low", "partial", "beyond_range"])
+def test_advice_never_substitutes_camera_projection_for_range(status):
+    from ruralav.planning.advisory import AdvisoryFSM
+    from test_camera_stop_stability import profile
+    from test_traffic_light import ok_road
+
+    ob = Obstacle(76, "object", .45, (300, 300, 315, 305), zone="mid", in_corridor=True,
+                  x_m=3.45, distance_status=status, distance_estimated=True,
+                  distance_m=15.0 if status == "low" else float("nan"))
+    decision = AdvisoryFSM(profile(None)).update(ok_road(), [ob], .1, True, None, 2.,
+                                                 corridor_verified=True)
+    assert decision.state == "SLOW"
+    assert ob.distance_text in decision.reason
+    assert "3.5 m" not in decision.reason
+
+
+@pytest.mark.parametrize("case", ["growing", "flat", "missing", "stationary", "retreating"])
+def test_one_column_growth_can_only_maintain_a_confirmed_track(case):
+    detector = _detector()
+    detector.model.rows = []
+    trace = []
+    for i, (w, h) in enumerate(((9, 3), (11, 3), (11, 4), (12, 5))):
+        img = np.full((480, 640, 3), 110, np.uint8)
+        y = 306+8*i
+        if i == 3:
+            if case == "flat":
+                h = 4
+            elif case == "stationary":
+                y = 322
+            elif case == "retreating":
+                y = 310
+        if i != 3 or case != "missing":
+            img[y:y+h, 312:312+w] = 229
+            img[y, 314:319] = (60, 99, 200)
+        trace.append(detector.detect(img, .18*i))
+    assert trace[:2] == [[], []]
+    initial, = trace[2]
+    if case == "growing":
+        current, = trace[3]
+        assert current.track_id == initial.track_id and current.box == (312, 330, 324, 335)
+    else:
+        assert not trace[3]
