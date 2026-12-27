@@ -235,10 +235,25 @@ class _Track:
             if not (takeover and padding and self.tid is not None and self.previous is not None
                     and 1.2*w <= nw and nh > h and abs(dx) <= .6*nw and dy <= 2.6*nh):
                 return False
+        longer_step = False
         if self.previous is not None:
             old, stamp = self.previous
             ratio = (t-self.last_t)/(self.last_t-stamp)
-            if not .5 <= ratio <= 1.8:
+            if ratio > 1.8 and not expanding and padding and self.tid is not None:
+                # At variable camera cadence the next interval can be longer
+                # than the previous one. Only continue a published component.
+                # For steady approach the displacement per second scales
+                # with the product of the two apparent widths at each step.
+                old_width = old[2]-old[0]-2*padding
+                if not (ratio <= 3. and 0 < old_width < w-2*padding < nw-2*padding
+                        and old[3]-old[1] < h < nh and old[3] < v):
+                    return False
+                ratio *= (nw-2*padding)/old_width
+                if (abs(dy-ratio*(v-old[3])) > .5*h
+                        or abs(dx-ratio*(x+u-old[0]-old[2])/2) > .18*w):
+                    return False
+                longer_step = True
+            elif not .5 <= ratio <= 1.8:
                 return False
             if expanding:
                 # The padding is a fixed alignment border, not part of the
@@ -262,6 +277,8 @@ class _Track:
                     and abs(dx-ratio*(x+u-old[0]-old[2])/2) <= .35*w):
                 return False
         correlation = cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0]
+        if longer_step:
+            return bool(correlation >= .84)
         if expanding:
             return bool(correlation >= .88)
         if correlation >= .75:

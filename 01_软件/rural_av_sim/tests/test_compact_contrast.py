@@ -6,6 +6,45 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize("case", ["clear", "new", "reverse", "off_path", "changed", "missing",
+                                  "gap", "mask", "vehicle", "repeated", "delayed"])
+def test_variable_interval_can_only_continue_a_measured_growing_component(case):
+    detector = _detector()
+    steps = [(302, 287, 12, 6, .0), (304, 295, 14, 8, .14), (305, 301, 16, 10, .24),
+             (310, 323, 20, 14, .49)]
+    if case == "new":
+        steps.pop(0)
+    for i, (x, y, width, height, t) in enumerate(steps):
+        last = i == len(steps)-1
+        img = np.full((480, 640, 3), 112, np.uint8)
+        mask, others = None, []
+        if last:
+            t = dict(gap=.66, delayed=.56, repeated=.24).get(case, t)
+            if case == "reverse":
+                x -= 11
+            if case == "off_path":
+                y -= 11
+            if case == "vehicle":
+                others = [Obstacle(9, "car", .9, (270, 270, 350, 335))]
+            if case == "mask":
+                mask = np.zeros(img.shape[:2], np.uint8)
+                mask[y, x] = 1
+        if not (last and case == "missing"):
+            img[y:y+height, x:x+width] = 230
+            start = y+height//2 if last and case == "changed" else y
+            img[start:start+height//2, x:x+width] = (24, 40, 237)
+        result = detector.detect(img, t, others, mask)
+        if not last and i == 2:
+            initial, = result
+        elif last and case == "clear":
+            obj, = result
+            assert obj.track_id == initial.track_id
+            assert obj.box == (x, y, x+width, y+height)
+            assert obj.observation_age_s == 0. and obj.classification_source == "contrast"
+        else:
+            assert not result
+
+
 @pytest.mark.parametrize("case", ["same", "rock", "edge", "drop", "stale", "second_box"])
 def test_first_network_measurement_can_take_over_only_one_confirmed_component(case):
     detector = _detector()

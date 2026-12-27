@@ -35,7 +35,7 @@ from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
-                           extended_amber_print, repeated_red_trim, repeating_facade,
+                           adjacent_ink_strips, extended_amber_print, repeated_red_trim, repeating_facade,
                            diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
@@ -3448,7 +3448,8 @@ class TrafficLightRecognizer:
                 and not self.stop_heads and not self.pair_votes
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
-                         and (extended_amber_print(img, visible[0], _LAMP_PAD)
+                         and (adjacent_ink_strips(img, visible[0], lamps)
+                              or extended_amber_print(img, visible[0], _LAMP_PAD)
                               or red_trim_above_box(img, visible[0], _LAMP_PAD)
                               or red_vertical_print(img, visible[0], _LAMP_PAD))))):
             visible[0].color, visible[0].size_px = "off", 0.

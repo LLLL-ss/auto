@@ -468,6 +468,109 @@ def test_extended_amber_print_requires_unbroken_illumination_beyond_box(mirror, 
     assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'no_top', 'no_base', 'broken', 'uniform', 'compact', 'strong',
+                                  'round', 'peak', 'dim', 'white', 'red', 'green'])
+def test_partial_arrow_box_needs_both_ends_of_the_graphic(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import extended_amber_print
+
+    hsv = np.full((96, 112, 3), (0, 0, 105), np.uint8)
+    hsv[22:30, 40:54] = hsv[32:54, 40:54] = (22, 185, 183)
+    hsv[34:43, 40:43] = hsv[43:51, 50:54] = (18, 75, 55)
+    lamp = TrafficLamp((40, 32, 54, 55), .22, 'yellow', 'arrow', True, 24.)
+    if case == 'no_top':
+        hsv[:32] = (0, 0, 108)
+    elif case == 'no_base':
+        hsv[51:54, 40:44] = (0, 0, 108)
+    elif case == 'broken':
+        hsv[41] = (0, 0, 108)
+    elif case == 'uniform':
+        hsv[32:54, 40:54] = (22, 185, 183)
+    elif case == 'compact':
+        lamp.size_px = 9.
+    elif case == 'strong':
+        lamp.score = .5
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case != 'print':
+        hsv[42:44, 46:48] = dict(peak=(23, 191, 211), dim=(22, 221, 180), white=(0, 0, 226),
+                                  red=(0, 203, 185), green=(74, 215, 152))[case]
+    if mirror:
+        hsv = hsv[:, ::-1].copy()
+        lamp.box = (58, 32, 72, 55)
+    assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
+
+
+@pytest.mark.parametrize("case", ["graphic", "peak", "core", "dim", "green", "red", "dark",
+                                  "uniform", "partial", "resolved", "strong"])
+def test_amber_arrow_full_face_uses_both_ends_and_preserves_local_lenses(case):
+    import cv2
+    from ruralav.perception.lamp_surface import extended_amber_print
+
+    hsv = np.full((80, 120, 3), (8, 30, 55), np.uint8)
+    hsv[29:48, 51:58] = (17, 155, 188)
+    hsv[29:32, 52:57] = (21, 144, 218)
+    hsv[36:42, 52:57] = (19, 170, 207)
+    if case != "uniform":
+        hsv[33:40, 51:53] = (22, 140, 79)
+        hsv[42:46, 56:58] = (19, 151, 82)
+    lamp = TrafficLamp((50, 29, 59, 49), .26, "yellow", "arrow", True, 22.)
+    if case == "strong":
+        lamp.score = .65
+    elif case == "resolved":
+        lamp.size_px = 5.
+    elif case == "partial":
+        lamp.box = (50, 0, 59, 20)
+    elif case == "dark":
+        hsv[42:49, 51:58] = (14, 55, 65)
+    elif case not in ("graphic", "uniform"):
+        hsv[37:40, 53:56] = dict(peak=(21, 155, 232), core=(20, 25, 218),
+                                  dim=(18, 215, 125), green=(80, 144, 166), red=(0, 167, 175))[case]
+    assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == "graphic")
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("case", ["print", "single", "strong", "short", "round", "dark", "cap",
+                                  "point", "amber", "red", "green", "lit", "gap", "neighbour_lens"])
+def test_tiny_adjacent_prints_preserve_a_possible_aperture(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import adjacent_ink_strips
+
+    hsv = np.full((100, 160, 3), (15, 25, 147), np.uint8)
+    hsv[40:42, 42:45] = (139, 50, 98)
+    hsv[43:51, 42:45] = (17, 115, 142)
+    hsv[40:52, 47:50] = (20, 165, 182)
+    lamp = TrafficLamp((41, 40, 46, 52), .28, "yellow", "unknown", True, 14.)
+    other = TrafficLamp((46, 40, 51, 52), .25, "off", "unknown", True, 0.)
+    if case == "strong":
+        lamp.score = .6
+    elif case == "short":
+        lamp.size_px = 5.
+    elif case == "round":
+        lamp.shape = "round"
+    elif case == "lit":
+        other.color = "red"
+    elif case == "gap":
+        other.box = (48, 40, 53, 52)
+    elif case == "cap":
+        hsv[40:42, 42:45] = (10, 6, 55)
+    elif case == "neighbour_lens":
+        hsv[46, 48] = (21, 209, 236)
+    elif case == "dark":
+        hsv[45, 42:45] = (21, 17, 42)
+    elif case not in ("print", "single"):
+        hsv[45, 43] = dict(point=(0, 0, 224), amber=(20, 210, 140),
+                           red=(0, 150, 161), green=(72, 143, 116))[case]
+    if mirror:
+        hsv = hsv[:, ::-1].copy()
+        for ob in (lamp, other):
+            a, b, c, d = ob.box
+            ob.box = (160-c, b, 160-a, d)
+    lamps = [lamp] if case == "single" else [lamp, other]
+    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (case == "print")
+
+
 @pytest.mark.parametrize('case', ['print', 'single', 'slot', 'lens', 'point', 'strong', 'resolved',
                                   'cool', 'no_rust', 'different_height', 'other_lit'])
 def test_small_fallback_panel_needs_matching_neighbour_and_pale_face(case):
