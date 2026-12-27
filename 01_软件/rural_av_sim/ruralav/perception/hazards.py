@@ -215,7 +215,7 @@ class _Track:
         predicted = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
         return .6 <= scale <= 1.6 and _iou(predicted, box) >= .45
 
-    def growing_texture(self, box, patch, t, *, padding=0):
+    def growing_texture(self, box, patch, t, *, padding=0, takeover=False):
         """Two successive downward steps and net growth before a weak start."""
         x, y, u, v = self.box
         w, h = u-x, v-y
@@ -224,11 +224,30 @@ class _Track:
         # Rounding at camera resolution can quantise one of two width
         # increases to zero. Keep the net growth, texture and motion tests.
         if not (0. < t-self.last_t <= .35 and w <= nw <= 1.5*w and .85*h <= nh <= 1.6*h
-                and abs(dx) <= .6*w and .3*h <= dy <= 2.6*h):
+                and .3*h <= dy):
             return False
+        expanding = abs(dx) > .6*w or dy > 2.6*h
+        if expanding:
+            # A close object moves faster as its apparent width increases.
+            # Only bridge into a measured detector box, never originate or
+            # publish a larger contrast-only step. Retain the normal limits
+            # on direction and acceleration below.
+            if not (takeover and padding and self.tid is not None and self.previous is not None
+                    and 1.2*w <= nw and nh > h and abs(dx) <= .6*nw and dy <= 2.6*nh):
+                return False
         if self.previous is not None:
             old, stamp = self.previous
             ratio = (t-self.last_t)/(self.last_t-stamp)
+            if not .5 <= ratio <= 1.8:
+                return False
+            if expanding:
+                # The padding is a fixed alignment border, not part of the
+                # measured object. Scale both motion components together.
+                prior_dx = (x+u-old[0]-old[2])/2
+                if (w <= 2*padding or old[2]-old[0] >= w or old[3] >= v
+                        or dx*prior_dx <= 0. or old[3]-old[1] >= h):
+                    return False
+                ratio *= (nw-2*padding)/(w-2*padding)
             # The alignment ring has fixed width. Measure relative growth
             # on the component itself, including at least two new columns.
             growth = nw-(old[2]-old[0])
@@ -238,11 +257,14 @@ class _Track:
             continuing = (padding and self.tid is not None and growth == 1
                           and nw > w and nh > h and nw-2*padding <= 15)
             enlarged = growth >= .15*(old[2]-old[0]-2*padding) and (not padding or growth >= 2)
-            if not (.5 <= ratio <= 1.8 and (continuing or enlarged) and nh > old[3]-old[1]
+            if not ((continuing or enlarged) and nh > old[3]-old[1]
                     and .45 <= dy/((v-old[3])*ratio) <= 2.
                     and abs(dx-ratio*(x+u-old[0]-old[2])/2) <= .35*w):
                 return False
-        if cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0] >= .75:
+        correlation = cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0]
+        if expanding:
+            return bool(correlation >= .88)
+        if correlation >= .75:
             return True
         # One shifted column is a large fraction of a distant box. Only
         # the final vote may use a bidirectional one-pixel alignment.
@@ -657,8 +679,10 @@ class HazardDetector:
             patch = _appearance(img, padded, minimum=5)
             if patch is None or patch.std() < 16.:
                 continue
+            takeover = any(ob.cls == "object" and ob.classification_source == "detector"
+                           and ob.score >= self.instant and _iou(box, ob.box) >= .75 for ob in out)
             matches = [tr for tr in prior if t-tr.last_t <= self.max_gap
-                       and tr.growing_texture(padded, patch, t, padding=3)]
+                       and tr.growing_texture(padded, patch, t, padding=3, takeover=takeover)]
             candidates.append((box, padded, patch, matches))
             if len(candidates) > 12:
                 return  # cluttered road markings

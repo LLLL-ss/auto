@@ -34,6 +34,49 @@ def test_first_network_measurement_can_take_over_only_one_confirmed_component(ca
         assert continued.track_id == current.track_id
 
 
+@pytest.mark.parametrize("case", ["same", "no_model", "reverse", "rock", "edge", "different",
+                                  "second", "stale", "masked", "vehicle"])
+def test_fast_expansion_only_transfers_a_confirmed_id_to_a_unique_fresh_box(case):
+    detector = _detector()
+    boxes = [(280, 286, 292, 292), (284, 300, 299, 308), (291, 321, 310, 331),
+             (305, 360, 330, 374)]
+    for i, (x, y, r, b) in enumerate(boxes):
+        img = np.full((480, 640, 3), 112, np.uint8)
+        others, mask = [], None
+        if i == 3 and case == "reverse":
+            x, r = 271, 296
+        img[y:b, x:r] = 233
+        mid = (y+b)//2
+        if i == 3 and case == "different":
+            img[mid:b, x:r] = (22, 43, 220)
+        else:
+            img[y:mid, x:r] = (22, 43, 220)
+        if i == 3:
+            box = (x+(9 if case == "edge" else 0), y, r, b)
+            if case != "no_model":
+                detector.model.rows = [[*box, .82, 0 if case == "rock" else 2]]
+            if case == "second":
+                detector.model.rows.append([x-11, y, x+3, b, .78, 2])
+            if case == "masked":
+                mask = np.zeros(img.shape[:2], np.uint8)
+                mask[y:y+2, x:r] = 1
+            if case == "vehicle":
+                others = [Obstacle(7, "car", .95, (x-40, y-25, x+1, b))]
+        t = .25*i + (.17 if i == 3 and case == "stale" else 0.)
+        result = detector.detect(img, t, others, mask)
+        if i == 2:
+            initial, = result
+            assert initial.classification_source == "contrast"
+    if case == "no_model":
+        assert not result
+        return
+    current = result[0]
+    assert current.classification_source == "detector"
+    assert current.box == box and current.score == pytest.approx(.82)
+    assert (current.track_id == initial.track_id) == (case == "same")
+    assert len(set(ob.track_id for ob in result)) == len(result)
+
+
 @pytest.mark.parametrize("colour", [(25, 40, 235), (230, 140, 36), (70, 201, 73)])
 @pytest.mark.parametrize("case", ["clear", "paint", "grey", "no_growth", "stationary", "reverse",
                                   "duplicate", "drop", "reset", "masked", "vehicle", "below",
