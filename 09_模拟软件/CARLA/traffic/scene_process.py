@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import time
 
 
 def _run_scene(pipe, factory, args):
@@ -46,15 +47,22 @@ class TrafficProcess:
             raise
 
     def _receive(self, event, timeout):
-        if not self.pipe.poll(timeout):
-            raise TimeoutError(f'背景交通超时（{event}）')
-        try:
-            kind, payload = self.pipe.recv()
-        except EOFError as exc:
-            raise RuntimeError('背景交通进程已退出') from exc
-        if event != kind:
+        deadline = time.monotonic() + timeout
+        # Shutdown may interrupt next_sample between sending a tick and
+        # receiving its reply. Only one synchronous tick can be outstanding.
+        drain_sample = event == 'closed'
+        while self.pipe.poll(max(0., deadline - time.monotonic())):
+            try:
+                kind, payload = self.pipe.recv()
+            except EOFError as exc:
+                raise RuntimeError('背景交通进程已退出') from exc
+            if kind == event:
+                return payload
+            if drain_sample and kind == 'sample':
+                drain_sample = False
+                continue
             raise RuntimeError(f'背景交通出错：{payload}')
-        return payload
+        raise TimeoutError(f'背景交通超时（{event}）')
 
     def next_sample(self):
         self.pipe.send('tick')

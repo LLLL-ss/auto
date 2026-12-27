@@ -506,3 +506,42 @@ def test_each_scene_releases_its_native_traffic_process():
     finally:
         job.close()
 
+
+def test_interrupted_tick_does_not_hide_cleanup_result():
+    job = launcher.ProcessJob()
+    try:
+        worker, _, _ = launcher.TrafficProcess.open(job, open_test_scene, False)
+        worker.pipe.send('tick')  # Interrupt before the sample is consumed.
+        assert worker.close_and_verify() == [7]
+        assert not worker.process.is_alive()
+    finally:
+        job.close()
+
+
+@pytest.mark.parametrize('reply', ['error', 'sample', 'ready'])
+def test_cleanup_still_rejects_failure_or_second_unexpected_reply(reply):
+    replies = iter([('sample', {}), (reply, 'unexpected'), ('closed', [])])
+    worker = launcher.TrafficProcess()
+    worker.pipe = SimpleNamespace(poll=lambda timeout: True, recv=lambda: next(replies))
+    with pytest.raises(RuntimeError, match='unexpected'):
+        worker._receive('closed', 1.)
+
+
+def test_cleanup_requires_confirmation_within_original_deadline(monkeypatch):
+    from traffic import scene_process
+
+    clock = Clock()
+    waits = []
+
+    def poll(timeout):
+        waits.append(timeout)
+        clock.now += .75
+        return len(waits) == 1
+
+    monkeypatch.setattr(scene_process, 'time', SimpleNamespace(monotonic=clock))
+    worker = launcher.TrafficProcess()
+    worker.pipe = SimpleNamespace(poll=poll, recv=lambda: ('sample', {}))
+    with pytest.raises(TimeoutError, match='closed'):
+        worker._receive('closed', 1.)
+    assert waits == [1., .25]
+
