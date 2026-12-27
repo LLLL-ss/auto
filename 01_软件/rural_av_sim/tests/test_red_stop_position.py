@@ -166,6 +166,46 @@ def test_only_one_unobstructed_exposure_can_coast_on_a_distant_red(defect):
         assert fsm.update(ok_road(), [], 1.6, True, red, 2., corridor_verified=True).state == 'WAIT'
 
 
+@pytest.mark.parametrize('side', ['left', 'right'])
+@pytest.mark.parametrize('case', ['clear', 'second', 'near', 'moved', 'conflict', 'unknown_range',
+                                  'strong', 'queue', 'late', 'stale', 'paint', 'no_path', 'stopped'])
+def test_side_red_candidate_can_only_coast_once_with_the_same_two_red_discs(side, case):
+    tracker = VisualApproach()
+    image, lane, red = _approach_fixture()
+    image.fill(110)
+    red.light_distance_m = 43.
+    for lamp in red.lamps:
+        lamp.shape = 'round'
+    tracker.update(image, CAM, lane, red, 1., 2.4, True, False)
+    assert tracker.current.approach
+    x = 251 if side == 'left' else 386
+    if case == 'near':
+        x = 327
+    if case == 'moved':
+        red.lamps[1].box = (346., 185., 352., 201.)
+    red.lamps.append(TrafficLamp((x, 189, x+4, 199), .7 if case == 'strong' else .42,
+                                 'green' if case == 'conflict' else 'red', 'unknown', True, 4.))
+    red.light_distance_m = math.nan if case == 'unknown_range' else 38.
+    if case == 'paint':
+        image[309:315] = 245
+    if case == 'stale':
+        red.observation_age_s = .2
+    speed = 0. if case == 'stopped' else 2.4
+    if case == 'second':
+        tracker.update(image, CAM, lane, red, 1.1, speed, True, False)
+    t = 1.5 if case == 'late' else 1.2
+    tracker.update(image, CAM, lane, red, t, speed, True, False)
+    red.stop = StopTarget('lead_vehicle', 1.) if case == 'queue' else StopTarget()
+    if tracker.current:
+        red.stop = tracker.current.reconcile(red.stop, CAM)
+    advice = AdvisoryFSM(profile(None)).update(ok_road(), [], t, True, red, speed,
+                                                corridor_verified=case != 'no_path')
+    assert advice.state == ('SLOW' if case == 'clear' else 'WAIT')
+    if case == 'clear':
+        assert red.stop.coast_range_m == 38.
+        assert red.state == red.raw_state == 'red' and len(red.lamps) == 3
+
+
 @pytest.mark.parametrize('color, conflict', [('red', 'green'), ('yellow', 'green'), ('green', 'red'),
                                             ('green', 'yellow')])
 def test_conflicting_straight_signal_cannot_supply_an_approach_or_release(color, conflict):

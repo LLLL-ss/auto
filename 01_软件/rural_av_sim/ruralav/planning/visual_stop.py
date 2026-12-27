@@ -343,6 +343,26 @@ def _side_arrow_only(signal, camera, heads):
                  or x > max(camera.cx+.12*camera.width, heads[1][0]+.04*camera.width)))
 
 
+def _same_red_with_side_candidate(signal, camera, heads):
+    """Recheck the two tracked red discs when a third box enters the search window."""
+    visible = [lamp for lamp in signal.lamps if lamp.relevant and lamp.color != "off"]
+    if (len(visible) != 3 or len(heads) != 2 or signal.raw_state != "red"
+            or signal.observation_age_s != 0. or not math.isfinite(signal.light_distance_m)
+            or any(lamp.color != "red" for lamp in visible)):
+        return False
+    pair = sorted((.5*(l.box[0]+l.box[2]), l.box[3]) for l in visible if l.shape == "round")
+    if len(pair) != 2 or not all(math.dist(a, b) <= 3. for a, b in zip(pair, heads)):
+        return False
+    side = next(l for l in visible if l.shape != "round")
+    x, y, u, v = side.box
+    span = pair[1][0]-pair[0][0]
+    return (side.shape == "unknown" and 0. < side.score < .5 and span > 0.
+            and 0. <= x < u <= camera.width and 0. <= y < v < camera.horizon_v()
+            and u-x <= .02*camera.fx and v-y <= .04*camera.fy
+            and (u < min(camera.cx-.10*camera.width, pair[0][0]-span)
+                 or x > max(camera.cx+.10*camera.width, pair[1][0]+span)))
+
+
 def _clear_approach(image, camera, offset_m):
     """Require current, uninterrupted grey pavement through the near lane."""
     x = np.arange(2., 8.1, .1) + offset_m
@@ -495,7 +515,7 @@ class VisualApproach:
         distant = (speed > 0. and pair and straight and (long_lane or short_dash)
                    and self.closest > 8. and not self.stopped)
         continuing = distant and self.distant_at is not None and 0 < t-self.distant_at <= .58
-        # A single missing lamp exposure can otherwise latch WAIT tens
+        # A single missing or ambiguous exposure can latch WAIT tens
         # of metres early. Carry only a braking restriction, never a
         # throttle command, a steering path, or permission to start.
         last_range, self.distant_range = self.distant_range, math.nan
@@ -506,16 +526,21 @@ class VisualApproach:
                 and ((signal.raw_state == "none" and not any(
                     l.relevant and l.color != "off" for l in signal.lamps))
                      or (0. < signal.observation_age_s and lane.valid
-                         and _side_arrow_only(signal, camera, previous_pair.heads)))
+                         and _side_arrow_only(signal, camera, previous_pair.heads))
+                     or (crossing_gap is None and (self.zebra is None or self.zebra[1] > 15.)
+                         and _same_red_with_side_candidate(signal, camera, previous_pair.heads)))
                 and self.closest == math.inf and bar is None and long_lane and straight
                 and lane.reason == "tracking" and speed > 0.):
             # This image must still show plain pavement out to the
             # full braking envelope, even before a marking wins its vote.
             clear = _clear_approach(image, camera, self.offset_m)
             if clear:
+                remaining = last_range-APPROACH_LIMIT_MPS*(t-self.distant_at)
+                if signal.raw_state == "red":
+                    remaining = min(remaining, signal.light_distance_m)
                 self.current = VisualStop("none", note="远端红灯待复核，仅松油门", approach=True,
                                           side_arrow_only=signal.raw_state == "yellow",
-                                          coast_range_m=last_range-APPROACH_LIMIT_MPS*(t-self.distant_at))
+                                          coast_range_m=remaining)
         # A short dash can temporarily spoil the fit beside a continuous
         # edge. Allow a single coast exposure only, never seed the next one.
         # Both current red heads, near pavement and a live path are required.
