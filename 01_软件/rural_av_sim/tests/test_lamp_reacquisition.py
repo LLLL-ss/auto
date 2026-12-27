@@ -86,3 +86,80 @@ def test_failed_stationary_match_cannot_fall_back_to_dark_old_slots(fault):
         if i == 4:
             assert signal.state == 'red' and reader.sim_red_heads
         assert signal.state != 'green'
+
+
+@pytest.mark.parametrize('path', PROFILES)
+@pytest.mark.parametrize('bad_time', [1.2, .9, float('nan'), float('inf')])
+def test_replayed_frame_breaks_the_vote_but_keeps_the_stopped_pair(path, bad_time):
+    cfg = profile(path)
+    reader, planner = TrafficLightRecognizer(cfg, 640, 480), AdvisoryFSM(cfg)
+
+    def observe(frame, stamp):
+        image, lights = frame
+        signal = reader.update(image, lights, stamp)
+        advice = planner.update(ok_road(), [], stamp, True, signal, 0., corridor_verified=True)
+        return signal, advice.state
+
+    for stamp in (0., .2, .4, .6, .8):
+        red, state = observe(exposure(False), stamp)
+    assert red.state == 'red' and state == 'WAIT'
+    reference = reader.sim_red_heads
+    for stamp in (1., 1.2):
+        assert observe(exposure(True), stamp)[1] == 'WAIT'
+    assert len(reader.pair_votes) == 2
+    replay, state = observe(exposure(True), bad_time)
+    assert state == 'WAIT' and replay.state != 'green' and not reader.pair_votes
+    assert reader.sim_red_pending and reader.sim_red_heads == reference
+    assert reader.last_t == 1.2
+    for i, stamp in enumerate((1.4, 1.6, 1.8, 2.), 1):
+        signal, state = observe(exposure(True), stamp)
+        assert (signal.state == 'green') == (i == 4)
+        assert state == ('CRUISE' if i == 4 else 'WAIT')
+
+
+@pytest.mark.parametrize('bad_time', [.8, .7, float('nan')])
+def test_a_replay_cannot_substitute_an_unrelated_pair_of_green_lights(bad_time):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for stamp in (0., .2, .4, .6, .8):
+        signal = reader.update(*exposure(False), stamp)
+    assert signal.state == 'red'
+    reader.update(*exposure(False), bad_time)
+    image = np.full((480, 640, 3), 60, np.uint8)
+    boxes = []
+    for x in (270, 309):
+        image[190:204, x-2] = (45, 190, 235)
+        image[200:202, x:x+2] = (170, 252, 205)
+        boxes.append(light((x-3, 190, x+3, 204), .8))
+    unrestricted = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(6, 15):
+        other = unrestricted.update(image, boxes, i*.2)
+        assert reader.update(image, boxes, i*.2).state != 'green'
+    assert other.state == 'green'
+
+
+@pytest.mark.parametrize('path', PROFILES + ('configs/vehicle_ascend.yaml', 'configs/cloud_ascend.yaml'))
+@pytest.mark.parametrize('origin', [0., 120., 1500000000.])
+def test_four_frames_at_the_inclusive_camera_interval_confirm_both_colours(path, origin):
+    cfg = profile(path)
+    reader, planner = TrafficLightRecognizer(cfg, 640, 480), AdvisoryFSM(cfg)
+    for i in range(12):
+        t = origin + i*.4
+        signal = reader.update(*exposure(i >= 6), t)
+        advice = planner.update(ok_road(), [], t, True, signal, 0., corridor_verified=True)
+        if 3 <= i < 9:
+            assert signal.state == 'red'
+        if i >= 9:
+            assert signal.state == 'green' and signal.green_pair_frames >= 4
+        assert advice.state == ('WAIT' if i < 9 else 'CRUISE')
+
+
+@pytest.mark.parametrize('origin', [0., 120., 1500000000.])
+def test_late_fourth_frame_interrupts_a_slow_green_vote(origin):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(5):
+        signal = reader.update(*exposure(False), origin + i*.2)
+    assert signal.state == 'red'
+    for offset in (1., 1.3, 1.6, 2.00001):
+        signal = reader.update(*exposure(True), origin + offset)
+        assert signal.state != 'green'
+    assert reader.sim_red_pending and len(reader.pair_votes) == 1

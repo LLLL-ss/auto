@@ -324,25 +324,31 @@ class _Track:
                 and self.texture_matches(img, box))
 
 
-def _turning_pairs(tracks, found, img, t, conf, confirm):
-    """Reserve unambiguous moving pairs before a neighbour takes their box."""
+def _exposure_pairs(tracks, found, img, t, conf, confirm):
+    """Reserve unique matches before a neighbour can take the current vote."""
     visible = [k for k in tracks if k.hits[-1] and k.patch is not None
                and ((k.shown and k.previous is not None)
                     or (not k.shown and confirm >= 3 and (len(k.hits) == 1 or k.turn_pending)))]
-    if not visible:
+    if not visible and len(tracks) < 2:
         return {}
     candidates = {}
     blocked = set()
     stationary = set()
     protected = set()
-    for i, (box, *_) in enumerate(found):
+    for i, (box, _, name, _) in enumerate(found):
         for k in tracks:
             if not k.hits[-1]:
                 continue
-            if _iou(k.box, box) >= .3:
+            overlap = _iou(k.box, box)
+            if overlap >= .3:
                 blocked.add(i)
                 stationary.add(k)
-            if k.shown and _same_object(k.box, box):
+                # A nearby track can reach this box by centre distance alone.
+                # Preserve a confirmed, same-class footprint even when its
+                # neighbour was stronger before a brief occlusion.
+                if k.shown and k.cls == name and overlap >= .5:
+                    candidates.setdefault(k, []).append(i)
+            if visible and k.shown and _same_object(k.box, box):
                 protected.add(i)
     for k in visible:
         if k in stationary:
@@ -812,6 +818,9 @@ class HazardDetector:
             self.inference = FixedShapeInference(self.model.predictor.model, label="Hazard YOLO")
             self.model.predictor.inference = self.inference
         H, W = img.shape[:2]
+        # Flow can still span pavement exposed by a passing vehicle. Only
+        # current detections can veto a new box or a measured RGB component.
+        current_others = [ob for ob in others if ob.detection_source == "detector" and ob.observation_age_s == 0.]
         found, labels = [], []
         for row in data[np.argsort(-data[:, 4])] if len(data) else []:
             box = tuple(float(v) for v in np.clip(row[:4], [0, 0, 0, 0], [W-1, H-1, W-1, H-1]))
@@ -826,11 +835,7 @@ class HazardDetector:
                 continue
             area = short*long
             inside = False
-            for ob in others:
-                # A flow track may still cover pavement just exposed by a
-                # passing vehicle. Only this exposure's detections can veto it.
-                if ob.detection_source != 'detector' or ob.observation_age_s != 0.:
-                    continue
+            for ob in current_others:
                 a = ob.box
                 iw, ih = min(a[2], box[2])-max(a[0], box[0]), min(a[3], box[3])-max(a[1], box[1])
                 if iw > 0 and ih > 0 and iw*ih >= .8*area:
@@ -853,7 +858,7 @@ class HazardDetector:
         # Expire before association. Otherwise one weak detection after a
         # vehicle clears can refresh an already expired, confirmed track.
         self.tracks = [k for k in self.tracks if t-k.last_t <= self.max_gap+1e-9]
-        pairs = _turning_pairs(self.tracks, found, img, t, self.conf, self.confirm)
+        pairs = _exposure_pairs(self.tracks, found, img, t, self.conf, self.confirm)
         # A first long step is provisional. It must not lend a second
         # vote to an ordinary neighbour if the next measured step fails.
         for k in self.tracks:
@@ -934,7 +939,7 @@ class HazardDetector:
                 track.patch = _appearance(img, track.box)
             elif not track.shown:
                 track.patch = None
-        self._contrast_obstacles(img, t, others, occlusion_mask, out)
+        self._contrast_obstacles(img, t, current_others, occlusion_mask, out)
         return out
 
     def describe(self) -> dict:

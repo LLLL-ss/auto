@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from ..perception.traffic_light import consecutive_signal_frames
 from ..types import StopTarget
 
 
@@ -232,7 +233,7 @@ class _StopPair:
     gap_m: float = math.nan
 
     def matches(self, t, heads, color):
-        return (self.color == color and 0. < t-self.t <= .4 and len(heads) == 2
+        return (self.color == color and consecutive_signal_frames(t, self.t) and len(heads) == 2
                 and all(math.dist(a, b) <= 8. for a, b in zip(self.heads, heads)))
 
 
@@ -453,7 +454,8 @@ class VisualApproach:
                 gap, row, multiple = edge
                 self.zebra = t, gap, multiple
                 tolerance = min(2.2, .3 + (gap+self.offset_m)**2 / (camera.fy*camera.height_m))
-                if (previous_zebra and (multiple or previous_zebra[2]) and 0. < t-previous_zebra[0] <= .4
+                if (previous_zebra and (multiple or previous_zebra[2])
+                        and consecutive_signal_frames(t, previous_zebra[0])
                         and -tolerance <= previous_zebra[1]-gap <= 1.4+tolerance):
                     crossing_gap = gap
         if signal.state not in ("red", "yellow") and not self.aligned and not heads:
@@ -485,7 +487,7 @@ class VisualApproach:
                 and abs(lane.quadratic) <= .002 and abs(lane.slope) <= .035
                 and max(abs(lane.center(x)) for x in (3., 5., 7.)) < .25):
             self.dash_fit = (t, lane, heads)
-            short_dash = (previous_fit is not None and 0. < t-previous_fit[0] <= .4
+            short_dash = (previous_fit is not None and consecutive_signal_frames(t, previous_fit[0])
                           and all(abs(lane.center(x)-previous_fit[1].center(x)) < .10 for x in (3., 5., 7.))
                           and all(math.dist(a, b) <= 8. for a, b in zip(previous_fit[2], heads)))
         if signal.state == "none" and heads:
@@ -521,7 +523,7 @@ class VisualApproach:
         last_range, self.distant_range = self.distant_range, math.nan
         if (not distant and self.distant_at is not None and previous_pair
                 and previous_pair.t == self.distant_at and previous_pair.color == "red"
-                and 0. < t-self.distant_at <= .4 and math.isfinite(last_range)
+                and consecutive_signal_frames(t, self.distant_at) and math.isfinite(last_range)
                 and signal.state == "red" and 0. <= signal.observation_age_s <= .4 and not self.stopped
                 and ((signal.raw_state == "none" and not any(
                     l.relevant and l.color != "off" for l in signal.lamps))
@@ -583,7 +585,8 @@ class VisualApproach:
                     and 1. <= crossing_gap-near.distance_m <= 3.6):
                 if observed_stop:
                     self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)
-                elif (previous_vote and previous_vote.color == "yellow" and 0. < t-previous_vote.t <= .4
+                elif (previous_vote and previous_vote.color == "yellow"
+                      and consecutive_signal_frames(t, previous_vote.t)
                       and -.5 <= previous_vote.gap_m-near.distance_m <= 1.8
                       and any(math.dist(a, b) <= 8. for a in centers for b in previous_vote.heads)):
                     self.crossing_vote = _StopPair(t, centers, "yellow", near.distance_m)

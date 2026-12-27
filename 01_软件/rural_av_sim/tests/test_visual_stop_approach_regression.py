@@ -17,16 +17,17 @@ from test_traffic_light import RED, YELLOW, camera, housing, light, ok_road, roa
 
 @pytest.mark.parametrize('path', PROFILES)
 @pytest.mark.parametrize('colour,state', [(RED, 'red'), (YELLOW, 'yellow')])
-def test_two_stop_heads_and_a_bar_slow_until_the_braking_boundary(path, colour, state):
+@pytest.mark.parametrize('interval,origin', [(.2, 0.), (.4, 0.), (.4, 1500000000.)])
+def test_two_stop_heads_and_a_bar_slow_until_the_braking_boundary(path, colour, state, interval, origin):
     cfg, cam = profile(path), camera()
     lights = TrafficLightRecognizer(cfg, cam.width, cam.height)
     tracker, fsm = VisualApproach(), AdvisoryFSM(cfg)
     lane = LaneEstimate(True, 'tracking', left_rows=29, right_rows=9, residual_m=.013, extent_m=10.)
     lamps = [housing(colour, at=(x, 150)) for x in (523, 657)]
     states = []
-    for i in range(11):
-        t = .2*i
-        gap = 6.4 - 1.6*t
+    for i in range(round(2./interval)+1):
+        t = origin + interval*i
+        gap = 6.4 - 1.6*interval*i
         image = road_image(cam, stop_line_m=gap+.84)
         # A parallel edge behind the bar prevents treating the two full
         # stripes as a single isolated mark in the ground-grid detector.
@@ -46,9 +47,10 @@ def test_two_stop_heads_and_a_bar_slow_until_the_braking_boundary(path, colour, 
                 assert phase is None  # The vote alone cannot supply a crossing path.
             signal.stop = tracker.current.reconcile(signal.stop, cam, measured=signal.stop_measured)
         states.append(fsm.update(ok_road(), [], t, True, signal, 1.6, corridor_verified=True).state)
-    # The ordinary stopping margin at 1.6 m/s is 3.612 m. The first gap
-    # inside it is 3.52 m, well after the colour was confirmed at 5.44 m.
-    assert states == ['CRUISE']*3 + ['SLOW']*6 + ['WAIT']*2
+    # The stopping margin at 1.6 m/s is 3.612 m. Only the last two
+    # exposures at 5 Hz (one at 2.5 Hz) fall inside it.
+    expected = ['SLOW']*6 + ['WAIT']*2 if interval == .2 else ['SLOW']*2 + ['WAIT']
+    assert states == ['CRUISE']*3 + expected
 
 
 @pytest.mark.parametrize('earlier,current', [('yellow', 'red'), ('red', 'yellow')])

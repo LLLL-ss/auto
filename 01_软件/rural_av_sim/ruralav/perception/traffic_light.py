@@ -52,6 +52,12 @@ TURN_SHAPES = ("arrow", "arrow_left", "arrow_right")
 RIGHT_TURN_TEXT = {"allowed": "右转让行后可通行", "prohibited": "右转箭头红灯，禁止右转", "unknown": "", "": ""}
 
 
+def consecutive_signal_frames(t, previous, max_gap=.4):
+    # At 2.5 Hz, 1.2 - .8 and 1.6 - 1.2 round differently. Compare
+    # timestamps at the precision of the clock, including epoch seconds.
+    return previous < t <= math.nextafter(previous + max_gap, math.inf) and math.isfinite(t)
+
+
 def lamp_label(votes, min_votes: int = 6) -> str:
     """What one lamp is, from the shapes read on it over the last moments.
 
@@ -1236,7 +1242,7 @@ def _associate_enclosing_box(image, lit, paired, votes, previous_t, t):
     if not votes or len(lit) != 3 or len(paired) != 2:
         return
     stamp, color, old = votes[-1]
-    if (color != "green" or previous_t != stamp or not 0. < t-stamp <= .36
+    if (color != "green" or previous_t != stamp or not consecutive_signal_frames(t, stamp, .36)
             or len(old) != 2 or not 20 <= abs(paired[1][0]-paired[0][0]) <= 32
             or any(math.dist(a, b) > 1.5 for a, b in zip(sorted(paired), sorted(old)))):
         return
@@ -3360,7 +3366,7 @@ class TrafficLightRecognizer:
         centers = sorted(positions)
         if votes:
             last, previous_color, previous = votes[-1]
-            if (previous_color != color or not 0. < t-last <= max_gap or len(centers) != len(previous)
+            if (previous_color != color or not consecutive_signal_frames(t, last, max_gap) or len(centers) != len(previous)
                     or any(math.dist(a, b) > 8. for a, b in zip(previous, centers))):
                 votes.clear()
         votes.append((t, color, centers))
@@ -3371,8 +3377,21 @@ class TrafficLightRecognizer:
         if not self.enabled:
             return TrafficSignal(enabled=False)
         previous_t = self.last_t
+        if ((self.sim_red_pending or self.stop_heads is not None)
+                and (not math.isfinite(t) or (previous_t is not None and t <= previous_t))):
+            # A replay interrupts the vote. Keep the original stop positions
+            # and their expiry time, so an unrelated green cannot take over
+            # and the same pair can still be verified on fresh exposures.
+            self.history.clear()
+            self.pair_votes.clear()
+            self.divided_votes.clear()
+            self.stop_votes.clear()
+            self.single_red_votes.clear()
+            self._empty_red_exposure = None
+            return TrafficSignal(state="unknown", observation_age_s=math.inf,
+                                 note="信号灯画面时间异常，等待重新确认")
         duplicate_frame = self.last_t is not None and t == self.last_t
-        continuous = self.last_t is not None and 0. < t-self.last_t <= .4
+        continuous = previous_t is not None and consecutive_signal_frames(t, previous_t)
         if self.last_t is not None and not 0 < t-self.last_t <= .5:
             pending = self.sim_red_pending and t > self.last_t
             heads = self.stop_heads if t > self.last_t else None
@@ -3468,7 +3487,7 @@ class TrafficLightRecognizer:
             elif self.sim_red_pending and self.compact_pair_recheck and self.pair_votes:
                 first, color, _ = self.pair_votes[0]
                 if (color == "green" and first <= deadline and t-first <= self.pair_window
-                        and 0. < t-self.pair_votes[-1][0] <= .40):
+                        and consecutive_signal_frames(t, self.pair_votes[-1][0])):
                     red_heads = previous[1]
         # Keep the last two verified positions across a short unresolved
         # phase. After the normal green tracking window they can ONLY seed
@@ -3488,7 +3507,7 @@ class TrafficLightRecognizer:
                                       compact_pair_recheck=True)
         if not paired and not red_heads and self.pair_votes:
             last, previous_color, positions = self.pair_votes[-1]
-            if previous_color == "red" and 0. < t-last <= .40:
+            if previous_color == "red" and consecutive_signal_frames(t, last):
                 # A detector hit can seed a short search for two red cores
                 # while acquiring the pair. Never seed green from a single
                 # vote. A missed frame or a turn clears the votes below.
@@ -3497,7 +3516,7 @@ class TrafficLightRecognizer:
         divided = None
         if not paired and self.compact_pair_recheck and img is not None and self.W >= 320 and self.H >= 240:
             reference = red_heads
-            if not reference and self.divided_votes and 0. < t-self.divided_votes[-1][0] <= .4:
+            if not reference and self.divided_votes and consecutive_signal_frames(t, self.divided_votes[-1][0]):
                 reference = self.divided_votes[-1][2]
             divided = _find_divided_red(img, lamps, lights, reference)
             if divided:
@@ -3581,7 +3600,7 @@ class TrafficLightRecognizer:
                 self.first_red_pixel = t if unresolved and continuous else -math.inf
             if self.single_red_votes:
                 last, position = self.single_red_votes[-1]
-                if t-last > .40 or math.dist(center, position) > 4.:
+                if not consecutive_signal_frames(t, last) or math.dist(center, position) > 4.:
                     self.single_red_votes.clear()
                     self.first_red_pixel = -math.inf
                     self.single_red_armed = False
@@ -4060,7 +4079,7 @@ class TrafficLightRecognizer:
             metric = (fresh and supported and cam.calibrated and not signal.turning and signal.observation_age_s == 0.
                       and (priming or signal.raw_state == signal.state) and 0. <= offset_m < math.inf)
             key = (signal.raw_state, offset_m) if metric else None
-            adjacent = fresh and not priming and previous is not None and 0. < t-previous[0] <= .4
+            adjacent = fresh and not priming and previous is not None and consecutive_signal_frames(t, previous[0])
             # Only a confirmed near edge may survive the appearance of a
             # thin parallel stripe. Compare in the camera's ground frame.
             tracked = (previous[1].distance_m + offset_m

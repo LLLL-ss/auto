@@ -94,3 +94,59 @@ def test_initial_rock_vote_does_not_reset_the_geometry_of_a_current_object():
     assert first.cls == last.cls == 'object'
     assert last.box == (338., 376., 371., 394.)
     assert last.track_id == first.track_id
+
+
+@pytest.mark.parametrize("source,age,fault", [
+    ("optical_flow", .12, None), ("detector", .15, None), ("detector", 0., "vehicle"),
+    ("optical_flow", .12, "masked"), ("optical_flow", .12, "lost"),
+    ("optical_flow", .12, "changed"), ("optical_flow", .12, "reset"),
+])
+def test_contrast_evidence_after_a_vehicle_leaves_the_road(source, age, fault):
+    detector = _detector()
+    other = Obstacle(7, "car", .8, (280, 240, 355, 359), detection_source=source, observation_age_s=age)
+    for i, (w, h) in enumerate(((12, 6), (15, 8), (18, 10), (21, 12), (25, 14))):
+        img = np.full_like(FRAME, 107)
+        x, y = 305 + 2*i, 300 + 9*i
+        mask = None
+        if i != 3 or fault != "lost":
+            img[y:y+h, x:x+w] = 230
+            start = y+h//2 if i == 3 and fault == "changed" else y
+            img[start:start+h//2, x:x+w] = (25, 40, 235)
+        if i == 3 and fault == "masked":
+            mask = np.zeros(img.shape[:2], np.uint8)
+            mask[y, x:x+w] = 1
+        if i == 3 and fault == "reset":
+            detector.reset()
+        result = detector.detect(img, .15*i, [other] if i == 3 else [], mask)
+        if i < 2 or (i > 2 and fault):
+            assert not result
+        else:
+            current, = result
+            if i == 2:
+                initial_id = current.track_id
+            assert current.track_id == initial_id
+            assert current.classification_source == "contrast" and current.score == 0.
+            assert current.box == (x, y, x+w, y+h)
+            assert current.observation_age_s == 0.
+
+
+@pytest.mark.parametrize("left_score", [.64, .81])
+@pytest.mark.parametrize("remaining_score", [.15, .41, .72])
+@pytest.mark.parametrize("height", [7, 9])
+def test_masked_neighbour_cannot_take_the_visible_stones_vote(left_score, remaining_score, height):
+    detector = _detector()
+    left = (300, 292, 313, 301)
+    right = (315, 292, 328, 301)
+    detector.model.rows = [[*left, left_score, 0], [*right, .75, 0]]
+    ids = {ob.box: ob.track_id for ob in detector.detect(FRAME, 0.)}
+    assert len(ids) == 2
+    mask = np.zeros(FRAME.shape[:2], np.uint8)
+    mask[292:301, 300:313] = 1
+    observed = (314, 292, 327, 292+height)
+    detector.model.rows = [[*left, .91, 0], [*observed, remaining_score, 0]]
+    stone, = detector.detect(FRAME, .125, occlusion_mask=mask)
+    assert stone.track_id == ids[right]
+    assert stone.box == observed and stone.score == pytest.approx(remaining_score)
+    assert stone.observation_age_s == 0.
+    detector.model.rows = [[*left, .61, 0], [*right, .69, 0]]
+    assert {ob.box: ob.track_id for ob in detector.detect(FRAME, .25)} == ids
