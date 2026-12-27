@@ -256,9 +256,21 @@ def test_retained_low_object_needs_new_geometry_on_every_camera_frame():
     assert not a.pavement_candidates([current], CAM, 9., .2)
     assert not a.pavement_candidates([current], CAM, .4, .3)
     for other in (rock(CAM, width=.18, height=.5), replace(current, cls='person'),
+                  replace(current, classification_source='contrast'),
                   replace(current, track_id=None), replace(current, detection_source='optical_flow'),
                   replace(current, observation_age_s=.1), replace(current, wiper_contact_occluded=True),
                   rock(CAM, width=.18, height=.025, lateral=1.5)):
         assert not a.pavement_candidates([other], CAM, .3, .2)
     a.reset()
     assert not a.pavement_candidates([current], CAM, .3, .2)
+
+
+def test_identity_handoff_does_not_transfer_height_permission():
+    a = assessor()
+    for i, source in enumerate(['contrast']*3 + ['detector']*3):
+        ob = rock(CAM, width=.18, height=.025)
+        ob.cls, ob.classification_source = 'object', source
+        ob.distance_status = 'estimated'
+        a.update([ob], NARROW, CAM, .1*i)
+        assert bool(ob.low_profile_confirmed) == (i in (2, 5))
+        assert ob.clear_kind == ('low' if i in (2, 5) else 'pending')

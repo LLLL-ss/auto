@@ -72,6 +72,24 @@ def test_ground_alignment_requires_both_sides_independent_of_the_cover(case):
     assert shift == (2 if case == 'pitch' else 0)
 
 
+@pytest.mark.parametrize('left,right,expected', [
+    ((3, -3), (-2, -2), -2), ((-2, 2), (2, 2), 2),
+    ((0, 0), (0, 0), 0), ((1, -1), (1, -1), 0),
+    ((2, -2), (-2, 2), 0), ((3, -3), (-3, -3), 0),
+    ((3, -3), (-1, -1), 0), ((1, -1), None, 0),
+])
+def test_radial_correction_needs_two_textured_edges_at_the_same_depth(left, right, expected):
+    from ruralav.perception.hazards import _radial_row_shift
+
+    previous = np.random.default_rng(742).integers(85, 175, (120, 240, 3), dtype=np.uint8)
+    current = np.full_like(previous, 115)
+    for x, motion in ((30, left), (150, right)):
+        if motion is not None:
+            dx, dy = motion
+            current[40:80, x:x+60] = previous[40-dy:80-dy, x-dx:x+60-dx]
+    assert _radial_row_shift(current, previous, np.eye(3), 90, 40, 60, 40) == expected
+
+
 @pytest.mark.parametrize('shape', ['round', 'hole', 'colored', 'box'])
 def test_prior_roi_covers_the_entire_projected_distant_lid(shape):
     from ruralav.perception.hazards import pavement_cover

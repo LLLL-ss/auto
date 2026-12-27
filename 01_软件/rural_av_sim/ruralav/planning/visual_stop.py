@@ -74,15 +74,25 @@ class VisualStop(StopTarget):
             gap = min(projected, other.distance_m)
             # At close range the first painted 10 cm grid station can also
             # lie just beyond the image row. Never move the target forward.
+            tolerance = .25
+            if (self.approach and self.segment_px is not None and other.segment_px is not None
+                    and 8. < gap < self.distance_m <= 12. and 0. <= self.row_v < camera.height-1):
+                # At distance a single image row can span more than 25 cm.
+                # Only accept that quantisation if our own row projects back
+                # to the tracked bar as well. The one-row gate still applies.
+                depth, _ = camera.image_to_ground([camera.cx]*2, [self.row_v, self.row_v+1.])
+                if abs(depth[0]-offset_m-self.distance_m) <= .1:
+                    tolerance = max(tolerance, min(.45, depth[0]-depth[1]))
             same_bar = (self.kind == "stop_line" and not self.reached and abs(self.row_v-other.row_v) <= 1.
-                        and -.1 <= self.distance_m-gap <= .25 and min(self.distance_m, gap) > 2.65)
+                        and -.1 <= self.distance_m-gap <= tolerance and min(self.distance_m, gap) > 2.65)
             distant = self.kind == "none" and 8. < gap and max(projected, other.distance_m) <= 12.
             if (same_bar or distant) and abs(projected-other.distance_m) <= .1:
                 if same_bar and self.distance_m <= gap:
                     return replace(self, approach=True)
                 return VisualStop("stop_line", gap, row_v=other.row_v,
                                   segment_px=other.segment_px, band_px=other.band_px,
-                                  note=other.note, approach=True)
+                                  note=other.note, approach=True,
+                                  coast_range_m=gap if math.isfinite(self.coast_range_m) else math.nan)
         if (self.kind == "stop_line" and self.approach and other.kind != "none"
                 and (not math.isfinite(other.distance_m) or other.distance_m < self.distance_m)):
             return other
@@ -297,6 +307,27 @@ def _bar_before_zebra(image, camera, offset_m, gap):
     return None
 
 
+def stationary_bar(image, camera, offset_m, signal, speed):
+    """Locate a currently visible stop line independently of the steering fit."""
+    if (not 0. <= speed <= .03 or not signal.enabled or signal.turning
+            or signal.state not in ("red", "yellow") or signal.raw_state != signal.state
+            or signal.observation_age_s != 0. or signal.stop is None or signal.stop.kind != "none"
+            or signal.stop.reached or signal.stop_measured or not 0. <= offset_m < math.inf
+            or any(l.relevant and l.color not in ("off", signal.state) for l in signal.lamps)):
+        return None
+    edge = zebra_edge(image, camera, offset_m)
+    if not edge or not edge[2]:
+        return None
+    bar = transverse_bar(image, camera, offset_m)
+    if bar is None or not 0. < bar.distance_m <= 8. or not 1. <= edge[0]-bar.distance_m <= 3.6:
+        return None
+    near = _bar_before_zebra(image, camera, offset_m, edge[0])
+    if near is None or near.row_v != bar.row_v:
+        return None
+    # No approach flag, motion history, or permission to restart.
+    return bar
+
+
 def _side_arrow_only(signal, camera, heads):
     """A turn arrow well outside the previous straight pair is not its new colour."""
     visible = [lamp for lamp in signal.lamps if lamp.relevant and lamp.color != "off"]
@@ -509,9 +540,9 @@ class VisualApproach:
         observed_stop = (signal.state == color and color in ('red', 'yellow')
                          and signal.observation_age_s == 0. and not any(
                              l.relevant and l.color == 'green' for l in signal.lamps))
-        # During a yellow-to-red vote, the age of the confirmed colour
-        # increases even when fresh restrictive lamps are visible. Require
-        # a current, independent bar *and* zebra before coasting. Never
+        # During a yellow-to-red vote the confirmed colour can age while
+        # both new stop lamps are already visible. Require repeated
+        # crossing evidence and an independently observed bar. Never
         # continue from the age of the colour or a cached range alone.
         coast = math.nan
         if (crossing_gap is not None and crossing_gap > 11.
@@ -540,6 +571,29 @@ class VisualApproach:
                         self.current = replace(near, approach=True, coast_range_m=near.distance_m)
                         return None
                     coast = near.distance_m
+            # A narrow bar can fall between scan lines as the two lamps
+            # turn red. Allow one coast exposure against the current zebra
+            # only. The original bar timestamp is never advanced on a miss.
+            if (near is None and color == "red" and 0. < signal.observation_age_s <= .6
+                    and self.closest == math.inf and 0. < speed <= 2.
+                    and crossing_gap > 15. and self.zebra[2] and previous_zebra[2]
+                    and previous_vote and previous_vote.t == previous_zebra[0]
+                    and 0. < t-previous_vote.t <= .25 and previous_vote.gap_m > 11.
+                    and previous_vote.color == "yellow" and len(previous_vote.heads) == 2
+                    and len(centers) == 2 and _pair_positions(signal, camera, "red")
+                    and all(l.color == "red" and l.shape == "round" for l in signal.lamps
+                            if l.relevant and l.color != "off")
+                    and all(math.dist(a, b) <= 3. for a, b in
+                            zip(sorted(centers), sorted(previous_vote.heads)))
+                    and 0. <= previous_zebra[1]-crossing_gap <= 1.4
+                    and _clear_approach(image, camera, self.offset_m)):
+                # Use the nearer of the crossing reserve and the preceding
+                # measurement less worst-case travel. Only a new measured
+                # bar can support a subsequent vote.
+                bound = min(crossing_gap-3.6, previous_vote.gap_m-APPROACH_LIMIT_MPS*(t-previous_vote.t))
+                if bound > 11.:
+                    self.crossing_vote = previous_vote
+                    coast = bound
         if (bar is None and crossing_gap is not None and crossing_gap > 11.
                 and self.closest == math.inf and long_lane and not self.stopped
                 and (observed_stop or math.isfinite(coast))):

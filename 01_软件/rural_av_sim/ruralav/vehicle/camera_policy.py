@@ -238,14 +238,25 @@ class CameraPolicy:
         current = (self.camera_control and fresh and not self._outage and not c.link_down
                    and math.isfinite(speed) and type(captured) in (float, int)
                    and 0. <= now - captured <= MAX_CAMERA_AGE_S)
-        ready = (c.motion in ('unknown', 'braked') and not c.brake_in_flight
-                 and not c.camera_stop_pending(now) and current and captured > c.last_rolling_brake_at
-                 and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
-                 and guide.restart_path_verified and not guide.restart_path_blocked
-                 and not guide.pavement_unverified and guide.observation_age_s == 0.)
+        verified = (current and captured > c.last_rolling_brake_at
+                    and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
+                    and guide.restart_path_verified and not guide.restart_path_blocked
+                    and not guide.pavement_unverified and guide.observation_age_s == 0.)
+        ready = (verified and c.motion in ('unknown', 'braked') and not c.brake_in_flight
+                 and not c.camera_stop_pending(now))
+        signal = getattr(result, 'signal', None)
+        # A stop-colour vote can arrive after the camera has measured
+        # standstill but before the controller finishes a pending restart.
+        # Remember a weak, unresolved candidate in that interval. Release
+        # still requires subsequent verified frames with the brake applied.
+        candidate_at_rest = (first and verified and 0. <= speed <= .03 * 3.6
+                             and getattr(signal, 'unresolved_amber', False)
+                             and getattr(result.advisory, 'blocker_index', None) is None
+                             and not c.brake_in_flight and not c.camera_stop_pending(now))
         return self._amber.observe(
-            getattr(result, 'signal', None), captured, first=first, fresh=current,
-            stationary=ready and speed < STOPPED_KMH, clear=ready,
+            signal, captured, first=first, fresh=current,
+            stationary=(ready and speed < STOPPED_KMH) or candidate_at_rest,
+            clear=ready,
             allowed=target.mode in MOVING_MODES and target.valid_until is not None)
 
     def _guard_start_signal(self, result, target, was_approaching, now, fresh):

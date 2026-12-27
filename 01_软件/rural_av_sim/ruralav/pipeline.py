@@ -1295,9 +1295,11 @@ class Pipeline:
         # sidewalk repairs can turn a wide road into an apparent fork.
         roaming = getattr(self, 'roaming', None)
         branch = None
+        range_offset = float(getattr(self.ranger, "offset", None) or 0.)
         if roaming is not None:
             branch = roaming.update(primary_road, t, speed_mps, signal=signal, obstacles=obstacles,
                                     marked=marked, lane=markings.lane,
+                                    image=img, offset_m=range_offset,
                                     unmarked_fork=markings.unmarked_fork,
                                     verified_mask=verified_mask,
                                     blocked=wiper.active or markings.boundary_hold or bool(occluded_boxes))
@@ -1393,7 +1395,6 @@ class Pipeline:
         # projection of paint already gives metres, independently of obstacle scale.
         height = getattr(self.ranger, "height_m", None)
         stop_cam = replace(self.visible_verge.cam, height_m=height) if height else None
-        range_offset = float(getattr(self.ranger, "offset", None) or 0.)
         range_scale = float(getattr(self.ranger, "reference_scale", 1.) or 1.)
         if signal is not None:
             signal_start = time.perf_counter()
@@ -1420,6 +1421,18 @@ class Pipeline:
                     stop_options["outside_lane"] = markings.queue_flanks(img, lane_pixels, obstacles)
             lights.locate_stop(signal, img, stop_cam, obstacles, t, self.vehicle_cls,
                                offset_m=range_offset, scale=range_scale, road_mask=scan.mask, **stop_options)
+            if (marked is not None and not signal.stop_measured and signal.stop is not None
+                    and signal.stop.kind == "none" and "visual_stop" not in stop_options
+                    and not wiper.active and occlusion is None and previous_frame_t is not None
+                    and 0. < t-previous_frame_t <= .4 and 0. <= speed_mps <= .03
+                    and getattr(markings, "crossing", False) and markings.straight_entry
+                    and markings.locked and not markings.boundary_hold):
+                # Crossing can invalidate the steering fit after one lane
+                # edge disappears. Report a bar only on this stopped frame.
+                from .planning.visual_stop import stationary_bar
+                bar = stationary_bar(img, markings.camera, range_offset, signal, speed_mps)
+                if bar is not None:
+                    signal.stop = bar
             tm["signal"] += (time.perf_counter()-signal_start)*1e3
         approved_covers = set()
         bypass = None

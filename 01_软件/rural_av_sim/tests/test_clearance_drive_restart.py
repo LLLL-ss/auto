@@ -96,6 +96,25 @@ def test_candidate_during_braking_never_uses_the_stationary_exception(stopped, i
     assert send(TrafficSignal(raw_state='green', state='green'), kmh=5.) is protocol.START
 
 
+@pytest.mark.parametrize('case', ['stationary', 'rolling', 'lens', 'confirmed'])
+def test_weak_amber_at_measured_standstill_during_restart(stopped, case):
+    link, send = stopped
+    c = link.controller
+    c.motion = 'rolling'  # START sent, current camera still measures zero speed.
+    lamp = TrafficLamp((370, 216, 377, 228), .26, 'yellow',
+                       'round' if case == 'lens' else 'unknown', True, 12.)
+    signal = TrafficSignal(raw_state='yellow', state='yellow' if case == 'confirmed' else 'none',
+                           unresolved_amber=case not in ('lens', 'confirmed'), lamps=[lamp])
+    send(signal, kmh=1. if case == 'rolling' else .1, advice='WAIT')
+    assert link._start_signal_pending
+    assert link.camera_policy.amber_clear_frames == (0 if case == 'stationary' else None)
+    for _ in range(7):
+        assert send() is not protocol.START
+    cmd = send(kmh=5.)
+    assert cmd is (protocol.START if case == 'stationary' else None)
+    assert link._start_signal_pending == (case != 'stationary')
+
+
 @pytest.mark.parametrize('fault', ['stale', 'repeat', 'paused', 'road', 'speed', 'dark_lamp'])
 def test_interrupted_amber_recheck_needs_eight_new_clear_exposures(stopped, fault):
     link, send = stopped

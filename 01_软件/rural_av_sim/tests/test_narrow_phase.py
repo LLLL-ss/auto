@@ -271,3 +271,96 @@ def test_enclosing_detection_needs_one_lens_and_two_current_heads(mirror, fault)
     assert loose.relevant == (fault != "ok")
     assert left.relevant and right.relevant
     assert len(lit) == (2 if fault == "ok" else 3)
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("case", ["ink", "dim", "red", "bright", "white", "rim", "strong",
+                                  "off", "short", "slot", "central", "small", "monochrome"])
+def test_side_print_excludes_only_dull_full_height_pigment(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import diffuse_side_print
+
+    hsv = np.full((480, 640, 3), (0, 0, 120), np.uint8)
+    x = 305 if case == "central" else 98
+    lamp = TrafficLamp((x, 195, x+8, 212), .4, "red", "round", True, 21.)
+    hsv[195:212, x:x+8] = (9, 106, 175)
+    if case != "monochrome":
+        hsv[195:212, x+4:x+8] = (15, 90, 170)
+    if case in ("dim", "red", "white", "bright", "slot"):
+        hsv[199, x+3] = {"dim": (0, 250, 110), "red": (0, 205, 244),
+                         "white": (0, 0, 240), "bright": (12, 130, 225), "slot": (1, 0, 25)}[case]
+    elif case == "rim":
+        hsv[194, x+2] = (2, 238, 150)
+    elif case == "strong":
+        lamp.score = .81
+    elif case == "off":
+        lamp.color = "off"
+    elif case == "short":
+        lamp.box = (x, 195, x+8, 204)
+    elif case == "small":
+        lamp.size_px = 4.
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    if mirror:
+        image = image[:, ::-1].copy()
+        left, top, right, bottom = lamp.box
+        lamp.box = 640-right, top, 640-left, bottom
+    assert diffuse_side_print(image, lamp) == (case == "ink")
+
+
+@pytest.mark.parametrize("case", ["print", "dark", "light", "spot", "other", "bright",
+                                  "strong", "single_band", "round", "forward"])
+def test_cool_print_requires_both_warm_bands(case):
+    import cv2
+    from ruralav.perception.lamp_surface import diffuse_side_print
+
+    hsv = np.full((480, 640, 3), (0, 0, 105), np.uint8)
+    x = 319 if case == "forward" else 198
+    lamp = TrafficLamp((x, 198, x+7, 219), .21, "yellow", "arrow_up", True, 15.)
+    hsv[198:219, x:x+7] = (18, 105, 185)
+    hsv[205:212, x:x+7] = (106, 31, 152)
+    if case == "single_band":
+        hsv[212:219] = (0, 0, 100)
+    elif case == "strong":
+        lamp.score = .54
+    elif case == "round":
+        lamp.shape = "round"
+    elif case == "other":
+        lamp.color = "green"
+    elif case != "print" and case != "forward":
+        hsv[209, x+3] = {"dark": (90, 0, 62), "light": (0, 0, 231),
+                         "spot": (16, 190, 158), "bright": (18, 114, 244)}[case]
+    assert diffuse_side_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (case == "print")
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'no_neighbour', 'different_height', 'dim_lens',
+                                  'bright_lens', 'round', 'high_confidence', 'other_lit'])
+def test_paired_printed_amber_preserves_lamp_evidence(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import paired_printed_amber
+
+    hsv = np.full((480, 640, 3), (0, 0, 110), np.uint8)
+    x, y, w, h = 328, 180, 13, 32
+    hsv[y:y+h, x:x+7] = (8, 138, 185)
+    hsv[y:y+h, x+7:x+w] = (21, 105, 175)
+    side_y = y+5 if case == 'different_height' else y
+    other = TrafficLamp((x+18, side_y, x+29, side_y+h), .4, 'off', 'unknown', True, 0.)
+    hsv[side_y:side_y+h, x+18:x+29] = (23, 130, 190)
+    lamp = TrafficLamp((x, y, x+w, y+h), .42, 'yellow', 'unknown', True, 0.)
+    if case == 'dim_lens':
+        hsv[y+14:y+16, x+5:x+8] = (23, 235, 164)
+    elif case == 'bright_lens':
+        hsv[y+14:y+16, x+5:x+8] = (23, 170, 254)
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case == 'high_confidence':
+        lamp.score = .7
+    elif case == 'other_lit':
+        other.color = 'red'
+    img = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    if mirror:
+        img = img[:, ::-1].copy()
+        for light in (lamp, other):
+            a, b, c, d = light.box
+            light.box = (640-c, b, 640-a, d)
+    assert paired_printed_amber(img, lamp, [lamp] if case == 'no_neighbour' else [lamp, other]) == (case == 'print')

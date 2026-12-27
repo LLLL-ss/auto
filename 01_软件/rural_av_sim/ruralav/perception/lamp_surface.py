@@ -216,6 +216,49 @@ def side_housing_strip(image, lamp, pair):
     return False
 
 
+def diffuse_side_print(image, lamp):
+    """A distant print can fill an entire side detection with non-luminous ink."""
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (7 <= w <= 10 and 2*w <= h <= 3*w and 2 <= x and u+2 <= image.shape[1]
+            and 2 <= y and v+2 <= len(image) and .15 < lamp.score < .55):
+        return False
+    side = abs(x+u-image.shape[1])/image.shape[1]
+    if side <= .3 or lamp.color not in ("red", "yellow"):
+        return False
+    hue, sat, val = _channels(image, (x-2, y-2, u+2, v+2))
+    if lamp.color == "yellow":
+        # A tall cool graphic with wide warm bands at both ends can
+        # resemble an arrow. Even one coloured point in the middle
+        # third of the graphic must retain its normal signal vote.
+        if (lamp.score >= .25 or lamp.shape != "arrow_up" or h < 2.5*w
+                or lamp.size_px < .65*h or val.max() >= 240
+                or ((sat >= 140) & (val >= 140)).any()):
+            return False
+        third, margin = h//3, w//3
+        middle = np.s_[2+third:2+h-third, 2+margin:2+w-margin]
+        cool = (hue[middle] >= 90) & (hue[middle] <= 140) & (sat[middle] >= 10)
+        warm = ((hue[2:-2, 3:-3] <= 26) & (sat[2:-2, 3:-3] >= 70)
+                & (val[2:-2, 3:-3] >= 150))
+        return bool(cool.mean() >= .85 and sat[middle].max() < 60
+                    and val[middle].min() > 120 and val[middle].max() < 180
+                    and warm[:third].mean() > .30 and warm[-third:].mean() > .55)
+    if (side <= .5 or lamp.size_px < h
+            or val.max() >= 245 or ((sat >= 125) & (val >= 210)).any()
+            or ((sat >= 200) & (val >= 90)).any()
+            or (((hue < 6) | (hue > 165)) & (sat >= 130) & (val >= 100)).any()):
+        return False
+    crop = np.s_[2:-2, 2:-2]
+    if not _mixed_print(hue[crop], sat[crop], val[crop]):
+        return False
+    inside = np.s_[3:-3, 3:-3]
+    pigment = (hue[inside] < 24) & (sat[inside] > 45)
+    return bool(val[inside].min() >= 130 and val[inside].max() < 210
+                and pigment.mean() >= .90 and pigment.any(axis=1).all()
+                and ((hue[inside] < 12) & (sat[inside] > 80)).mean() >= .35
+                and (pigment & (hue[inside] >= 12)).mean() >= .20)
+
+
 def duplicate_lower_box(image, lamp, core):
     """An oversized box enclosing a lower lens and its painted surround."""
     if (lamp.color != 'yellow' or lamp.shape != 'unknown'
@@ -457,6 +500,35 @@ def _small_amber_print(image, box):
 def _yellow_housing(image, box):
     hsv = _channels(image, box)
     return hsv is not None and _housing(*hsv)
+
+
+def paired_printed_amber(image, lamp, lamps):
+    """Recognize adjacent printed panels with no independent lamp aperture."""
+    if (image is None or lamp.color != 'yellow' or lamp.shape != 'unknown'
+            or lamp.score >= .55):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if w < 9 or h < 2*w:
+        return False
+    hsv = _channels(image, (x, y, right, bottom))
+    if hsv is None or _has_lens(*hsv) or _dim_aperture(*hsv) or not _mixed_print(*hsv):
+        return False
+    # Confirm a matching off box beside the mixed pigment. The boxes must
+    # occupy separate panels at the same height, with a gap between them.
+    for other in lamps:
+        if not other.relevant or other.color != 'off' or other.shape != 'unknown':
+            continue
+        a, b, c, d = map(round, other.box)
+        gap = max(x-c, a-right)
+        if (not 2 <= gap <= w or not .7*w <= c-a <= 1.3*w
+                or abs(y-b) > .12*h or abs(bottom-d) > .12*h):
+            continue
+        neighbour = _channels(image, (a, b, c, d))
+        if (neighbour is not None and not _has_lens(*neighbour) and not _dim_aperture(*neighbour)
+                and _diffuse_amber_panel(*neighbour)):
+            return True
+    return False
 
 
 def is_amber_surface(image, box, *, fallback, score):

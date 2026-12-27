@@ -212,3 +212,50 @@ def test_paint_alone_is_not_a_verified_continuation(planner, defect):
     assert planner.through == (not defect)
     assert not planner.supports(replace(marked, valid=False))
     assert not planner.supports(replace(marked, vehicle_anchored=True, observation_age_s=.1))
+
+
+@pytest.mark.parametrize('case', ['clear', 'line', 'person', 'lost', 'gap', 'no_prior', 'weak_lane',
+                                  'stale', 'unverified', 'stopped', 'strong', 'round', 'near', 'pair',
+                                  'confirmed', 'queue', 'turn', 'wiper', 'uncalibrated', 'no_image'])
+def test_unresolved_horizon_vote_only_maintains_a_moving_verified_lane(planner, case):
+    from ruralav.types import StopTarget, TrafficLamp
+
+    image = np.full((480, 640, 3), 115, np.uint8)
+    pavement = surface(False)
+    lane = LaneEstimate(True, 'tracking', left_rows=31, right_rows=8, extent_m=10.,
+                        residual_m=.015, left_continuous_m=7.25, right_continuous_m=1.75)
+    marked = RoadGuidanceOutput(valid=True, source='painted_lane', speed_mps=1.8,
+                                target_x_m=7., target_y_m=0.)
+    if case != 'no_prior':
+        for i in range(5):
+            choose(planner, pavement, i*.15, lane=lane, marked=marked)
+        assert planner.through
+    if case == 'uncalibrated':
+        planner.cam = replace(CAM, calibrated=False)
+    if case == 'line':
+        image[310:317] = 225
+    if case == 'lost':
+        pavement[271:274] = 0.
+    if case == 'weak_lane':
+        lane = replace(lane, right_rows=2)
+    if case == 'unverified':
+        marked.pavement_unverified = True
+    obstacles = [Obstacle(5, 'person', .85, (295, 244, 334, 340))] if case == 'person' else []
+    for i, color in enumerate(('yellow', 'red', 'red'), 1):
+        lamp = TrafficLamp((312, 140 if case == 'near' else 218, 316, 226),
+                           .85 if case == 'strong' else .26, color,
+                           'round' if case == 'round' else 'unknown', True)
+        signal = TrafficSignal(raw_state=color, lamps=[lamp], turning=case == 'turn',
+                               observation_age_s=.1 if case == 'stale' else 0.)
+        if case == 'pair':
+            signal.lamps.append(replace(lamp, box=(330, 218, 334, 226)))
+        if case == 'confirmed':
+            signal.state = color
+        if case == 'queue':
+            signal.stop = StopTarget('lead_vehicle', 3.)
+        planner.update(pavement, .6+.2*i+(.6 if case == 'gap' else 0.), 0. if case == 'stopped' else 1.8,
+                       signal=signal, obstacles=obstacles, lane=lane, marked=marked, blocked=case == 'wiper',
+                       image=None if case == 'no_image' else image, offset_m=.84)
+        assert planner.through == (case == 'clear' and i <= 2)
+        assert planner.chosen_end is None
+        assert signal.raw_state == color

@@ -309,3 +309,85 @@ def test_nested_red_housing_and_lens_have_one_approach_vote(case):
         outer.score = .8
     signal = TrafficSignal(state="red", raw_state="red", lamps=[*heads, outer])
     assert front_pair(signal, CAM, "red", image) == (case == "casing")
+
+
+@pytest.mark.parametrize('case', ['coast', 'twice', 'reacquired', 'no_history', 'one_head', 'shift',
+                                  'side', 'stale', 'gap', 'duplicate', 'too_close', 'no_zebra',
+                                  'blocked', 'no_road', 'stopped', 'fast', 'amber', 'conflict', 'turn'])
+def test_brief_bar_loss_during_restrictive_phase_change(case):
+    tracker = VisualApproach()
+    _, lane, signal = _approach_fixture(color='yellow')
+    gap = 10. if case == 'too_close' else 13.5
+    for t in (0., .17):
+        tracker.update(painted_intersection(gap, bar=case != 'no_history'), CAM, lane, signal,
+                       t, 1.25, True, False)
+    frame = painted_intersection(gap, bar=False)
+    signal.raw_state = 'yellow' if case == 'amber' else 'red'
+    signal.lamps = [replace(lamp, color=signal.raw_state, shape='round') for lamp in signal.lamps]
+    signal.observation_age_s = .72 if case == 'stale' else .17
+    if case == 'one_head':
+        signal.lamps.pop()
+    elif case == 'shift':
+        signal.lamps[1].box = (345, 185, 351, 201)
+    elif case == 'side':
+        signal.lamps[0].shape = 'arrow_left'
+    elif case == 'no_zebra':
+        frame[:] = 116
+    elif case == 'blocked':
+        frame[301:317, 280:360] = 15
+    elif case == 'conflict':
+        signal.lamps.append(replace(signal.lamps[0], color='green'))
+    elif case == 'turn':
+        signal.turning = True
+    speed = {'stopped': 0., 'fast': 2.5}.get(case, 1.25)
+    t = {'gap': .47, 'duplicate': .17}.get(case, .34)
+    tracker.update(frame, CAM, lane, signal, t, speed, True, False)
+    if case in ('twice', 'reacquired'):
+        assert tracker.current and math.isfinite(tracker.current.coast_range_m)
+        assert tracker.crossing_vote.t == .17
+        t += .17
+        signal.observation_age_s += .17
+        tracker.update(painted_intersection(gap, bar=case == 'reacquired'), CAM, lane, signal,
+                       t, speed, True, False)
+    signal.stop = tracker.current or StopTarget()
+    decision = AdvisoryFSM(profile(None)).update(ok_road(), [], t, True, signal, speed,
+                                                  corridor_verified=case != 'no_road')
+    if case in ('coast', 'reacquired'):
+        assert decision.state == 'SLOW'
+        assert signal.stop.kind == 'crosswalk' and signal.stop.segment_px is None
+        assert 11. < signal.stop.coast_range_m < signal.stop.distance_m
+    else:
+        assert decision.state == 'WAIT'
+
+
+@pytest.mark.parametrize("case", ["red", "yellow", "green", "moving", "turn", "conflict",
+                                  "age", "no_edge", "single", "uncalibrated", "queue", "reached"])
+def test_stationary_bar_only_labels_a_hold(case):
+    from ruralav.planning.visual_stop import stationary_bar, zebra_edge
+
+    frame = painted_intersection(5., bar=case != "single")
+    _, row, multi = zebra_edge(frame, CAM, .84)
+    assert multi
+    if case != "no_edge":
+        frame[int(row)+1] = 195
+    color = case if case in ("green", "yellow") else "red"
+    signal = TrafficSignal(state=color, raw_state=color, stop=StopTarget())
+    if case == "queue":
+        signal.stop = StopTarget("lead_vehicle", 2.)
+    if case == "reached":
+        signal.stop.reached = True
+    if case == "age":
+        signal.observation_age_s = .1
+    if case == "conflict":
+        signal.lamps = _approach_fixture(color='green')[2].lamps
+    signal.turning = case == "turn"
+    camera = replace(CAM, calibrated=False) if case == "uncalibrated" else CAM
+    bar = stationary_bar(frame, camera, .84, signal, .25 if case == "moving" else 0.)
+    if case not in ("red", "yellow"):
+        assert bar is None
+        return
+    assert bar.kind == "stop_line" and bar.distance_m == pytest.approx(5., abs=.1)
+    assert not bar.approach and not bar.confirm_with_marking
+    signal.stop = bar
+    assert AdvisoryFSM(profile(None)).update(ok_road(), [], .25, True, signal, 0.,
+                                             corridor_verified=True).state == "WAIT"

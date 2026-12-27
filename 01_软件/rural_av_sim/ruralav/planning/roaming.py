@@ -12,7 +12,7 @@ from ..types import RoadGuidanceOutput
 from .advisory import can_approach_stop
 from .marked_lane import PaintedLaneGuidance
 from .observation import interrupted
-from .visual_stop import front_pair
+from .visual_stop import _clear_approach, front_pair, transverse_bar, zebra_edge
 
 
 _MAX_EXIT_SHIFT_M = .55
@@ -49,6 +49,7 @@ class VisualRoaming:
         self._green_at = None
         self._lane_after_green = False
         self._stop_lane = None
+        self._clear_lane_at = None
         self._flanks = []
         self.mask = None
 
@@ -310,8 +311,35 @@ class VisualRoaming:
                 and abs(t - signal.observation_age_s - self._green_at) < 1e-6
                 and (self._lane_after_green or (speed > _AT_REST_MPS and self._tracked_lane(lane, marked))))
 
+    def _distant_vote(self, signal, t, speed, lane, marked, image, offset_m):
+        """Keep an established straight lane during a brief, unresolved colour vote."""
+        if (self._clear_lane_at is None or 'lane' not in self.votes
+                or not 0. < t-self._clear_lane_at <= .5 or not .8 < speed <= 3.
+                or not self.cam.calibrated or image is None or not 0. <= offset_m < math.inf
+                or image.shape != (self.cam.height, self.cam.width, 3)
+                or signal is None or not signal.enabled or signal.turning or signal.state != 'none'
+                or signal.raw_state not in ('red', 'yellow') or signal.observation_age_s != 0.
+                or signal.stop is not None or signal.stop_measured
+                or not self._tracked_lane(lane, marked) or lane.residual_m > .03
+                or max(abs(lane.center(x)) for x in (3., 7., 9.)) > .35):
+            return False
+        heads = [l for l in signal.lamps if l.relevant and l.color != 'off']
+        if len(heads) != 1:
+            return False
+        lamp = heads[0]
+        x, y, u, v = lamp.box
+        # A single small housing close to the horizon cannot select a fork,
+        # join a crossing or grant a restart. Check the pavement again now.
+        return (lamp.color == signal.raw_state and lamp.shape == 'unknown' and 0. < lamp.score < .35
+                and 0. <= x < u <= self.cam.width and 0. <= y < v
+                and 0. < self.cam.horizon_v()-v < .1*self.cam.fy
+                and u-x <= .02*self.cam.fx and v-y <= .04*self.cam.fy
+                and _clear_approach(image, self.cam, offset_m)
+                and transverse_bar(image, self.cam, offset_m) is None
+                and zebra_edge(image, self.cam, offset_m) is None)
+
     def update(self, pavement, t, speed, *, signal, obstacles, marked, lane, blocked, verified_mask=None,
-               unmarked_fork=False):
+               unmarked_fork=False, image=None, offset_m=math.nan):
         self.through = False
         continuing, self._crossing = self._crossing, False
         self._stop_lane = None
@@ -322,6 +350,7 @@ class VisualRoaming:
         closing_steps, self._closing_steps = self._closing_steps, 0
         if not math.isfinite(t) or (self.times and t <= self.times[-1]):
             self.votes.pop('crossing', None)
+            self._clear_lane_at = None
             if not self.times or t != self.times[-1]:
                 self.votes.clear()
                 self._green_at = None
@@ -336,7 +365,10 @@ class VisualRoaming:
         # Yaw alone sets turning even on unlit roads. Only continue an
         # already moving, uninterrupted choice with absolutely no heads,
         # stops or obstacles. Never acquire a new exit or hand off here.
-        if (not self._current_signal(signal, t, speed, lane, marked, blocked)
+        current = self._current_signal(signal, t, speed, lane, marked, blocked)
+        voting = (not current and not committed and not blocked
+                  and self._distant_vote(signal, t, speed, lane, marked, image, offset_m))
+        if ((not current and not voting)
                 or blocked or not 0. <= speed <= 4.5 or not 0. < self.scale < math.inf
                 or pavement is None or pavement.ndim != 2 or not pavement.size
                 or (signal.turning and (previous_exit is None or speed <= _AT_REST_MPS or obstacles
@@ -355,8 +387,8 @@ class VisualRoaming:
                     or any(l.color != signal.state or l.shape not in ('round', 'arrow_up')
                            for l in signal.lamps if l.relevant and l.color != 'off')):
                 return None
-        elif (signal.state not in ('none', 'green')
-              or any(l.relevant and l.color in ('red', 'yellow') for l in signal.lamps)):
+        elif not voting and (signal.state not in ('none', 'green')
+                             or any(l.relevant and l.color in ('red', 'yellow') for l in signal.lamps)):
             self.votes.clear()
             return self._wait() if committed else None
         # Follow measured paint on marked roads. Do not turn across a
@@ -401,6 +433,15 @@ class VisualRoaming:
                     self._flanks.append(ob)
                     continue
             mask[y1:y2, x1:x2] = 0
+        if voting:
+            # No new route votes and no extension of the half-second window.
+            # A lost lane or obstacle immediately breaks continuity.
+            if (abs(self.votes['lane'][2] - marked.target_y_m) <= _MAX_EXIT_SHIFT_M
+                    and self._continuation(lane, marked)):
+                self.through = True
+            else:
+                self.votes.clear()
+            return None
         if stopping:
             if self._continuation(lane, marked):
                 self._stop_lane = signal, lane
@@ -450,6 +491,7 @@ class VisualRoaming:
             if self._continuation(lane, marked):
                 self.votes.pop('marked_bend', None)
                 self.through = self._confirmed('lane', marked.target_y_m, t)
+                self._clear_lane_at = t if self.through and signal.state == 'none' else None
                 if (self.through and signal.state == 'none' and self._green_at is not None
                         and speed > _AT_REST_MPS and not obstacles):
                     self._lane_after_green = True

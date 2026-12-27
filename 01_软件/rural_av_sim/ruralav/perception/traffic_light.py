@@ -33,9 +33,9 @@ import numpy as np
 
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
-from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing,
+from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, repeated_red_trim, repeating_facade,
-                           duplicate_lower_box, side_amber_reflection, side_housing_strip,
+                           diffuse_side_print, duplicate_lower_box, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate)
 
 LIGHT_CLASS = "traffic light"
@@ -1263,6 +1263,37 @@ def _red_cores_persist(image, faces, cores):
     return True
 
 
+def _aligned_red_row(image, faces, cores):
+    """A two-row red pair can shrink to one row between camera exposures."""
+    if len(faces) != 2 or len(cores) != 2:
+        return False
+    for (ox, oy, before), (cx, cy, width) in zip(faces, sorted(cores)):
+        if (before.shape != (7, 4, 3) or abs(cx-ox) > .5 or abs(cy-oy) > .5
+                or oy != int(oy) or ox == int(ox)):
+            return False
+        x, y = int(cx), int(cy)
+        if x < 1 or x+1 >= image.shape[1] or y < 1 or y+5 >= len(image):
+            return False
+        b, g, r = before[:2, 2].astype(np.int16).T
+        if not ((r >= 242) & (r-g >= 50) & (g < 196) & (b < 155)).all():
+            return False
+        # Require a saturated two-pixel disc on one head. Allow a paler
+        # pinprick on the other only directly over the unlit middle slot.
+        strip = image[y:y+6, x-width+1:x+1].astype(np.int16)
+        b, g, r = strip[0].T
+        if width == 2:
+            if not ((r >= 242) & (r-g >= 55) & (g < 196) & (b < 155)).all():
+                return False
+        elif not ((r >= 245) & (r-g >= 40) & (g-b >= 22)).all():
+            return False
+        b, g, r = strip[1].T
+        if (not ((r >= 220) & (g >= 165) & (g-b >= 50)).any()
+                or strip[2].max(axis=1).min() > 95 or strip[2].max() >= 170
+                or (strip[3:, :, 1] > 235).any()):
+            return False
+    return True
+
+
 def _staggered_apertures(image, faces, cores):
     """Check two lower apertures after a small common change in camera pitch."""
     if len(faces) != 2 or len(cores) != 2:
@@ -1447,6 +1478,38 @@ def _resampled_rim(before, after, green):
     return not ((g > 220) & (g-r > 12)).any()
 
 
+def _wide_lower_change(image, faces, cores):
+    """Check two fixed upper lenses and lower discs with a one-pixel horizontal rim."""
+    if len(faces) != 2 or len(cores) != 2:
+        return False
+    for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
+        x, y = int(px), int(py)
+        if (before.shape != (9, 4, 3) or x != px or y != py
+                or abs(cx-px) > .5 or cy-py != 6.5):
+            return False
+        after = image[y-1:y+8, x-2:x+2]
+        if after.shape != before.shape:
+            return False
+        old, new = before.astype(np.int16), after.astype(np.int16)
+        # Both upper rows have to extinguish in the original columns.
+        b, g, r = old[:2, 1:3].transpose(2, 0, 1)
+        red = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        upper = new[:2, 1:3]
+        if (red.sum() < 3 or upper[red].max() > 155 or np.ptp(upper, axis=2).max() >= 65
+                or (r-upper[:, :, 2])[red].min() < 90 or upper.max() >= 210):
+            return False
+        b, g, r = new[-3:].transpose(2, 0, 1)
+        green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
+        chord = green[:, 1:3]
+        if (not chord.all(axis=0).any() or not chord[1].all() or not _resampled_rim(before, after, chord)
+                or np.abs(new[3:6, 1:3]-old[3:6, 1:3]).max() > 32
+                or green.sum() != (4 if px == cx else 5)
+                or (px != cx and not green[1, 0 if cx < px else 3])
+                or old[-3:][green].max() > 145 or np.ptp(old[-3:][green], axis=1).max() >= 65):
+            return False
+    return True
+
+
 def _sampled_aperture_change(image, faces, cores, rows):
     """Verify both lens transitions, including partially visible round discs."""
     if len(faces) != 2 or len(cores) != 2:
@@ -1561,6 +1624,13 @@ def _stationary_change(image, faces, cores):
                         and all(px == cx == int(px) and y == int(y) and cy-y == 6.
                                 and len(patch) == 9 for (px, y, patch), (cx, cy)
                                 in zip(faces, sorted(cores))))
+    # The same foreshortening occurs on a narrower lens. Both columns
+    # must switch in place, with a fixed base and two dark middle rows.
+    separation = round(expected)-1
+    vertical_pair = (4.5 <= expected <= 6. and separation in (4, 5) and len(faces) == len(cores) == 2
+                     and all(px == cx and px % 1 == .5 and y == int(y) and cy-y == separation
+                             and len(patch) == separation+3 for (px, y, patch), (cx, cy)
+                             in zip(faces, sorted(cores))))
     lit_area = 0
     visible_base = False
     for (px, y, before), (cx, cy) in zip(faces, sorted(cores)):
@@ -1595,7 +1665,7 @@ def _stationary_change(image, faces, cores):
         if tall:
             if px != x or cy != y+step-.5:
                 return False
-        elif not short_projection and (abs(cy-y-expected) > 1. if one_row else cy != y+step):
+        elif not (short_projection or vertical_pair) and (abs(cy-y-expected) > 1. if one_row else cy != y+step):
             return False
         after = image[y-1:y+step+1, x-2:x+2]
         if before.shape != after.shape or after.shape[1] != 4:
@@ -1613,6 +1683,30 @@ def _stationary_change(image, faces, cores):
         lower = np.s_[start:start+height, cols]
         b, g, r = cv2.split(after[lower].astype(np.int16))
         green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 231)
+        if vertical_pair:
+            b0, g0, r0 = after[-1, 2].astype(np.int16)
+            # With an extra row between the lenses, require a measured
+            # divider and a dark upper and lower socket in the off phase.
+            middle = after[start-2:start, 2]
+            if separation == 5:
+                blue, yellow, warm = after[2, 2].astype(np.int16)
+                if (not (warm > yellow >= 135 and yellow-blue >= 55)
+                        or after[upper].max() >= 90 or before[lower].max() >= 90):
+                    return False
+            elif middle[0].max() >= 90:
+                return False
+            if (not green.all() or not (r0 > g0 >= 135 and g0-b0 >= 55)
+                    or before[lower].max() > 145 or np.ptp(before[lower], axis=-1).max() >= 60
+                    or middle.max() > 145 or np.ptp(middle, axis=1).max() >= 60
+                    or np.min(g-before[lower][:, :, 1]) < 90
+                    or np.min(before[upper][:, :, 2].astype(int)-after[upper][:, :, 2]) < 90):
+                return False
+            change = cv2.absdiff(before, after)
+            change[upper] = change[lower] = 0
+            if change.max() > 32:
+                return False
+            lit_area += int(green.sum())
+            continue
         if short_projection:
             # Distinguish a complete foreshortened housing from a cut
             # aperture. Require both separators and a visible base below
@@ -2003,6 +2097,9 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                              or (max(h, bottom) == 3 and min(h, bottom) >= 2 and w == other == 2))):
                     vertical = _sampled_aperture_change(image, red_faces, ((u, v), (left, top)), (h, bottom))
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and h == bottom == 3 and sorted((w, other)) == [2, 3]):
+                    vertical = _wide_lower_change(image, red_faces, ((u, v), (left, top)))
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and max(w, other) <= 2 and h == bottom == 1
                         and all(px % 1 == .5 and not py % 1 and len(face) == 7
                                 for px, py, face in red_faces)
@@ -2156,6 +2253,12 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             stack_pair = True
                     if color == "green" and not tracked:
                         continue
+                if (tracked and compact_pair_recheck and color == "red" and not bright_case
+                        and not allow_new_green and not follow_green and red_faces
+                        and h == bottom == 1 and sorted((w, other)) == [1, 2] and top == v
+                        and any(pair) and not any(l.relevant and l.color not in ("red", "off") for l in lamps)
+                        and _aligned_red_row(image, red_faces, ((u, v, w), (left, top, other)))):
+                    stack_pair = True
                 if (tracked and compact_pair_recheck and color == "red" and not bright_case
                         and not follow_green and not allow_new_green and red_faces
                         and sorted(((w, h), (other, bottom))) == [(1, 2), (2, 1)]
@@ -3242,6 +3345,10 @@ class TrafficLightRecognizer:
         # Do not remove a conflicting colour from a green vote. Only
         # reject a solitary oversized amber when no other lens is lit.
         visible = [lamp for lamp in lamps if lamp.relevant and lamp.color != 'off']
+        if (img is not None and len(visible) == 1 and self.state == "none" and not self.sim_red_pending
+                and not self.stop_heads and not self.pair_votes
+                and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps))):
+            visible[0].color, visible[0].size_px = "off", 0.
         if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
             visible[0].color, visible[0].size_px = 'off', 0.
         previous = self.sim_red_heads
@@ -3805,6 +3912,7 @@ class TrafficLightRecognizer:
             lead = self.lead_memory[1]          # one missed association must not move the stop position to the far crossing
         marking = found = None
         measured_line = measured_crossing = False
+        repeated_line = False
         previous, self.stop_candidate = self.stop_candidate, None
         if cam is not None and o.get("markings", True):
             # When this instance also classified the lamps, verify that
@@ -3860,8 +3968,9 @@ class TrafficLightRecognizer:
                 if adjacent and previous[1].kind == found.kind:
                     delta = previous[1].distance_m-found.distance_m
                     agrees = abs(delta) <= float(o.get("agree_m", 3.))
-                    measured_line = (metric and key == previous[2] and found.kind == "stop_line"
-                                     and not previous[1].reached and agrees and -.5 <= delta <= 1.8)
+                    repeated_line = (found.kind == "stop_line" and not previous[1].reached
+                                     and agrees and -.5 <= delta <= 1.8)
+                    measured_line = metric and key == previous[2] and repeated_line
                     # Only two current, calibrated observations of the same
                     # near edge can support a rolling approach to a zebra.
                     # Never advance the target to a crossing beyond a lost bar.
@@ -3942,8 +4051,21 @@ class TrafficLightRecognizer:
             # Keep the lane tracker's own calibration. A replacement carries
             # its own approach evidence, never the previous target's range flag.
             camera = visual_camera if visual_camera is not None else cam
+            # A colour confirmed by the normal vote window may lack a separate
+            # pair vote. A repeated, current grid edge can still corroborate
+            # an independently tracked bar. It cannot initiate an approach.
+            corroborates = (repeated_line and found is not None and signal.stop is found
+                            and found.segment_px is not None and not found.reached
+                            and lead is None and supplied is None and road_mask is not None
+                            and visual_stop.kind == "stop_line" and visual_stop.approach
+                            and visual_stop.segment_px is not None and cam.calibrated
+                            and self.last_t == t and signal.state == signal.raw_state and not signal.turning
+                            and signal.state in ('red', 'yellow')
+                            and any(l.relevant and l.color == signal.state for l in signal.lamps)
+                            and signal.observation_age_s == 0. and math.isfinite(visual_stop.distance_m)
+                            and not any(l.relevant and l.color == 'green' for l in signal.lamps))
             selected = visual_stop.reconcile(signal.stop, camera, offset_m,
-                                             measured=signal.stop_measured and camera is not None)
+                                             measured=camera is not None and (signal.stop_measured or corroborates))
             if selected is not signal.stop:
                 signal.stop, signal.stop_measured = selected, False
 

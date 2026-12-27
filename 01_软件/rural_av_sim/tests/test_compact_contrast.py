@@ -6,6 +6,34 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize("case", ["same", "rock", "edge", "drop", "stale", "second_box"])
+def test_first_network_measurement_can_take_over_only_one_confirmed_component(case):
+    detector = _detector()
+    for i, (w, h) in enumerate(((12, 6), (15, 8), (18, 10), (23, 13))):
+        img = np.full((480, 640, 3), 107, np.uint8)
+        x, y = 305+2*i, 300+10*i
+        if i != 3 or case != "drop":
+            img[y:y+h, x:x+w] = 230
+            img[y:y+h//2, x:x+w] = (25, 40, 235)
+        if i == 3:
+            box = (x+(8 if case == "edge" else 0), y, x+w, y+h)
+            detector.model.rows = [[*box, .8, 0 if case == "rock" else 2]]
+            if case == "second_box":
+                detector.model.rows.append([x-9, y, x+3, y+h, .6, 2])
+        result = detector.detect(img, .15*i+(.45 if i == 3 and case == "stale" else 0.))
+        if i == 2:
+            initial, = result
+            assert initial.classification_source == "contrast"
+    current = result[0]
+    assert current.classification_source == "detector"
+    assert current.box == box and current.score == pytest.approx(.8)
+    assert (current.track_id == initial.track_id) == (case == "same")
+    assert len(set(ob.track_id for ob in result)) == len(result)
+    if case == "same":
+        continued, = detector.detect(img, .60)
+        assert continued.track_id == current.track_id
+
+
 @pytest.mark.parametrize("colour", [(25, 40, 235), (230, 140, 36), (70, 201, 73)])
 @pytest.mark.parametrize("case", ["clear", "paint", "grey", "no_growth", "stationary", "reverse",
                                   "duplicate", "drop", "reset", "masked", "vehicle", "below",

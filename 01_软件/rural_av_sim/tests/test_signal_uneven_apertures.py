@@ -124,6 +124,120 @@ def three_rows(green, fault=None, mirrored=False):
     return image, [] if green else [light((x-2, 198, x+2, 211), .55)]
 
 
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("fault", [None, "single", "red", "amber", "motion", "divider", "broken_column",
+                                   "already_green", "wrong_rim", "glare"])
+def test_wider_lower_disc_requires_the_same_two_upper_lenses(mirror, fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(10):
+        green = i >= 5
+        image, boxes = three_rows(green, fault)
+        # A highlight adds a third green column only on the middle row.
+        image[207, 332] = (170, 253, 207) if green else (75, 88, 93)
+        if green and fault == "wrong_rim":
+            image[207, 332] = 54
+            image[206, 332] = (170, 253, 207)
+        if mirror:
+            image = image[:, ::-1].copy()
+            boxes = [] if green else [light((342, 198, 346, 211), .55)]
+        signal = reader.update(image, boxes, i*.17)
+        if i == 4:
+            assert signal.state == "red"
+        assert (signal.state == "green") == (i >= 8 and fault is None)
+
+
+@pytest.mark.parametrize("case", ["clear", "single", "moved", "dim", "middle", "green", "lost_old"])
+def test_one_row_red_pair_needs_both_prior_and_current_apertures(case):
+    from ruralav.perception.traffic_light import _aligned_red_row, _red_faces
+
+    before = np.full((480, 640, 3), 52, np.uint8)
+    image = before.copy()
+    for x in (311, 334):
+        before[207:209, x] = (94, 174, 252)
+        image[208, x] = (110, 176, 251)
+        image[209, x] = (49, 207, 241)
+    image[208, 311] = (171, 205, 251)
+    image[208, 333] = (100, 172, 252)
+    if case == "single":
+        image[208, 311] = 50
+    elif case == "dim":
+        image[208, 334] = (125, 176, 202)
+    elif case == "middle":
+        image[210, 311] = (0, 192, 255)
+    elif case == "green":
+        image[212, 334] = (158, 250, 203)
+    elif case == "lost_old":
+        before[207, 311] = 50
+    faces = _red_faces(before, [(311.5, 208.), (334.5, 208.)])
+    cores = [(312.5 if case == "moved" else 311.5, 208.5, 1), (334., 208.5, 2)]
+    assert _aligned_red_row(image, faces, cores) == (case == "clear")
+
+
+@pytest.mark.parametrize('case', ['clear', 'old_green', 'dark_base', 'red', 'amber', 'motion',
+                                  'one_core', 'one_column', 'glare', 'outside'])
+def test_vertical_green_requires_two_complete_switches_in_the_same_columns(case):
+    from ruralav.perception.traffic_light import _red_faces, _stationary_change
+
+    before = np.full((480, 640, 3), 55, np.uint8)
+    after = before.copy()
+    for x in (315, 338):
+        before[214:216, x] = (98, 175, 253)
+        before[220, x] = after[220, x] = (88, 184, 219)
+        after[218:220, x] = (170, 251, 212)
+    if case == 'old_green':
+        before[218:220, 315] = after[218:220, 315]
+    if case == 'dark_base':
+        before[220, 315] = after[220, 315] = 50
+    if case == 'red':
+        after[215, 338] = before[215, 338]
+    if case == 'amber':
+        after[217, 315] = (25, 191, 251)
+    if case == 'motion':
+        after = np.roll(after, 1, axis=1)
+    if case == 'one_core':
+        after[218, 315] = 55
+    if case == 'glare':
+        after[218:220, 315] = 250
+    if case == 'outside':
+        after[218, 314] = (20, 150, 250)
+    faces = _red_faces(before, [(315.5, 215.), (338.5, 215.)])
+    centers = [(315.5, 219.), (338.5, 219.)]
+    assert _stationary_change(after, faces, centers[:1] if case == 'one_column' else centers) == (case == 'clear')
+
+
+@pytest.mark.parametrize('case', ['clear', 'displaced', 'missing_base', 'missing_divider',
+                                  'yellow', 'bright_upper', 'bright_lower', 'single', 'partial_red'])
+def test_longer_vertical_pair_requires_a_divider_and_dark_inactive_sockets(case):
+    from ruralav.perception.traffic_light import _red_faces, _stationary_change
+
+    before = np.full((480, 640, 3), 55, np.uint8)
+    for x in (305, 333):
+        before[[210, 215], x] = (5, 209, 245)
+        before[211:213, x] = (100, 114, 127)
+    after = before.copy()
+    for x in (305, 333):
+        before[208:210, x] = (81, 172, 250)
+        after[213:215, x] = (168, 253, 209)
+    if case == 'displaced':
+        after = np.roll(after, 1, axis=1)
+    if case == 'missing_base':
+        before[215, 333] = after[215, 333] = 55
+    if case == 'missing_divider':
+        before[210, 333] = after[210, 333] = 55
+    if case == 'yellow':
+        before[211, 333] = after[211, 333] = (18, 180, 243)
+    if case == 'bright_upper':
+        after[209, 305] = 126
+    if case == 'bright_lower':
+        before[213, 305] = 126
+    if case == 'single':
+        after[213:215, 333] = 55
+    if case == 'partial_red':
+        before[208, 305] = 55
+    faces = _red_faces(before, [(305.5, 209.), (333.5, 209.)])
+    assert _stationary_change(after, faces, [(305.5, 214.), (333.5, 214.)]) == (case == 'clear')
+
+
 @pytest.mark.parametrize("path", PROFILES)
 @pytest.mark.parametrize("mirrored", [False, True])
 def test_complete_three_row_change_requires_four_consecutive_votes(path, mirrored):

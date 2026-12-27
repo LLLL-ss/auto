@@ -345,8 +345,13 @@ def pavement_patch(image, previous, pavement, ob, camera, transform):
     This only decides whether a rectangular detection should punch a hole
     in the road mask. The original detection still goes to the risk assessor.
     """
-    if (ob.cls != "object" or ob.original_cls not in ("", "object") or not 0. < ob.score < .85
-            or ob.detection_source != "detector" or ob.classification_source != "detector"
+    # Compact components are already confirmed on three growing exposures.
+    # They have no network score. Apply exactly the same calibrated ground
+    # and shadow checks before using their pixels for road fitting.
+    measured = ((ob.classification_source == "detector" and 0. < ob.score < .85)
+                or (ob.classification_source == "contrast" and ob.track_id is not None and ob.score == 0.))
+    if (not measured or ob.cls != "object" or ob.original_cls not in ("", "object")
+            or ob.detection_source != "detector"
             or ob.observation_age_s != 0. or ob.wiper_overlap or ob.wiper_contact_occluded
             or not camera.calibrated or previous is None or image.shape != previous.shape
             or transform is None or not np.isfinite(transform).all()):
@@ -422,6 +427,39 @@ def _ground_row_shift(image, previous, transform, x, y, w, h, *, preceding_shift
     return ly if ly == ry and abs(lx+rx) <= 1 else 0
 
 
+def _radial_row_shift(image, previous, transform, x, y, w, h):
+    """Check a small scale residual on the two road strips beside a lid.
+
+    A longer baseline taken while braking can project both lane edges
+    slightly too far outwards. Measure at the same depth on either side.
+    A translation, one-sided match or common camera pan is not a scale cue.
+    """
+    pad = 4
+    if (w < 32 or h < 24 or x-w < pad or x+2*w+pad > image.shape[1]
+            or y < pad or y+h+pad > image.shape[0]):
+        return 0
+    y += h//4
+    h //= 2
+    shifts = []
+    for left in (x-w, x+w):
+        local = np.array([[1., 0., pad-left], [0., 1., pad-y], [0., 0., 1.]]) @ transform
+        aligned = cv2.warpPerspective(previous, local, (w+2*pad, h+2*pad))
+        search = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+        patch = cv2.cvtColor(image[y:y+h, left:left+w], cv2.COLOR_BGR2GRAY)
+        if patch.std() < 12. or search.min() == 0:
+            return 0
+        scores = cv2.matchTemplate(search, patch, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (u, v) = cv2.minMaxLoc(scores)
+        if score < .85 or max(abs(u-pad), abs(v-pad)) >= pad:
+            return 0
+        shifts.append((pad-u, pad-v))
+    (lx, ly), (rx, ry) = shifts
+    if (lx*rx >= 0 or ly*ry <= 0 or rx*ry <= 0 or abs(lx+rx) > 1 or abs(ly-ry) > 1
+            or min(abs(ly), abs(ry)) > 2 or max(abs(lx+ly), abs(rx-ry)) > 1):
+        return 0
+    return min((ly, ry), key=abs)
+
+
 def same_stopped_cover(image, anchor, box, ob, camera):
     """Compare against the last verified moving footprint, never an updated box."""
     from .cover_geometry import vision_cover_box
@@ -449,7 +487,7 @@ def same_stopped_cover(image, anchor, box, ob, camera):
 
 
 def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, *, older=(),
-                   _preceding_shift=0):
+                   _preceding_shift=0, _long_baseline=False):
     """Check a closed lid twice and require independent motion on the ground plane."""
     # Only the calibrated RGB geometry is shared with the older reviewer.
     # No simulator metadata or actor projection participates in this check.
@@ -537,6 +575,10 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
         # pitch. Keep the same spatial, relief and obstruction thresholds.
         shift = _ground_row_shift(image, previous, transform, x, y, right-x, bottom-y,
                                   preceding_shift=_preceding_shift)
+        if not shift and _long_baseline and not _preceding_shift:
+            # Only after the immediately preceding lid passed the full
+            # ground-plane check. Preserve the same overlap and shadow veto.
+            shift = _radial_row_shift(image, previous, transform, x, y, right-x, bottom-y)
         if not shift:
             return False
         local[1] += shift*local[2]
@@ -553,7 +595,7 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
         return False
     frame, warp = older[0]
     return pavement_cover(image, frame, pavement, ob, obstacles, camera, warp, older=older[1:],
-                          _preceding_shift=shift)
+                          _preceding_shift=shift, _long_baseline=True)
 
 
 class HazardDetector:
@@ -630,7 +672,25 @@ class HazardDetector:
                 tr = _Track(None, padded, "object", t, self.window)
             tr.patch = patch
             self.contrast_tracks.append(tr)
-            if len(tr.hits) < self.confirm or any(_iou(box, ob.box) > 0. for ob in out):
+            if len(tr.hits) < self.confirm:
+                continue
+            overlap = [ob for ob in out if _iou(box, ob.box) > 0.]
+            if overlap:
+                # YOLO may first resolve the object after several contrast
+                # observations. Transfer only the ID, never a score, box or
+                # extra vote. Require a unique match in both directions.
+                if tr.tid is not None and len(overlap) == 1:
+                    ob = overlap[0]
+                    if (ob.cls == "object" and ob.classification_source == "detector"
+                            and _iou(box, ob.box) >= .75
+                            and sum(_iou(c[0], ob.box) > 0. for c in candidates) == 1):
+                        fresh = next((k for k in self.tracks if k.tid == ob.track_id
+                                      and k.last_t == t and k.shown and len(k.hits) == 1), None)
+                        if fresh is not None:
+                            fresh.tid = ob.track_id = tr.tid
+                # The detector now owns this footprint. Never revive its
+                # published ID if the network subsequently loses the object.
+                tr.tid = None
                 continue
             if tr.tid is None:
                 tr.tid = self.next_id

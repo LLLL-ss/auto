@@ -207,7 +207,7 @@ class HazardAssessor:
         candidates = set()
         for ob in obstacles:
             last = self.low_tracks.get(ob.track_id)
-            if (last is None or last[0] != previous_t or last[1] != ob.cls
+            if (last is None or last[0] != previous_t or last[1] != (ob.cls, ob.classification_source)
                     or ob.detection_source != 'detector' or ob.observation_age_s != 0.
                     or ob.wiper_contact_occluded or ob.wiper_overlap != 0.):
                 continue
@@ -268,18 +268,22 @@ class HazardAssessor:
                         notes.append(f"{'左' if sign > 0 else '右'}侧：{reason}")
                     else:
                         free[name], bands[name] = w, band
+            source = (ob.cls, ob.classification_source)
             history = self.tracks.setdefault(ob.track_id, deque())
-            if history and not 0 <= t-history[-1][0] <= self.window:
+            # A handoff keeps the identity for display and tracking. A
+            # different box estimator needs its own size and clearance votes.
+            if history and (history[-1][-1] != source or not 0 <= t-history[-1][0] <= self.window):
                 history.clear()
+                self.announced.pop(ob.track_id, None)
             usable_low = (low and 0. < height and 0. < width <= self.small_w and math.isfinite(t)
                           and _usable_height_observation(ob))
             if usable_low:
                 # Unlike the majority vote for a bypass, this evidence must
                 # not bridge missing tracks, invalid ranges or camera gaps.
                 last, label, count = previous.get(ob.track_id, (t, None, 0))
-                consecutive = label == ob.cls and 0. < t-last <= min(.35, self.window)
-                self.low_streaks[ob.track_id] = (t, ob.cls, count+1 if consecutive else 1)
-            history.append((t, low, free, width, height, "；".join(notes)))
+                consecutive = label == source and 0. < t-last <= min(.35, self.window)
+                self.low_streaks[ob.track_id] = (t, source, count+1 if consecutive else 1)
+            history.append((t, low, free, width, height, "；".join(notes), source))
             while t-history[0][0] > self.window:
                 history.popleft()
             seen.add(ob.track_id)
@@ -305,7 +309,7 @@ class HazardAssessor:
                 ob.low_profile_confirmed = (usable_low and
                                             self.low_streaks[ob.track_id][2] >= max(2, self.min_obs))
                 if ob.low_profile_confirmed:
-                    self.low_tracks[ob.track_id] = (t, ob.cls, tuple(whole.box))
+                    self.low_tracks[ob.track_id] = (t, source, tuple(whole.box))
             elif way:
                 ob.pass_side = self.announced[ob.track_id] = way
                 ob.pass_width_m = float(np.median(seen_free[way]))

@@ -314,9 +314,11 @@ def test_alternating_lateral_noise_is_reduced_without_freezing_a_sustained_turn(
     assert series[-1] > .38
 
 
+@pytest.mark.parametrize("source", ["detector", "contrast"])
 @pytest.mark.parametrize("case", ["clear", "no_prior", "stationary_image", "dark_edge", "unobserved",
-                                  "high_score", "wheel", "person", "rock", "stale", "shifted", "no_scale"])
-def test_patch_needs_current_pavement_and_independent_ground_motion(case):
+                                  "high_score", "wheel", "person", "rock", "stale", "shifted", "no_scale",
+                                  "untracked_contrast", "no_score", "occluded", "flow"])
+def test_patch_needs_current_pavement_and_independent_ground_motion(case, source):
     from ruralav.perception.hazards import pavement_patch
     from ruralav.perception.road_loss import ego_ground_homography
     image = np.full((480, 640, 3), 125, np.uint8)
@@ -335,9 +337,16 @@ def test_patch_needs_current_pavement_and_independent_ground_motion(case):
     mask = np.ones((240, 320), np.float32)
     if case == "unobserved":
         mask[182, 172] = 0.
+    score = .63 if source == "detector" else 0.
     ob = Obstacle(9, case if case in ("person", "rock", "wheel") else "object",
-                  .98 if case == "high_score" else .63, (332., 357., 358., 373.),
+                  .98 if case == "high_score" else score, (332., 357., 358., 373.),
+                  classification_source=source, detection_source="flow" if case == "flow" else "detector",
+                  wiper_overlap=.2 if case == "occluded" else 0.,
                   observation_age_s=.18 if case == "stale" else 0.)
+    if case == "untracked_contrast":
+        ob = replace(ob, track_id=None, classification_source="contrast", score=0.)
+    if case == "no_score":
+        ob = replace(ob, classification_source="detector", score=0.)
     assert bool(pavement_patch(image, before, mask, ob, replace(CAM, calibrated=case != "no_scale"),
                                transform)) == (case == "clear")
 

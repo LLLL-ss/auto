@@ -38,6 +38,53 @@ def observation(colour='red'):
     return lane, signal
 
 
+@pytest.mark.parametrize('case', ['current', 'missing', 'stale', 'unconfirmed', 'reversed', 'lost_road',
+                                  'no_segment', 'other_row', 'green_conflict', 'no_approach',
+                                  'no_matching_head', 'old_classification'])
+def test_colour_window_and_grid_agree_only_on_a_fresh_repeated_edge(monkeypatch, case):
+    from ruralav.planning.visual_stop import VisualStop
+    from ruralav.types import StopTarget
+
+    reader = TrafficLightRecognizer(profile(None), CAM.width, CAM.height)
+    image = markings(9.2, .846, crossing=True)
+    mask = np.ones((240, 320), np.float32)
+    for i, row in enumerate((275., 276.)):
+        # The narrow scan samples complete pixels. The ground scan sees
+        # the near edge within the next pixel, over 25 cm closer.
+        grid_row = row + (1.3 if case == 'other_row' else .93)
+        depths, _ = CAM.image_to_ground([CAM.cx]*2, [row, grid_row])
+        grid = StopTarget('stop_line', depths[1], row_v=grid_row,
+                          segment_px=None if case == 'no_segment' else (280., grid_row, 360., grid_row))
+        found = None if case == 'missing' and i else grid
+        monkeypatch.setattr('ruralav.perception.traffic_light.find_stop_marking', lambda *_a, **_k: found)
+        bar = VisualStop('stop_line', depths[0]-.846, row_v=row, segment_px=(290., row, 350., row),
+                         approach=case != 'no_approach')
+        _, signal = observation('yellow')
+        if case == 'stale':
+            signal.observation_age_s = .2
+        if case == 'unconfirmed':
+            signal.raw_state = 'red'
+        if case == 'green_conflict':
+            signal.lamps[0].color = 'green'
+        if case == 'no_matching_head':
+            signal.lamps.clear()
+        t = .2*i if case != 'reversed' else .3-.2*i
+        # The ordinary colour window has confirmed yellow, without
+        # dedicated pair votes from the separate housing classifier.
+        reader.last_t = t-.1 if case == 'old_classification' else t
+        reader.locate_stop(signal, image, CAM, [], t, offset_m=.846, visual_stop=bar,
+                           road_mask=None if case == 'lost_road' else mask)
+    assert not signal.stop_measured
+    if case == 'current':
+        assert signal.stop.approach
+        assert signal.stop.distance_m == pytest.approx(depths[1]-.846)
+    elif case in ('stale', 'unconfirmed', 'lost_road', 'no_segment', 'other_row', 'green_conflict',
+                  'no_matching_head', 'old_classification'):
+        assert signal.stop is grid and not getattr(signal.stop, 'approach', False)
+    else:
+        assert signal.stop is bar
+
+
 @pytest.mark.parametrize('path', PROFILES)
 @pytest.mark.parametrize('interval,crossing', [(.18, False), (.31, True)])
 def test_bumper_measurement_survives_the_first_visible_parallel_stripe(path, interval, crossing):
