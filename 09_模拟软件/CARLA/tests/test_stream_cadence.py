@@ -53,6 +53,7 @@ def test_launcher_applies_frame_rate_to_engine_and_camera(monkeypatch, argv, eng
     _, server_env = runtime.start_server(args, env)
     assert env == engine_env == {'OTHER': 'unchanged'}
     monkeypatch.setenv('RURALAV_CAMERA_FPS', server_env['RURALAV_CAMERA_FPS'])
+    monkeypatch.setenv('RURALAV_CARLA_SUPERSAMPLE', server_env['RURALAV_CARLA_SUPERSAMPLE'])
     attrs = {}
     from types import SimpleNamespace as NS
     camera = NS(listen=lambda callback: None)
@@ -61,7 +62,39 @@ def test_launcher_applies_frame_rate_to_engine_and_camera(monkeypatch, argv, eng
     device = NS(world=world, carla=NS(Transform=lambda p: p, Location=NS), vehicle=None, _on_image=None)
     assert CarlaSerialDevice._spawn_camera(device) is camera
     assert float(attrs['sensor_tick']) == pytest.approx(sensor_tick)
-    assert (attrs['image_size_x'], attrs['image_size_y']) == ('640', '480')
+    assert (attrs['image_size_x'], attrs['image_size_y']) == ('1280', '960')
+
+
+@pytest.mark.parametrize('mode', ['--live-vision', '--route', '--local-lane'])
+@pytest.mark.parametrize('scale', [1, 2])
+def test_camera_supersampling_only_scales_sensor_grid(monkeypatch, mode, scale):
+    from types import SimpleNamespace as NS
+
+    runtime = start.Runtime()
+    monkeypatch.setattr(runtime, '_spawn', lambda command, **kwargs: kwargs['env'])
+    args = start.parse_args([mode, '--camera-supersample', str(scale)])
+    env = runtime.start_server(args, {})
+    assert env['RURALAV_CARLA_SUPERSAMPLE'] == str(scale)
+    monkeypatch.setenv('RURALAV_CARLA_SUPERSAMPLE', env['RURALAV_CARLA_SUPERSAMPLE'])
+    attrs = {}
+    camera = NS(listen=lambda callback: None)
+    library = NS(find=lambda _: NS(set_attribute=attrs.__setitem__))
+    world = NS(get_blueprint_library=lambda: library, spawn_actor=lambda *a, **kw: camera)
+    device = NS(world=world, carla=NS(Transform=lambda p: p, Location=NS), vehicle=None, _on_image=None)
+    assert CarlaSerialDevice._spawn_camera(device) is camera
+    assert (attrs['image_size_x'], attrs['image_size_y']) == (str(640*scale), str(480*scale))
+    assert attrs['fov'] == '100'
+    assert device.camera_supersample == scale
+
+
+@pytest.mark.parametrize('override', [None, 1, 2])
+def test_map_switch_preserves_explicit_camera_sampling_and_limits_epic_default(monkeypatch, override):
+    runtime = start.Runtime()
+    monkeypatch.setattr(runtime, '_spawn', lambda command, **kwargs: kwargs['env'])
+    args = start.parse_args([] if override is None else ['--camera-supersample', str(override)])
+    for town, default in [('Town10HD_Opt', 2), ('Town03', 1), ('Town02', 2)]:
+        args.carla_map = town
+        assert runtime.start_server(args, {})['RURALAV_CARLA_SUPERSAMPLE'] == str(override or default)
 
 
 @pytest.mark.parametrize('town, quality', [('Town03', 'Epic'), ('Town02_Opt', 'Low'), ('Town10HD_Opt', 'Low')])
@@ -76,6 +109,7 @@ def test_town03_uses_working_shader_profile_without_changing_other_towns(monkeyp
 @pytest.mark.parametrize('option, bad_value', [
     ('--fps', '0'), ('--fps', '4'), ('--fps', '31'), ('--camera-fps', '-1'),
     ('--camera-fps', '4'), ('--camera-fps', '31'), ('--camera-fps', 'nan'),
+    ('--camera-supersample', '0'), ('--camera-supersample', '3'), ('--camera-supersample', '1.5'),
 ])
 def test_invalid_rates_fail_before_starting_the_engine(option, bad_value):
     with pytest.raises(SystemExit) as error:

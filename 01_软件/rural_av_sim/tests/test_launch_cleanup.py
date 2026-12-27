@@ -14,7 +14,7 @@ from runtime_cache import CleanupPlan  # noqa: E402
 
 
 def test_cleanup_dialog_scans_in_background(monkeypatch):
-    from PyQt5.QtCore import QTimer
+    from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtWidgets import QApplication, QDialog, QLabel
 
     import launch
@@ -31,6 +31,9 @@ def test_cleanup_dialog_scans_in_background(monkeypatch):
     # and let its own event loop run, without quitting the shared QApplication.
     parent = QDialog()
     clock = QTimer(parent)
+    # On Windows the coarse timer can round 20 ms to two 15.6 ms ticks.
+    # Sample the event loop with the same clock type as the live preview.
+    clock.setTimerType(Qt.PreciseTimer)
     started = time.monotonic()
     done = False
 

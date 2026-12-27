@@ -32,6 +32,8 @@ def parser():
     result.add_argument('--fps', type=int, metavar='5–30', help='仿真目标帧率，默认 30。显式设置时相机也按此频率采样')
     result.add_argument('--camera-fps', type=int, metavar='0|5–30',
                         help='单独设置相机采样频率，0 表示每个仿真步采样。省略帧率参数时，实时画面视觉和无导航跟线默认 30，路线导航默认 0')
+    result.add_argument('--camera-supersample', type=int, choices=(1, 2),
+                        help='相机每边渲染倍率，1 为原生，2 为 1280×960 采样。默认 2，Town03 默认 1。均输出 640×480')
     result.add_argument('--seed', type=int, default=42, help='后台交通随机种子，默认 42')
     modes = result.add_mutually_exclusive_group()
     modes.add_argument('--route', action='store_true', help='保留路线导航入口，加载地图路线，车辆仍由相机视觉控制')
@@ -261,7 +263,10 @@ class Runtime:
             self.output(f'仿真录像目录为 {directory}')
         command += ['--carla-stream-port', str(sim.STREAM_PORT), '--port', str(sim.COMMAND_PORT),
                     '--web-port', '28090', '--no-browser']
-        server_env = {**env, 'RURALAV_CAMERA_FPS': str(args.camera_fps)}
+        # Re-evaluate on a map switch. Town03 already requires Epic shaders.
+        scale = args.camera_supersample or (1 if args.carla_map == 'Town03' else 2)
+        server_env = {**env, 'RURALAV_CAMERA_FPS': str(args.camera_fps),
+                      'RURALAV_CARLA_SUPERSAMPLE': str(scale)}
         return self._spawn(command, cwd=PROJECT / '车载服务端', env=server_env)
 
     def stream(self):

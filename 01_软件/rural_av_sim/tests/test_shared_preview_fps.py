@@ -82,6 +82,27 @@ def test_live_analysis_paints_full_frame_directly_and_centers_it(app):
     assert view.pixmap() and not view.pixmap().isNull()
 
 
+@pytest.mark.parametrize("fit", [True, False])
+def test_live_preview_interpolates_only_display_pixels(app, fit):
+    from ruralav.gui.widgets import VideoView
+
+    view = VideoView()
+    view.resize(640, 360)
+    view.set_realtime_preview(True)
+    frame = np.zeros((240, 320, 3), np.uint8)
+    frame[:, 160:] = 255
+    source = _display_image(frame)
+    key = source.cacheKey()
+    view.set_image(source, fit=fit)
+    painted = view.grab().toImage()
+    x, y = painted.width() // 2, painted.height() // 2
+    assert 0 < painted.pixelColor(x-1, y).red() < painted.pixelColor(x, y).red() < 255
+    assert view._img.cacheKey() == key
+    assert source.pixelColor(159, 120).red() == 0 and source.pixelColor(160, 120).red() == 255
+    assert view.pixmap() is None or view.pixmap().isNull()
+    view.deleteLater()
+
+
 def test_camera_only_crop_shares_pixels_until_qt_conversion():
     from types import SimpleNamespace
     from ruralav.gui.carla_preview import CarlaPreview

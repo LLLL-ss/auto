@@ -448,12 +448,15 @@ class CarlaSerialDevice:
 
     def _spawn_camera(self):
         blueprint = self.world.get_blueprint_library().find("sensor.camera.rgb")
-        blueprint.set_attribute("image_size_x", str(CAMERA_WIDTH))
-        blueprint.set_attribute("image_size_y", str(CAMERA_HEIGHT))
+        self.camera_supersample = 2 if os.environ.get("RURALAV_CARLA_SUPERSAMPLE") == "2" else 1
+        width, height = CAMERA_WIDTH * self.camera_supersample, CAMERA_HEIGHT * self.camera_supersample
+        blueprint.set_attribute("image_size_x", str(width))
+        blueprint.set_attribute("image_size_y", str(height))
         blueprint.set_attribute("fov", str(CAMERA_FOV_DEG))
         self.camera_sensor_tick_s = _camera_sensor_tick_s()
         blueprint.set_attribute("sensor_tick", str(self.camera_sensor_tick_s))
-        log.info('CARLA RGB 相机 sensor_tick=%g s（0 表示逐仿真帧采样）', self.camera_sensor_tick_s)
+        log.info('CARLA RGB 相机 %d×%d → %d×%d，sensor_tick=%g s（0 表示逐仿真帧采样）',
+                 width, height, CAMERA_WIDTH, CAMERA_HEIGHT, self.camera_sensor_tick_s)
         transform = self.carla.Transform(self.carla.Location(x=1.6, z=1.35))
         camera = self.world.spawn_actor(blueprint, transform, attach_to=self.vehicle)
         camera.listen(self._on_image)
@@ -732,9 +735,16 @@ class CarlaSerialDevice:
 
     def _on_image(self, image) -> None:
         try:
+            scale = getattr(self, "camera_supersample", 1)
+            if scale > 1 and (image.width, image.height) != (CAMERA_WIDTH * scale, CAMERA_HEIGHT * scale):
+                raise ValueError("CARLA 相机采样尺寸不匹配")
             frame = self.image_module.frombytes(
                 "RGB", (image.width, image.height), image.raw_data, "raw", "BGRX"
             )
+            if scale > 1:
+                # Average the whole 2x2 footprint before JPEG compression. The
+                # wire image, recorder and calibration share the original grid.
+                frame = frame.reduce(scale)
             with io.BytesIO() as encoded:
                 if getattr(self.state, "vision_tl14", False):
                     # Keep lens colours in the RGB camera stream. At 640x480
@@ -856,6 +866,7 @@ class CarlaSerialDevice:
                     "watchdog_fired": self._watchdog_fired,
                     "watchdog_count": self._watchdog_count,
                     "camera_sensor_tick_s": self.camera_sensor_tick_s,
+                    "camera_supersample": self.camera_supersample,
                     "max_camera_gap_s": round(self._frames.max_gap_s, 4),
                     "capture_pending": pending, "capture_dropped": dropped,
                     "frame_sequence": frames, "camera_age_s": None if frame_age is None else round(frame_age, 2),

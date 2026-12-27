@@ -197,21 +197,22 @@ class VideoView(QLabel):
         # Scale directly to Qt's backing store. A pre-scaled QLabel pixmap
         # would be cropped, copied, then scaled again on high-DPI displays.
         width, height = self._img.width(), self._img.height()
+        painter = QPainter(self)
+        # Interpolate only at display time. Camera analysis and recording
+        # retain their original samples, including subpixel lamp edges.
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
         if self._fit_image:
             # Live annotations retain the whole exposure, including both
             # edges. Fill the bars on resize and scale only in the paint pass.
             scale = min(self.width() / width, self.height() / height)
             w, h = width * scale, height * scale
-            painter = QPainter(self)
             painter.fillRect(self.rect(), QColor("#10151a"))
             painter.drawImage(QRectF((self.width()-w)/2, (self.height()-h)/2, w, h), self._img)
-            painter.end()
-            return
-        scale = max(self.width() / width, self.height() / height)
-        crop_w, crop_h = self.width() / scale, self.height() / scale
-        source = QRectF((width - crop_w) / 2, (height - crop_h) / 2, crop_w, crop_h)
-        painter = QPainter(self)
-        painter.drawImage(QRectF(self.rect()), self._img, source)
+        else:
+            scale = max(self.width() / width, self.height() / height)
+            crop_w, crop_h = self.width() / scale, self.height() / scale
+            source = QRectF((width - crop_w) / 2, (height - crop_h) / 2, crop_w, crop_h)
+            painter.drawImage(QRectF(self.rect()), self._img, source)
         painter.end()
 
     def resizeEvent(self, e) -> None:

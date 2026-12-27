@@ -740,3 +740,36 @@ def test_live_vision_preserves_small_lens_colour_without_map_data():
     _, jpeg = device._frames.after(0)
     assert JpegImagePlugin.get_sampling(Image.open(io.BytesIO(jpeg))) == 0
     assert b"CARLA-" not in jpeg
+
+
+def test_camera_supersampling_averages_before_encoding_and_records_the_wire_frame():
+    import io
+    from PIL import Image, JpegImagePlugin
+
+    # Every 2x2 block contains exactly one red sample and two green
+    # samples. A point sampler or a crop would lose at least one colour.
+    pixels = np.zeros((960, 1280, 4), dtype=np.uint8)
+    pixels[::2, ::2, 2] = 252
+    pixels[1::2, :, 1] = 252
+    pixels[:, 640:, 0] = 192
+    captured = []
+    device = SimpleNamespace(image_module=Image, camera_supersample=2,
+                             state=SimpleNamespace(vision_tl14=True), _frames=carla_adapter._FrameHub(),
+                             capture_dir="in-memory", _recorder=SimpleNamespace(
+                                 submit=lambda n, data: captured.append((n, data))))
+    image = SimpleNamespace(frame=13, width=1280, height=960, raw_data=pixels.tobytes())
+    CarlaSerialDevice._on_image(device, image)
+    assert device._frames.info()[0] == 1
+    _, jpeg = device._frames.after(0)
+    assert captured == [(13, jpeg)]
+    with Image.open(io.BytesIO(jpeg)) as decoded:
+        assert decoded.size == (640, 480)
+        assert JpegImagePlugin.get_sampling(decoded) == 0
+        assert decoded.getpixel((319, 240)) == pytest.approx((63, 126, 0), abs=3)
+        assert decoded.getpixel((320, 240)) == pytest.approx((63, 126, 192), abs=3)
+    assert b"CARLA-" not in jpeg
+    # An unexpected sensor size must not replace the last valid frame.
+    image.width, image.height, image.raw_data = 640, 480, bytes(640*480*4)
+    CarlaSerialDevice._on_image(device, image)
+    assert device._frames.info()[0] == 1
+    assert len(captured) == 1
