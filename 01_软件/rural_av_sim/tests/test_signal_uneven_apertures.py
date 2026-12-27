@@ -205,6 +205,47 @@ def test_vertical_green_requires_two_complete_switches_in_the_same_columns(case)
     assert _stationary_change(after, faces, centers[:1] if case == 'one_column' else centers) == (case == 'clear')
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('fault', ['clear', 'red', 'partial', 'missing', 'shift', 'amber',
+                                   'rim', 'divider', 'already_green', 'cold', 'stale'])
+def test_compact_mixed_width_lenses_require_both_full_switches(mirror, fault):
+    from ruralav.perception.traffic_light import _matched_apertures, _red_faces
+
+    old = np.full((480, 640, 3), 55, np.uint8)
+    old[210:217, 315] = old[212:215:2, 342:344] = (6, 208, 246)
+    old[212, 316] = (140, 190, 235)
+    old[214, 316] = 25
+    new = old.copy()
+    old[210:212, 316] = old[210:212, 342:344] = (86, 168, 253)
+    new[215:217, 316] = new[215:217, 342:344] = (168, 251, 209)
+    if fault == 'red':
+        new[211, 343] = old[211, 343]
+    if fault == 'partial':
+        new[215, 342] = 55
+    if fault == 'missing':
+        new[215:217, 316] = 55
+    if fault == 'shift':
+        new = np.roll(new, 1, axis=0)
+    if fault == 'amber':
+        new[213, 316] = old[213, 316] = (28, 202, 245)
+    if fault == 'rim':
+        new[213, 315] = old[213, 315] = 55
+    if fault == 'divider':
+        new[214, 343] = old[214, 343] = 55
+    if fault == 'already_green':
+        old[216, 316] = new[216, 316]
+    if fault == 'cold':
+        old[211, 316] = 55
+    if fault == 'stale':
+        new[213, 344] = 205
+    heads = [(316.5, 211.), (343., 211.)]
+    if mirror:
+        old, new = old[:, ::-1].copy(), new[:, ::-1].copy()
+        heads = [(640-x, y) for x, y in heads]
+    faces = _red_faces(old, heads)
+    assert _matched_apertures(new, faces, [(x, y+5) for x, y in heads]) == (fault == 'clear')
+
+
 @pytest.mark.parametrize('case', ['clear', 'displaced', 'missing_base', 'missing_divider',
                                   'yellow', 'bright_upper', 'bright_lower', 'single', 'partial_red'])
 def test_longer_vertical_pair_requires_a_divider_and_dark_inactive_sockets(case):

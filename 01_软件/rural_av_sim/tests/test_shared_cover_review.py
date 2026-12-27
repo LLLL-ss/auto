@@ -137,18 +137,21 @@ def test_count_real_pixels_at_the_edge_of_the_cover_review(pixels):
                                ob, [ob], CAM, warp)) == (pixels == 2)
 
 
-def test_crawling_cover_needs_parallax_without_skipping_an_intervening_obstruction():
+@pytest.mark.parametrize('step,steps', [(.12, 3), (.09, 4), (.07, 5)])
+def test_crawling_cover_needs_parallax_without_skipping_an_intervening_obstruction(step, steps):
     from ruralav.perception.hazards import pavement_cover
 
     image, box = exposure(4.1)
     ob = Obstacle(17, 'object', .4, box)
-    warp = ego_ground_homography(CAM, 1., .12, 0.)
-    args = image, exposure(4.22)[0], np.ones((240, 320), np.float32), ob, [ob], CAM, warp
-    older = [(exposure(4.34)[0], warp @ warp), (exposure(4.46)[0], warp @ warp @ warp)]
-    assert not pavement_cover(*args, older=older[:1])
+    warp = ego_ground_homography(CAM, 1., step, 0.)
+    args = image, exposure(4.1+step)[0], np.ones((240, 320), np.float32), ob, [ob], CAM, warp
+    older = [(exposure(4.1+i*step)[0], np.linalg.matrix_power(warp, i)) for i in range(2, steps+1)]
+    assert not pavement_cover(*args, older=older[:-1])
     assert pavement_cover(*args, older=older)
-    older[0] = exposure(4.34, 'hole')[0], warp @ warp
-    assert not pavement_cover(*args, older=older)
+    for j in range(len(older)):
+        obstructed = list(older)
+        obstructed[j] = exposure(4.1+(j+2)*step, 'hole')[0], older[j][1]
+        assert not pavement_cover(*args, older=obstructed)
 
 
 @pytest.mark.parametrize('path', PROFILES)

@@ -977,11 +977,13 @@ class Pipeline:
                 if (.05 <= dt <= .35 and abs(motion.observation_dt_s-dt) <= .01
                         and .4 < speed_mps <= 3. and abs(motion.yaw_rate_deg_s) < 6.):
                     warp = ego_ground_homography(self.cam, 1., speed_mps*dt, math.radians(motion.yaw_rate_deg_s)*dt)
-                    # At crawl speed adjacent exposures overlap too much
-                    # to establish parallax. Chain at most three valid steps.
+                    # At crawl speed three frames may still cover less than
+                    # 30 cm. Check up to five consecutive steps within the
+                    # same time limit, never skipping an intervening view.
                     older = [(stamp, frame, warp @ prior) for stamp, frame, prior in baseline
-                             if 0. < t-stamp <= .8]
-                    self.surface_baseline = [(previous_frame_t, previous_image, warp), *older[:1]]
+                             if warp is not None and 0. < t-stamp <= .8]
+                    if warp is not None:
+                        self.surface_baseline = [(previous_frame_t, previous_image, warp), *older[:3]]
                     history = [(frame, matrix) for _, frame, matrix in older]
                     objects = [ob for ob in obstacles if ob.cls == "object"]
                     scraps = {id(ob) for ob in objects

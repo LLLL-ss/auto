@@ -1035,11 +1035,12 @@ def _matched_apertures(image, faces, cores):
     if step not in (5., 6.):
         return False
     step = int(step)
+    compact = step == 5 and all(len(face) == 7 for _, _, face in faces)
     for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
-        if px != cx or cy-py != step or before.shape != (8, 4, 3):
+        if px != cx or cy-py != step or before.shape != (7 if compact else 8, 4, 3):
             return False
         x, y = int(px), int(py)
-        after = image[y-1:y+7, x-2:x+2]
+        after = image[y-1:y-1+len(before), x-2:x+2]
         if after.shape != before.shape:
             return False
         cols = slice(1 if px == x else 2, 3)
@@ -1062,6 +1063,24 @@ def _matched_apertures(image, faces, cores):
                 or (g-old[step:step+2, :, 1])[lower].min() < 90):
             return False
         for patch, face in ((old, before), (new, after)):
+            if compact:
+                # No spare row below the lower aperture. Require all six
+                # pixels to switch, and both dividers on the wider lens.
+                # A narrow divider lost in shadow needs a continuous side
+                # rim between the two sockets, stable across the change.
+                b, g, r = face[2:5].astype(np.int16).transpose(2, 0, 1)
+                paint = (r > 190) & (g > 150) & (r > g) & (g-b >= 55)
+                if (not upper.all() or not lower.all() or patch[3].max() > 125
+                        or np.ptp(patch[3], axis=1).max() >= 55):
+                    return False
+                if px == x:
+                    if not paint[[0, 2], cols].all():
+                        return False
+                elif (not paint[:, [1, 3]].all(axis=0).any()
+                      or not (r[0, 2] > g[0, 2] > 150 and g[0, 2]-b[0, 2] >= 35)
+                      or (not paint[2, 2] and patch[4].max() >= 90)):
+                    return False
+                continue
             if step == 6:
                 # A narrow top divider may only be visible on the two
                 # flanks. The entire lower divider must remain visible.
@@ -2078,6 +2097,10 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                         # previous locations. Never use those for release.
                         if not vertical and not allow_new_green:
                             continue
+                    elif (len(red_faces) == 2 and 23 <= span < 27.5
+                          and all(py == int(py) and len(face) == 7 for _, py, face in red_faces)
+                          and sorted(px % 1 for px, _, _ in red_faces) == [0., .5]):
+                        vertical = _matched_apertures(image, red_faces, ((u, v), (left, top)))
                     elif 22 <= span <= 28:
                         vertical = _asymmetric_switch(image, red_faces, ((u, v), (left, top)))
                 narrow = (compact_pair_recheck and color == "green" and prior_red and red_faces
