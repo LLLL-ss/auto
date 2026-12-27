@@ -35,9 +35,9 @@ def red_trim_above_box(image, lamp, pad):
 
 
 def red_vertical_print(image, lamp, pad):
-    """Reject a full-height, diffuse print mistaken for a small turn arrow."""
-    if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow') or lamp.color != 'red'
-            or not 0. < lamp.score < .3 or pad < 1):
+    """Check a full-height colour vote for a diffuse vertical print."""
+    if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow', 'unknown') or lamp.color != 'red'
+            or not 0. < lamp.score < .4 or pad < 1):
         return False
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
@@ -45,14 +45,28 @@ def red_vertical_print(image, lamp, pad):
             and pad <= x < right <= image.shape[1]-pad and pad <= y < bottom <= len(image)-pad):
         return False
     hue, sat, val = _channels(image, (x-pad, y-pad, right+pad, bottom+pad))
+    face = np.s_[pad:pad+h-1, pad:pad+w]
+    backing = val[face][:, 1:-1]
+    # A printed panel can have a narrow seam at the top as well as at
+    # the bottom. Require two inks, both on a light backing, and orange
+    # pigment at every height. Preserve even one bright, saturated or
+    # differently coloured lens in the classifier's margin.
+    if (lamp.size_px >= h+pad and val.max() < 235 and sat.max() < 210
+            and sat[face][:, 2:-2].max() < 175
+            and not ((sat >= 125) & ((hue < 7) | (hue > 19))).any()
+            and not ((sat >= 105) & (val >= 215)).any()
+            and backing.min() >= 100 and backing[1:].min() >= 130
+            and np.median(backing) >= 175 and _mixed_print(hue[face], sat[face], val[face])):
+        orange = ((hue[face] >= 7) & (hue[face] <= 18) & (sat[face] >= 45) & (val[face] >= 130))
+        if orange.mean() >= .7 and orange[:, 1:-1].any(axis=1).all():
+            return True
     # Preserve point sources in the classifier margin as well as the box.
-    if (val.max() >= 235 or ((sat >= 175) & (val >= 85)).any()
+    if (lamp.shape == 'unknown' or lamp.score >= .3
+            or val.max() >= 235 or ((sat >= 175) & (val >= 85)).any()
             or ((sat >= 120) & (val >= 205)).any()):
         return False
     # A thin seam can bound a panel. All interior rows must have a light
     # backing and the pigment must extend across all three lens positions.
-    face = np.s_[pad:pad+h-1, pad:pad+w]
-    backing = val[face][:, 1:-1]
     ink = ((hue[face] <= 12) | (hue[face] >= 160)) & (sat[face] >= 45) & (val[face] >= 130)
     return bool(backing.min() >= 140 and np.median(backing) >= 170 and ink.mean() >= .55
                 and ink.any(axis=1).all() and ink[:, 1:-1].any(axis=1).mean() >= .9)
@@ -443,6 +457,31 @@ def diffuse_amber_edge(image, lamp):
     return False
 
 
+def unresolved_amber_border(image, lamp, pad):
+    """A full-height border with no central lens cannot establish a round shape."""
+    if (lamp.color != 'yellow' or lamp.shape != 'round' or not 0. < lamp.score < .25
+            or pad < 1):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if not (8 <= w <= 12 and 1.5*w <= h <= 2*w and lamp.size_px >= h+2*pad
+            and 0 <= x < right <= image.shape[1] and 0 <= y and bottom+w//2 <= len(image)):
+        return False
+    hue, sat, value = _channels(image, (x, y, right, bottom+w//2))
+    middle = np.s_[h//3:h-h//3, w//4:w-w//4]
+    # Require a pale centre, no local aperture and a bright stripe down
+    # one side that continues on the same column well beyond the box.
+    if (value.max() >= 245 or sat.max() >= 190 or value.min() < 65
+            or ((sat >= 100) & (value >= 120) & ((hue < 8) | (hue > 35))).any()
+            or value[middle].max() >= 210 or np.median(sat[middle]) >= 80
+            or ((sat[middle] >= 135) & (value[middle] >= 130)).any()
+            or _has_lens(hue[:h], sat[:h], value[:h])):
+        return False
+    ink = (hue >= 12) & (hue <= 32) & (sat >= 60) & (value >= 185)
+    return bool(ink[:, (0, -1)].all(axis=0).any() and ink[h:].mean() >= .60
+                and value[h:].min() >= 155)
+
+
 def separated_yellow_rims(image, lamp):
     """Two isolated paint strokes separated by an unlit central slot."""
     x, y, u, v = map(round, lamp.box)
@@ -598,6 +637,44 @@ def _yellow_housing(image, box):
     return hsv is not None and _housing(*hsv)
 
 
+def extended_amber_print(image, lamp, pad):
+    """Require a full-height stripe and a separate continuation above the crop."""
+    if (lamp.color != 'yellow' or lamp.shape != 'arrow' or not 0. < lamp.score < .55
+            or pad < 1):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if not (9 <= w <= 16 and 2*w <= h <= 3*w and lamp.size_px >= h+2*pad
+            and y >= w and x >= pad and right+pad <= image.shape[1] and bottom+pad <= len(image)):
+        return False
+    hue, sat, value = _channels(image, (x-pad, y-w, right+pad, bottom+pad))
+    # A vivid patch on a stripe is only pigment if the same bright
+    # columns continue through all three lens positions, with no local
+    # peak. Keep saturated, clipped, white and differently coloured cores.
+    face = np.s_[w:w+h, pad:-pad]
+    lit = (sat >= 100) & (value >= 120)
+    if (value.max() >= 240 or ((value[face] >= 210) & (sat[face] < 60)).any()
+            or (lit & ((hue < 4) | (hue > 36) | (sat >= 230)))[w-pad:].any()
+            or _has_lens(hue[face], sat[face], value[face])):
+        return False
+    ink = (hue >= 12) & (hue <= 34) & (sat >= 100) & (value >= 165)
+    above = ink[:w//3, pad:-pad]
+    if above.mean() < .85 or ink[face].mean() < .60:
+        return False
+    stripe = ink[face][:-1].all(axis=0) & above.all(axis=0)
+    middle = stripe[w//5:w-w//5]
+    if np.convolve(middle, np.ones(w//3, int), 'valid').max() < w//3:
+        return False
+    strip = value[face][:-1, stripe]
+    # A uniform lamp face alone is insufficient. Require a contrasting
+    # graphic beside the stripe and even illumination along its length.
+    if strip.min() < np.median(strip)-20 or (value[face] < 90).sum() < w:
+        return False
+    vivid = (sat[face] >= 210) & (value[face] >= 120)
+    return bool(not vivid[:, ~stripe].any() and strip.max() <= np.median(strip)+15
+                and value[face].max() <= int(strip.max())+10)
+
+
 def paired_printed_amber(image, lamp, lamps):
     """Recognize adjacent printed panels with no independent lamp aperture."""
     if (image is None or lamp.color != 'yellow' or lamp.shape != 'unknown'
@@ -605,11 +682,23 @@ def paired_printed_amber(image, lamp, lamps):
         return False
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
-    if w < 9 or h < 2*w:
+    if w < 6 or h < 2*w:
         return False
     hsv = _channels(image, (x, y, right, bottom))
     if hsv is None or _has_lens(*hsv) or _dim_aperture(*hsv) or not _mixed_print(*hsv):
         return False
+    if w < 9:
+        # At this scale the fallback colour can come entirely from
+        # reddish ink. A real colour component, dark slot or small
+        # central highlight must still keep its vote.
+        hue, sat, value = hsv
+        rust = (hue <= 20) & (sat >= 45) & (value >= 120)
+        if (not 0. < lamp.score < .35 or lamp.size_px or h > 3*w
+                or value.max() >= 215 or value[:-1, 1:-1].min() < 125
+                or sat[:, 2:-2].max() >= 175 or ((sat >= 150) & (value >= 185)).any()
+                or ((sat >= 100) & ((hue > 35) | (hue < 4))).any()
+                or rust.mean() < .80 or not rust[:-1, 1:-1].any(axis=1).all()):
+            return False
     # Confirm a matching off box beside the mixed pigment. The boxes must
     # occupy separate panels at the same height, with a gap between them.
     for other in lamps:

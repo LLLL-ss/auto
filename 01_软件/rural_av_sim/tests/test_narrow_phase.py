@@ -397,3 +397,163 @@ def test_diffuse_turn_arrow_must_cover_a_pale_panel(case):
     elif case == 'edge':
         lamp.box = (1, 200, 7, 218)
     assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
+
+
+@pytest.mark.parametrize('shape', ['arrow_left', 'unknown'])
+@pytest.mark.parametrize('case', ['print', 'lens', 'dark_slot', 'yellow', 'margin', 'cool',
+                                  'hot', 'glare', 'single_ink', 'break', 'compact', 'strong', 'center'])
+def test_two_ink_panel_requires_full_height_and_no_point_source(shape, case):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((240, 320, 3), (0, 0, 88), np.uint8)
+    lamp = TrafficLamp((151, 86, 158, 104), .38, 'red', shape, True, 21.)
+    hsv[86:103, 151:158] = (10, 105, 183)
+    hsv[86:103, 151:154] = (16, 80, 191)
+    hsv[86, 155, 2] = 110
+    hsv[97, 152] = (10, 192, 190)
+    if case == 'single_ink':
+        hsv[86:103, 151:154, 0] = 10
+    elif case == 'break':
+        hsv[95, 151:158] = (0, 0, 185)
+    elif case == 'compact':
+        lamp.size_px = 4.
+    elif case == 'strong':
+        lamp.score = .72
+    elif case == 'margin':
+        hsv[87, 150] = (0, 165, 188)
+    elif case != 'print':
+        hsv[95, 154] = dict(lens=(0, 220, 233), dark_slot=(10, 85, 65),
+                            yellow=(27, 174, 192), cool=(79, 150, 185),
+                            hot=(11, 150, 223), glare=(0, 0, 255), center=(10, 190, 179))[case]
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    assert red_vertical_print(image, lamp, 2) == (case == 'print')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'compact', 'round', 'strong', 'no_top', 'uniform',
+                                  'broken', 'peak', 'white', 'red', 'green', 'dim', 'side', 'cut'])
+def test_extended_amber_print_requires_unbroken_illumination_beyond_box(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import extended_amber_print
+
+    hsv = np.full((128, 160, 3), (0, 0, 105), np.uint8)
+    hsv[29:64, 73:84] = (22, 168, 208)
+    hsv[42:57, 81:83] = (20, 115, 67)
+    hsv[50, 75] = (22, 217, 211)
+    lamp = TrafficLamp((73, 40, 84, 64), .51, 'yellow', 'arrow', True, 28.)
+    if case == 'compact':
+        lamp.size_px = 8.
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case == 'strong':
+        lamp.score = .72
+    elif case == 'no_top':
+        hsv[29:40, 73:84] = (0, 0, 112)
+    elif case == 'uniform':
+        hsv[42:57, 81:83] = (22, 168, 208)
+    elif case == 'broken':
+        hsv[54, 73:84] = (20, 116, 120)
+    elif case == 'side':
+        hsv[51, 81] = (22, 219, 176)
+    elif case == 'cut':
+        lamp.box = (73, 5, 84, 29)
+    elif case != 'print':
+        hsv[52, 78] = dict(peak=(23, 176, 229), white=(0, 0, 222), red=(0, 201, 202),
+                            green=(74, 215, 152), dim=(22, 221, 180))[case]
+    if mirror:
+        hsv = hsv[:, ::-1].copy()
+        x, y, u, v = lamp.box
+        lamp.box = (160-u, y, 160-x, v)
+    assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
+
+
+@pytest.mark.parametrize('case', ['print', 'single', 'slot', 'lens', 'point', 'strong', 'resolved',
+                                  'cool', 'no_rust', 'different_height', 'other_lit'])
+def test_small_fallback_panel_needs_matching_neighbour_and_pale_face(case):
+    import cv2
+    from ruralav.perception.lamp_surface import paired_printed_amber
+
+    hsv = np.full((128, 160, 3), (0, 0, 105), np.uint8)
+    hsv[40:57, 73:80] = (9, 95, 174)
+    hsv[40:57, 73:75] = (16, 95, 167)
+    hsv[40:57, 83:90] = (22, 105, 172)
+    lamp = TrafficLamp((73, 40, 80, 57), .28, 'yellow', 'unknown', True, 0.)
+    other = TrafficLamp((83, 40, 90, 57), .39, 'off', 'unknown', True, 0.)
+    if case == 'strong':
+        lamp.score = .45
+    elif case == 'resolved':
+        lamp.size_px = 4.
+    elif case == 'different_height':
+        other.box = (83, 46, 90, 63)
+    elif case == 'other_lit':
+        other.color = 'yellow'
+    elif case == 'no_rust':
+        hsv[40:57, 73:80] = (24, 157, 159)
+    elif case not in ('print', 'single'):
+        hsv[47, 76] = dict(slot=(8, 75, 60), lens=(20, 186, 146),
+                            point=(0, 0, 233), cool=(81, 168, 183))[case]
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    lamps = [lamp] if case == 'single' else [lamp, other]
+    assert paired_printed_amber(image, lamp, lamps) == (case == 'print')
+
+
+@pytest.mark.parametrize('case', ['border', 'broken', 'small', 'high_score', 'bright', 'slot',
+                                  'spot', 'colour', 'cut', 'compact', 'red', 'no_extension'])
+def test_full_height_amber_border_requires_colour_support_beyond_box(case):
+    import cv2
+    from ruralav.perception.lamp_surface import unresolved_amber_border
+
+    hsv = np.full((96, 120, 3), (17, 40, 157), np.uint8)
+    hsv[45:66, 57] = (20, 140, 224)
+    hsv[61:66, 57:67] = (18, 115, 210)
+    lamp = TrafficLamp((57, 45, 67, 61), .21, 'yellow', 'round', True, 20.)
+    if case == 'broken':
+        hsv[52, 57] = (0, 0, 165)
+    elif case == 'small':
+        lamp.box = (57, 45, 64, 61)
+    elif case == 'high_score':
+        lamp.score = .4
+    elif case == 'cut':
+        hsv = hsv[:65]
+    elif case == 'compact':
+        lamp.size_px = 7.
+    elif case == 'red':
+        lamp.color = 'red'
+    elif case == 'no_extension':
+        hsv[61:] = (18, 35, 162)
+    elif case != 'border':
+        hsv[53, 62] = dict(bright=(20, 110, 231), slot=(0, 0, 45),
+                            spot=(20, 155, 162), colour=(77, 133, 173))[case]
+    assert unresolved_amber_border(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'border')
+
+
+@pytest.mark.parametrize('case', ['clear', 'repeat', 'blocked', 'red', 'missing_frame'])
+def test_border_still_stops_and_needs_independent_clear_frames(monkeypatch, case):
+    import cv2
+    from ruralav.perception import traffic_light
+    from ruralav.planning.advisory import AmberRecheck, pending_start_signal
+    from ruralav.types import Obstacle
+
+    hsv = np.full((480, 640, 3), (17, 40, 157), np.uint8)
+    hsv[170:191, 337] = (20, 140, 224)
+    hsv[186:191, 337:347] = (18, 115, 210)
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    monkeypatch.setattr(traffic_light, 'classify_lamp', lambda *args: ('yellow', 'round', 20.))
+    lamp = Obstacle(1, 'traffic light', .21, (337, 170, 347, 186))
+    reader = traffic_light.TrafficLightRecognizer({'obstacles': {'traffic_lights': {}}}, 640, 480)
+    signal = reader.update(image, [lamp], 0.)
+    assert signal.raw_state == 'yellow' and signal.unresolved_amber
+    assert signal.lamps[0].size_px == 20. and signal.lamps[0].shape == 'unknown'
+    assert pending_start_signal(signal, False, stopped=True)
+    check = AmberRecheck(3)
+    for i in range(9):
+        if i:
+            signal = reader.update(image, [lamp] if case == 'repeat' else [], i*.1)
+            if case == 'red' and i == 4:
+                signal.raw_state = 'red'
+        release = check.observe(signal, i*.1, first=i == 0, stationary=True, allowed=True,
+                                fresh=case != 'missing_frame' or i != 4, clear=case != 'blocked' or i != 4)
+        assert release == (i == 8 and case == 'clear')
+    if case == 'repeat':
+        assert signal.state == 'yellow'

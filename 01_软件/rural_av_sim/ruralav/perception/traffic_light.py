@@ -35,10 +35,11 @@ from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
-                           repeated_red_trim, repeating_facade,
+                           extended_amber_print, repeated_red_trim, repeating_facade,
                            diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            side_amber_reflection, side_housing_strip,
-                           separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate)
+                           separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
+                           unresolved_amber_border)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -1931,6 +1932,51 @@ def _faded_upper_column(image, previous):
     return False
 
 
+def _split_red_sample(image, faces, anchors):
+    """Check a red aperture split across two scanlines against its unchanged peer."""
+    if (len(faces) != 2 or not 22 <= faces[1][0]-faces[0][0] <= 27
+            or faces[0][1] != faces[1][1] or faces[0][1] % 1 != .5
+            or sorted(x % 1 for x, _, _ in faces) != [0., .5]):
+        return None
+    sample = None
+    for cx, cy, before in faces:
+        x, y = int(cx), int(cy)
+        if (before.shape != (7, 4, 3) or y < 1 or y+6 > len(image)
+                or x < 2 or x+2 > image.shape[1]
+                or not any(l.box[0] <= cx <= l.box[2] and l.box[1] <= cy-1
+                           and cy+4 <= l.box[3] and l.color not in ('green', 'red')
+                           for l in anchors)):
+            return None
+        # A single-column peer must still have two strict red samples.
+        # The wider top must have been measured in both columns before
+        # one column faded. Do not seed a new stop or infer a green.
+        columns = slice(2 if cx % 1 else 1, 3)
+        b, g, r = before[1, columns].astype(np.int16).T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return None
+        strip = image[y-1:y+6, x-2:x+2].astype(np.int16)
+        b, g, r = strip.transpose(2, 0, 1)
+        if ((g[2:] >= 225).any() or ((r[2:] >= 235) & (b[2:] >= 115)).any()
+                or ((g[2:] > r[2:]+10) & (g[2:] >= 160)).any()):
+            return None
+        # Verify both dark slots and both dividers on the actual column.
+        dark = strip.max(axis=2) < 110
+        rim = (r >= 145) & (g >= 115) & (r-g >= 10) & (g-b >= 55)
+        stack = dark[3] & dark[5] & rim[2] & rim[4]
+        strong = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        if cx % 1:
+            if not stack[2] or not strong[:2, 2].all():
+                return None
+        else:
+            faded = (stack & (r[0] >= 200) & (r[0]-g[0] >= 65) & (g[0]-b[0] >= 30)
+                     & (r[1] >= 240) & (r[1]-g[1] >= 40) & (g[1]-b[1] >= 55)
+                     & (g[1] < 205) & (b[1] < 130))
+            if faded.sum() != 1 or not faded[1:3].any() or strong[:2, 1:3].any():
+                return None
+            sample = (y, x-2+int(faded.argmax()))
+    return sample
+
+
 def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_green=True,
                      follow_green=False, compact_pair_recheck=False, weak_red=(), red_faces=()):
     """Two level front-facing lamp cores in the shared camera image.
@@ -2019,6 +2065,13 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 # A weak upper pixel still needs complete lamp geometry in
                 # this frame and a match to the current tracked pair.
                 if compact_pair_recheck and not follow_green and span <= 28:
+                    if (not allow_new_green and len(red_faces) == 2
+                            and sorted(prior_red) == [(a, b) for a, b, _ in red_faces]):
+                        sample = _split_red_sample(image, red_faces, anchors)
+                        if sample is not None:
+                            row, col = sample[0]-y0, sample[1]-x0
+                            if 1 <= row < len(red) and 0 <= col < red.shape[1] and expected[row, col]:
+                                red[row-1:row+1, col] = True
                     pixel = paired_red_stack_pixel(r, g, b)
                     if pixel is not None and expected[pixel]:
                         red[pixel] = True
@@ -3395,7 +3448,8 @@ class TrafficLightRecognizer:
                 and not self.stop_heads and not self.pair_votes
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
-                         and (red_trim_above_box(img, visible[0], _LAMP_PAD)
+                         and (extended_amber_print(img, visible[0], _LAMP_PAD)
+                              or red_trim_above_box(img, visible[0], _LAMP_PAD)
                               or red_vertical_print(img, visible[0], _LAMP_PAD))))):
             visible[0].color, visible[0].size_px = "off", 0.
         if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
@@ -3484,6 +3538,15 @@ class TrafficLightRecognizer:
                      (not self.stop_heads and not self.pair_votes and not self.stop_votes
                       and diffuse_amber_edge(img, lit[0])))):
             lit[0].size_px = 0.
+        # A panel border can span the whole padded crop. Keep its raw
+        # stop vote and size, but do not register a measured round lens.
+        # Only the existing multi-frame review can dismiss this candidate.
+        border = (img is not None and self.state == "none" and not self.sim_red_pending
+                  and not turning and not paired and len(lit) == 1 and not self.stop_heads
+                  and not self.pair_votes and not self.stop_votes and not self.single_red_votes
+                  and unresolved_amber_border(img, lit[0], _LAMP_PAD))
+        if border:
+            lit[0].shape = "unknown"
         straight_colors = {l.color for l in lit if l.shape in STRAIGHT_SHAPES}
         if len(straight_colors) == 1 and any(l.shape in TURN_SHAPES and l.color not in straight_colors for l in lit):
             self.arrows_separate_t = t
@@ -3790,8 +3853,9 @@ class TrafficLightRecognizer:
         if (state == "none" and raw == "yellow" and not turning and len(lit) == 1
                 and not self.sim_red_pending and self.stop_heads is None):
             lamp = lit[0]
+            unresolved_amber = border
             x, y, right, bottom = map(round, lamp.box)
-            if (lamp.shape == "unknown" and lamp.score < .35 and 4 <= right-x
+            if (not unresolved_amber and lamp.shape == "unknown" and lamp.score < .35 and 4 <= right-x
                     and lamp.size_px >= bottom-y >= 1.5*(right-x)
                     and 0 <= x < right <= self.W and 0 <= y < bottom <= self.H
                     and not _distinct_amber_lens(img, lamp.box)):
