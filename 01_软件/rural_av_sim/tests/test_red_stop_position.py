@@ -465,3 +465,49 @@ def test_stationary_bar_only_labels_a_hold(case):
     signal.stop = bar
     assert AdvisoryFSM(profile(None)).update(ok_road(), [], .25, True, signal, 0.,
                                              corridor_verified=True).state == "WAIT"
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['bar', 'far_car', 'queue', 'nearer', 'unknown_range', 'straight',
+                                  'gap', 'turn', 'faint', 'shift', 'short', 'one_head', 'moving'])
+def test_aligned_edge_recovers_only_the_nearer_stationary_label(mirror, case):
+    from ruralav.planning.visual_stop import stationary_bar, zebra_edge
+    from ruralav.planning.advisory import can_approach_stop
+
+    frame = painted_intersection(5.8)
+    _, row, multi = zebra_edge(frame, CAM, .84)
+    assert multi
+    frame[int(row)+1] = 200
+    _, lane, signal = _approach_fixture()
+    lane = replace(lane, valid=False, reason="one_side", left_rows=27, right_rows=0,
+                   left_continuous_m=6.5, right_continuous_m=0.)
+    if case == 'gap':
+        lane = replace(lane, left_continuous_m=2.)
+    elif case == 'turn':
+        lane = replace(lane, slope=.1)
+    elif case == 'faint':
+        lane = replace(lane, left_rows=12)
+    elif case == 'short':
+        lane = replace(lane, extent_m=5.)
+    elif case == 'shift':
+        lane = replace(lane, offset_m=.4)
+    elif case == 'straight':
+        lane = replace(lane, reason='tracking')
+    elif case == 'one_head':
+        signal.lamps.pop()
+    if mirror:
+        lane = replace(lane, left_rows=0, right_rows=lane.left_rows,
+                       right_continuous_m=lane.left_continuous_m, left_continuous_m=0.)
+        frame = frame[:, ::-1].copy()
+    signal.stop = StopTarget()
+    if case in ('queue', 'far_car', 'nearer', 'unknown_range'):
+        gap = dict(queue=3., unknown_range=math.nan).get(case, 13.)
+        signal.stop = StopTarget('lead_vehicle', gap, stop_bar_m=4. if case == 'nearer' else math.inf)
+    bar = stationary_bar(frame, CAM, .84, signal, .2 if case == 'moving' else 0., entry_lane=lane)
+    if case not in ('bar', 'far_car'):
+        assert bar is None
+        return
+    assert bar.distance_m == pytest.approx(5.8, abs=.15) and not bar.approach
+    signal.stop = bar
+    assert not can_approach_stop(signal, 1., verified_path=True, moving=.8, reaction=1.,
+                                 decel=2.5, signal_near=25.)

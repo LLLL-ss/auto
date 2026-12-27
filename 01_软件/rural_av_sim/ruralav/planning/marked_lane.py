@@ -10,7 +10,7 @@ from ..perception.traffic_light import find_stop_marking
 from ..perception.zebra import ZebraPreview
 from ..types import RoadGuidanceOutput
 from .observation import interrupted
-from .visual_stop import VisualApproach, transverse_bar
+from .visual_stop import VisualApproach, aligned_entry_edge, transverse_bar
 
 
 @dataclass
@@ -216,7 +216,7 @@ class MarkedLane:
         if (clipped and ob.cls == "car" and ob.track_id is not None and image is not None
                 and road is not None and lane.valid and lane.extent_m >= 9.5
                 and lane.residual_m < .04 and opposite >= 28 and adjacent >= 8
-                and 2.65 <= near <= 3.5 and self.width <= 2.6
+                and self.stations[0] <= near <= 3.5 and self.width <= 2.6
                 and np.max(np.abs(lane.center(self.stations))) < .28
                 and len(x) >= 8 and 6. <= x[0] <= 8. and x[7]-x[0] <= 1.76
                 and np.all(side*(inner-u[:8]) >= 4.)
@@ -225,7 +225,23 @@ class MarkedLane:
             edge = a if side > 0 else b
             half = .5*self.width*np.hypot(1., lane.slope+2.*lane.quadratic*near)
             if edge != inner and side*(edge-cam.cx) > cam.fx*(half+side*lane.center(near))/near+6.:
-                return True
+                if near >= 2.65:
+                    return True
+                # A tall clipped box may just reach the nearest lane sample.
+                # Require current road under the entire cut and independent
+                # clearance of the full body down to the nearest station.
+                if (self.locked and self.straight_entry and not self.crossing and not self.boundary_hold
+                        and len(self.times) >= 2 and lane.reason == "tracking"
+                        and ob.classification_source == "detector" and ob.score >= .8
+                        and abs(lane.slope) < .035 and abs(lane.quadratic) < .002
+                        and min(lane.left_continuous_m, lane.right_continuous_m) >= 1.75
+                        and max(lane.left_continuous_m, lane.right_continuous_m) >= 7.
+                        and side*(-lateral[0]-lane.center(near)) >= .5*self.body_width):
+                    stations = self.stations
+                    radius = .5*self.width*np.hypot(1., lane.slope+2.*lane.quadratic*stations)
+                    limit, _ = cam.ground_to_image(stations, -lane.center(stations)-side*radius)
+                    if np.all(side*(edge-limit) > 6.):
+                        return True
         seen = x[(x >= near-.3) & (x <= min(lane.extent_m, near+5.))]
         # The gap between dashes may coincide with the empty lower
         # corner of a clipped side car. Require a full visible dash
@@ -1139,9 +1155,7 @@ class MarkedLane:
         if self.crossing:
             return signal.raw_state == "green" or (self.previous is not None
                                                     and signal.raw_state == "none")
-        return (lane.reason == "one_side" and max(lane.left_rows, lane.right_rows) >= 16
-                and lane.extent_m >= 7. and lane.residual_m < .06
-                and max(abs(lane.center(d)) for d in (3., 5., 7.)) < .28
+        return (aligned_entry_edge(lane)
                 and signal.raw_state == "green"
                 and sum(l.relevant and l.color == "green" and
                         abs(.5*(l.box[0]+l.box[2])-self.camera.cx) < .12*self.camera.width

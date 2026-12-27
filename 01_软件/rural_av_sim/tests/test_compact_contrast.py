@@ -6,6 +6,91 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize("case", ["clear", "mirror", "different", "slip", "stale", "vehicle", "mask",
+                                  "occluded", "clipped", "no_prior", "reset", "missing"])
+def test_lower_edge_only_continues_a_visible_growing_object(case):
+    detector = _detector()
+    steps = [(313, 334, 14, 7), (316, 352, 17, 9), (321, 375, 21, 12), (330, 414, 29, 20)]
+    for i, (x, y, width, height) in enumerate(steps):
+        last = i == 3
+        img = np.full((480, 640, 3), 103, np.uint8)
+        if case == "mirror":
+            x = 640-x-width
+        if last:
+            if case == "slip":
+                x += 8
+            if case == "clipped":
+                y += 23
+            if case == "reset":
+                detector.reset()
+        box = (x, y, x+width, y+height)
+        others, mask = [], None
+        if not ((case == "no_prior" and i == 0) or (case == "missing" and last)):
+            img[y:y+height, x:x+width] = 232
+            start = y+height//2 if last and case == "different" else y
+            img[start:start+height//2, x:x+width] = (30, 51, 216)
+        if last and case == "vehicle":
+            others = [Obstacle(1, "car", .85, (x-50, y-35, x+2, y+2))]
+        if last and case == "mask":
+            mask = np.zeros(img.shape[:2], np.uint8)
+            mask[y+height-1, x] = 1
+        if last and case == "occluded":
+            img[y+height+2:y+height+5, x:x+width] = 240
+        t = [0., .2, .4, .77 if case == "stale" else .67][i]
+        result = detector.detect(img, t, others, mask)
+        if i == 2 and case != "no_prior":
+            first, = result
+        if last:
+            if case in ("clear", "mirror"):
+                current, = result
+                assert current.track_id == first.track_id and current.box == box
+                assert current.score == 0. and current.classification_source == 'contrast'
+                assert current.observation_age_s == 0. and not current.low_profile_confirmed
+                assert not detector.detect(img, t+.15)
+            else:
+                assert not result
+
+
+@pytest.mark.parametrize("case", ["match", "no_detector", "too_late", "reverse", "off_axis",
+                                  "unrelated", "neighbour", "short_gap", "weak", "masked"])
+def test_short_then_long_interval_needs_an_independent_detector_for_the_jump(case):
+    d = _detector()
+    for i, (x, y, w, h, t) in enumerate(((302, 314, 11, 3, 0.), (306, 324, 12, 5, .19),
+                                         (312, 342, 15, 7, .49), (316, 357, 18, 8, .63),
+                                         (329, 395, 26, 15, .93))):
+        image = np.full((480, 640, 3), 112, np.uint8)
+        mask = None
+        if i == 3 and case == "short_gap":
+            t = .55
+        if i == 4:
+            if case == "too_late":
+                t = 1.
+            if case == "reverse":
+                x -= 34
+            if case == "off_axis":
+                y -= 18
+            if case == "masked":
+                mask = np.zeros(image.shape[:2], np.uint8)
+                mask[y, x] = 1
+            if case != "no_detector":
+                d.model.rows = [[x, y, x+w, y+h, .3 if case == "weak" else .79, 2]]
+            if case == "neighbour":
+                d.model.rows.append([x-14, y, x+2, y+h, .63, 2])
+        image[y:y+h, x:x+w] = 230
+        top = y+h//2 if case == 'unrelated' and i == 4 else y
+        image[top:top+h//2, x:x+w] = (21, 38, 224)
+        items = d.detect(image, t, occlusion_mask=mask)
+        if i == 2:
+            first, = items
+        if i == 3 and case != "short_gap":
+            assert items[0].track_id == first.track_id
+    if case in ("no_detector", "weak"):
+        assert not items
+    else:
+        assert (items[0].track_id == first.track_id) == (case == "match")
+        assert items[0].score == pytest.approx(.79) and not items[0].low_profile_confirmed
+
+
 @pytest.mark.parametrize('case', ['growing', 'no_growth', 'reverse', 'jump', 'changed',
                                   'late', 'duplicate', 'mask', 'vehicle', 'missing'])
 def test_quantized_distant_footprint_needs_a_consistent_third_view(case):
@@ -118,6 +203,38 @@ def test_variable_interval_can_only_continue_a_measured_growing_component(case):
             assert obj.observation_age_s == 0. and obj.classification_source == "contrast"
         else:
             assert not result
+
+
+@pytest.mark.parametrize("case", ["same", "weak_only", "prior_class", "prior_edge", "miss",
+                                  "prior_neighbor", "neighbor", "established", "expired"])
+def test_delayed_detector_publication_must_match_both_exposures(case):
+    detector = _detector()
+    for i, (w, h) in enumerate(((12, 6), (14, 8), (16, 10), (19, 12), (22, 14))):
+        img = np.full((480, 640, 3), 110, np.uint8)
+        x, y = 307+2*i, 290+7*i
+        img[y:y+h, x:x+w] = 230
+        img[y:y+h//2, x:x+w] = (22, 45, 213)
+        detector.model.rows = []
+        if i >= 2 and not (i == 3 and case == "miss"):
+            score = .38 if i != 4 or case == "weak_only" else .81
+            if case == "established" and i == 2:
+                score = .85
+            left = x+6 if i == 3 and case == "prior_edge" else x
+            cls = 0 if i == 3 and case == "prior_class" else 2
+            detector.model.rows = [[left, y, x+w, y+h, score, cls]]
+            if (i == 3 and case == "prior_neighbor") or (i == 4 and case == "neighbor"):
+                detector.model.rows.append([x-10, y, x+3, y+h, .34 if i == 3 else .67, 2])
+        t = .18*i + (.3 if case == "expired" and i == 4 else 0.)
+        result = detector.detect(img, t)
+        if i == 2:
+            initial, = result
+            assert initial.classification_source == ("detector" if case == "established" else "contrast")
+    current = result[0]
+    assert current.classification_source == "detector"
+    assert current.box == (x, y, x+w, y+h) and current.score == pytest.approx(score)
+    assert not current.low_profile_confirmed and current.observation_age_s == 0.
+    assert (current.track_id == initial.track_id) == (case in ("same", "weak_only", "established"))
+    assert len(set(ob.track_id for ob in result)) == len(result)
 
 
 @pytest.mark.parametrize("case", ["same", "rock", "edge", "drop", "stale", "second_box"])

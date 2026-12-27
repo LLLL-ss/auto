@@ -61,13 +61,16 @@ def _appearance(img, box, *, minimum=10):
     return patch if patch.std() >= 7. else None
 
 
-def _contrast_boxes(image):
+def _contrast_boxes(image, *, extend_near=False):
     """Compact two-tone regions on neutral pavement. No colour or map lookup."""
     h, w = image.shape[:2]
     if min(h, w) < 200:
         return
     top, left = round(.51*h), round(.21*w)
-    roi = image[top:round(.90*h), left:w-left]
+    # An approaching footprint may straddle the normal proposal boundary.
+    # Read the entire outline and its asphalt ring, never a clipped blob.
+    bottom = round(.90*h)
+    roi = image[top:round(.95*h) if extend_near else bottom, left:w-left]
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
     _, saturation, value = cv2.split(hsv)
     # A reflective face touching a distinct coloured face. Neither
@@ -91,7 +94,8 @@ def _contrast_boxes(image):
             continue
         u, v = x+width, y+height
         pad = max(3, round(.25*width))
-        if x < pad or y < pad or u+pad > mask.shape[1] or v+pad > mask.shape[0]:
+        if (x < pad or y < pad or u+pad > mask.shape[1] or v+pad > mask.shape[0]
+                or y+top >= bottom):
             continue
         blob = labels[y:v, x:u] == j
         count = cv2.countNonZero(colour[y:v, x:u] * blob)
@@ -215,7 +219,7 @@ class _Track:
         predicted = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
         return .6 <= scale <= 1.6 and _iou(predicted, box) >= .45
 
-    def growing_texture(self, box, patch, t, *, padding=0, takeover=False):
+    def growing_texture(self, box, patch, t, *, padding=0, takeover=False, near_edge=False):
         """Two successive downward steps and net growth before a weak start."""
         x, y, u, v = self.box
         w, h = u-x, v-y
@@ -228,6 +232,32 @@ class _Track:
                 and .3*h <= dy):
             return False
         expanding = abs(dx) > .6*w or dy > 2.6*h
+        if self.previous is not None:
+            old, stamp = self.previous
+            dt = self.last_t-stamp
+            if dt <= 0.:
+                return False
+            ratio = elapsed/dt
+        # A close approach over a longer interval can span several box
+        # heights. The network must independently corroborate this jump.
+        long_takeover = (expanding and takeover and self.previous is not None
+                         and 1.8 < ratio <= 2.5 and 1.2*w <= nw)
+        if near_edge or long_takeover:
+            # Only maintain an already published, approaching component.
+            # At the bottom edge require perspective-consistent movement
+            # on both axes and a strong match in this exposure.
+            if (not padding or self.tid is None or self.previous is None
+                    or elapsed > .35 or nw <= w or nh <= h or abs(dx) > .6*nw or dy > 2.6*nh):
+                return False
+            if not (dt <= .35 and (long_takeover or .5 <= ratio <= 1.8)
+                    and old[3] < v and old[2]-old[0] < w and old[3]-old[1] < h):
+                return False
+            ratio *= (nw-2*padding)/(w-2*padding)
+            prior_dx = (x+u-old[0]-old[2])/2
+            return (abs(dy-ratio*(v-old[3])) <= .4*h
+                    and abs(dx-ratio*prior_dx) <= .16*w and dx*prior_dx >= 0.
+                    and cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0]
+                    >= (.90 if near_edge else .88))
         # A slow exposure can maintain an already published component,
         # never start a new one or bridge a miss. Require growth on both
         # axes and strong current texture in addition to the motion tests.
@@ -244,25 +274,25 @@ class _Track:
             if not (takeover and padding and self.tid is not None and self.previous is not None
                     and 1.2*w <= nw and nh > h and abs(dx) <= .6*nw and dy <= 2.6*nh):
                 return False
-        longer_step = False
+        uneven_step = False
         quantized = False
         if self.previous is not None:
-            old, stamp = self.previous
-            ratio = (t-self.last_t)/(self.last_t-stamp)
-            if ratio > 1.8 and not expanding and padding and self.tid is not None:
-                # At variable camera cadence the next interval can be longer
-                # than the previous one. Only continue a published component.
+            if not .5 <= ratio <= 1.8 and not expanding and padding and self.tid is not None:
+                # A skipped exposure changes the interval on both sides
+                # of the gap. Only continue a published component.
                 # For steady approach the displacement per second scales
                 # with the product of the two apparent widths at each step.
                 old_width = old[2]-old[0]-2*padding
-                if not (ratio <= 3. and 0 < old_width < w-2*padding < nw-2*padding
+                if not (1./3. <= ratio <= 3. and 0 < old_width < w-2*padding < nw-2*padding
                         and old[3]-old[1] < h < nh and old[3] < v):
+                    return False
+                if ratio < .5 and (dt > .35 or dx*(x+u-old[0]-old[2]) < 0.):
                     return False
                 ratio *= (nw-2*padding)/old_width
                 if (abs(dy-ratio*(v-old[3])) > .5*h
                         or abs(dx-ratio*(x+u-old[0]-old[2])/2) > .18*w):
                     return False
-                longer_step = True
+                uneven_step = True
             elif not .5 <= ratio <= 1.8:
                 return False
             elif (padding and self.tid is None and not expanding and ratio > 1.
@@ -307,7 +337,7 @@ class _Track:
             return bool(correlation >= .90)
         if quantized:
             return bool(correlation >= .86)
-        if longer_step:
+        if uneven_step:
             return bool(correlation >= .84)
         if expanding:
             return bool(correlation >= .88)
@@ -714,14 +744,29 @@ class HazardDetector:
         self.contrast_tracks = []
         self.last_t = None
 
-    def _contrast_obstacles(self, img, t, others, occlusion_mask, out):
+    @staticmethod
+    def _first_publication(track, component, prior_network):
+        """A provisional detector track must agree on the preceding exposure too."""
+        if track not in prior_network:
+            return len(track.hits) == 1
+        if (track.previous is None or component.previous is None or not all(track.hits)
+                or track.previous[1] != component.previous[1]):
+            return False
+        (x, y, u, v), _ = component.previous
+        box = (x+3, y+3, u-3, v-3)  # remove the texture alignment ring
+        matches = [k for k, (last, _) in prior_network.items() if _iou(last, box) > 0.]
+        return (matches == [track] and prior_network[track][1]
+                and _iou(track.previous[0], box) >= .75)
+
+    def _contrast_obstacles(self, img, t, others, occlusion_mask, out, prior_network):
         """Current compact components use the same three-view growth test as weak boxes."""
         prior, self.contrast_tracks = getattr(self, "contrast_tracks", ()), []
         if (not 3 <= self.confirm <= self.window
                 or not any(self.names[c] == "object" for c in self.class_ids)):
             return
         candidates = []
-        for box in _contrast_boxes(img):
+        extend = any(k.tid is not None and 0. < t-k.last_t <= self.max_gap for k in prior)
+        for box in _contrast_boxes(img, extend_near=extend):
             if (box_overlap(occlusion_mask, np.asarray(box)) > 0.
                     or any(_iou(box, ob.box) > 0. for ob in others)):
                 continue
@@ -729,22 +774,26 @@ class HazardDetector:
             # Include a thin surrounding ring to align very small crops
             # despite quantisation. Only publish the measured component.
             padded = (x-3, y-3, u+3, v+3)
+            near_edge = v+max(3, round(.25*(u-x))) > round(.90*img.shape[0])
             patch = _appearance(img, padded, minimum=5)
             if patch is None or patch.std() < 16.:
                 continue
             takeover = any(ob.cls == "object" and ob.classification_source == "detector"
                            and ob.score >= self.instant and _iou(box, ob.box) >= .75 for ob in out)
             matches = [tr for tr in prior if t-tr.last_t <= self.max_gap
-                       and tr.growing_texture(padded, patch, t, padding=3, takeover=takeover)]
-            candidates.append((box, padded, patch, matches))
+                       and tr.growing_texture(padded, patch, t, padding=3, takeover=takeover,
+                                              near_edge=near_edge)]
+            candidates.append((box, padded, patch, matches, near_edge))
             if len(candidates) > 12:
                 return  # cluttered road markings
-        for box, padded, patch, matches in candidates:
+        for box, padded, patch, matches, near_edge in candidates:
             if len(matches) == 1 and sum(matches[0] in c[3] for c in candidates) == 1:
                 tr = matches[0]
                 tr.previous = tr.box, tr.last_t
                 tr.last_t, tr.box = t, padded
                 tr.hits.append(True)
+            elif near_edge:
+                continue
             else:
                 tr = _Track(None, padded, "object", t, self.window)
             tr.patch = patch
@@ -762,7 +811,8 @@ class HazardDetector:
                             and _iou(box, ob.box) >= .75
                             and sum(_iou(c[0], ob.box) > 0. for c in candidates) == 1):
                         fresh = next((k for k in self.tracks if k.tid == ob.track_id
-                                      and k.last_t == t and k.shown and len(k.hits) == 1), None)
+                                      and k.last_t == t and k.shown
+                                      and self._first_publication(k, tr, prior_network)), None)
                         if fresh is not None:
                             fresh.tid = ob.track_id = tr.tid
                 # The detector now owns this footprint. Never revive its
@@ -888,6 +938,8 @@ class HazardDetector:
         # Expire before association. Otherwise one weak detection after a
         # vehicle clears can refresh an already expired, confirmed track.
         self.tracks = [k for k in self.tracks if t-k.last_t <= self.max_gap+1e-9]
+        # Association mutates the class and publication status in place.
+        prior_network = {k: (k.box, not k.shown and k.cls == "object") for k in self.tracks}
         pairs = _exposure_pairs(self.tracks, found, img, t, self.conf, self.confirm)
         # A first long step is provisional. It must not lend a second
         # vote to an ordinary neighbour if the next measured step fails.
@@ -969,7 +1021,7 @@ class HazardDetector:
                 track.patch = _appearance(img, track.box)
             elif not track.shown:
                 track.patch = None
-        self._contrast_obstacles(img, t, current_others, occlusion_mask, out)
+        self._contrast_obstacles(img, t, current_others, occlusion_mask, out, prior_network)
         return out
 
     def describe(self) -> dict:

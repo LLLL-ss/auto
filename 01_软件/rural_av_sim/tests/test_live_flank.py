@@ -1205,3 +1205,38 @@ def test_shifted_dashes_need_corrected_pavement_and_full_clearance(case):
         idx = idx[:-1]
     samples = idx, lane.center(m.detector.forward[idx])+1.75, np.full(len(idx), 40.)
     assert m._outside_stripe(ob, lane, samples, image, road) == (case == "clear")
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("case", ["clear", "missing", "tyre", "short", "low", "cut_in",
+                                  "untracked", "stale", "weak", "held", "edge", "unlocked"])
+def test_clipped_car_at_nearest_station_needs_full_visible_clearance(side, case):
+    from ruralav.perception.local_lane import LaneEstimate
+    m = MarkedLane(config.load_config(), CAM, VEH)
+    m.locked = case != "unlocked"
+    m.straight_entry = True
+    m.boundary_hold = case == "held"
+    m.times = [.1, .2]
+    lane = LaneEstimate(True, "tracking", side*.13, side*.01, 0., 32, 9, .01, 10.,
+                        left_continuous_m=7.75, right_continuous_m=2.)
+    if case == "weak":
+        lane = replace(lane, right_continuous_m=.75)
+    if side < 0:
+        lane = replace(lane, left_rows=9, right_rows=32,
+                       left_continuous_m=lane.right_continuous_m, right_continuous_m=7.75)
+    delta = 96 if case == "cut_in" else 128
+    x, u = (320+delta, 640) if side == 1 else (0, 320-delta)
+    ob = Obstacle(None if case == "untracked" else 81, "car", .6 if case == "low" else .94,
+                  (x, 227, u, 407 if case == "edge" else 392))
+    if case == "stale":
+        ob.observation_age_s = .1
+    image = np.full((480, 640, 3), 130, np.uint8)
+    road = np.ones((480, 640), np.float32)
+    col = 320+side*162
+    if case == "missing":
+        road[385, col] = 0.
+    if case == "tyre":
+        image[370:390, col-8:col+8] = 35
+    idx = np.arange(15, 22 if case == "short" else 24)
+    samples = idx, lane.center(m.detector.forward[idx])+side*1.75, np.full(len(idx), 45.)
+    assert bool(m._outside_stripe(ob, lane, samples, image, road)) == (case == "clear")

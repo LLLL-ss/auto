@@ -308,13 +308,26 @@ def _bar_before_zebra(image, camera, offset_m, gap):
     return None
 
 
-def stationary_bar(image, camera, offset_m, signal, speed):
+def aligned_entry_edge(lane):
+    """Current measured edge of a straight lane where the other dash ends."""
+    return (lane is not None and lane.reason == "one_side" and max(lane.left_rows, lane.right_rows) >= 16
+            and lane.extent_m >= 7. and lane.residual_m < .06
+            and max(abs(lane.center(d)) for d in (3., 5., 7.)) < .28)
+
+
+def stationary_bar(image, camera, offset_m, signal, speed, *, entry_lane=None):
     """Locate a currently visible stop line independently of the steering fit."""
     if (not 0. <= speed <= .03 or not signal.enabled or signal.turning
             or signal.state not in ("red", "yellow") or signal.raw_state != signal.state
-            or signal.observation_age_s != 0. or signal.stop is None or signal.stop.kind != "none"
+            or signal.observation_age_s != 0. or signal.stop is None
+            or signal.stop.kind not in ("none", "lead_vehicle")
             or signal.stop.reached or signal.stop_measured or not 0. <= offset_m < math.inf
             or any(l.relevant and l.color not in ("off", signal.state) for l in signal.lamps)):
+        return None
+    if entry_lane is not None and not (
+            aligned_entry_edge(entry_lane)
+            and max(entry_lane.left_continuous_m, entry_lane.right_continuous_m) >= 5.
+            and front_pair(signal, camera, signal.state, image)):
         return None
     edge = zebra_edge(image, camera, offset_m)
     if not edge or not edge[2]:
@@ -324,6 +337,14 @@ def stationary_bar(image, camera, offset_m, signal, speed):
         return None
     near = _bar_before_zebra(image, camera, offset_m, edge[0])
     if near is None or near.row_v != bar.row_v:
+        return None
+    # A distant vehicle beyond the crossing is not our stopping point.
+    # Preserve any closer queue gap or earlier, unresolved nearer limit.
+    if signal.stop.kind == "lead_vehicle" and not (
+            math.isfinite(signal.stop.distance_m) and signal.stop.distance_m > edge[0]
+            and signal.stop.stop_bar_m >= bar.distance_m):
+        return None
+    if getattr(signal.stop, 'previous_bar_m', math.inf) < bar.distance_m:
         return None
     # No approach flag, motion history, or permission to restart.
     return bar

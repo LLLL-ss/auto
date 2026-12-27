@@ -1424,15 +1424,17 @@ class Pipeline:
             lights.locate_stop(signal, img, stop_cam, obstacles, t, self.vehicle_cls,
                                offset_m=range_offset, scale=range_scale, road_mask=scan.mask, **stop_options)
             if (marked is not None and not signal.stop_measured and signal.stop is not None
-                    and signal.stop.kind == "none" and "visual_stop" not in stop_options
+                    and signal.stop.kind in ("none", "lead_vehicle") and "visual_stop" not in stop_options
                     and not wiper.active and occlusion is None and previous_frame_t is not None
                     and 0. < t-previous_frame_t <= .4 and 0. <= speed_mps <= .03
-                    and getattr(markings, "crossing", False) and markings.straight_entry
+                    and (getattr(markings, "crossing", False) or getattr(markings, "lane", None) is not None)
+                    and markings.straight_entry
                     and markings.locked and not markings.boundary_hold):
-                # Crossing can invalidate the steering fit after one lane
-                # edge disappears. Report a bar only on this stopped frame.
+                # A dash can end before entry. Verify the other edge and both
+                # lamps, without restoring the steering fit or authorizing motion.
                 from .planning.visual_stop import stationary_bar
-                bar = stationary_bar(img, markings.camera, range_offset, signal, speed_mps)
+                bar = stationary_bar(img, markings.camera, range_offset, signal, speed_mps,
+                                     entry_lane=None if markings.crossing else markings.lane)
                 if bar is not None:
                     signal.stop = bar
             tm["signal"] += (time.perf_counter()-signal_start)*1e3
