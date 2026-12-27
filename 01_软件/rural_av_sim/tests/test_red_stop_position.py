@@ -15,6 +15,40 @@ from test_marked_lane import CAM
 from test_traffic_light import camera, ok_road, road_image, light, housing, RED
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['single', 'repeated', 'similar', 'current', 'measured'])
+def test_one_shared_head_cannot_transfer_a_provisional_diameter_to_a_new_pair(mirror, case):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(5):
+        # Initially a side lamp and one forward lamp are visible. A new
+        # pair has to earn its own consecutive votes before using its size.
+        old = i == 0 or (case == 'repeated' and i == 1) or (case == 'current' and i == 4)
+        pair = (336, 365 if case == 'similar' else 382) if old else (313, 336)
+        image = np.full((480, 640, 3), 55, np.uint8)
+        lamps = []
+        for column in pair:
+            x = 640-column if mirror else column
+            image[207:219, x-2:x+2] = (5, 204, 240)
+            image[208:210, x-1:x+1] = (83, 177, 251)
+            image[211:213, x-1:x+1] = image[214:216, x-1:x+1] = 35
+            lamps.append(light((x-2, 207, x+2, 219), .7))
+        if case == 'measured' and i == 0:
+            # A real, independently resolved disc has no inferred spacing.
+            image.fill(40)
+            x = 304 if mirror else 336
+            image[210:220, x-5:x+5] = (0, 0, 255)
+            lamps = [light((x-6, 207, x+6, 236), .85)]
+        signal = reader.update(image, lamps, .15*i, fx=268.)
+        if i == 0:
+            initial = signal.light_distance_m
+            assert math.isfinite(initial)
+            assert bool(signal.lamps[0].size_pair_px) == (case != 'measured')
+        if i <= 2:
+            assert signal.light_distance_m == pytest.approx(initial)
+    assert signal.state == signal.raw_state == 'red'
+    assert signal.light_distance_m == pytest.approx(initial * (2 if case == 'single' else 1))
+
+
 @pytest.mark.parametrize('defect', ['none', 'unrelated', 'wide', 'strong', 'resolved', 'green', 'unlit'])
 def test_only_a_weak_nested_housing_is_excluded_from_lens_diameter(defect):
     outer = TrafficLamp((40., 20., 45., 36.), .24, 'yellow', 'unknown', True, 15.)

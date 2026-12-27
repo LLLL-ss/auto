@@ -375,6 +375,7 @@ class TrafficLamp:
     shape: str = "unknown"                    # round | arrow_left | arrow_right | arrow_up | digits | unknown
     relevant: bool = False                    # 位于画面中部上方，作为本车方向的信号参与判断
     size_px: float = 0.0                      # 发光区域的最大边长
+    size_pair_px: tuple | None = None         # 由双灯间距估算灯径时记录两端像素坐标
 
 
 @dataclass

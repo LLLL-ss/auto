@@ -1969,6 +1969,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     lamp = TrafficLamp((cx-1.5, cy-1., cx+1.5, cy+5.), 0., relevant=True)
                     lamps.append(lamp)
                 lamp.color, lamp.shape, lamp.size_px = fixed, 'round', size
+                lamp.size_pair_px = tuple(sorted(prior_red))
             return tuple((cx, cy+4. if fixed == 'green' else cy) for cx, cy in prior_red)
     b, g, r = cv2.split(image[y0:y1, x0:x1].astype(np.int16))
     # A yellow casing must be present above a green core or below a red
@@ -2460,6 +2461,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                         lamp = TrafficLamp((cx-.2*size, base, cx+.2*size, base+size), 0., relevant=True)
                         lamps.append(lamp)
                     lamp.color, lamp.shape, lamp.size_px = color, "round", max(1., size*.22)
+                    lamp.size_pair_px = tuple(sorted(((u, v), (left, top))))
                 return ((u,v), (left,top))
             candidates.append((u,v,w,h))
     return False
@@ -3685,7 +3687,14 @@ class TrafficLightRecognizer:
                         and min(abs(center[0]-x) for x, _ in paired) > abs(paired[0][0]-paired[1][0])
                         and sum(head.color == "red" and head.shape == "round" for head in lit) == 2):
                     continue
-                self.distance_memory.append((t, lamp.size_px, center, lamp.shape in STRAIGHT_SHAPES))
+                # A diameter inferred from spacing belongs to the two
+                # heads together. Keep measured sizes and confirmed ranges
+                # independent of any subsequent change in pairing.
+                provisional = (lamp.size_pair_px if raw_used == lamp.color == 'red'
+                               and not self.sim_red_pending and confirmed is None
+                               and len(self.pair_votes) == 1 else None)
+                self.distance_memory.append((t, lamp.size_px, center, lamp.shape in STRAIGHT_SHAPES,
+                                             provisional))
         while self.distance_memory and t-self.distance_memory[0][0] > self.hold:
             self.distance_memory.popleft()
         if self.distance_memory and math.isfinite(fx) and fx > 0:
@@ -3695,10 +3704,23 @@ class TrafficLightRecognizer:
                 # third red blob cannot size two resolved forward reds.
                 left, right = sorted(paired, key=lambda point: point[0])
                 span = right[0] - left[0]
-                sizes = [size for stamp, size, center, resolved_head in self.distance_memory
-                         if stamp == t or (resolved_head and left[0]-span <= center[0] <= right[0]+span)]
+                # A side light can first pair with one of the forward
+                # lights. After three matching red pairs, that shared head
+                # cannot carry the earlier, unrelated spacing into this
+                # pair. Keep every current observation and every real lens.
+                stable_red = (matched and confirmed == 'red' and not turning
+                              and len(self.pair_votes) >= 3 and span > 0.)
+                sizes = []
+                for stamp, size, center, resolved_head, prior in self.distance_memory:
+                    if stamp != t:
+                        if not resolved_head or not left[0]-span <= center[0] <= right[0]+span:
+                            continue
+                        if (stable_red and prior and prior[1][0]-prior[0][0] > 1.5*span
+                                and (prior[0][0] < left[0]-span or prior[1][0] > right[0]+span)):
+                            continue
+                    sizes.append(size)
             else:
-                sizes = [size for stamp, size, center, resolved_head in self.distance_memory
+                sizes = [size for stamp, size, center, resolved_head, _ in self.distance_memory
                          if not matched or stamp == t or (resolved_head and any(
                              math.dist(center, head) <= 8. for head in paired))]
             if sizes:
