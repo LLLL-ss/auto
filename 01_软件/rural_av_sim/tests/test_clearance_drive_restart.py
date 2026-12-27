@@ -64,6 +64,29 @@ def test_single_stationary_amber_vote_clears_only_with_current_road_and_permissi
     assert link.controller.motion == 'rolling'
 
 
+@pytest.mark.parametrize('kind', ['support', 'reflection'])
+@pytest.mark.parametrize('fault', [None, 'repeat', 'red'])
+def test_unmeasurable_background_amber_needs_eight_clear_frames_after_braking(stopped, kind, fault):
+    from test_lamp_clutter import amber_edge_sample
+
+    link, send = stopped
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    image, box = amber_edge_sample(kind)
+    signal = reader.update(image, [box], 0.)
+    assert signal.raw_state == 'yellow' and signal.state == 'none'
+    link.controller.motion = 'rolling'
+    assert send(signal, kmh=4., advice='WAIT') == protocol.brake(200)
+    assert link._start_signal_pending
+    if fault == 'repeat':
+        assert send(reader.update(image, [box], .15)) is None
+    elif fault == 'red':
+        assert send(TrafficSignal(raw_state='red')) is None
+    for _ in range(7):
+        assert send() is None
+    assert send(kmh=5.) is (protocol.START if fault is None else None)
+    assert link._start_signal_pending == (fault is not None)
+
+
 def test_an_isolated_vote_before_auto_output_does_not_block_the_next_arming(stopped):
     link, send = stopped
     link.controller.engaged, link.controller.motion = False, 'unknown'

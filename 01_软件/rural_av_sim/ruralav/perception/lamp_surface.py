@@ -34,6 +34,30 @@ def red_trim_above_box(image, lamp, pad):
                 and (r-b)[pad:].max() < 50)
 
 
+def red_vertical_print(image, lamp, pad):
+    """Reject a full-height, diffuse print mistaken for a small turn arrow."""
+    if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow') or lamp.color != 'red'
+            or not 0. < lamp.score < .3 or pad < 1):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if not (5 <= w <= 9 and 2.5*w <= h <= 4*w and lamp.size_px >= h
+            and pad <= x < right <= image.shape[1]-pad and pad <= y < bottom <= len(image)-pad):
+        return False
+    hue, sat, val = _channels(image, (x-pad, y-pad, right+pad, bottom+pad))
+    # Preserve point sources in the classifier margin as well as the box.
+    if (val.max() >= 235 or ((sat >= 175) & (val >= 85)).any()
+            or ((sat >= 120) & (val >= 205)).any()):
+        return False
+    # A thin seam can bound a panel. All interior rows must have a light
+    # backing and the pigment must extend across all three lens positions.
+    face = np.s_[pad:pad+h-1, pad:pad+w]
+    backing = val[face][:, 1:-1]
+    ink = ((hue[face] <= 12) | (hue[face] >= 160)) & (sat[face] >= 45) & (val[face] >= 130)
+    return bool(backing.min() >= 140 and np.median(backing) >= 170 and ink.mean() >= .55
+                and ink.any(axis=1).all() and ink[:, 1:-1].any(axis=1).mean() >= .9)
+
+
 def repeating_facade(image, box, score):
     """Identify regularly spaced, dim, single-row trim crossing the detector ROI."""
     x, y, u, v = map(round, box)
@@ -367,6 +391,56 @@ def side_paint_without_red(image, lamp, pair):
     reflection = adjacent & (np.abs(hue[2:-2, 2:-2].astype(np.int16)
                                    - hue[2:-2, col+2:col+3]) <= 2)
     return bool(hot.sum() <= 1 and not (hot & ~reflection).any())
+
+
+def diffuse_amber_edge(image, lamp):
+    """A colour vote with no measurable aperture. Keep the stop vote."""
+    if lamp.color != 'yellow' or lamp.shape != 'unknown' or not 0. < lamp.score < .55:
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    horizontal = 2*h <= w <= 2.5*h and h >= 10 and 0 < lamp.size_px <= h/4
+    vertical = lamp.score < .3 and 6 <= w <= 10 and 1.5*w <= h <= 2*w and lamp.size_px >= h
+    if not (vertical or horizontal) or not (2 <= x < u <= image.shape[1]-2 and 2 <= y < v <= len(image)-2):
+        return False
+    hue, sat, val = _channels(image, lamp.box)
+    if (val < 70).mean() < .5:
+        return False
+    if horizontal:
+        # Sunlight on the reflector forms a single neutral scanline above
+        # a broad pale patch. Keep isolated, saturated and clipped sources.
+        if val.max() >= 250 or ((sat >= 75) & (val >= 75)).any():
+            return False
+        white = val[1:-1] >= 210
+        rows, cols = np.nonzero(white)
+        if (len(rows) < max(5, w//7) or np.ptp(rows) or np.ptp(cols)+1 != len(cols)
+                or not h//4 <= rows[0]+1 < h//2 or sat[1:-1][white].max() >= 45):
+            return False
+        below = val[rows[0]+2:rows[0]+5, cols]
+        return bool((below >= 150).mean() >= .8 and (below < 210).all()
+                    and (val[rows[0], cols] < 145).all())
+    # A warm edge recedes away from the dark centre as it crosses the
+    # housing. Require continuous support on the same side, no independent
+    # middle spot and a dark strip on the opposite side.
+    mid = slice(h//3, h-h//3)
+    warm = (hue >= 12) & (hue <= 35) & (sat >= 50) & (val >= 110)
+    if (val[mid].max() >= 205 or val[mid, w//2].max() >= 75
+            or ((val >= 80) & (sat >= 180)).any() or (val[:-1] >= 210).any()
+            or ((val >= 110) & (sat >= 95) & ~warm).any()):
+        return False
+    # Exclude only pale, dim bleed at the opposite border from the edge fit.
+    for col in (0, -1):
+        warm[:, col] &= (sat[:, col] >= 60) | (val[:, col] >= 150)
+    for band, values in ((warm, val), (warm[:, ::-1], val[:, ::-1])):
+        strip = band[:mid.stop]
+        edge = np.argmax(strip, axis=1)
+        if (strip[:, -1].all() and edge[0] == w//2 and edge[-1] == w-1
+                and (strip.sum(axis=1) == w-edge).all()
+                and np.isin(np.diff(edge), (0, 1)).all()
+                and (values[mid, 1:w//2+1] < 75).all()
+                and (values[mid, 1:-1] < 75).mean() >= .75):
+            return True
+    return False
 
 
 def separated_yellow_rims(image, lamp):

@@ -110,3 +110,49 @@ def test_small_lens_beside_the_same_edge_still_votes_on_first_sighting(kind, off
     signals = [reader.update(image, [box], .15*i) for i in range(4)]
     assert all(s.raw_state == "yellow" for s in signals)
     assert [s.state for s in signals] == ["none"]*3 + ["yellow"]
+
+
+def amber_edge_sample(kind, mirror=False):
+    import cv2
+
+    hsv = np.full((480, 640, 3), (0, 0, 20), np.uint8)
+    x, y = 274, 180
+    if kind == 'support':
+        w, h, score = 7, 12, .27
+        for row in range(-2, 14):
+            start = max(2, 3+row//2)
+            hsv[y+row, x+start:x+w+2] = (18, 126, 151)
+    else:
+        w, h, score = 32, 14, .53
+        hsv[y+5, x+10:x+17] = (21, 23, 230)
+        hsv[y+6:y+11, x+10:x+17] = (25, 45, 180)
+        hsv[y+8:y+11, x+10:x+12] = (25, 65, 180)
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    if mirror:
+        image, x = image[:, ::-1].copy(), 640-x-w
+    return image, Obstacle(None, "traffic light", score, (x, y, x+w, y+h))
+
+
+@pytest.mark.parametrize('kind', ['support', 'reflection'])
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('fault', [None, 'amber', 'red', 'white', 'confidence', 'arrow', 'other'])
+def test_unmeasurable_amber_preserves_the_immediate_stop_vote(kind, mirror, fault):
+    from ruralav.perception.lamp_surface import diffuse_amber_edge
+    from ruralav.types import TrafficLamp
+
+    image, ob = amber_edge_sample(kind, mirror)
+    x, y, u, v = ob.box
+    if fault in ('amber', 'red', 'white'):
+        image[(y+v)//2, (x+u)//2] = dict(amber=(10, 109, 159), red=(34, 82, 243),
+                                         white=(221, 221, 221))[fault]
+    lamp = TrafficLamp(ob.box, .85 if fault == 'confidence' else ob.score,
+                       'green' if fault == 'other' else 'yellow',
+                       'arrow_up' if fault == 'arrow' else 'unknown', True,
+                       16. if kind == 'support' else 3.)
+    assert diffuse_amber_edge(image, lamp) == (fault is None)
+    if fault is None:
+        reader = TrafficLightRecognizer({}, 640, 480)
+        signals = [reader.update(image, [ob], i*.16) for i in range(5)]
+        assert signals[0].lamps[0].size_px == 0.
+        assert all(sig.raw_state == 'yellow' for sig in signals)
+        assert signals[-1].state == 'yellow'

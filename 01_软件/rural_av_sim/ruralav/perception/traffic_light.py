@@ -34,8 +34,10 @@ import numpy as np
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
-                           is_amber_surface, paired_red_stack_pixel, red_trim_above_box, repeated_red_trim, repeating_facade,
-                           diffuse_side_print, duplicate_lower_box, side_amber_reflection, side_housing_strip,
+                           is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
+                           repeated_red_trim, repeating_facade,
+                           diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
+                           side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate)
 
 LIGHT_CLASS = "traffic light"
@@ -1590,33 +1592,53 @@ def _sampled_aperture_change(image, faces, cores, rows):
 
 def _unequal_disc_change(image, faces, cores):
     """Two equal-width lower discs sampled across one and two rows."""
-    if len(faces) != 2 or faces[0][1] != faces[1][1]:
+    if len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]:
         return False
+    # The centroid of a single upper scanline is half a pixel below its
+    # row boundary. Compare the actual rows in both crops, not the centroid
+    # distance rounded to an integer. Neither housing may move.
+    single = faces[0][1] % 1 == .5
     rows = set()
     for (px, py, before), (cx, cy) in zip(faces, sorted(cores)):
-        if (px != cx or px % 1 or py % 1 or before.shape != (8, 4, 3)
-                or cy-py not in (5., 5.5)):
-            return False
-        rows.add(cy-py)
         x, y = int(px), int(py)
-        after = image[y-1:y+7, x-2:x+2]
+        if (px != cx or px % 1 or py % 1 not in (0., .5)
+                or before.shape != (7 if single else 8, 4, 3) or cy-y not in (5., 5.5)):
+            return False
+        rows.add(cy-y)
+        after = image[y-1:y-1+len(before), x-2:x+2]
         if before.shape != after.shape:
             return False
         old, new = before[:, 1:3].astype(np.int16), after[:, 1:3].astype(np.int16)
-        b, g, r = old[:2].transpose(2, 0, 1)
+        upper = slice(1 if single else 0, 2)
+        b, g, r = old[upper].transpose(2, 0, 1)
         red = (r >= 242) & (r-g >= 55) & (g < 205) & (b < 165)
-        if (not red[0].all() or not red[1].any() or r[0].min() < 245
-                or new[:2].max() > 155 or new[0].max() > 115
-                or np.min((r-new[:2, :, 2])[red]) < 85):
+        if single:
+            if (not red.all() or r.max() < 245 or g.max() >= 196 or b.max() >= 155
+                    or new[1].max() >= 100 or np.ptp(new[1], axis=1).max() >= 60):
+                return False
+        elif (not red[0].all() or not red[1].any() or r[0].min() < 245
+              or new[:2].max() > 155 or new[0].max() > 115
+              or np.min((r-new[:2, :, 2])[red]) < 85):
             return False
         b, g, r = new[5:7].transpose(2, 0, 1)
         green = (g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 220)
-        if (not green[1].all() or green[0].sum() != int(cy-py == 5.)
+        if (not green[1].all() or green[0].sum() != int(cy-y == 5.)
                 or old[5:7][green].max() > 145 or (g-old[5:7, :, 1])[green].min() < 95):
+            return False
+        if single and (old[5:7][green].max() >= 100 or np.ptp(old[5:7][green], axis=1).max() >= 60):
             return False
         for patch in (old, new):
             b, g, r = patch.transpose(2, 0, 1)
             paint = (r > 200) & (g > 170) & (r > g) & (g-b >= 55)
+            if single:
+                # No base is resolved below the lower lens. Require a dark
+                # middle slot beside an uninterrupted two-row divider.
+                slot = ((patch[3].max(axis=1) < 95) & (patch[4].max(axis=1) < 155)
+                        & (np.ptp(patch[3:5], axis=2).max(axis=0) < 60))
+                if (not paint[2].all() or not (paint[4] & paint[5] & slot[::-1]).any()
+                        or patch[3].max() >= 200 or np.ptp(patch[3], axis=1).max() >= 65):
+                    return False
+                continue
             if (not paint[[2, 4, 7]].any(axis=1).all() or patch[3].max() > 115
                     or np.ptp(patch[3], axis=1).max() >= 60):
                 return False
@@ -1626,7 +1648,7 @@ def _unequal_disc_change(image, faces, cores):
             elif not paint[5, ~green[0]].all() or not paint[7, ~green[0]].all():
                 return False
         delta = cv2.absdiff(before, after).max(axis=2)
-        delta[:2, 1:3][red] = delta[5:7, 1:3][green] = 0
+        delta[upper, 1:3][red] = delta[5:7, 1:3][green] = 0
         if delta.max() > 32:
             return False
     return rows == {5., 5.5}
@@ -2134,7 +2156,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     if not vertical and not allow_new_green:
                         continue
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
-                        and w == other == 2 and {h, bottom} == {1, 2} and 28 <= span <= 32):
+                        and w == other == 2 and {h, bottom} == {1, 2} and 25 <= span <= 32):
                     vertical = _unequal_disc_change(image, red_faces, ((u, v), (left, top)))
                 staggered = (compact_pair_recheck and color == "green" and prior_red and red_faces
                              and h == bottom == 2 and sorted((w, other)) == [1, 2]
@@ -3373,7 +3395,8 @@ class TrafficLightRecognizer:
                 and not self.stop_heads and not self.pair_votes
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
-                         and red_trim_above_box(img, visible[0], _LAMP_PAD)))):
+                         and (red_trim_above_box(img, visible[0], _LAMP_PAD)
+                              or red_vertical_print(img, visible[0], _LAMP_PAD))))):
             visible[0].color, visible[0].size_px = "off", 0.
         if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
             visible[0].color, visible[0].size_px = 'off', 0.
@@ -3457,7 +3480,9 @@ class TrafficLightRecognizer:
         # but let the existing isolated-amber review inspect later frames.
         if (img is not None and self.state == "none" and not self.sim_red_pending
                 and not turning and not paired and len(lit) == 1
-                and separated_yellow_rims(img, lit[0])):
+                and (separated_yellow_rims(img, lit[0]) or
+                     (not self.stop_heads and not self.pair_votes and not self.stop_votes
+                      and diffuse_amber_edge(img, lit[0])))):
             lit[0].size_px = 0.
         straight_colors = {l.color for l in lit if l.shape in STRAIGHT_SHAPES}
         if len(straight_colors) == 1 and any(l.shape in TURN_SHAPES and l.color not in straight_colors for l in lit):

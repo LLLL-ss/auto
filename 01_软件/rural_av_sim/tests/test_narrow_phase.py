@@ -364,3 +364,36 @@ def test_paired_printed_amber_preserves_lamp_evidence(mirror, case):
             a, b, c, d = light.box
             light.box = (640-c, b, 640-a, d)
     assert paired_printed_amber(img, lamp, [lamp] if case == 'no_neighbour' else [lamp, other]) == (case == 'print')
+
+
+@pytest.mark.parametrize('case', ['print', 'border', 'spot', 'dark', 'white', 'compact',
+                                  'break', 'round', 'green', 'strong', 'edge'])
+def test_diffuse_turn_arrow_must_cover_a_pale_panel(case):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((480, 640, 3), (0, 0, 120), np.uint8)
+    lamp = TrafficLamp((301, 200, 307, 218), .285, 'red', 'arrow_left', True, 22.)
+    hsv[200:217, 301:307] = (9, 107, 184)
+    hsv[217, 301:307] = 0
+    if case == 'border':
+        hsv[205, 300] = (2, 192, 191)
+    elif case == 'spot':
+        hsv[202, 303] = (5, 220, 127)
+    elif case == 'dark':
+        hsv[212, 303] = (8, 95, 44)
+    elif case == 'white':
+        hsv[202, 304] = (0, 0, 250)
+    elif case == 'break':
+        hsv[209, 301:307] = (0, 0, 155)
+    elif case == 'compact':
+        lamp.size_px = 5.
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case == 'green':
+        lamp.color = 'green'
+    elif case == 'strong':
+        lamp.score = .6
+    elif case == 'edge':
+        lamp.box = (1, 200, 7, 218)
+    assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')

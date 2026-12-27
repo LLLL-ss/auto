@@ -138,3 +138,71 @@ def test_single_scanlines_five_rows_apart(mirror, fault):
         if i == 4:
             assert result.state == "red"
         assert (result.state == "green") == (i >= 8 and fault is None)
+
+
+def unequal_lower_pair(green, mirror, fault=None):
+    image = np.full((480, 640, 3), 54, np.uint8)
+    for x in (304, 331):
+        face = image[198:205, x-1:x+1]
+        face[[0, 2, 4, 5], 0] = face[2, 1] = (12, 210, 243)
+        face[4, 1] = (115, 129, 137)
+        if green:
+            face[6] = (166, 251, 208)
+            if x == 331:
+                face[5, 1] = (168, 253, 211)
+        else:
+            face[1] = [(86, 168, 255), (74, 171, 244)]
+    if green and fault == 'motion':
+        image = np.roll(image, 1, axis=1)
+    if green and fault == 'residual':
+        image[199, 330] = (55, 111, 240)
+    if green and fault == 'one':
+        image[204, 303:305] = 54
+    if green and fault == 'edge':
+        image[202, 332] = 184
+    if fault == 'amber':
+        image[201, 331] = (12, 169, 242)
+    if fault == 'divider':
+        image[202, 330] = 54
+    if fault == 'already':
+        image[203, 331] = (168, 253, 211)
+    if fault == 'conflict' and green:
+        image[199:203, 316:319] = (4, 17, 255)
+    if mirror:
+        image = image[:, ::-1].copy()
+    x = 640-304 if mirror else 304
+    boxes = [] if green else [light((x-2, 197, x+2, 206), .48)]
+    if fault == 'conflict' and green:
+        boxes.append(light((314, 197, 326, 211), .88))
+    return image, boxes
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('path', PROFILES)
+def test_one_row_upper_needs_four_current_lower_pairs(mirror, path):
+    cfg = profile(path)
+    reader, fsm = TrafficLightRecognizer(cfg, 640, 480), AdvisoryFSM(cfg)
+    for i in range(9):
+        image, boxes = unequal_lower_pair(i >= 5, mirror)
+        result = reader.update(image, boxes, i*.2)
+        advice = fsm.update(ok_road(), [], i*.2, True, result, 0., corridor_verified=True)
+        if i == 4:
+            assert result.state == 'red'
+        if 4 <= i < 8:
+            assert advice.state == 'WAIT'
+        if i == 8:
+            assert result.state == result.raw_state == 'green'
+            assert advice.state == 'CRUISE'
+
+
+@pytest.mark.parametrize('fault', ['already', 'amber', 'residual', 'motion', 'one', 'edge',
+                                   'divider', 'conflict', 'expired', 'duplicate', 'yaw'])
+def test_unresolved_unequal_pair_never_grants_green(fault):
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    for i in range(10):
+        green = i >= 5
+        image, boxes = unequal_lower_pair(green, False, fault)
+        t = 1. if green and fault == 'duplicate' else i*.2
+        result = reader.update(image, boxes, t+(2.5 if green and fault == 'expired' else 0.),
+                               25. if green and fault == 'yaw' else 0.)
+        assert result.state != 'green'
