@@ -9,6 +9,50 @@ from ruralav.types import Obstacle
 HEADS = ((295, 176.5), (315, 176.5))
 
 
+@pytest.mark.parametrize('fault', ['clear', 'edge', 'shift', 'red', 'amber', 'missing', 'dim', 'stale',
+                                   'background', 'divider', 'reflection', 'no_red', 'mask', 'one_head'])
+def test_fixed_column_switch_requires_both_lenses_extinguishing_and_both_lower_lenses_lit(fault):
+    upper = ((290.5, 165.5), (311.5, 165.5))
+    old = np.full((360, 640, 3), 45, np.uint8)
+    for x in (290, 311):
+        old[164:169:2, x] = (33, 156, 183)
+        old[165, x] = (78, 171, 252)
+    now = old.copy()
+    for x in (290, 311):
+        now[165, x] = (22, 40, 65)
+        now[169, x] = (165, 253, 201)
+        now[170, x] = (95, 150, 114)
+    lower = [(x, y+4.) for x, y in upper]
+    if fault == 'shift':
+        lower[0] = (291.5, 169.5)
+    elif fault == 'one_head':
+        lower.pop()
+    elif fault == 'edge':
+        now = now[:, :312]
+    elif fault == 'missing':
+        now[169, 311] = 60
+    elif fault == 'stale':
+        now[165, 290] = old[165, 290]
+    elif fault == 'background':
+        now[167, 289] = 135
+    elif fault == 'red':
+        now[166, 289] = (73, 137, 250)
+    elif fault == 'amber':
+        now[167, 290] = (35, 209, 239)
+    elif fault == 'divider':
+        now[168, 311] = 80
+    elif fault == 'reflection':
+        now[170, 311] = old[170, 311]
+    elif fault == 'dim':
+        now[169, 290] = (152, 211, 190)
+    elif fault == 'no_red':
+        old[165, 290] = 70
+    elif fault == 'mask':
+        now[169, 312] = (140, 245, 158)
+    faces = tl._red_faces(old, upper)
+    assert tl._fixed_column_change(now, faces, lower) == (fault == 'clear')
+
+
 @pytest.mark.parametrize('shift', [0, 1])
 @pytest.mark.parametrize('fault', ['clear', 'weak', 'absent', 'middle', 'lower', 'side', 'green',
                                    'unpainted', 'one_rim', 'untracked', 'conflict', 'edge'])

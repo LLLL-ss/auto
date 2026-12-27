@@ -6,6 +6,46 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize('case', ['clear', 'mirror', 'missing', 'reversed', 'late', 'different',
+                                  'gap', 'no_growth', 'occluded', 'weak_start'])
+def test_equal_height_for_one_short_interval_needs_established_motion(case):
+    detector = _detector()
+    steps = [(345, 319, 12, 4, .0), (348, 328, 13, 4, .17), (352, 340, 15, 7, .33),
+             (354, 347, 16, 7, .425), (361, 369, 21, 10, .69)]
+    if case == 'weak_start':
+        steps = steps[-3:]
+    first = None
+    for i, (x, y, width, height, stamp) in enumerate(steps):
+        last = i == len(steps)-1
+        if case == 'mirror':
+            x = 640-x-width
+        if last:
+            if case == 'late':
+                stamp = .85
+            if case == 'reversed':
+                x = 348
+            if case == 'gap':
+                y += 14
+            if case == 'no_growth':
+                width = 16
+        im = np.full((480, 640, 3), 109, np.uint8)
+        if not (case == 'missing' and i == len(steps)-2):
+            im[y:y+height, x:x+width] = 230
+            stripe = round(.4*height)
+            start = y+height-stripe if last and case == 'different' else y
+            im[start:start+stripe, x:x+width] = (32, 53, 220)
+        others = [Obstacle(1, 'car', .8, (340, 330, 380, 375))] if last and case == 'occluded' else []
+        found = detector.detect(im, stamp, others)
+        if i == 2 and not last:
+            first, = found
+        if last and case in ('clear', 'mirror'):
+            current, = found
+            assert current.track_id == first.track_id and current.box == (x, y, x+width, y+height)
+            assert current.score == 0. and current.observation_age_s == 0.
+        elif last:
+            assert not found
+
+
 @pytest.mark.parametrize("case", ["clear", "mirror", "different", "slip", "stale", "vehicle", "mask",
                                   "occluded", "clipped", "no_prior", "reset", "missing"])
 def test_lower_edge_only_continues_a_visible_growing_object(case):

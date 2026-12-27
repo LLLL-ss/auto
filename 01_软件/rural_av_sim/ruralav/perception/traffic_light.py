@@ -1988,6 +1988,46 @@ def _offset_apertures(image, faces, cores):
     return True
 
 
+def _fixed_column_change(image, faces, cores):
+    """Check a one-column red-to-green change against two fixed, complete housings."""
+    if (len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]
+            or not 20. <= faces[1][0]-faces[0][0] <= 22.):
+        return False
+    for (x, y, old), (cx, cy) in zip(faces, sorted(cores)):
+        if (x % 1 != .5 or y % 1 != .5 or (cx, cy) != (x, y+4.)
+                or old.shape != (7, 4, 3)):
+            return False
+        col, row = int(x), int(y)
+        now = image[row-1:row+6, col-2:col+2]
+        if now.shape != old.shape:
+            return False
+        pair = np.stack((old, now)).astype(np.int16)
+        b, g, r = pair[:, :, 2].transpose(2, 0, 1)
+        if not (r[0, 1] >= 245 and r[0, 1]-g[0, 1] >= 60 and b[0, 1] < 155
+                and g[1, 5] >= 245 and g[1, 5]-r[1, 5] >= 28 and 120 <= b[1, 5] <= 205
+                and r[1, 5] >= 145):
+            return False
+        # The cap and both dividers are visible in both exposures. Keep
+        # the middle aperture dark and compare the background separately
+        # from the halo at the foot, which brightens with the green lamp.
+        paint = (r >= 155) & (g >= 130) & (r > g) & (g-b >= 65)
+        dark = pair[:, 3, 2].max() < 100 and max(pair[0, 5, 2].max(), pair[1, 1, 2].max()) < 110
+        if (not dark or not paint[:, :5:2].all() or g[1, 6] < g[0, 6]+45
+                or g[1, 6] > 190 or r[1, 6] > g[1, 6]):
+            return False
+        diff = cv2.absdiff(old, now)
+        if (diff[0:5:2, 2].max() > 40 or diff[3].max() > 30 or diff[:5, ::3].max() > 32
+                or np.median(diff[:, ::3]) > 12):
+            return False
+        # Never let the yellow housing conceal a competing aperture.
+        blue, green, red = pair[1].transpose(2, 0, 1)
+        if (((red >= 230) & (red-green >= 50)).any()
+                or ((green >= 230) & (red >= 215) & (green-blue >= 55)).any()
+                or np.count_nonzero(green >= 240) != 1):
+            return False
+    return True
+
+
 def _stationary_change(image, faces, cores):
     """Check a red-to-green transition against unchanged sunlit housings."""
     if _offset_apertures(image, faces, cores):
@@ -2664,6 +2704,12 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and w == other == 2 and {h, bottom} == {1, 2} and 25 <= span <= 32):
                     vertical = _unequal_disc_change(image, red_faces, ((u, v), (left, top)))
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and w == h == other == bottom == 1 and (not allow_new_green or follow_green)
+                        and sorted(prior_red) == [(a, b) for a, b, _ in red_faces]
+                        and not any(l.relevant and l.color in ("red", "yellow")
+                                    and not _divided_anchor(l, prior_red) for l in lamps)):
+                    vertical = vertical or _fixed_column_change(image, red_faces, ((u, v), (left, top)))
                 staggered = (compact_pair_recheck and color == "green" and prior_red and red_faces
                              and h == bottom == 2 and sorted((w, other)) == [1, 2]
                              and (not allow_new_green or follow_green)

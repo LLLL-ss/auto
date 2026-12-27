@@ -276,6 +276,7 @@ class _Track:
                 return False
         uneven_step = False
         quantized = False
+        level_height = False
         if self.previous is not None:
             if not .5 <= ratio <= 1.8 and not expanding and padding and self.tid is not None:
                 # A skipped exposure changes the interval on both sides
@@ -283,8 +284,14 @@ class _Track:
                 # For steady approach the displacement per second scales
                 # with the product of the two apparent widths at each step.
                 old_width = old[2]-old[0]-2*padding
+                # A brief interval can quantise height to the same row
+                # count. Require widening, consistent motion and stronger
+                # texture on the following longer exposure.
+                level_height = (old[3]-old[1] == h and dt <= .12 and ratio > 1.8
+                                and h-2*padding <= 10 and nh >= h+2
+                                and dx*(x+u-old[0]-old[2]) > 0.)
                 if not (1./3. <= ratio <= 3. and 0 < old_width < w-2*padding < nw-2*padding
-                        and old[3]-old[1] < h < nh and old[3] < v):
+                        and (old[3]-old[1] < h or level_height) and h < nh and old[3] < v):
                     return False
                 if ratio < .5 and (dt > .35 or dx*(x+u-old[0]-old[2]) < 0.):
                     return False
@@ -338,7 +345,7 @@ class _Track:
         if quantized:
             return bool(correlation >= .86)
         if uneven_step:
-            return bool(correlation >= .84)
+            return bool(correlation >= (.90 if level_height else .84))
         if expanding:
             return bool(correlation >= .88)
         if correlation >= .75:
