@@ -399,6 +399,42 @@ def test_diffuse_turn_arrow_must_cover_a_pale_panel(case):
     assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
 
 
+@pytest.mark.parametrize("case", ["print", "single", "off_axis", "lit", "strong", "other_dark",
+                                  "lamp", "border", "slot", "white", "short", "round", "missing"])
+def test_turn_vote_and_bright_adjacent_print_require_two_intact_surfaces(case):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((96, 128, 3), (12, 32, 140), np.uint8)
+    lamp = TrafficLamp((45, 28, 52, 46), .26, "red", "arrow_right", True, 22.)
+    other = TrafficLamp((54, 28, 60, 46), .48, "off", "unknown", True, 0.)
+    hsv[28:45, 45:52] = (10, 108, 182)
+    hsv[28:45, 45:48] = (17, 102, 185)
+    hsv[29, 46] = (6, 136, 189)
+    hsv[40, 46] = (10, 190, 187)
+    hsv[28:46, 54:60] = (18, 113, 192)
+    if case == "off_axis":
+        other.box = (54, 32, 60, 50)
+    elif case == "lit":
+        other.color = "green"
+    elif case == "strong":
+        lamp.score = .5
+    elif case == "other_dark":
+        hsv[28:46, 54:60] = (10, 40, 48)
+    elif case == "border":
+        hsv[29, 44] = (1, 158, 143)
+    elif case == "round":
+        lamp.shape = "round"
+    elif case == "short":
+        lamp.size_px = 6.
+    elif case == "missing":
+        hsv[34, 45:52] = (1, 0, 170)
+    elif case not in ("print", "single"):
+        hsv[31, 48] = dict(lamp=(1, 163, 159), slot=(5, 48, 64), white=(0, 0, 248))[case]
+    lamps = [lamp] if case == "single" else [lamp, other]
+    assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2, lamps) == (case == "print")
+
+
 @pytest.mark.parametrize('shape', ['arrow_left', 'unknown'])
 @pytest.mark.parametrize('case', ['print', 'lens', 'dark_slot', 'yellow', 'margin', 'cool',
                                   'hot', 'glare', 'single_ink', 'break', 'compact', 'strong', 'center'])

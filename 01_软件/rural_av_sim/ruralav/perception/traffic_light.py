@@ -3451,7 +3451,7 @@ class TrafficLightRecognizer:
                          and (adjacent_ink_strips(img, visible[0], lamps)
                               or extended_amber_print(img, visible[0], _LAMP_PAD)
                               or red_trim_above_box(img, visible[0], _LAMP_PAD)
-                              or red_vertical_print(img, visible[0], _LAMP_PAD))))):
+                              or red_vertical_print(img, visible[0], _LAMP_PAD, lamps))))):
             visible[0].color, visible[0].size_px = "off", 0.
         if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
             visible[0].color, visible[0].size_px = 'off', 0.

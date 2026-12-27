@@ -34,7 +34,7 @@ def red_trim_above_box(image, lamp, pad):
                 and (r-b)[pad:].max() < 50)
 
 
-def red_vertical_print(image, lamp, pad):
+def red_vertical_print(image, lamp, pad, lamps=()):
     """Check a full-height colour vote for a diffuse vertical print."""
     if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow', 'unknown') or lamp.color != 'red'
             or not 0. < lamp.score < .4 or pad < 1):
@@ -47,6 +47,18 @@ def red_vertical_print(image, lamp, pad):
     hue, sat, val = _channels(image, (x-pad, y-pad, right+pad, bottom+pad))
     face = np.s_[pad:pad+h-1, pad:pad+w]
     backing = val[face][:, 1:-1]
+    # A turn-shaped vote spanning a whole printed face can include a
+    # dark seam. Require another independently detected print beside it.
+    if (lamp.shape in ("arrow_left", "arrow_right", "arrow") and lamp.score < .3
+            and lamp.size_px >= h+pad and val.max() < 235 and backing.min() >= 130
+            and np.median(backing) >= 175 and sat[face][:, 2:-2].max() < 175
+            and not ((val >= 85) & (sat >= 100)
+                     & ((hue < 6) | (hue > 32) | (sat >= 210) | (val >= 215))).any()
+            and _mixed_print(hue[face], sat[face], val[face])):
+        pigment = (hue[face] >= 6) & (hue[face] <= 20) & (sat[face] >= 45) & (val[face] >= 130)
+        if (pigment[:, 1:-1].mean() >= .75 and pigment[:, 1:-1].any(axis=1).all()
+                and _matching_amber_panel(image, lamp, lamps)):
+            return True
     # A printed panel can have a narrow seam at the top as well as at
     # the bottom. Require two inks, both on a light backing, and orange
     # pigment at every height. Preserve even one bright, saturated or
@@ -676,23 +688,25 @@ def _full_height_graphic(hue, sat, val):
     """A dark cropped border can bias the usual lens background estimate."""
     h, w = hue.shape
     if (not _diffuse_amber_panel(hue, sat, val) or _dim_aperture(hue, sat, val)
-            or val.max() >= 235 or ((val >= 205) & (sat < 65)).any()):
+            or val.max() >= 240):
         return False
     # Compare the face to both ends of the same face, excluding the two
     # border columns. The middle must not contain a separate colour or peak.
     hue, sat, val = (a[:, 1:-1] for a in (hue, sat, val))
     ink = (hue >= 10) & (hue <= 35) & (sat >= 60) & (val >= 105)
-    if (ink.mean() < .72 or (ink.sum(axis=0) >= .80*h).sum() < (w-2)//2
-            or (val < 90).sum() < w or ((sat >= 100) & (val >= 120)
-                                         & ((hue < 5) | (hue > 36) | (sat >= 230))).any()):
+    if (ink.mean() < 2/3 or (ink.sum(axis=0) >= .75*h).sum() < (w-2)//2
+            or (val < 90).sum() < w or ((val >= 205) & (sat < 65)).any()
+            or ((sat >= 100) & (val >= 120) & ((hue < 5) | (hue > 36) | (sat >= 230))).any()):
         return False
     third = h//3
     middle = val[third:-third]
     ends = [val[:third], val[-third:]]
     peaks = [np.percentile(end, 95) for end in ends]
+    # A dark graphic on one side can bisect a bright band. Compare
+    # peaks on the coloured face, never to shadows outside the crop.
     return bool(min(np.median(end) for end in ends) >= 135
                 and min(peaks) >= 180 and middle.max() < 225
-                and middle.max() <= max(peaks)+10 and middle.max() <= min(peaks)+30
+                and middle.max() <= max(peaks)+15 and middle.max() <= min(peaks)+30
                 and np.median(middle) <= max(np.median(end) for end in ends)+22)
 
 
@@ -813,6 +827,12 @@ def paired_printed_amber(image, lamp, lamps):
                 or ((sat >= 100) & ((hue > 35) | (hue < 4))).any()
                 or rust.mean() < .80 or not rust[:-1, 1:-1].any(axis=1).all()):
             return False
+    return _matching_amber_panel(image, lamp, lamps)
+
+
+def _matching_amber_panel(image, lamp, lamps):
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
     # Confirm a matching off box beside the mixed pigment. The boxes must
     # occupy separate panels at the same height, with a gap between them.
     for other in lamps:
