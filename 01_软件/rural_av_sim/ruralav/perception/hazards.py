@@ -390,9 +390,22 @@ class _Track:
         # product of the two apparent widths at each interval.
         ratio = (t-self.last_t)/dt*nw/old_width
         prior_dx = (x+u-old[0]-old[2])/2
-        return (dx*prior_dx >= 0. and abs(dx-ratio*prior_dx) <= .16*w
-                and abs(dy-ratio*(v-old[3])) <= .4*h
-                and self.texture_matches(img, box, strict=True))
+        if dx*prior_dx < 0. or abs(dx-ratio*prior_dx) > .16*w:
+            return False
+        if abs(dy-ratio*(v-old[3])) <= .4*h:
+            return self.texture_matches(img, box, strict=True)
+        # Foreshortening changes the lower edge faster than the centre.
+        # Allow one pixel of centre quantisation only for a textured,
+        # growing track with a consistent two-dimensional direction.
+        prev_y = (y+v-old[1]-old[3])*.5
+        cur_y = (box[1]+box[3]-y-v)*.5
+        if (not .0 < prev_y < cur_y or nh/h <= nw/w or abs(prior_dx) < .15*w
+                or abs(cur_y-ratio*prev_y) > .4*h+1.
+                or abs(dx*prev_y-prior_dx*cur_y) > .08*prev_y*cur_y):
+            return False
+        current = _appearance(img, box)
+        return (current is not None and min(current.std(), self.patch.std()) >= 16.
+                and cv2.matchTemplate(current, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0] >= .90)
 
     def approaching(self, box, name, t, img=None):
         """Match an already visible, growing footprint across two short intervals."""

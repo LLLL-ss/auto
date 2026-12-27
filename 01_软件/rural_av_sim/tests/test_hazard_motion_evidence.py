@@ -68,6 +68,32 @@ def test_growing_disjoint_footprints_require_two_independent_strong_measurements
     assert not exposure(detector, .68, [])
 
 
+@pytest.mark.parametrize('case', ['clear', 'late', 'reverse', 'vertical', 'flat', 'other', 'direction', 'jump'])
+def test_expanding_small_object_centre_requires_consistent_direction_and_texture(case):
+    from ruralav.perception.hazards import _Track, _appearance
+
+    def frame(box, pattern):
+        x, y, u, v = box
+        image = np.full((480, 640, 3), 120, np.uint8)
+        image[y:v, x:u] = cv2.resize(pattern, (u-x, v-y))[:, :, None]
+        return image
+
+    pattern = np.array([[45, 45, 210], [45, 210, 210], [45, 160, 160]], np.uint8)
+    if case == 'flat':
+        pattern.fill(130)
+    current = (328, 344, 351, 354)
+    track = _Track(7, current, 'object', .24, 5)
+    track.shown = True
+    track.previous = (324, 331, 343, 339), 0.
+    track.hits.append(True)
+    track.patch = _appearance(frame(current, pattern), current)
+    x = {'reverse': 314, 'vertical': 325, 'direction': 333}.get(case, 335)
+    y = 369 if case == 'jump' else 366
+    target = (x, y, x+29, y+15)
+    image = frame(target, 255-pattern if case == 'other' else pattern)
+    assert bool(track.growing_step(image, target, .62 if case == 'late' else .47)) == (case == 'clear')
+
+
 def test_moving_rock_keeps_current_moderate_vote_even_with_box_jitter():
     detector, tid = confirmed_pair()
     # The footprint travels farther than its width between samples. The

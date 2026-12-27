@@ -167,7 +167,7 @@ class MarkedLane:
         return bool(np.max(np.median(diff, axis=1)) < 28 and
                     cv2.boxFilter((diff > 38).astype(np.uint8), -1, (5,5), normalize=False).max() <= 6)
 
-    def _outside_stripe(self, ob, lane, samples, image=None, road=None):
+    def _outside_stripe(self, ob, lane, samples, image=None, road=None, *, near_dash_only=False):
         """A box corner may cover empty asphalt between a side car and the camera."""
         if (ob.cls not in ("car", "truck", "bus") or ob.detection_source != "detector"
                 or ob.observation_age_s != 0. or ob.wiper_overlap or ob.wiper_contact_occluded):
@@ -197,7 +197,7 @@ class MarkedLane:
         contact = (v >= top) & (v <= bottom + 3)
         adjacent, opposite = ((lane.right_rows, lane.left_rows) if side > 0
                               else (lane.left_rows, lane.right_rows))
-        if (5 <= adjacent <= 12 and opposite >= 20 and lane.residual_m < .05 and contact.any() and
+        if (not near_dash_only and 5 <= adjacent <= 12 and opposite >= 20 and lane.residual_m < .05 and contact.any() and
                 np.all(side*(inner-u[contact]) >= 1.)):
             return True
         # Follow the observed divider from the contact row to where it
@@ -213,20 +213,26 @@ class MarkedLane:
         # The nearest dash can be behind the camera when a car queues
         # alongside us. Check the entire visible dash ahead of it and
         # reproject the pavement-verified corner with the full margin.
+        # A last sliver of the preceding dash may still be visible below
+        # the box. It cannot belong to the forward run. Only skip the
+        # nearest station, behind the contact, on the stricter near check.
+        first = int(near < 2.65 and len(x) > 0 and x[0] == self.stations[0] and x[0] < near)
+        forward_dash = x[first:first+8]
         if (clipped and ob.cls == "car" and ob.track_id is not None and image is not None
                 and road is not None and lane.valid and lane.extent_m >= 9.5
                 and lane.residual_m < .04 and opposite >= 28 and adjacent >= 8
                 and self.stations[0] <= near <= 3.5 and self.width <= 2.6
                 and np.max(np.abs(lane.center(self.stations))) < .28
-                and len(x) >= 8 and 6. <= x[0] <= 8. and x[7]-x[0] <= 1.76
-                and np.all(side*(inner-u[:8]) >= 4.)
+                and len(forward_dash) == 8 and 6. <= forward_dash[0] <= 8.
+                and forward_dash[-1]-forward_dash[0] <= 1.76
+                and np.all(side*(inner-u[first:first+8]) >= 4.)
                 and self._clear_flank(image, lane, side, outer_only=True)):
             a, b = self._empty_contact(ob, image, road)
             edge = a if side > 0 else b
             half = .5*self.width*np.hypot(1., lane.slope+2.*lane.quadratic*near)
             if edge != inner and side*(edge-cam.cx) > cam.fx*(half+side*lane.center(near))/near+6.:
                 if near >= 2.65:
-                    return True
+                    return not near_dash_only
                 # A tall clipped box may just reach the nearest lane sample.
                 # Require current road under the entire cut and independent
                 # clearance of the full body down to the nearest station.
@@ -242,6 +248,8 @@ class MarkedLane:
                     limit, _ = cam.ground_to_image(stations, -lane.center(stations)-side*radius)
                     if np.all(side*(edge-limit) > 6.):
                         return True
+        if near_dash_only:
+            return False
         seen = x[(x >= near-.3) & (x <= min(lane.extent_m, near+5.))]
         # The gap between dashes may coincide with the empty lower
         # corner of a clipped side car. Require a full visible dash
@@ -669,9 +677,18 @@ class MarkedLane:
         inner = a if side > 0 else b
         depth, _ = cam.image_to_ground([inner], [bottom])
         length = lane.right_continuous_m if side > 0 else lane.left_continuous_m
-        if (not side or length < 5. or not self.stations[0] <= depth[0] <= self.stations[-1]
-                or not self._continuous_divider(lane, self.detector.candidates(image), side, inner, depth[0])
-                or not self._clear_flank(image, lane, side, outer_only=True)):
+        if not side or not self.stations[0] <= depth[0] <= self.stations[-1]:
+            return False
+        samples = self.detector.candidates(image)
+        if length >= 5.:
+            if (not self._continuous_divider(lane, samples, side, inner, depth[0])
+                    or not self._clear_flank(image, lane, side, outer_only=True)):
+                return False
+        # A centre marking or cover can spoil the wide asphalt reference.
+        # Require the near dash's measured clearance and recheck the exact
+        # overlap below. Keep the original contact for independent paths.
+        elif (ob.in_corridor or ob.ttc_s != math.inf or self.crosswalk
+              or not self._outside_stripe(ob, lane, samples, image, road, near_dash_only=True)):
             return False
         # The fixed contact patch can extend past the stripe onto the other
         # car's tyre. Bound this check to the actual overlap including padding.

@@ -1208,9 +1208,10 @@ def test_shifted_dashes_need_corrected_pavement_and_full_clearance(case):
 
 
 @pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("trailing", [False, True])
 @pytest.mark.parametrize("case", ["clear", "missing", "tyre", "short", "low", "cut_in",
                                   "untracked", "stale", "weak", "held", "edge", "unlocked"])
-def test_clipped_car_at_nearest_station_needs_full_visible_clearance(side, case):
+def test_clipped_car_at_nearest_station_needs_full_visible_clearance(side, trailing, case):
     from ruralav.perception.local_lane import LaneEstimate
     m = MarkedLane(config.load_config(), CAM, VEH)
     m.locked = case != "unlocked"
@@ -1238,5 +1239,52 @@ def test_clipped_car_at_nearest_station_needs_full_visible_clearance(side, case)
     if case == "tyre":
         image[370:390, col-8:col+8] = 35
     idx = np.arange(15, 22 if case == "short" else 24)
+    if trailing:
+        idx = np.r_[0, idx]
     samples = idx, lane.center(m.detector.forward[idx])+side*1.75, np.full(len(idx), 45.)
     assert bool(m._outside_stripe(ob, lane, samples, image, road)) == (case == "clear")
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("case", ["clear", "tyre", "missing", "overlap", "crosswalk", "closing",
+                                  "stale", "cut_in", "intervening", "short", "weak", "in_lane"])
+def test_dashed_corner_rechecks_exact_pavement_without_narrowing_the_car(monkeypatch, side, case):
+    from ruralav.perception.local_lane import LaneEstimate
+    m = MarkedLane(config.load_config(), CAM, VEH)
+    m.locked = m.straight_entry = True
+    m.crosswalk = case == "crosswalk"
+    m.times = [.1, .2]
+    near, far = (2.25, 7.75) if side < 0 else (7.75, 2.25)
+    nl, nr = (11, 32) if side < 0 else (32, 11)
+    lane = m.lane = LaneEstimate(True, "tracking", .12*side, 0., 0., nl, nr, .03, 10., near, far)
+    rows = np.r_[0, 22:29] if case == "short" else np.r_[0, 22:31]
+    if case == "intervening":
+        rows = np.r_[0, 2, rows[1:]]
+    samples = rows, lane.center(m.detector.forward[rows])+side*1.75, np.full(len(rows), 45.)
+    monkeypatch.setattr(m.detector, "candidates", lambda image: samples)
+    edge = 96 if case == "cut_in" else 128
+    left, right = (320+edge, 640) if side > 0 else (0, 320-edge)
+    ob = Obstacle(19, "car", .72 if case == "weak" else .95, (left, 209, right, 388))
+    ob.ttc_s = 1. if case == "closing" else float("inf")
+    ob.in_corridor = case == "in_lane"
+    ob.observation_age_s = .12 if case == "stale" else 0.
+    image = np.full((480, 640, 3), 130, np.uint8)
+    # White cover in the centre, far outside the actual box overlap.
+    image[380:430, 258:382] = 222
+    road = np.ones(image.shape[:2], np.float32)
+    x = 320+side*130
+    if case == "tyre":
+        image[377:389, x-6:x+7] = 24
+    if case == "missing":
+        road[386, x] = 0.
+    m.separated = {id(ob)}
+    m.separated_band = np.zeros_like(road, bool)
+    m.separated_band[378:392, 178:463] = True
+    obs = [ob]
+    if case == "overlap":
+        obs.append(Obstacle(45, "person", .95, (x-6, 322, x+5, 391)))
+    contacts, mask = m.verified_corners(image, road, obs)
+    assert contacts[id(ob)] == (left, right)
+    assert bool(mask is not None and mask[386, x]) == (case == "clear")
+    if mask is not None:
+        assert not mask[~m.separated_band].any()
