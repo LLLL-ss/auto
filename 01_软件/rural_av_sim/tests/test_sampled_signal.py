@@ -9,6 +9,88 @@ from ruralav.types import Obstacle
 HEADS = ((295, 176.5), (315, 176.5))
 
 
+@pytest.mark.parametrize('case', ['clear', 'shift', 'red', 'side_red', 'middle', 'dim', 'missing',
+                                  'white', 'edge', 'stale', 'moving', 'divider', 'untracked', 'conflict'])
+def test_level_red_housings_need_two_current_lower_discs_and_no_competing_head(case):
+    from ruralav.types import TrafficLamp
+
+    heads = ((304.5, 169.5), (335., 169.5))
+    lower = [(304.5, 175.), (335., 174.5)]
+    old = np.full((360, 640, 3), 62, np.uint8)
+    for col in (304, 335):
+        old[170:174:3, col-1:col+1] = (21, 185, 212)
+        old[169, col-1:col+1] = (96, 161, 252)
+    now = old.copy()
+    now[169, 303:305] = now[169, 334:336] = 89
+    now[174:176, 304] = now[174, 334:336] = (151, 252, 203)
+    if case == 'shift':
+        lower[0] = (305.5, 175.)
+    elif case == 'red':
+        now[169, 304] = old[169, 304]
+    elif case == 'side_red':
+        now[174, 336] = (57, 80, 252)
+    elif case == 'middle':
+        now[171, 335] = (15, 211, 252)
+    elif case == 'dim':
+        now[174, 335] = (113, 201, 158)
+    elif case == 'missing':
+        now[175, 304] = 65
+    elif case == 'white':
+        now[174, 334:336] = 255
+    elif case == 'edge':
+        now = now[:, :336]
+    elif case == 'stale':
+        old[174:176, 304] = now[174:176, 304]
+    elif case == 'moving':
+        now[168:176, 302] = 135
+    elif case == 'divider':
+        now[173, 334:336] = old[173, 334:336] = 45
+    faces = tl._red_faces(old, heads) if case != 'untracked' else ()
+    if case != 'conflict':
+        assert tl._level_disc_change(now, faces, lower) == (case == 'clear')
+    if case in ('clear', 'conflict'):
+        lamps = [TrafficLamp((302, 167, 307, 177), .57, 'green', 'unknown', True, 2.)]
+        if case == 'conflict':
+            lamps.append(TrafficLamp((318, 167, 323, 177), .60, 'red', 'round', True, 2.))
+        pair = tl._simulator_heads(now, lamps, heads, allow_new_green=False,
+                                   compact_pair_recheck=True, red_faces=faces)
+        assert bool(pair) == (case == 'clear')
+
+
+@pytest.mark.parametrize('fault', ['clear', 'amber', 'red', 'strong', 'above', 'offset', 'single',
+                                   'extra', 'dim', 'unpainted', 'no_upper', 'turn'])
+def test_yellow_casing_requires_both_lower_green_peaks_and_no_lit_upper_slot(fault):
+    from ruralav.types import TrafficLamp
+
+    image = np.full((360, 640, 3), 72, np.uint8)
+    lamp = TrafficLamp((306, 150, 309, 157), .46 if fault == 'strong' else .24,
+                       'yellow', 'arrow_left' if fault == 'turn' else 'unknown', True, 5.)
+    for x in (307, 324):
+        image[152:156, x] = (31, 149, 168)
+        image[154, x] = (141, 250, 210)
+    if fault == 'amber':
+        image[153, 307] = (10, 232, 245)
+    elif fault == 'red':
+        image[151, 324] = (52, 123, 246)
+    elif fault == 'above':
+        image[151, 307] = image[154, 307]
+        image[154, 307] = 65
+    elif fault == 'offset':
+        image[153, 324] = image[154, 324]
+        image[154, 324] = 65
+    elif fault == 'single':
+        image[154, 324] = 72
+    elif fault == 'extra':
+        image[154, 312] = image[154, 307]
+    elif fault == 'dim':
+        image[154, 307] = (130, 219, 172)
+    elif fault == 'unpainted':
+        image[155, 324] = 80
+    elif fault == 'no_upper':
+        image[151, 307] = 146
+    assert tl._paired_lower_flecks(image, lamp) == (fault == 'clear')
+
+
 @pytest.mark.parametrize('fault', ['clear', 'edge', 'shift', 'red', 'amber', 'missing', 'dim', 'stale',
                                    'background', 'divider', 'reflection', 'no_red', 'mask', 'one_head'])
 def test_fixed_column_switch_requires_both_lenses_extinguishing_and_both_lower_lenses_lit(fault):

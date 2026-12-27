@@ -1572,6 +1572,48 @@ def _narrow_phase_change(image, faces, cores):
     return True
 
 
+def _level_disc_change(image, faces, cores):
+    """A vertical and a horizontal lower disc below two level red apertures."""
+    if (len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]
+            or faces[0][1] % 1 != .5 or not 28. <= faces[1][0]-faces[0][0] < 32.5
+            or sorted(x % 1 for x, _, _ in faces) != [0., .5]):
+        return False
+    for (x, y, before), (cx, cy) in zip(faces, sorted(cores)):
+        narrow = x % 1 == .5
+        if cx != x or cy-y != (5.5 if narrow else 5.) or before.shape != (8, 4, 3):
+            return False
+        row, col = int(y), int(x)
+        after = image[row-1:row+7, col-2:col+2]
+        if after.shape != before.shape:
+            return False
+        strips = np.stack((before, after)).astype(np.int16)
+        lens = slice(2 if narrow else 1, 3)
+        b, g, r = strips[0, 1, lens].T
+        if (not ((r >= 230) & (r-g >= 48) & (b < 160)).all()
+                or strips[1, :2, 1:3].max() > 160
+                or (r-strips[1, 1, lens, 2]).min() < 92):
+            return False
+        # Require a steady, unlit centre, separators on both sides, and
+        # no shifted background. The lamp halo can fill the bottom rows.
+        diff = cv2.absdiff(before, after)
+        if (diff[2:6].max() > 35 or diff[:, ::3].max() > 35
+                or np.median(diff[:, ::3]) > 12 or strips[:, 3:5, lens].max() > 155
+                or strips[0, 6:, lens].max() > 150):
+            return False
+        b, g, r = strips[:, 2:6:3, 1:3].transpose(3, 0, 1, 2)
+        if not ((r >= 165) & (g >= 135) & (r > g) & (g-b >= 65)).any(axis=2).all():
+            return False
+        b, g, r = strips[1, 6:8 if narrow else 7, lens].reshape(-1, 3).T
+        if (g.max() < 245 or not ((g >= 228) & (g-r >= 16) & (g-b >= 48)
+                                   & (b >= 115) & (r >= 145)).all()
+                or (g-strips[0, 6:8 if narrow else 7, lens, 1].reshape(-1)).min() < 85):
+            return False
+        blue, green, red = strips[1].transpose(2, 0, 1)
+        if ((red >= 225) & (red-green >= 48)).any() or (green[:6] >= 230).any():
+            return False
+    return True
+
+
 def _mixed_row_change(image, faces, cores):
     """Two compact red apertures of unequal sampled height in fixed housings."""
     if len(faces) != 2 or len(cores) != 2 or abs(faces[0][1]-faces[1][1]) != .5:
@@ -2684,6 +2726,17 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     if (not vertical and not allow_new_green and len(red_faces) == 2
                             and abs(red_faces[0][1]-red_faces[1][1]) == .5):
                         continue
+                if (compact_pair_recheck and color == "green" and prior_red and len(red_faces) == 2
+                        and sorted(((w, h), (other, bottom))) == [(1, 2), (2, 1)]
+                        and (not allow_new_green or follow_green) and 28. <= span < 32.5
+                        and not any(l.relevant and l.color == "red" for l in lamps)):
+                    # On departure the tracker stores projected upper rows.
+                    # Require that very projection, never a nearest neighbour.
+                    positions = tuple((a, b) for a, b, _ in red_faces)
+                    cores_now = ((u, v), (left, top))
+                    expected = _upper_positions(cores_now, positions) if follow_green else positions
+                    if tuple(sorted(prior_red)) == expected:
+                        vertical = vertical or _level_disc_change(image, red_faces, cores_now)
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and ((h == bottom == 2 and sorted((w, other)) == [2, 3])
                              or (max(h, bottom) == 3 and min(h, bottom) >= 2 and w == other == 2))):
@@ -3105,6 +3158,41 @@ def _paired_lenses(image, lamps):
                                 and lamp.box[3]-lamp.box[1] <= 1.5*max(h, k)
                                 and abs((x+right)/2-width/2) > .12*width):
                             lamp.relevant = False
+
+
+def _paired_lower_flecks(image, lamp):
+    """Reject an isolated amber casing vote. This cannot establish green."""
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+            or not 0. < lamp.score < .3):
+        return False
+    left, top, right, bottom = map(round, lamp.box)
+    h, w = bottom-top, right-left
+    width = image.shape[1]
+    if not (5 <= h <= 8 and 2 <= w <= 4 and 1.6*w <= h <= 3*w and top >= 1
+            and bottom <= image.shape[0] and abs(left+right-width) < .16*width):
+        return False
+    # Search for exactly two level, isolated green peaks. Require the
+    # same yellow surround and dark upper aperture at both locations.
+    x0, x1 = max(0, left-4*h), min(width, right+4*h)
+    b, g, r = image[top:bottom, x0:x1].astype(np.int16).transpose(2, 0, 1)
+    ys, xs = np.nonzero((g >= 242) & (g-r >= 28) & (g-b >= 55) & (b >= 110) & (r >= 140))
+    if (len(xs) != 2 or ys[0] != ys[1] or not .55*h <= ys[0] < h-1
+            or not 2*h <= xs[1]-xs[0] <= 3.5*h
+            or not np.any((xs+x0 >= left) & (xs+x0 < right))
+            or abs(xs.sum()+2*x0-width) > .12*width):
+        return False
+    row = ys[0]
+    for col in xs:
+        if col < 1 or col+1 >= g.shape[1]:
+            return False
+        area = np.s_[:, col-1:col+2]
+        if (r[area].max() >= 225 or np.count_nonzero(g[area] >= 210) != 1
+                or max(r[row-3, col], g[row-3, col], b[row-3, col]) >= 110):
+            return False
+        rims = np.s_[[row-2, row-1, row+1], col]
+        if not ((g[rims] >= 110) & (g[rims]-b[rims] >= 65) & (r[rims] >= 130)).all():
+            return False
+    return True
 
 
 def _small_lens(image, box):
@@ -3976,7 +4064,8 @@ class TrafficLightRecognizer:
         elif (uncommitted and len(visible) == 1
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
-                         and (pale_overhead_reflector(img, visible[0])
+                         and (_paired_lower_flecks(img, visible[0])
+                              or pale_overhead_reflector(img, visible[0])
                               or adjacent_ink_strips(img, visible[0], lamps)
                               or narrow_cool_print(img, visible[0])
                               or bordered_amber_graphic(img, visible[0])
