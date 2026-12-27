@@ -845,6 +845,94 @@ def test_padded_amber_arrow_needs_equal_brightness_at_both_ends(case):
     assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'graphic')
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'absent', 'unlit_dark', 'round', 'shift', 'lit', 'short',
+                                  'core', 'edge', 'bright', 'dark', 'neutral', 'strong', 'broken'])
+def test_arrow_over_full_height_print_and_seams(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((128, 160, 3), (15, 28, 135), np.uint8)
+    hsv[40:60, 80:87] = (16, 12, 86)
+    hsv[41:59, 80:84] = (10, 125, 182)
+    hsv[41:59, 84:87] = (16, 102, 187)
+    hsv[41:59, 88:94] = (18, 113, 192)
+    lamp = TrafficLamp((80, 40, 87, 60), .35, 'red', 'arrow_left', True, 20.)
+    other = TrafficLamp((88, 41, 94, 59), .25, 'off', 'unknown', True, 20.)
+    if case == 'unlit_dark':
+        hsv[41:59, 88:94] = 0
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case == 'shift':
+        other.box = (88, 47, 94, 65)
+    elif case == 'lit':
+        other.color = 'green'
+    elif case == 'short':
+        lamp.size_px = 6.
+    elif case == 'strong':
+        lamp.score = .7
+    elif case == 'broken':
+        hsv[45, 80:87] = (12, 25, 160)
+    elif case == 'neutral':
+        hsv[41:59, 84:87] = (10, 125, 182)
+    elif case == 'edge':
+        hsv[40, 83] = (1, 158, 188)
+    elif case in ('core', 'bright', 'dark'):
+        hsv[45, 83] = dict(core=(4, 157, 168), bright=(16, 70, 245), dark=(9, 87, 55))[case]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        for light in (lamp, other):
+            a, b, c, d = light.box
+            light.box = (160-c, b, 160-a, d)
+    lamps = [lamp] if case == 'absent' else [lamp, other]
+    assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2, lamps) == (case == 'print')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'absent', 'misaligned', 'bright', 'spot', 'other_lit',
+                                  'seam', 'green', 'short', 'dark', 'strong', 'broken'])
+def test_unequal_width_strips_need_separate_aligned_box(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import adjacent_ink_strips
+
+    hsv = np.full((100, 160, 3), (15, 25, 147), np.uint8)
+    hsv[40:42, 42:45] = (139, 50, 98)
+    hsv[43:51, 42:45] = [(17, 165, 132), (18, 87, 150), (16, 107, 82)]
+    hsv[41:53, 47:50] = (20, 175, 192)
+    # Saturation at one edge prevents the equal-width scan from
+    # assuming a neutral border beyond the measured neighbour.
+    hsv[48, 47] = (20, 208, 183)
+    lamp = TrafficLamp((41, 40, 46, 52), .22, 'yellow', 'unknown', True, 14.)
+    other = TrafficLamp((46, 41, 50, 53), .25, 'off', 'unknown', True, 14.)
+    if case == 'misaligned':
+        other.box = (46, 43, 50, 55)
+    elif case == 'short':
+        lamp.size_px = 4.
+    elif case == 'strong':
+        lamp.score = .55
+    elif case == 'other_lit':
+        other.color = 'red'
+    elif case == 'bright':
+        hsv[46, 48] = (20, 175, 236)
+    elif case == 'seam':
+        hsv[46, 46] = (19, 160, 160)
+    elif case == 'green':
+        hsv[45, 48] = (72, 145, 166)
+    elif case == 'broken':
+        hsv[45, 48] = (20, 25, 160)
+    elif case == 'dark':
+        hsv[45, 42:45] = 0
+    elif case == 'spot':
+        hsv[44, 43] = (15, 217, 146)
+    if mirror:
+        hsv = hsv[:, ::-1]
+        for light in (lamp, other):
+            a, b, c, d = light.box
+            light.box = (160-c, b, 160-a, d)
+    lamps = [lamp] if case == 'absent' else [lamp, other]
+    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (case == 'print')
+
+
 @pytest.mark.parametrize('side', [-1, 1])
 @pytest.mark.parametrize('case', ['print', 'red', 'margin', 'white', 'warm', 'saturated', 'dark', 'green',
                                   'broken', 'strong', 'compact', 'center', 'round', 'edge', 'edge_lens',

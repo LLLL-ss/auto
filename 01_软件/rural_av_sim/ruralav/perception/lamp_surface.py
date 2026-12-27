@@ -65,6 +65,21 @@ def red_vertical_print(image, lamp, pad, lamps=()):
         ink = (hue[face] >= 5) & (hue[face] <= 18) & (sat[face] >= 45) & (val[face] >= 120)
         return bool(ink.mean() >= .75 and ink.mean(axis=1).min() >= .4
                     and ink[:, 1:-1].any(axis=1).all())
+    # A whole-panel arrow vote can include both horizontal seams. Only
+    # trim them for the continuity test. Check the entire classifier crop
+    # for a real aperture, and require a second independently boxed print.
+    if (lamp.shape in ('arrow_left', 'arrow_right', 'arrow') and lamp.relevant
+            and lamp.size_px >= h and val.max() < 235 and sat.max() < 170
+            and not ((sat >= 90) & (val >= 95)
+                     & ((hue < 5) | (hue > 32) | (val >= 215))).any()):
+        inner = np.s_[pad+1:-pad-1, pad:-pad]
+        body = hue[inner], sat[inner], val[inner]
+        ink = (body[0] >= 5) & (body[0] <= 20) & (body[1] >= 45) & (body[2] >= 120)
+        if (body[2][:, 1:-1].min() >= 115 and np.median(body[2]) >= 175
+                and ink[:, 1:-1].mean() >= .8 and ink[:, 1:-1].any(axis=1).all()
+                and _mixed_print(*body) and not _has_lens(*body)
+                and _matching_amber_panel(image, lamp, lamps, min_gap=1)):
+            return True
     face = np.s_[pad:pad+h-1, pad:pad+w]
     backing = val[face][:, 1:-1]
     # A turn-shaped vote spanning a whole printed face can include a
@@ -1021,7 +1036,7 @@ def bordered_amber_graphic(image, lamp):
                 and value[middle].max() <= np.median(value[h:])+20)
 
 
-def _paired_stripes(image, box, hue, sat, val):
+def _paired_stripes(image, box, hue, sat, val, *, neighbours=()):
     """Resolve the second printed face even when only one was boxed."""
     x, y, u, v = box
     w, h = u-x, v-y
@@ -1057,6 +1072,28 @@ def _paired_stripes(image, box, hue, sat, val):
             or body.mean(axis=0).max() < .85 or (interior < 105).mean() < .15
             or (interior >= 125).mean() < .3):
         return False
+    # The two strips can be quantised to different widths. An independent
+    # off box must touch the neutral seam, and have two columns of pigment
+    # right through the centre without any localised source of light.
+    for other in neighbours:
+        if not other.relevant or other.color != 'off' or other.shape != 'unknown':
+            continue
+        a, b, c, d = map(round, other.box)
+        if (max(x-c, a-u) != 0 or c-a != w-1 or c-a < 4
+                or abs(y-b) > 1 or abs(v-d) > 1):
+            continue
+        neighbour = _channels(image, other.box)
+        if neighbour is None or not _housing(*neighbour):
+            continue
+        nh, ns, nv = neighbour
+        warm = (nh >= 10) & (nh <= 32) & (ns >= 65) & (nv >= 135)
+        seam = 0 if a == u else -1
+        if (nv.max() < 225 and ns.max() < 210 and ns[:, seam].max() < 90
+                and warm[:, 1:-1].all(axis=0).sum() >= 2
+                and np.median(nv[warm]) >= np.median(interior)+40
+                and not ((ns >= 95) & (nv >= 100) & ((nh < 5) | (nh > 36))).any()
+                and not _has_lens(*neighbour) and not _dim_aperture(*neighbour)):
+            return True
     # Require two continuous, brighter columns on the neighbouring face,
     # bounded by neutral borders. A second signal lens vetoes the match.
     for left in (x-w, u):
@@ -1090,7 +1127,8 @@ def adjacent_ink_strips(image, lamp, lamps):
         return False
     hue, sat, val = hsv
     if (not any(other is not lamp and other.relevant and other.color != 'off' for other in lamps)
-            and _paired_stripes(image, (x, y, u, v), hue, sat, val)):
+            and _paired_stripes(image, (x, y, u, v), hue, sat, val,
+                                neighbours=lamps if lamp.score < .3 else ())):
         return True
     # A cool cap and a continuous dull stripe bounded by neutral margins.
     # Even a single bright or highly saturated point can be a distant light.
@@ -1170,7 +1208,7 @@ def paired_printed_amber(image, lamp, lamps):
     return _matching_amber_panel(image, lamp, lamps)
 
 
-def _matching_amber_panel(image, lamp, lamps):
+def _matching_amber_panel(image, lamp, lamps, *, min_gap=2):
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
     # Confirm a matching off box beside the mixed pigment. The boxes must
@@ -1180,7 +1218,7 @@ def _matching_amber_panel(image, lamp, lamps):
             continue
         a, b, c, d = map(round, other.box)
         gap = max(x-c, a-right)
-        if (not 2 <= gap <= w or not .7*w <= c-a <= 1.3*w
+        if (not min_gap <= gap <= w or not .7*w <= c-a <= 1.3*w
                 or abs(y-b) > .12*h or abs(bottom-d) > .12*h):
             continue
         neighbour = _channels(image, (a, b, c, d))

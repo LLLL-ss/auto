@@ -9,6 +9,55 @@ from ruralav.types import Obstacle
 HEADS = ((295, 176.5), (315, 176.5))
 
 
+@pytest.mark.parametrize('shift', [0, 1])
+@pytest.mark.parametrize('fault', ['clear', 'weak', 'absent', 'middle', 'lower', 'side', 'green',
+                                   'unpainted', 'one_rim', 'untracked', 'conflict', 'edge'])
+def test_single_column_red_recheck_needs_two_complete_current_stacks(shift, fault):
+    frame = np.full((480, 640, 3), 47, np.uint8)
+    upper = ((301.5, 171.5), (323.5, 171.5))
+    top = 171-shift
+    for x, _ in upper:
+        col = int(x)
+        frame[170:172, col] = (42, 196, 242)
+        frame[top, col] = (94, 187, 248)
+        frame[top+1:top+5:2, col] = (18, 145, 169)
+    frame[top, 323] = (98, 201, 246)
+    if fault == 'weak':
+        frame[top, 301] = (95, 197, 242)
+    elif fault == 'absent':
+        frame[top, 323] = 50
+    elif fault == 'middle':
+        frame[top+2, 301] = (18, 180, 201)
+    elif fault == 'lower':
+        frame[top+4, 323] = (80, 180, 155)
+    elif fault == 'side':
+        frame[top, 300] = (82, 140, 243)
+    elif fault == 'green':
+        frame[top+4, 324] = (130, 244, 164)
+    elif fault == 'unpainted':
+        frame[top+3, 323] = 115
+    elif fault == 'one_rim':
+        frame[170+shift, 301] = 80
+    elif fault == 'edge':
+        frame = frame[:, :324]
+    from ruralav.types import TrafficLamp
+    lights = [TrafficLamp((299, 169, 304, 178), .26, 'yellow', 'unknown', True, 9.)]
+    faces = tl._red_faces(frame, upper) if fault != 'untracked' else ()
+    if fault == 'conflict':
+        lights.append(TrafficLamp((343, 167, 348, 176), .65, 'green', 'round', True, 3.))
+    if fault not in ('untracked', 'conflict'):
+        assert bool(tl._split_upper_columns(frame, upper)) == (fault == 'clear')
+    if fault in ('clear', 'untracked', 'conflict'):
+        observed = tl._simulator_heads(frame, lights, upper, allow_new_green=False,
+                                       compact_pair_recheck=True, red_faces=faces)
+        if fault == 'clear':
+            assert observed == tuple((x, y-shift) for x, y in upper)
+            assert [lamp.color for lamp in lights] == ['red', 'red']
+        else:
+            assert not observed
+            assert lights[0].color == 'yellow'
+
+
 def picture(phase):
     frame = np.full((480, 640, 3), 47, np.uint8)
     for x, y in HEADS:

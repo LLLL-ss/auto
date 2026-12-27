@@ -785,6 +785,33 @@ def _pale_rim_phase(image, upper):
     return None
 
 
+def _split_upper_columns(image, upper):
+    """Measure an existing red pair when the top lens shares a row with its rim."""
+    (left, y), (right, other) = sorted(upper)
+    row = int(y)
+    if (not 20 <= right-left <= 24 or y != other or y % 1 != .5
+            or left % 1 != .5 or right % 1 != .5 or left < 1 or right+1 >= image.shape[1]
+            or row < 1 or row+5 > len(image)):
+        return ()
+    columns = np.array([int(left), int(right)])[:, None] + np.arange(-1, 2)
+    crop = image[row-1:row+5, columns].astype(np.int16)
+    b, g, r = crop.transpose(3, 0, 1, 2)
+    # The adjacent samples can show the pale background or yellow trim,
+    # but a second point source or a lit lower lens invalidates both heads.
+    if (g.max() >= 230 or ((r[:, :, ::2] >= 215) & ((r-g)[:, :, ::2] >= 55)).any()):
+        return ()
+    b, g, r = b[:, :, 1], g[:, :, 1], r[:, :, 1]
+    hot = (r >= 215) & (r-g >= 40) & (g >= 140) & (g-b >= 45) & (b >= 70) & (b < 140)
+    strong = hot & (r >= 245) & (r-g >= 55)
+    rim = (r >= 135) & (r > g) & (g >= 115) & (g-b >= 70) & (b < 65)
+    dark = crop[:, :, 1].max(axis=-1) < 140
+    for offset in (0, 1):
+        if (hot[offset].all() and strong[offset].any() and rim[1-offset].all()
+                and rim[offset+1:offset+4:2].all() and dark[offset+2:offset+5:2].all()):
+            return tuple((x, y+offset-1) for x, _ in upper)
+    return ()
+
+
 def _bright_rim_pair(image, upper):
     """Resolve two tracked lower or middle apertures beside continuous bright rims."""
     (left, y), (right, other) = sorted(upper)
@@ -2393,6 +2420,13 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                  or (divided if divided != 'red' else None))
         if not fixed and not follow_green and _faded_upper_column(image, prior_red):
             fixed = "red"
+        if (not fixed and not allow_new_green and not follow_green and len(red_faces) == 2
+                and sorted(prior_red) == [(a, b) for a, b, _ in red_faces]
+                and any(l.color == 'yellow' and _divided_anchor(l, prior_red) for l in anchors)
+                and all(l.color == 'off' or not l.relevant or _divided_anchor(l, prior_red) for l in lamps)):
+            measured = _split_upper_columns(image, prior_red)
+            if measured:
+                fixed, prior_red = 'red', measured
         # A small change in pitch can move both upper apertures by a row.
         # Move the reference only on two fully observed red stacks.
         if not fixed and not follow_green and 20 <= abs(prior_red[0][0]-prior_red[1][0]) <= 24:
