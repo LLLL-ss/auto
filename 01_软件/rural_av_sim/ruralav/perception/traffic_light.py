@@ -3538,15 +3538,12 @@ class TrafficLightRecognizer:
                      (not self.stop_heads and not self.pair_votes and not self.stop_votes
                       and diffuse_amber_edge(img, lit[0])))):
             lit[0].size_px = 0.
-        # A panel border can span the whole padded crop. Keep its raw
-        # stop vote and size, but do not register a measured round lens.
-        # Only the existing multi-frame review can dismiss this candidate.
+        # Retain the first observation in the low-rate position vote.
+        # A repeat must confirm on the same schedule as any round lamp.
         border = (img is not None and self.state == "none" and not self.sim_red_pending
                   and not turning and not paired and len(lit) == 1 and not self.stop_heads
                   and not self.pair_votes and not self.stop_votes and not self.single_red_votes
                   and unresolved_amber_border(img, lit[0], _LAMP_PAD))
-        if border:
-            lit[0].shape = "unknown"
         straight_colors = {l.color for l in lit if l.shape in STRAIGHT_SHAPES}
         if len(straight_colors) == 1 and any(l.shape in TURN_SHAPES and l.color not in straight_colors for l in lit):
             self.arrows_separate_t = t
@@ -3649,7 +3646,9 @@ class TrafficLightRecognizer:
                 # One current stop candidate vetoes a start. Remember its
                 # identity without shortening the stop vote. A previous
                 # green majority cannot release it, even on a fast camera.
-                if self.stop_heads is None or resolved:
+                # A border without an aperture still vetoes this start.
+                # Register a resolved position only if it appears again.
+                if resolved or (self.stop_heads is None and not border):
                     self.stop_heads = self.stop_votes[-1][2]
                 if resolved:
                     confirmed = raw_used
@@ -3854,6 +3853,8 @@ class TrafficLightRecognizer:
                 and not self.sim_red_pending and self.stop_heads is None):
             lamp = lit[0]
             unresolved_amber = border
+            if border:
+                lamp.shape = "unknown"
             x, y, right, bottom = map(round, lamp.box)
             if (not unresolved_amber and lamp.shape == "unknown" and lamp.score < .35 and 4 <= right-x
                     and lamp.size_px >= bottom-y >= 1.5*(right-x)

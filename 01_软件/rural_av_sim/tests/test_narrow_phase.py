@@ -528,8 +528,9 @@ def test_full_height_amber_border_requires_colour_support_beyond_box(case):
     assert unresolved_amber_border(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'border')
 
 
+@pytest.mark.parametrize('interval', [.1, .32])
 @pytest.mark.parametrize('case', ['clear', 'repeat', 'blocked', 'red', 'missing_frame'])
-def test_border_still_stops_and_needs_independent_clear_frames(monkeypatch, case):
+def test_border_still_stops_and_needs_independent_clear_frames(monkeypatch, case, interval):
     import cv2
     from ruralav.perception import traffic_light
     from ruralav.planning.advisory import AmberRecheck, pending_start_signal
@@ -549,10 +550,13 @@ def test_border_still_stops_and_needs_independent_clear_frames(monkeypatch, case
     check = AmberRecheck(3)
     for i in range(9):
         if i:
-            signal = reader.update(image, [lamp] if case == 'repeat' else [], i*.1)
+            signal = reader.update(image, [lamp] if case == 'repeat' else [], i*interval)
+            if case == 'repeat' and i <= 3:
+                assert signal.state == ('yellow' if i == 3 else 'none')
+                assert not signal.unresolved_amber
             if case == 'red' and i == 4:
                 signal.raw_state = 'red'
-        release = check.observe(signal, i*.1, first=i == 0, stationary=True, allowed=True,
+        release = check.observe(signal, i*interval, first=i == 0, stationary=True, allowed=True,
                                 fresh=case != 'missing_frame' or i != 4, clear=case != 'blocked' or i != 4)
         assert release == (i == 8 and case == 'clear')
     if case == 'repeat':
