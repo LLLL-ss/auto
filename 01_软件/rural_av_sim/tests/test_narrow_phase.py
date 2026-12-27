@@ -8,6 +8,80 @@ from ruralav.types import TrafficLamp
 
 
 @pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('fault', ['clear', 'bright', 'no_panel', 'red', 'dark', 'compact',
+                                   'strong', 'round', 'white', 'unpaired', 'single_ink'])
+def test_arrow_spanning_a_mixed_print_requires_both_surfaces(mirror, fault):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((120, 200, 3), (15, 10, 104), np.uint8)
+    hsv[41:60, 88:92] = (8, 118, 180)
+    hsv[41:60, 92:95] = (16, 113, 182)
+    hsv[45:49, 88] = (9, 179, 177)
+    hsv[41:60, 96:103] = (17, 102, 186)
+    lamp = TrafficLamp((88, 41, 95, 60), .21, 'red', 'arrow_up', True, 23.)
+    if fault == 'no_panel':
+        hsv[41:60, 96:103] = 0
+    elif fault == 'unpaired':
+        hsv[45:49, 88] = (9, 118, 177)
+    elif fault == 'single_ink':
+        hsv[41:60, 92:95] = (8, 118, 180)
+    elif fault == 'compact':
+        lamp.size_px = 6.
+    elif fault == 'round':
+        lamp.shape = 'round'
+    elif fault == 'strong':
+        lamp.score = .81
+    elif fault == 'white':
+        hsv[46, 99] = (0, 0, 250)
+    elif fault in ('bright', 'red', 'dark'):
+        hsv[48, 91] = dict(bright=(10, 170, 250), red=(0, 190, 153), dark=(10, 18, 37))[fault]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        lamp.box = (105, 41, 112, 60)
+    assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (fault == 'clear')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('width', [3, 4])
+@pytest.mark.parametrize('fault', ['clear', 'missing', 'gap', 'lit', 'strong', 'red', 'cap', 'rim',
+                                   'bright', 'middle', 'broken', 'turn'])
+def test_clipped_header_and_adjacent_unlit_strip(mirror, width, fault):
+    import cv2
+    from ruralav.perception.lamp_surface import adjacent_ink_strips
+
+    hsv = np.full((200, 400, 3), (8, 25, 92), np.uint8)
+    hsv[70:72, 95:98] = (114, 52, 90)
+    hsv[73:81, 95:98] = (18, 115, 102)
+    hsv[71:83, 99:103] = (18, 123, 179)
+    first = TrafficLamp((95, 70, 95+width, 82), .28, 'yellow', 'unknown', True, 10.)
+    other = TrafficLamp((99, 71, 103, 83), .26, 'off', 'unknown', True, 9.)
+    if fault == 'gap':
+        other.box = (101, 71, 105, 83)
+    elif fault == 'lit':
+        other.color = 'yellow'
+    elif fault == 'strong':
+        first.score = .46
+    elif fault == 'turn':
+        first.shape = 'arrow_up'
+    elif fault == 'cap':
+        hsv[70:72, 96] = (19, 83, 101)
+    elif fault == 'rim':
+        hsv[79, 98] = (18, 159, 223)
+    elif fault == 'bright':
+        hsv[78, 101] = (18, 160, 241)
+    elif fault in ('red', 'middle', 'broken'):
+        hsv[76, 96] = dict(red=(0, 160, 164), middle=(21, 96, 220), broken=(10, 22, 89))[fault]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        for lamp in (first, other):
+            x, y, u, v = lamp.box
+            lamp.box = (400-u, y, 400-x, v)
+    lamps = [first] if fault == 'missing' else [first, other]
+    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), first, lamps) == (fault == 'clear')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
 @pytest.mark.parametrize('fault', ['stripe', 'red', 'white', 'dim', 'edge', 'weak', 'short',
                                    'missing', 'arrow', 'no_header', 'strong', 'crop'])
 def test_dim_streak_has_no_resolved_diameter(mirror, fault):

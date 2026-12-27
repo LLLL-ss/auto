@@ -76,9 +76,34 @@ def red_trim_above_box(image, lamp, pad):
                 and (r-b)[pad:].max() < 50)
 
 
+def _adjoining_print(image, box, hsv):
+    """Check two continuous, differently coloured surfaces separated by a narrow seam."""
+    x, y, right, bottom = box
+    w = right-x
+    hue, sat, val = hsv
+    if (not _mixed_print(*hsv) or _has_lens(*hsv) or _dim_aperture(*hsv)
+            or val[1:-1, 1:-1].min() < 115 or np.median(val) < 170):
+        return False
+    ink = (hue >= 4) & (hue <= 24) & (sat >= 45) & (val >= 110)
+    body = ink[1:-1, 1:-1]
+    if (body.mean() < .82 or body.mean(axis=1).min() < .5
+            or not (sat[:, (0, -1)] >= 165).any()):
+        return False
+    for left in (x-w-1, right+1):
+        other = _channels(image, (left, y, left+w, bottom))
+        if other is None or not _diffuse_amber_panel(*other) or _has_lens(*other) or _dim_aperture(*other):
+            continue
+        h, s, v = other
+        if (v.max() < 230 and s.max() < 170 and v[1:-1, 1:-1].min() >= 120
+                and np.median(v) >= 175 and ((h >= 10) & (h <= 30) & (s >= 45) &
+                                               (v >= 110))[1:-1, 1:-1].mean() >= .85):
+            return True
+    return False
+
+
 def red_vertical_print(image, lamp, pad, lamps=()):
     """Check a full-height colour vote for a diffuse vertical print."""
-    if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow', 'unknown') or lamp.color != 'red'
+    if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow', 'arrow_up', 'unknown') or lamp.color != 'red'
             or not 0. < lamp.score < .4 or pad < 1):
         return False
     x, y, right, bottom = map(round, lamp.box)
@@ -87,6 +112,18 @@ def red_vertical_print(image, lamp, pad, lamps=()):
             and pad <= x < right <= image.shape[1]-pad and pad <= y < bottom <= len(image)-pad):
         return False
     hue, sat, val = _channels(image, (x-pad, y-pad, right+pad, bottom+pad))
+    # A classifier contour spanning the whole padded image can point
+    # upwards as the seam crosses a row. Check both faces, including
+    # their margins, and retain even a single distinct red aperture.
+    if (lamp.relevant and lamp.shape.startswith('arrow') and lamp.score < .26 and w >= 6
+            and h >= 2.5*w and lamp.size_px >= h+2*pad and val.max() < 235 and sat.max() < 220
+            and not ((sat >= 95) & (val >= 100) & ((hue < 4) | (hue > 30)
+                     | ((sat >= 165) & (val >= 210)))).any()
+            and _adjoining_print(image, (x, y, right, bottom),
+                                 tuple(a[pad:-pad, pad:-pad] for a in (hue, sat, val)))):
+        return True
+    if lamp.shape == 'arrow_up':
+        return False
     if h < 2.5*w:
         # A broad orange print can close into an arrow across the entire
         # padded crop. Require a light backing throughout the unpadded
@@ -1154,6 +1191,39 @@ def _paired_stripes(image, box, hue, sat, val, *, neighbours=()):
     return False
 
 
+def _narrow_strip_pair(image, box, lamps):
+    """Recheck a clipped edge only when both dim surfaces are present."""
+    x, y, u, v = box
+    for other in lamps:
+        a, b, c, d = map(round, other.box)
+        if (not other.relevant or other.color != 'off' or other.shape != 'unknown'
+                or not 0. < other.score < .35 or max(x-c, a-u) != 4-(u-x)
+                or c-a != 4 or abs(y-b) > 1 or abs(v-d) > 1):
+            continue
+        # Recover missing margins only. Neither face can lose a column
+        # to the seam or have its colour sampled from the other one.
+        left = a-5 if a >= u else c
+        full = _channels(image, (left, y, left+5, v))
+        second = _channels(image, other.box)
+        if (full is None or second is None or not _housing(*second)
+                or any(_has_lens(*roi) or _dim_aperture(*roi) for roi in (full, second))):
+            continue
+        hue, sat, val = full
+        cap = (hue[:2, 1:-1] >= 95) & (hue[:2, 1:-1] <= 165) & (sat[:2, 1:-1] >= 30)
+        ink = (hue >= 7) & (hue <= 32) & (sat >= 40) & (val >= 55)
+        if (not cap.all() or val.max() >= 205 or sat.max() >= 205 or val[:, 1:-1].max() >= 175
+                or not ink[3:-1, 2].all() or ink[3:-1, 1:4].mean() < .8
+                or ((sat >= 95) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
+            continue
+        nh, ns, nv = second
+        warm = (nh >= 10) & (nh <= 32) & (ns >= 65) & (nv >= 135)
+        if (nv.max() < 225 and ns.max() < 205 and warm[:, 1:-1].mean() >= .9
+                and not ((ns >= 95) & (nv >= 100) & ((nh < 5) | (nh > 36))).any()
+                and np.median(nv) > np.median(val[:, 1:-1])+45):
+            return True
+    return False
+
+
 def adjacent_ink_strips(image, lamp, lamps):
     """Check a full-height colour vote on two very small, adjoining vertical prints."""
     if (lamp.color != "yellow" or lamp.shape != "unknown" or not 0. < lamp.score < .4
@@ -1164,6 +1234,11 @@ def adjacent_ink_strips(image, lamp, lamps):
     # The detector returns fractional edges. Rounding both ends outwards
     # can add a row that was never part of the measured colour span.
     span = int(lamp.box[3]-lamp.box[1])
+    if (3 <= w <= 4 and 10 <= h <= 13 and lamp.size_px >= h-2 and lamp.score < .33
+            and abs(x+u-image.shape[1]) > .24*image.shape[1]
+            and not any(other is not lamp and other.relevant and other.color != 'off' for other in lamps)
+            and _narrow_strip_pair(image, (x, y, u, v), lamps)):
+        return True
     if not (4 <= w <= 6 and max(10, 2*w) <= h <= 3*w and lamp.size_px >= min(h, span)
             and abs(x+u-image.shape[1]) > .24*image.shape[1]):
         return False
