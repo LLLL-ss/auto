@@ -880,7 +880,7 @@ def _red_faces(image, heads):
         step = 5
     # A single scanline on one head and two on the other give their
     # centroids different fractional parts. Retain both original crops.
-    if not 5 <= step <= 8 or (step not in (5, 6) and heads[0][1] % 1 != heads[1][1] % 1):
+    if not 5 <= step <= 8 or (step == 8 and heads[0][1] % 1 != heads[1][1] % 1):
         return ()
     faces = []
     for cx, cy in sorted(heads):
@@ -890,6 +890,79 @@ def _red_faces(image, heads):
         # A one-column lens is centred half a pixel beyond its column index.
         faces.append((cx, cy, image[y-1:y+step+1, x-2:x+2].copy()))
     return faces
+
+
+def _sampled_upper_red(pair):
+    b, g, r = pair[:, 1, 1:3].transpose(2, 0, 1)
+    return ((r >= 185).all() and (r-g >= 40).all() and (g-b >= 45).all()
+            and r.max() >= 240 and (pair[:, 2, 1:3, 2].max(axis=1) >= 235).all()
+            and pair[:, 3:6:2, 1:3].max() < 165)
+
+
+def _sampled_pair_phase(image, upper, red_faces):
+    """Resolve two-column apertures blended with the yellow face by resampling."""
+    (left, y), (right, other) = sorted(upper)
+    if (not 18 <= right-left < 22.5 or y != other or y % 1 != .5
+            or left % 1 or right % 1):
+        return None
+    faces = _red_faces(image, upper)
+    if not faces:
+        return None
+    current = np.stack([patch for _, _, patch in faces]).astype(np.int16)
+    b, g, r = current[:, :, 1:3].transpose(3, 0, 1, 2)
+    # A complete pair of painted separators and a base on both housings.
+    # A third bright aperture or an adjacent red core vetoes the change.
+    rim = (r >= 160) & (g >= 140) & (r >= g) & (g-b >= 65)
+    if not rim[:, 2::2].all():
+        return None
+    sb, sg, sr = current[:, :, ::3].transpose(3, 0, 1, 2)
+    if ((sr >= 210) & (sr-sg >= 45)).any() or (sg >= 230).any():
+        return None
+    dark = current[:, 1::2, 1:3].max(axis=(0, 2, 3)) < 165
+    if _sampled_upper_red(current):
+        return 'red'
+    if not dark[0] or len(red_faces) != 2 or any(
+            (x, row) != head or patch.shape != (7, 4, 3)
+            for (x, row, patch), head in zip(red_faces, sorted(upper))):
+        return None
+    before = np.stack([patch for _, _, patch in red_faces]).astype(np.int16)
+    delta = current-before
+    # Same camera rays, unchanged middle divider and background. The red
+    # aperture has to extinguish independently on both columns of each face.
+    if (not _sampled_upper_red(before)
+            or np.abs(delta[:, :, ::3]).max() > 32 or np.abs(delta[:, 0]).max() > 32
+            or (delta[:, 1, 1:3, 2] > -65).any()):
+        return None
+    if (dark[2] and (r[:, 3] >= 190).all() and (g[:, 3] >= 170).all()
+            and (r[:, 3] > g[:, 3]).all() and (g[:, 4] >= 210).all()):
+        return 'yellow'
+    # Hue alone is ambiguous in a single exposure. Require four distinctly
+    # greener samples, a bright foot and an unchanged, unlit middle slot.
+    if (dark[1] and np.abs(delta[:, 3:5, 1:3]).max() <= 32
+            and (g[:, 5] >= 180).all() and (g[:, 5] > r[:, 5]).all()
+            and (g[:, 5]-b[:, 5] >= 40).all() and (g[:, 6] >= 210).all()
+            and (delta[:, 5, 1:3, 1] >= 70).all()
+            and (delta[:, 5, 1:3, 1]-delta[:, 5, 1:3, 2] >= 8).all()):
+        return 'green'
+    return None
+
+
+def _sampled_red_heads(image, lamps, lights):
+    """Seed only red from two distinct current detector observations."""
+    boxes = [lamp for lamp in lamps if lamp.relevant and lamp.shape == 'unknown'
+             and lamp.color in ('yellow', 'off') and lamp.score < .4
+             and abs(sum(lamp.box[::2])-image.shape[1]) <= .24*image.shape[1]
+             and any(tuple(ob.box) == lamp.box and _current_detection(ob) for ob in lights)]
+    if (len(boxes) != 2 or not any(l.color == 'yellow' for l in boxes)
+            or any(l.relevant and l.color != 'off' and l not in boxes for l in lamps)):
+        return None
+    center = sum(sum(lamp.box[1::2]) for lamp in boxes)*.25
+    for row in (round(center)-3, round(center)-2):
+        heads = tuple(sorted((round(sum(lamp.box[::2])*.5), row+.5) for lamp in boxes))
+        if (all(_divided_anchor(lamp, heads) for lamp in boxes)
+                and _sampled_pair_phase(image, heads, ()) == 'red'):
+            return heads
+    return None
 
 
 def _separated_rows_change(before, after):
@@ -1204,6 +1277,50 @@ def _narrow_upper_change(image, faces, cores):
         if delta.max() > 32:
             return False
     return lit >= 3
+
+
+def _vertical_disc_cores(image, faces):
+    """Resolve narrow discs by registering the two dividers on either side of amber."""
+    if (len(faces) != 2 or abs(faces[0][1]-faces[1][1]) != .5
+            or not 27.5 <= faces[1][0]-faces[0][0] < 32.5):
+        return ()
+    cores = []
+    for px, py, old in faces:
+        if old.shape != (8, 4, 3) or px % 1 != .5:
+            return ()
+        x, y = int(px), int(py)
+        now = image[y-1:y+7, x-2:x+2]
+        if now.shape != old.shape:
+            return ()
+        k = int(py != y)
+        before = old[k:k+7].astype(np.int16)
+        after = now[k:k+7].astype(np.int16)
+        b, g, r = after[5:, 1:].transpose(2, 0, 1)
+        green = (g >= 235) & (g-r >= 15) & (r > 130) & (b > 95) & (b < 221)
+        active = np.flatnonzero(green.all(axis=0) & ((g-r) >= 23).any(axis=0))
+        if len(active) != 1 or green.sum() != 2:
+            return ()
+        j = int(active[0])+1
+        cores.append((x+j-1.5, float(y+5+k)))
+        # A single bright pixel in the upper aperture can lie one column
+        # to the side. Require independent extinction on both columns.
+        cols = [2, j]
+        b, g, r = before[0, cols].T
+        if (r[0] < 245 or (r < 200).any() or (r-g < 55).any() or (g > 205).any()
+                or (b >= 165).any() or after[0, cols].max() > 125
+                or (r-after[0, cols, 2] < 90).any()):
+            return ()
+        # The unlit centre and both dividers must be unchanged across
+        # the whole crop. This rejects vertical jitter and amber pulses.
+        b, g, r = after[[2, 4], j].T
+        if (not ((r > g) & (g >= 110) & (g-b >= 55)).all() or g[1] < 175
+                or after[3, j].max() >= 130 or np.ptp(after[3, j]) >= 60
+                or np.abs(after[2:5]-before[2:5]).max() > 32
+                or ((after[:, :, 2] >= 205) & (after[:, :, 2]-after[:, :, 1] >= 55)).any()):
+            return ()
+        if before[5:, j].max() >= 165 or (after[5:, j, 1]-before[5:, j, 1] < 90).any():
+            return ()
+    return tuple(cores) if cores[0][1] == cores[1][1] else ()
 
 
 def _paired_disc_change(image, faces, cores):
@@ -1662,8 +1779,192 @@ def _unequal_disc_change(image, faces, cores):
     return rows == {5., 5.5}
 
 
+def _registered_column_switch(image, faces, cores):
+    """Compare two fixed vertical stacks when only the inner column resolves.
+
+    The same column must show an extinguished upper lens, a dark centre
+    between unchanged separators and a newly bright two-row lower lens.
+    Use the adjacent column to verify the red halo disappeared as well.
+    """
+    if (len(faces) != 2 or len(cores) != 2 or cores[0][1] != cores[1][1]
+            or not 22.5 <= faces[1][0]-faces[0][0] < 27.5):
+        return False
+    for (cx, cy, old), (gx, gy) in zip(faces, sorted(cores)):
+        x, y = int(cx), int(cy)
+        if (old.shape != (7, 4, 3) or gx % 1 != .5 or gy != y+5.5
+                or abs(gx-cx) > .5 or x < 2 or y < 1):
+            return False
+        now = image[y-1:y+6, x-2:x+2]
+        if now.shape != old.shape:
+            return False
+        # Put the saturated column at index 2 on either side of the pair.
+        col = int(gx)-x+2
+        # A half-pixel centroid can have its halo on either side.
+        adjacent = [j for j in (col-1, col+1) if old[1, j, 2] >= 235]
+        if len(adjacent) != 1:
+            return False
+        pair = [adjacent[0], col]
+        a, b = [j for j in range(4) if j not in pair]
+        before, after = (p[:, [a, *pair, b]].astype(np.int16) for p in (old, now))
+        delta = after-before
+        if (np.abs(delta[:, ::3]).max() > 32 or np.abs(delta[2:5]).max() > 32
+                or after[3, 2].max() >= 125 or after[1, 2].max() >= 145
+                or before[5:, 2].max() >= 145 or (delta[:2, 1:3, 2] > -25).any()
+                or delta[1, 2, 2] > -100 or delta[1, 1, 2] > -55):
+            return False
+        b, g, r = before[1, 1:3].T
+        if (r.min() < 235 or r[1] < 245 or r[1]-g[1] < 55 or (r-g < 40).any()
+                or g.max() >= 205 or b.max() >= 165):
+            return False
+        b, g, r = after.transpose(2, 0, 1)
+        paint = (r > g) & (g >= 135) & (g-b >= 65)
+        if (not paint[[2, 4], 2].all() or ((r >= 215) & (r-g >= 50)).any()
+                or g[6, 2] < 241 or g[6, 2]-r[6, 2] < 23 or not 95 < b[6, 2] < 220
+                or g[5, 2] < 165 or g[5, 2] < r[5, 2]-10
+                or delta[6, 2, 1] < 110 or delta[5, 2, 1] < 65
+                or delta[5:, 2, 0].min() < 40 or delta[5:, 1, 1].min() < 20):
+            return False
+    return True
+
+
+def _single_pixel_switch(image, faces, cores):
+    """Check two saturated green pixels against the complete preceding red faces.
+
+    When a disc straddles two columns, only one may survive thresholding.
+    The adjoining column must change too, with the same dark middle slot
+    and stationary separators. A solitary green point is insufficient.
+    """
+    if (len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]
+            or not 22.5 <= faces[1][0]-faces[0][0] < 27.5):
+        return False
+    single = all(x % 1 == .5 for x, _, _ in faces)
+    for (cx, cy, old), (gx, gy) in zip(faces, sorted(cores)):
+        x, y = int(cx), int(cy)
+        blended = single and gx == x
+        tall = blended and gy-cy == 4.5
+        if (old.shape != (7, 4, 3) or cy-y != .5 or (gy-cy != 5. and not tall)
+                or (gx % 1 != .5 and not blended) or abs(gx-cx) > .5
+                or x < 2 or x+2 > image.shape[1] or y < 1 or y+6 > len(image)):
+            return False
+        # Orient both samples with the saturated lower column on the right.
+        step = 1 if int(gx) == x else -1
+        before = old[:, ::step].astype(np.int16)
+        after = image[y-1:y+6, x-2:x+2][:, ::step].astype(np.int16)
+        delta = after-before
+        if (np.abs(delta[:, ::3]).max() > 32 or np.abs(delta[2:5]).max() > 32
+                or (delta[0, 1:3, 2] > 0).any() or np.abs(delta[0]).max() > (110 if single else 70)):
+            return False
+        b, g, r = before[1, 1:3].T
+        red = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        if (not red[1] or (cx == x and not red[0]) or after[1, 1:3].max() >= 145
+                or (delta[1, 1:3, 2][red] > -100).any()
+                or before[6, 1:3].max() >= 145 or before[5, 1:3].max() >= 200):
+            return False
+        if single:
+            # On two one-column discs the cap also loses the red halo.
+            # Verify the weaker neighbouring column changes in lockstep.
+            if not (r[0] >= 175 and r[0]-g[0] >= 45 and delta[1, 1, 2] <= -60
+                    and (delta[0, 1:3, 2] <= -30).all() and after[0:2, 1:3].max() < 205
+                    and after[3, 1:3].max() < 120 and before[6, 1:3].max() < 125):
+                return False
+        b, g, r = after.transpose(2, 0, 1)
+        if single:
+            paint = (r >= 120) & (r > g) & (g-b >= 45) & (g >= 105)
+            if blended and not (g[6, 1] >= 220 and g[6, 1]-r[6, 1] >= 15):
+                return False
+            if tall and not (g[5, 2] >= 225 and g[5, 2]-r[5, 2] >= 10):
+                return False
+            if not (paint[[2, 4], 1:3].all() and paint[0, 1] and (g[5, 1:3] >= 175).all()
+                    and (delta[5, 1:3, 1] >= 40).all() and (delta[5, 1:3, 0] >= 28).all()
+                    and not ((r >= 215) & (r-g >= 45)).any()
+                    and g[6, 2] >= 245 and g[6, 2]-r[6, 2] >= 30 and 125 < b[6, 2] < 215
+                    and r[6, 2] > 145 and g[6, 1] >= 155 and g[6, 1] >= r[6, 1]-5
+                    and (delta[6, 1:3, 1] >= 70).all() and (delta[6, 1:3, 0] >= 40).all()):
+                return False
+            continue
+        rim = (r >= 125) & (r > g) & (g-b >= 55) & (g >= 105)
+        if (not rim[[0, 2, 4], 1:3].all() or after[3, 1:3].max() > 130
+                or ((r >= 235) & (r-g >= 50)).any()
+                or ((g >= 220) & (r > g)).any()):
+            return False
+        if not (g[6, 2] >= 241 and g[6, 2]-r[6, 2] >= 23 and 95 < b[6, 2] < 220
+                and r[6, 2] > 130 and g[6, 1] >= 175 and g[6, 1]-r[6, 1] >= 5
+                and (delta[6, 1:3, 1] >= 65).all() and (delta[6, 1:3, 0] >= 40).all()
+                and (g[5, 1:3] >= 155).all() and (delta[5, 1:3, 1] >= 40).all()):
+            return False
+    return True
+
+
+def _offset_apertures(image, faces, cores):
+    """Two adjacent rows can win the red centroids of a level pair.
+
+    Register each housing on its new lower disc. Both middle sockets,
+    including the paint on either side, must remain fixed and unlit.
+    """
+    if len(faces) != 2 or len(cores) != 2:
+        return False
+    mixed = all(old.shape == (9, 4, 3) for _, _, old in faces)
+    if mixed:
+        # With a one-row core on one housing and a two-row core on
+        # the other, use the common raster rows of the physical lenses.
+        if (abs(faces[0][1]-faces[1][1]) != .5
+                or int(cores[0][1]) != int(cores[1][1])
+                or max(y for _, y in cores)-min(y for _, y in cores) > .5):
+            return False
+    elif abs(faces[0][1]-faces[1][1]) != 1. or cores[0][1] != cores[1][1]:
+        return False
+    for (px, py, old), (cx, cy) in zip(faces, sorted(cores)):
+        if mixed:
+            if (cx % 1 or px != cx or int(cy)-py not in (6., 6.5)):
+                return False
+        elif (old.shape != (10, 4, 3) or cx % 1 or cy % 1 or py % 1
+              or abs(cx-px) > .5 or cy-py not in (7., 8.)):
+            return False
+        x, y = int(px), int(py)
+        start = int(cx)-x+1
+        cols = slice(start, start+2)
+        now = image[y-1:y-1+len(old), x-2:x+2]
+        if now.shape != old.shape:
+            return False
+        # Scan along the same two columns in both camera exposures.
+        before, after = old.astype(np.int16), now.astype(np.int16)
+        low = int(cy)-y
+        start = low-6 if mixed else 0
+        upper, lower = np.s_[start:start+2, cols], np.s_[low:low+2, cols]
+        b, g, r = before[upper].transpose(2, 0, 1)
+        red = (r >= 240) & (r-g >= 55) & (g < 205) & (b < 165)
+        if mixed:
+            if (not red[0].all() or r[0].min() < 245 or r[1].min() < 190
+                    or (r[1]-g[1]).min() < 40 or after[upper][0].max() >= 125
+                    or after[upper][1].max() >= 165 or (r-after[upper][:, :, 2] < 65).any()):
+                return False
+        elif (red.sum() < 3 or r.max() < 245 or after[upper].max() >= 215
+                or after[upper].max(axis=2).min(axis=0).max() > 135
+                or (after[upper][red, 2] > r[red]-55).any()):
+            return False
+        b, g, r = after[lower].transpose(2, 0, 1)
+        green = (g >= (232 if mixed else 241)) & (g-r >= 15) & (r > 130) & (b > 95) & (b < 231)
+        if mixed and ((g[1] < 241).any() or before[lower].max() >= 145
+                      or (g-before[lower][:, :, 1] < 75).any()):
+            return False
+        if (green.sum() < 3 or (green & (g-r >= 23)).sum() < 2 or not green[int(mixed)].all()
+                or (g < 185).any() or (r-g > 12).any() or (b >= 231).any()
+                or before[lower][green].max() >= 145 or (g[green]-before[lower][green, 1] < 90).any()):
+            return False
+        band = slice(low-4, low) if mixed else slice(low-5, low-1)
+        sockets = after[band, cols]
+        b, g, r = sockets[[0, -1]].transpose(2, 0, 1)
+        if (not ((r >= 145) & (r > g) & (g-b >= 55)).all()
+                or sockets[1:3].max() >= 145 or np.abs(after[band]-before[band]).max() > 32
+                or ((after[:, :, 2] >= 200) & (after[:, :, 2]-after[:, :, 1] >= 45)).any()):
+            return False
+    return True
+
+
 def _stationary_change(image, faces, cores):
     """Check a red-to-green transition against unchanged sunlit housings."""
+    if _offset_apertures(image, faces, cores):
+        return True
     if faces[0][1] % 1 != faces[1][1] % 1:
         return _mixed_row_change(image, faces, cores)
     expected = .2*abs(faces[0][0]-faces[1][0])
@@ -1909,6 +2210,37 @@ def _green_transition_pair(image, cores, previous, r, g, b, x0, y0):
     return lit >= 4
 
 
+def _soft_upper_pair(image, previous):
+    """Recheck a moving red pair when each upper aperture spreads across pixels."""
+    (left, a), (right, b) = sorted(previous)
+    if not (24. <= right-left <= 29. and abs(a-b) <= 1.
+            and 2 <= left and right+2 <= image.shape[1] and min(a, b) >= 2
+            and max(a, b)+5 < len(image)):
+        return ()
+    peaks = []
+    for cx, cy in sorted(previous):
+        # A horizontal and a vertical core in the same pair can straddle
+        # a row boundary. Both dark sockets must still share the same row.
+        x, y = int(cx), int(max(a, b))
+        strip = image[y-1:y+5, x-1:x+2].astype(np.int16)
+        blue, green, red = strip.transpose(2, 0, 1)
+        upper = ((red >= 210) & (red-green >= 50) & (green < 195)
+                 & (green-blue >= 40) & (blue <= 140))
+        rim = (red >= 145) & (green >= 115) & (red > green) & (green-blue >= 60)
+        # Two measured separators and both dark apertures on the same
+        # column. A single red glint on yellow paint cannot fill a disc.
+        dark = strip.max(axis=2) < 130
+        stack = rim[2] & dark[3] & rim[4] & dark[5]
+        if (not (upper[:2].any(axis=0) & stack).any() or upper[:2].sum() < 2
+                or red[:2][upper[:2]].max() < 230 or upper[2:].any()
+                or strip[[3, 5], 1].max() >= 155 or green[[3, 5]].max() >= 220
+                or ((green >= 210) & (green > red)).any()):
+            return ()
+        row, col = np.nonzero(upper[:2])
+        peaks.extend(zip(row+y-1, col+x-1))
+    return peaks
+
+
 def _faded_upper_column(image, previous):
     """Recheck a previously observed red pair under unequal background exposure."""
     (x, y), (u, v) = sorted(previous)
@@ -1937,6 +2269,50 @@ def _faded_upper_column(image, previous):
                 and 135 <= blue[1] < 185 and green[1]-blue[1] >= 30):
             return True
     return False
+
+
+def _split_upper_pair(image, faces, lamps, detections):
+    """Track an upper disc split over two rows on both moving housings."""
+    if (len(faces) != 2 or not 22.5 <= faces[1][0]-faces[0][0] < 27.5
+            or faces[0][1] != faces[1][1] or faces[0][1] % 1 != .5
+            or any(cx % 1 or patch.shape != (7, 4, 3) for cx, _, patch in faces)):
+        return None
+    pair = sorted((l for l in lamps if l.relevant and l.color != 'off'), key=lambda l: l.box[0])
+    if len(pair) != 2:
+        return None
+    heads = []
+    for (cx, cy, before), lamp in zip(faces, pair):
+        if (lamp.color != 'yellow' or not _divided_anchor(lamp, [(cx, cy)])
+                or not any(tuple(ob.box) == lamp.box and _current_detection(ob) for ob in detections)):
+            return None
+        b, g, r = before[1, 1:3].astype(np.int16).T
+        if not ((r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)).all():
+            return None
+        # Rounding can move a housing by one column. Require exactly
+        # one complete two-column disc inside this detection.
+        x, y = int(cx), int(cy)
+        if not (2 <= x <= image.shape[1]-2 and 1 <= y < len(image)-5
+                and y-2.5 <= lamp.box[1] <= y-1):
+            return None
+        b, g, r = image[y-1:y+1, x-2:x+2].astype(np.int16).transpose(2, 0, 1)
+        top = ((r >= 200) & (r-g >= 48) & (g-b >= 38) & (g < 205) & (b < 145)).all(axis=0)
+        centers = np.flatnonzero(top[1:] & top[:-1])+x-1
+        if len(centers) != 1 or not lamp.box[0]+1 <= centers[0] <= lamp.box[2]-1:
+            return None
+        heads.append((int(centers[0]), float(y)))
+    now = np.stack([image[int(y)-1:int(y)+6, x-1:x+1] for x, y in heads]).astype(np.int16)
+    b, g, r = now.transpose(3, 0, 1, 2)
+    rim = (r >= 145) & (r > g) & (g >= 115) & (g-b >= 65)
+    if (not (r[:, :2].max(axis=(1, 2)) >= 235).all()
+            or not (r[:, :2] >= 245).all(axis=(1, 2)).any()
+            or not rim[:, 2::2].all() or now[:, 3:6:2].max() >= 175
+            or (g[:, 2:] >= 220).any() or (g[:, 2:] > r[:, 2:]+10).any()):
+        return None
+    for lamp in pair:
+        lamp.color, lamp.shape = 'red', 'round'
+        lamp.size_pair_px = tuple(heads)
+        lamp.size_px = (heads[1][0]-heads[0][0])/3.*.22
+    return tuple(heads)
 
 
 def _split_red_sample(image, faces, anchors):
@@ -2012,7 +2388,8 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
         # only be bridged by a fresh, complete pair in the current image.
         striped = _bright_rim_pair(image, prior_red)
         divided = _divided_heads(image, prior_red)
-        fixed = (striped or _one_column_pair(image, prior_red) or _pale_rim_phase(image, prior_red)
+        sampled = _sampled_pair_phase(image, prior_red, red_faces)
+        fixed = (sampled or striped or _one_column_pair(image, prior_red) or _pale_rim_phase(image, prior_red)
                  or (divided if divided != 'red' else None))
         if not fixed and not follow_green and _faded_upper_column(image, prior_red):
             fixed = "red"
@@ -2027,7 +2404,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
         if fixed and (not red_only or fixed == 'red'):
             def on_rim(lamp):
                 x, y, right, bottom = lamp.box
-                if divided and _divided_anchor(lamp, prior_red):
+                if (divided or sampled) and _divided_anchor(lamp, prior_red):
                     return True
                 return (striped and lamp.shape == 'unknown' and right-x <= 4. and 5. <= bottom-y <= 8.
                         and any(x <= cx <= right and cy-2. <= y <= cy and cy+4. <= bottom <= cy+7.
@@ -2039,7 +2416,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
             for cx, cy in prior_red:
                 lamp = next((l for l in anchors if l.box[0] <= cx <= l.box[2]
                              and l.box[1] <= cy <= l.box[3] and (l.box[3]-l.box[1] <= 10.
-                             or (divided and _divided_anchor(l, prior_red)))), None)
+                             or ((divided or sampled) and _divided_anchor(l, prior_red)))), None)
                 if lamp is None:
                     lamp = TrafficLamp((cx-1.5, cy-1., cx+1.5, cy+5.), 0., relevant=True)
                     lamps.append(lamp)
@@ -2067,6 +2444,15 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
             for cx, cy in prior_red:
                 col, row = int(cx-x0), int(cy-y0)
                 expected[max(0, row-1):row+2, col-1:col+2] = True
+            if (compact_pair_recheck and not follow_green and not allow_new_green
+                    and len(red_faces) == 2 and sorted(prior_red) == [(a, b) for a, b, _ in red_faces]
+                    and not any(l.relevant and l.color == 'green' for l in lamps)
+                    and any(l.color in ('red', 'yellow') and l.shape == 'unknown'
+                            and any(l.box[0] <= x <= l.box[2] and l.box[1] <= y <= l.box[3]
+                                    for x, y in prior_red) for l in anchors)):
+                for row, col in _soft_upper_pair(image, prior_red):
+                    if 0 <= row-y0 < len(red) and 0 <= col-x0 < red.shape[1]:
+                        red[row-y0, col-x0] = True
             rows = (expected & red).any(axis=1)
             if rows.any():
                 # A weak upper pixel still needs complete lamp geometry in
@@ -2124,6 +2510,16 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 extra[low-1:low+2, stripe] = True
             else:
                 green |= extra & (g >= 226) & (g-r >= 12) & (r > 115) & (b > 80) & (b < 235)
+    slim = ()
+    if (compact_pair_recheck and prior_red and red_faces and not red_only
+            and (sorted(prior_red) == [(px, py) for px, py, _ in red_faces] or follow_green)):
+        slim = _vertical_disc_cores(image, red_faces)
+        # Only supply the two measured lower components. The normal
+        # conflict checks and four independent votes still apply.
+        for cx, cy in slim:
+            col, row = int(cx)-x0, int(cy)-y0
+            if 0 <= col < green.shape[1] and 1 <= row < len(green):
+                green[row-1:row+1, col] = True
     for color, mask in (("red", red), ("green", green)):
         if red_only and color != "red":
             continue
@@ -2171,6 +2567,22 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                             and all(cy % 1 == .5 and len(face) == 7 for _, cy, face in red_faces))
                 if vertical and not _vertical_switch(image, red_faces, ((u, v), (left, top))):
                     continue
+                if (slim and color == "green" and w == other == 1 and h == bottom == 2
+                        and tuple(sorted(((u, v), (left, top)))) == slim):
+                    vertical = True
+                if (compact_pair_recheck and color == "green" and prior_red and red_faces
+                        and min(w*h, other*bottom) == 1):
+                    # JPEG sampling may join the lower halo to one core.
+                    # Permit subpixel drift only after a confirmed switch.
+                    isolated = max(w*h, other*bottom) == 1
+                    blended = (sorted(((w, h), (other, bottom))) in ([(1, 1), (2, 1)], [(1, 1), (2, 2)])
+                               and all(px % 1 == .5 for px, _, _ in red_faces))
+                    if (isolated or blended) and all(
+                            oy == py and abs(ox-px) <= (.5 if follow_green else 0.)
+                            for (ox, oy), (px, py, _) in zip(sorted(prior_red), red_faces)):
+                        vertical = _single_pixel_switch(image, red_faces, ((u, v), (left, top)))
+                        if isolated and not vertical:
+                            vertical = _registered_column_switch(image, red_faces, ((u, v), (left, top)))
                 if (compact_pair_recheck and color == "green" and prior_red and red_faces
                         and sorted((w, other)) == [1, 2] and h == bottom == 2):
                     if (len(red_faces) == 2 and sorted(px % 1 for px, _, _ in red_faces) == [0., .5]
@@ -2222,7 +2634,11 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                              and h == bottom == 2 and sorted((w, other)) == [1, 2]
                              and (not allow_new_green or follow_green)
                              and _staggered_apertures(image, red_faces, ((u, v), (left, top))))
-                switched = vertical or staggered or (compact_pair_recheck and color == "green" and prior_red and red_faces
+                registered = (compact_pair_recheck and color == "green" and prior_red and red_faces
+                              and w == other == 2 and max(h, bottom) <= 2
+                              and all(len(patch) == 9 for _, _, patch in red_faces)
+                              and _offset_apertures(image, red_faces, ((u, v), (left, top))))
+                switched = vertical or staggered or registered or (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
                 shaded = (switched and w == other == 2 and h == bottom == 1
@@ -2237,6 +2653,12 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                     middle_y = (v+top)/2 - .10*span
                     def same_housing(lamp):
                         x1, y1, x2, y2 = lamp.box
+                        if (registered and lamp.color == "yellow" and lamp.shape == "digits"
+                                and 2. <= x2-x1 <= 6. and 7. <= y2-y1 <= 12.):
+                            # The same two switching columns must lie completely
+                            # inside this box. An adjacent amber stays a veto.
+                            return any(x1 <= x-1 and x+1 <= x2 and y1 <= int(y)-7
+                                       and y2 >= int(y)+1 for x, y in ((u, v), (left, top)))
                         return ((shaded or staggered) and lamp.color == "yellow" and lamp.shape == "digits"
                                 and 2. <= x2-x1 <= 6. and 7. <= y2-y1 <= 12.
                                 and any(x1 <= x-1 and x+1 <= x2 and y1 <= y-1 and y2 >= y+6
@@ -2269,7 +2691,7 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                         end += 2
                     region = paint[max(0,start):end, max(0,a-pad):a+pad+1]
                     return len(region) >= .55*size and np.count_nonzero(region.any(axis=1)) >= max(2, round(.20*size))
-                bright_case = vertical or shaded or (casing(u,v) and casing(left,top))
+                bright_case = vertical or shaded or registered or (casing(u,v) and casing(left,top))
                 def nearby(cx):
                     return next((l for l in anchors if l.box[0]-2 <= cx <= l.box[2]+2
                                  and l.box[1]-2 <= v <= l.box[3]+2
@@ -3510,6 +3932,10 @@ class TrafficLightRecognizer:
         paired = bool(lamps or red_heads or weak_red) and _simulator_heads(
             img, lamps, red_heads, allow_new_green=not self.sim_red_pending, follow_green=follow_green,
             compact_pair_recheck=self.compact_pair_recheck, weak_red=weak_red, red_faces=self.red_faces)
+        if (not paired and self.compact_pair_recheck and red_heads and self.sim_red_pending
+                and self.state == 'red' and continuous and previous[0] == previous_t
+                and img is not None and sorted(red_heads) == [(x, y) for x, y, _ in self.red_faces]):
+            paired = _split_upper_pair(img, self.red_faces, lamps, lights)
         if (not paired and not red_heads and self.compact_pair_recheck and self.green_reference
                 and not self.sim_red_pending and not any(l.relevant and l.color != 'off' for l in lamps)):
             paired = _simulator_heads(img, lamps, self.green_reference[1], red_only=True,
@@ -3522,6 +3948,12 @@ class TrafficLightRecognizer:
                 # vote. A missed frame or a turn clears the votes below.
                 paired = _simulator_heads(img, lamps, positions, red_only=True,
                                           compact_pair_recheck=self.compact_pair_recheck)
+        if (not paired and not red_heads and self.compact_pair_recheck and not self.sim_red_pending
+                and not self.stop_heads
+                and img is not None and self.W >= 320 and self.H >= 240):
+            sampled = _sampled_red_heads(img, lamps, lights)
+            if sampled:
+                paired = _simulator_heads(img, lamps, sampled, red_only=True, compact_pair_recheck=True)
         divided = None
         if not paired and self.compact_pair_recheck and img is not None and self.W >= 320 and self.H >= 240:
             reference = red_heads

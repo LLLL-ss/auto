@@ -295,6 +295,61 @@ def painted_intersection(gap, *, bar=True, tinted=False):
     return image
 
 
+@pytest.mark.parametrize('case', ['clear', 'side', 'central', 'strong', 'unseen', 'one_row', 'gap',
+                                  'late', 'tinted', 'stopped', 'one_head', 'short_lane', 'shift',
+                                  'no_zebra', 'weak', 'glare', 'conflict', 'stale', 'wrong_light'])
+def test_split_near_bar_follows_a_current_distant_approach_only(case):
+    _, lane, signal = _approach_fixture()
+    for lamp in signal.lamps:
+        lamp.shape = 'round'
+    tracker = VisualApproach()
+    for i in range(2):
+        tracker.update(painted_intersection(10.85, bar=case != 'unseen'),
+                       CAM, lane, signal, .2*i, 1.5, True, False)
+    if case != 'unseen':
+        assert tracker.current.approach and tracker.current.kind == 'stop_line'
+    image = painted_intersection(10.5, bar=False)
+    if case == 'no_zebra':
+        image.fill(116)
+    image[271:273] = 138
+    if case in ('side', 'central', 'strong'):
+        x = 310 if case == 'central' else 220
+        signal.lamps.append(TrafficLamp((x, 178, x+7, 199), .7 if case == 'strong' else .27,
+                                        'yellow', 'arrow', True, 17.))
+    elif case == 'one_row':
+        image[271] = 116
+    elif case == 'gap':
+        image[271:273, 307:334] = 116
+    elif case == 'tinted':
+        image[271:273] = (80, 159, 175)
+    elif case == 'one_head':
+        signal.lamps.pop()
+    elif case == 'short_lane':
+        lane = replace(lane, extent_m=7.)
+    elif case == 'shift':
+        image[271:273], image[274:276] = 116, 138
+    elif case == 'weak':
+        image[271:273] = 130
+    elif case == 'glare':
+        image[271:273, 311:335] = 116
+    elif case == 'conflict':
+        signal.lamps.append(TrafficLamp((310, 180, 315, 200), .7, 'green', 'round', True, 12.))
+    elif case == 'stale':
+        signal.observation_age_s = .2
+    elif case == 'wrong_light':
+        signal.raw_state = 'yellow'
+    phase = tracker.update(image, CAM, lane, signal, .7 if case == 'late' else .4,
+                           0. if case == 'stopped' else 1.5, True, False)
+    assert phase is None
+    rolling = tracker.current and tracker.current.kind == 'stop_line' and tracker.current.approach
+    assert bool(rolling) == (case in ('clear', 'side'))
+    if rolling:
+        assert tracker.current.row_v == 272 and tracker.current.distance_m == pytest.approx(10.49, abs=.02)
+        image[271:273] = 116
+        tracker.update(image, CAM, lane, signal, .6, 1.5, True, False)
+        assert not tracker.current.approach
+
+
 @pytest.mark.parametrize('case', ['yellow', 'red', 'green', 'miss', 'stale', 'shift', 'no_bar', 'no_road'])
 def test_yellow_vote_requires_a_current_bar_crossing_and_restrictive_lamp(case):
     tracker = VisualApproach()

@@ -7,6 +7,74 @@ from ruralav.perception.lamp_surface import separated_yellow_rims, side_paint_wi
 from ruralav.types import TrafficLamp
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('fault', ['stripe', 'red', 'white', 'dim', 'edge', 'weak', 'short',
+                                   'missing', 'arrow', 'no_header', 'strong', 'crop'])
+def test_dim_streak_has_no_resolved_diameter(mirror, fault):
+    import cv2
+    from ruralav.perception.lamp_surface import diffuse_amber_edge
+    hsv = np.full((64, 96, 3), (0, 0, 50), np.uint8)
+    panel = hsv[20:34, 42:48]
+    panel[:2] = (125, 80, 95)
+    panel[4:11, 1] = (20, 152, 130)
+    panel[4:11, 2:4] = (20, 85, 145)
+    lamp = TrafficLamp((42, 20, 48, 34), .24, 'yellow', 'unknown', True, 13.)
+    if fault == 'no_header':
+        panel[:2] = (0, 0, 90)
+    elif fault == 'red':
+        panel[6, 3] = (0, 145, 160)
+    elif fault == 'white':
+        panel[6, 3] = (0, 0, 225)
+    elif fault == 'dim':
+        panel[6, 3] = (20, 232, 132)
+    elif fault == 'edge':
+        panel[6, 5] = (20, 142, 130)
+    elif fault == 'missing':
+        panel[5, 2] = (0, 0, 80)
+    elif fault == 'weak':
+        panel[5, 1:4, 2] = 75
+    elif fault == 'short':
+        lamp.size_px = 5.
+    elif fault == 'arrow':
+        lamp.shape = 'arrow'
+    elif fault == 'strong':
+        lamp.score = .6
+    elif fault == 'crop':
+        hsv = hsv[:34]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        lamp.box = (48, 20, 54, 34)
+    assert diffuse_amber_edge(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (fault == 'stripe')
+    assert lamp.color == 'yellow'
+
+
+@pytest.mark.parametrize('fault', ['paint', 'bright', 'lens', 'red', 'no_edge', 'weak_ends', 'washed'])
+def test_graphic_with_dark_seams_requires_matching_pigment_in_all_thirds(fault):
+    from ruralav.perception.lamp_surface import _full_height_graphic
+
+    hue = np.full((21, 10), 21, np.uint8)
+    sat = np.full_like(hue, 132)
+    val = np.full_like(hue, 184)
+    val[:, 1] = 65
+    for start in (0, 14):
+        val[start:start+7, 2:5] = 166
+        val[start, 5] = 166
+    val[7:14, 2:-1] = 198
+    if fault == 'bright':
+        val[10, 6] = 240
+    elif fault == 'lens':
+        sat[10, 6] = 220
+    elif fault == 'red':
+        hue[10, 6] = 0
+    elif fault == 'no_edge':
+        val[7:14, 1] = 198
+    elif fault == 'weak_ends':
+        val[:7, 5:] = 151
+    elif fault == 'washed':
+        sat[7:10, 3:8] = 45
+    assert _full_height_graphic(hue, sat, val) == (fault == 'paint')
+
+
 @pytest.mark.parametrize("mirror", [False, True])
 @pytest.mark.parametrize("horizontal", [False, True])
 @pytest.mark.parametrize("fault", ["clear", "weak_red", "no_history", "missing", "opposite", "amber",
@@ -979,6 +1047,34 @@ def test_two_tone_vertical_strokes_cannot_seed_a_stop_position(monkeypatch, shap
             assert lamp.color == 'off' and signal.raw_state == 'none' and reader.stop_heads is None
         else:
             assert lamp.color == 'yellow' and signal.state != 'green'
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'peak', 'white', 'amber', 'red', 'green', 'no_base',
+                                  'no_rim', 'gap', 'confidence', 'compact', 'no_band', 'bright_edge'])
+def test_reflective_panel_requires_a_neutral_edge_and_two_unlit_sides(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import bordered_amber_graphic
+
+    hsv = np.zeros((90, 170, 3), np.uint8)
+    hsv[25:52, 36:49] = (18, 147, 151)
+    if case != 'no_band':
+        hsv[32:39, 39:46] = (14, 38, 145)
+    if case != 'no_rim':
+        hsv[25:46, 48] = (20, 113 if case == 'bright_edge' else 25, 218)
+    if case == 'gap':
+        hsv[34:39, 37] = 0
+    if case == 'no_base':
+        hsv[46:] = 0
+    if case in ('peak', 'white', 'amber', 'red', 'green'):
+        hsv[35, 42] = dict(peak=(19, 79, 183), white=(0, 0, 235), amber=(22, 180, 151),
+                           red=(0, 136, 158), green=(61, 184, 156))[case]
+    if mirror:
+        hsv = hsv[:, ::-1]
+    x = 121 if mirror else 36
+    lamp = TrafficLamp((x, 25, x+13, 46), .43 if case == 'confidence' else .31, 'yellow', 'arrow',
+                       True, 9. if case == 'compact' else 25.)
+    assert bordered_amber_graphic(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (case == 'print')
 
 
 @pytest.mark.parametrize('case', ['isolated', 'another_head', 'established_stop'])

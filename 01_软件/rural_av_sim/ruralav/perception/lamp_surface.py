@@ -447,9 +447,26 @@ def diffuse_amber_edge(image, lamp):
     w, h = u-x, v-y
     horizontal = 2*h <= w <= 2.5*h and h >= 10 and 0 < lamp.size_px <= h/4
     vertical = lamp.score < .3 and 6 <= w <= 10 and 1.5*w <= h <= 2*w and lamp.size_px >= h
-    if not (vertical or horizontal) or not (2 <= x < u <= image.shape[1]-2 and 2 <= y < v <= len(image)-2):
+    narrow = lamp.score < .3 and 5 <= w <= 8 and 2*w < h <= 3*w and lamp.size_px >= h-1
+    if not (vertical or horizontal or narrow) or not (2 <= x < u <= image.shape[1]-2 and 2 <= y < v <= len(image)-2):
         return False
     hue, sat, val = _channels(image, lamp.box)
+    if narrow:
+        # A dim vertical streak under a cool header can fill a detector
+        # box without defining a disc. Keep the raw yellow, including
+        # every repeated vote. Only its apparent diameter is unresolved.
+        mid = slice(h//3, h-h//3)
+        if (image[y-2:v+2, x-2:u+2].max() >= 200 or val.max() >= 175
+                or val[mid, (0, -1)].max() >= 105 or (sat[val >= 100] >= 205).any()
+                or ((val >= 110) & (sat >= 100) & ((hue < 8) | (hue > 36))).any()
+                or not ((hue[:2, 1:-1] >= 95) & (hue[:2, 1:-1] <= 150)
+                        & (val[:2, 1:-1] < 125)).all()):
+            return False
+        warm = (hue >= 10) & (hue <= 35) & (sat >= 45) & (val >= 100)
+        stripe = warm[mid.start:mid.stop+1, 1:-1].all(axis=0)
+        return bool((stripe[1:] & stripe[:-1]).any()
+                    and (sat[mid, 1:-1] < 100).any(axis=1).all()
+                    and not _dim_aperture(hue, sat, val))
     if (val < 70).mean() < .5:
         return False
     if horizontal:
@@ -724,10 +741,24 @@ def _full_height_graphic(hue, sat, val):
     peaks = [np.percentile(end, 95) for end in ends]
     # A dark graphic on one side can bisect a bright band. Compare
     # peaks on the coloured face, never to shadows outside the crop.
-    return bool(min(np.median(end) for end in ends) >= 135
-                and min(peaks) >= 180 and middle.max() < 225
-                and middle.max() <= max(peaks)+15 and middle.max() <= min(peaks)+30
-                and np.median(middle) <= max(np.median(end) for end in ends)+22)
+    levels = [np.median(end) for end in ends]
+    if (min(levels) < 135 or min(peaks) < 180 or middle.max() >= 225
+            or middle.max() > max(peaks)+15 or middle.max() > min(peaks)+30):
+        return False
+    if np.median(middle) <= max(levels)+22:
+        return True
+    # A crop of a painted face may include a dark seam at both ends.
+    # Compare like-coloured pixels only if the pigment is continuous
+    # across all thirds and each has an independent dark interruption.
+    sections = (slice(None, third), slice(third, -third), slice(-third, None))
+    continuous = ink.mean(axis=0) >= .85
+    if (not (continuous[:-1] & continuous[1:]).any()
+            or (sat[third:-third] >= 220).any()
+            or ((sat[third:-third] >= 210) & (middle >= 200)).any()
+            or any(ink[s].mean() < .75 or (val[s] < 100).sum() < w//2 for s in sections)):
+        return False
+    levels = [np.median(val[s][ink[s]]) for s in sections]
+    return bool(max(levels)-min(levels) <= 16 and min(levels) >= 165)
 
 
 def _striped_graphic(hue, sat, value, pad, *, paired=False):
@@ -919,7 +950,7 @@ def extended_amber_print(image, lamp, pad):
 def bordered_amber_graphic(image, lamp):
     """Reject a pale horizontal graphic surrounded by continuous, dull amber ink."""
     if (lamp.color != 'yellow' or lamp.shape not in ('round', 'arrow', 'unknown')
-            or not lamp.relevant or not 0. < lamp.score < .30):
+            or not lamp.relevant or not 0. < lamp.score < .35):
         return False
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
@@ -954,7 +985,26 @@ def bordered_amber_graphic(image, lamp):
     # The colour classifier closes holes in the mask. A printed rim can
     # then look like a solid disc. Use the unclosed, unpadded view here.
     middle = np.s_[h//3:h-h//3, w//4:w-w//4]
-    if (value.max() >= 205 or np.median(value[:h]) < 130
+    if value.max() >= 205 or lamp.score >= .30:
+        # On a framed poster specular highlights can run down the two
+        # outside columns. Require a neutral rim, continuous orange sides,
+        # and a pale band separating the upper and lower areas of print.
+        if (lamp.shape != 'arrow' or lamp.size_px < h+2 or w < 10
+                or value.max() >= 235 or value[:, 1:-1].max() >= 195
+                or ((value >= 205) & (sat >= 85)).any()
+                or ((value >= 90) & (sat >= 95) & ((hue < 4) | (hue > 35))).any()
+                or _dim_aperture(hue[:h], sat[:h], value[:h])):
+            return False
+        rim = (value[:h] >= 200) & (sat[:h] < 60)
+        ink = (hue >= 6) & (hue <= 34) & (sat >= 60) & (value >= 100)
+        center = np.s_[h//3:h-h//3, w//3:w-w//3]
+        pale = (sat[middle] < 70) & (value[middle] >= 105)
+        return bool(rim[:, (0, -1)].mean(axis=0).max() >= .5
+                    and ink[1:h, (1, -2)].mean(axis=0).min() >= .85
+                    and ink[h:].mean() >= .7 and ink[:h//3].mean() >= .55
+                    and pale.mean(axis=1).max() >= .8 and np.median(sat[middle]) < 75
+                    and sat[center].max() < 150 and value[center].max() <= np.median(value[h:])+20)
+    if (np.median(value[:h]) < 130
             or ((value >= 115) & (sat >= 95) & ((hue < 4) | (hue > 36))).any()
             or ((value[middle] >= 115) & (sat[middle] >= 150)).any()
             or _dim_aperture(hue[:h], sat[:h], value[:h])):
