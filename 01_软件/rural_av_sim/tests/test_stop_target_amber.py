@@ -9,6 +9,39 @@ from test_camera_stop_stability import profile
 from test_traffic_light import light, ok_road
 
 
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("case", ["arm", "no_support", "horizontal", "gap", "thick", "strong", "round",
+                                  "center", "red", "amber", "green", "white", "edge", "second"])
+def test_pale_reflector_requires_a_separate_sloping_support(mirror, case):
+    from ruralav.perception.lamp_surface import pale_overhead_reflector
+    from ruralav.types import TrafficLamp
+
+    image = np.full((480, 640, 3), (140, 122, 110), np.uint8)
+    image[40:52, 255:281] = 12
+    start = 265 if case == "center" else 261
+    image[45:50, start:start+7] = (144, 173, 186)
+    image[45, start+3] = (208, 230, 238)
+    if case != "no_support":
+        for i in range(12):
+            if i == 6 and case == "gap":
+                continue
+            row = 48 if case == "horizontal" else 48+i//3
+            image[row:row+(5 if case == "thick" else 1), 281+i] = 26
+    if case in ("red", "amber", "green", "white"):
+        image[46, 268] = dict(red=(22, 51, 143), amber=(16, 129, 194), green=(50, 178, 94),
+                              white=(250, 250, 250))[case]
+    elif case == "edge":
+        image[43, 254] = (6, 97, 153)
+    elif case == "second":
+        image[46:48, 275:277] = 185
+    if mirror:
+        image = image[:, ::-1].copy()
+    x = 359 if mirror else 255
+    lamp = TrafficLamp((x, 40, x+26, 52), .72 if case == "strong" else .24, "yellow",
+                       "round" if case == "round" else "unknown", True, 6.)
+    assert pale_overhead_reflector(image, lamp) == (case == "arm")
+
+
 def fixture(kind):
     image = np.full((480, 640, 3), 104, np.uint8)
     if kind == 'street':

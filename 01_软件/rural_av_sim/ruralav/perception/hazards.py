@@ -352,6 +352,41 @@ class _Track:
                 and min(cv2.matchTemplate(patch, inner, cv2.TM_CCOEFF_NORMED).max(),
                         cv2.matchTemplate(self.patch, other, cv2.TM_CCOEFF_NORMED).max()) >= .76)
 
+    def growing_step(self, img, box, t):
+        """Check a disjoint, high-confidence footprint moving down the image."""
+        if not (self.shown and self.hits[-1] and self.patch is not None
+                and 0. < t-self.last_t <= .35):
+            return False
+        x, y, u, v = self.box
+        w, h = u-x, v-y
+        nw, nh = box[2]-box[0], box[3]-box[1]
+        dx, dy = (box[0]+box[2]-x-u)/2, box[3]-v
+        if not (y > img.shape[0]*.5 and 8. <= h <= 24. and 1.5*h <= w <= 4.*h
+                and 1.15*w <= nw <= 1.5*w and 1.2*h <= nh <= 1.9*h
+                and abs(dx) <= .6*w and box[1] > v and 1.5*h <= dy <= 2.*nh):
+            return False
+        if self.previous is None:
+            # With only one prior detection there is no velocity estimate.
+            # Require a fresh first hit and a close match across the whole box.
+            if len(self.hits) != 1 or nh > 1.6*h:
+                return False
+            current = _appearance(img, box)
+            return (current is not None and min(current.std(), self.patch.std()) >= 16.
+                    and cv2.matchTemplate(current, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0] >= .90)
+        old, stamp = self.previous
+        dt = self.last_t-stamp
+        old_width = old[2]-old[0]
+        if not (0. < dt <= .35 and .6 <= (t-self.last_t)/dt <= 1.6 and 0. < old_width < w
+                and old[3]-old[1] < h and old[3] < v):
+            return False
+        # For a fixed object, displacement per second scales with the
+        # product of the two apparent widths at each interval.
+        ratio = (t-self.last_t)/dt*nw/old_width
+        prior_dx = (x+u-old[0]-old[2])/2
+        return (dx*prior_dx >= 0. and abs(dx-ratio*prior_dx) <= .16*w
+                and abs(dy-ratio*(v-old[3])) <= .4*h
+                and self.texture_matches(img, box, strict=True))
+
     def approaching(self, box, name, t, img=None):
         """Match an already visible, growing footprint across two short intervals."""
         if (not self.shown or name != self.cls or self.previous is None
@@ -384,10 +419,10 @@ class _Track:
                 and self.texture_matches(img, box))
 
 
-def _exposure_pairs(tracks, found, img, t, conf, confirm):
+def _exposure_pairs(tracks, found, img, t, conf, confirm, instant):
     """Reserve unique matches before a neighbour can take the current vote."""
     visible = [k for k in tracks if k.hits[-1] and k.patch is not None
-               and ((k.shown and k.previous is not None)
+               and ((k.shown and (k.previous is not None or len(k.hits) == 1))
                     or (not k.shown and confirm >= 3 and (len(k.hits) == 1 or k.turn_pending)))]
     if not visible and len(tracks) < 2:
         return {}
@@ -416,7 +451,10 @@ def _exposure_pairs(tracks, found, img, t, conf, confirm):
         for i, (box, score, name, compact) in enumerate(found):
             if (i not in blocked and (k.shown or i not in protected)
                     and name == k.cls and not compact and score >= conf
-                    and k.turning_match(img, box, t)):
+                    and (k.turning_match(img, box, t)
+                         or (score >= instant and i not in protected and k.growing_step(img, box, t)
+                             and not any(j != i and _iou(box, other[0]) > 0.
+                                         for j, other in enumerate(found))))):
                 candidates.setdefault(k, []).append(i)
     # A match must be unique in both directions.
     return {k: ids[0] for k, ids in candidates.items() if len(ids) == 1
@@ -940,7 +978,7 @@ class HazardDetector:
         self.tracks = [k for k in self.tracks if t-k.last_t <= self.max_gap+1e-9]
         # Association mutates the class and publication status in place.
         prior_network = {k: (k.box, not k.shown and k.cls == "object") for k in self.tracks}
-        pairs = _exposure_pairs(self.tracks, found, img, t, self.conf, self.confirm)
+        pairs = _exposure_pairs(self.tracks, found, img, t, self.conf, self.confirm, self.instant)
         # A first long step is provisional. It must not lend a second
         # vote to an ordinary neighbour if the next measured step fails.
         for k in self.tracks:

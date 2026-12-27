@@ -12,6 +12,48 @@ def _channels(image, box):
     return cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
 
 
+def pale_overhead_reflector(image, lamp):
+    """Distinguish a pale luminaire and its sloping support from a horizontal signal."""
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+            or not 0. < lamp.score < .35):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (h >= 9 and 1.8*h <= w <= 3*h and v < .25*len(image)
+            and 0. < lamp.size_px <= .7*h and y >= 2 and x >= 2 and u+2 <= image.shape[1]):
+        return False
+    _, sat, val = _channels(image, (x-2, y-2, u+2, v+2))
+    # Inspect the whole colour classifier crop including its margin.
+    # Keep a single vivid point, clipped highlight or independent light.
+    if val.max() >= 245 or ((sat >= 85) & (val >= 65)).any():
+        return False
+    face = val[2:-2, 2:-2]
+    if (face < 70).mean() < .4:
+        return False
+    rows, cols = np.nonzero(face[h//3:] >= 175)
+    if not (.05*w*h <= len(cols) <= .18*w*h and np.ptp(cols) < .4*w
+            and np.ptp(rows) >= .25*h and (face[h//3:] >= 225).sum() <= 2):
+        return False
+    # The reflector sits opposite the arm. Require a thin, continuous
+    # dark line descending into brighter sky outside the detector box.
+    offset = cols.mean()-(w-1)/2
+    if not .09*w <= abs(offset) <= .32*w:
+        return False
+    start = u if offset < 0. else x-h
+    support = _channels(image, (start, y, start+h, v+h//2))
+    if support is None:
+        return False
+    arm = support[2] if offset < 0. else support[2][:, ::-1]
+    line = arm.argmin(axis=0)
+    if (arm.min(axis=0).max() >= 80 or (arm < 90).sum(axis=0).max() > .25*h
+            or not .4*h <= line[0] <= .8*h or line[-1]-line[0] < .2*h):
+        return False
+    points = np.column_stack((np.arange(h), line)).astype(np.float32)
+    dx, dy, x0, y0 = cv2.fitLine(points, cv2.DIST_L2, 0., .01, .01).ravel()
+    return bool(dx > 0. and .15 <= dy/dx <= .65
+                and np.max(np.abs(line-y0-(np.arange(h)-x0)*dy/dx)) <= 1.)
+
+
 def red_trim_above_box(image, lamp, pad):
     """A dim horizontal band outside a dark box can fill the padded HSV vote."""
     if (lamp.shape != 'unknown' or lamp.color != 'red' or not 0. < lamp.score < .3
@@ -1119,7 +1161,10 @@ def adjacent_ink_strips(image, lamp, lamps):
         return False
     x, y, u, v = map(round, lamp.box)
     w, h = u-x, v-y
-    if not (4 <= w <= 6 and max(10, 2*w) <= h <= 3*w and lamp.size_px >= h
+    # The detector returns fractional edges. Rounding both ends outwards
+    # can add a row that was never part of the measured colour span.
+    span = int(lamp.box[3]-lamp.box[1])
+    if not (4 <= w <= 6 and max(10, 2*w) <= h <= 3*w and lamp.size_px >= min(h, span)
             and abs(x+u-image.shape[1]) > .24*image.shape[1]):
         return False
     hsv = _channels(image, lamp.box)
@@ -1132,7 +1177,8 @@ def adjacent_ink_strips(image, lamp, lamps):
         return True
     # A cool cap and a continuous dull stripe bounded by neutral margins.
     # Even a single bright or highly saturated point can be a distant light.
-    if (lamp.score >= .35 or val.max() >= 210 or sat.max() >= 185 or sat[:, (0, -1)].max() >= 60
+    if (lamp.size_px < h or lamp.score >= .35 or val.max() >= 210 or sat.max() >= 185
+            or sat[:, (0, -1)].max() >= 60
             or val[:, 1:-1].max() >= 180
             or ((sat >= 95) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
         return False

@@ -27,6 +27,47 @@ def confirmed_pair():
     return detector, second.track_id
 
 
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("case", ["clear", "weaker", "missing", "texture", "class", "masked",
+                                  "late", "flat", "ambiguous", "no_growth", "lateral", "other_track"])
+def test_growing_disjoint_footprints_require_two_independent_strong_measurements(case, mirror):
+    detector = _detector()
+    pattern = np.array([[40, 40, 80, 190], [40, 190, 190, 130], [40, 80, 210, 210]], np.uint8)
+    if case == "flat":
+        pattern.fill(130)
+
+    def box(x, y, w, h):
+        if mirror:
+            x = 640-x-w
+        return x, y, x+w, y+h
+
+    initial = [(box(325, 213, 22, 10), pattern, .55, 2)]
+    if case == "other_track":
+        initial.append((box(333, 237, 28, 14), pattern, .85, 2))
+    previous = exposure(detector, 0., initial)
+    tid = next(ob.track_id for ob in previous if ob.box == initial[0][0])
+    if case == "missing":
+        assert not exposure(detector, .1, [])
+    mask = None
+    measured = box(333 if case != "lateral" else 342, 237, 22 if case == "no_growth" else 28, 14)
+    if case == "masked":
+        mask = np.ones((360, 640), np.uint8)
+    observations = [(measured, pattern[::-1] if case == "texture" else pattern,
+                     .44 if case == "weaker" else .79, 1 if case == "class" else 2)]
+    if case == "ambiguous":
+        observations.append((box(311, 237, 28, 14), pattern, .72, 2))
+    now = exposure(detector, .36 if case == "late" else .26, observations, mask=mask)
+    if case != "clear":
+        assert all(ob.track_id != tid for ob in now)
+        return
+    second, = now
+    assert second.track_id == tid and second.box == measured and second.score == pytest.approx(.79)
+    last = box(343, 264, 36, 26)
+    third, = exposure(detector, .48, [(last, pattern, .77, 2)])
+    assert third.track_id == tid and third.box == last and third.observation_age_s == 0.
+    assert not exposure(detector, .68, [])
+
+
 def test_moving_rock_keeps_current_moderate_vote_even_with_box_jitter():
     detector, tid = confirmed_pair()
     # The footprint travels farther than its width between samples. The

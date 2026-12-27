@@ -678,6 +678,7 @@ def test_tiny_adjacent_prints_preserve_a_possible_aperture(mirror, case):
 @pytest.mark.parametrize('mirror', [False, True])
 @pytest.mark.parametrize('clipped', [False, True])
 @pytest.mark.parametrize('case', ['print', 'shadow', 'split', 'alone', 'cap', 'gap', 'uniform', 'weaker',
+                                  'fractional', 'short_fractional',
                                   'side_lens', 'border_lens',
                                   'bright', 'vivid', 'red', 'green', 'strong', 'short', 'center', 'conflict'])
 def test_single_box_needs_two_stripes_and_no_independent_lens(mirror, clipped, case):
@@ -711,10 +712,14 @@ def test_single_box_needs_two_stripes_and_no_independent_lens(mirror, clipped, c
     left, right = x+int(clipped and not mirror), x+5-int(clipped and mirror)
     lamp = TrafficLamp((left, 40, right, 51), .42 if case == 'strong' else .38, 'yellow',
                        'unknown', True, 5. if case == 'short' else 13.)
+    if case in ('fractional', 'short_fractional'):
+        lamp.box = (left, 40.31, right, 50.62)
+        lamp.size_px = 10. if case == 'fractional' else 9.
     lamps = [lamp]
     if case == 'conflict':
         lamps.append(TrafficLamp((76, 26, 84, 46), .8, 'green', 'round', True, 5.))
-    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (case in ('print', 'shadow'))
+    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (
+        case in ('print', 'shadow', 'fractional'))
 
 
 @pytest.mark.parametrize('case', ['print', 'single', 'slot', 'lens', 'point', 'strong', 'resolved',
