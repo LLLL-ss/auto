@@ -12,6 +12,28 @@ def _channels(image, box):
     return cv2.split(cv2.cvtColor(image[y:bottom, x:right], cv2.COLOR_BGR2HSV))
 
 
+def red_trim_above_box(image, lamp, pad):
+    """A dim horizontal band outside a dark box can fill the padded HSV vote."""
+    if (lamp.shape != 'unknown' or lamp.color != 'red' or not 0. < lamp.score < .3
+            or pad < 2):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (6 <= w <= 16 and 2*w <= h <= 4*w and lamp.size_px >= w+2*pad
+            and pad <= x < u <= image.shape[1]-pad and pad <= y < v <= len(image)-pad):
+        return False
+    patch = image[y-pad:v+pad, x-pad:u+pad].astype(np.int16)
+    b, g, r = cv2.split(patch)
+    # Require the stripe to continue beyond both edges. A point source
+    # above the box, a second warm row inside it or a bright lens vetoes.
+    trim = (r >= 105) & (r < 155) & (r-g >= 35) & (r-b >= 45)
+    inside = patch[pad:-pad, pad:-pad]
+    return bool(trim[pad-1].all() and patch[:pad].max() < 155
+                and np.median(inside) < 60 and inside.max() < 150
+                and patch[pad:].max() < 180 and (r-g)[pad:].max() < 30
+                and (r-b)[pad:].max() < 50)
+
+
 def repeating_facade(image, box, score):
     """Identify regularly spaced, dim, single-row trim crossing the detector ROI."""
     x, y, u, v = map(round, box)

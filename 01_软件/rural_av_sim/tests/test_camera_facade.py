@@ -3,8 +3,9 @@ import cv2
 import numpy as np
 import pytest
 
-from ruralav.perception.lamp_surface import repeating_facade
+from ruralav.perception.lamp_surface import red_trim_above_box, repeating_facade
 from ruralav.perception.traffic_light import TrafficLightRecognizer
+from ruralav.types import TrafficLamp
 from test_camera_stop_stability import profile
 from test_traffic_light import light
 
@@ -48,3 +49,47 @@ def test_recognizer_retains_confirmed_red_over_trim():
     for i in range(6):
         signal = reader.update(img, [light(box, .57)], .1*i)
     assert signal.state == "red"
+
+
+@pytest.mark.parametrize("case", ["band", "point", "bright", "interior", "off_axis", "dim_red",
+                                  "whitened", "resolved", "strong", "lower", "cropped"])
+def test_single_dim_trim_must_be_entirely_above_the_original_box(case):
+    image = np.full((480, 640, 3), 40, np.uint8)
+    image[199, 298:310] = (45, 61, 130)
+    lamp = TrafficLamp((300, 200, 308, 220), .25, "red", "unknown", True, 12.)
+    if case == "point":
+        image[199, 298:301] = 40
+    if case == "bright":
+        image[199, 304] = (66, 100, 242)
+    if case == "interior":
+        image[200, 300:308] = image[199, 300:308]
+    if case == "off_axis":
+        image[204, 298] = (27, 74, 225)
+    if case == "dim_red":
+        image[201, 304] = (54, 65, 112)
+    if case == "whitened":
+        image[202, 303] = 225
+    if case == "resolved":
+        lamp.shape = "round"
+    if case == "strong":
+        lamp.score = .7
+    if case == "lower":
+        image[220, 305] = (80, 115, 162)
+    if case == "cropped":
+        lamp.box = (0, 200, 8, 220)
+    assert red_trim_above_box(image, lamp, 2) == (case == "band")
+
+
+def test_unlit_box_cannot_latch_red_from_trim_or_clear_a_real_red():
+    image = np.full((480, 640, 3), 40, np.uint8)
+    image[199, 298:310] = (45, 61, 130)
+    box = (300, 200, 308, 220)
+    reader = TrafficLightRecognizer(profile(None), 640, 480)
+    signal = reader.update(image, [light(box, .25)], 0.)
+    assert signal.raw_state == "none"
+    lit = image.copy()
+    cv2.circle(lit, (304, 204), 3, (0, 0, 255), -1)
+    for i in range(1, 7):
+        signal = reader.update(lit, [light(box, .6)], .1*i)
+    assert signal.state == 'red'
+    assert reader.update(image, [light(box, .25)], .7).state == 'red'
