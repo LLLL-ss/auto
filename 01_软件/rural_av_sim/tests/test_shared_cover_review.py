@@ -123,6 +123,37 @@ def test_closed_lid_measured_to_the_nearest_pixel(width):
     assert bool(vision_cover(image, ob, CAM)) == (width == 104)
 
 
+@pytest.mark.parametrize('mirror', [True, False])
+@pytest.mark.parametrize('case', ['clear', 'colored', 'shadow', 'bright', 'dark', 'wide',
+                                  'hole', 'other', 'stationary', 'no_road', 'strong'])
+def test_off_center_cover_needs_empty_side_strips_and_ground_motion(mirror, case):
+    from ruralav.perception.cover_geometry import vision_cover_box
+    from ruralav.perception.hazards import pavement_cover
+
+    image, (l, t, r, b) = exposure(4.1)
+    previous = exposure(4.6, 'hole' if case == 'hole' else 'round')[0]
+    extension = 37 if case == 'wide' else 21
+    box = (l-3, t-3, r+extension, b+5) if mirror else (l-extension, t-3, r+3, b+5)
+    ob = Obstacle(19, 'object', .57 if case == 'strong' else .31, box)
+    x = r+6 if mirror else l-9
+    patch = image[t+5:t+8, x:x+3]
+    if case in ('bright', 'colored', 'shadow'):
+        patch[:] = dict(bright=(192,)*3, colored=(87, 124, 145), shadow=(45,)*3)[case]
+    elif case == 'dark':
+        patch[0, :2] = 12
+    objects = [ob]
+    if case == 'other':
+        objects.append(Obstacle(20, 'rock', .6, (x, t, x+6, b)))
+    road = np.ones((240, 320), np.float32)
+    if case == 'no_road':
+        road[t//2, x//2] = .3
+    warp = ego_ground_homography(CAM, 1., .5, 0.)
+    assert not vision_cover_box(image, ob, CAM)
+    if case == 'stationary':
+        previous = image
+    assert bool(pavement_cover(image, previous, road, ob, objects, CAM, warp)) == (case == 'clear')
+
+
 @pytest.mark.parametrize('pixels', [2, 4])
 def test_count_real_pixels_at_the_edge_of_the_cover_review(pixels):
     from ruralav.perception.hazards import pavement_cover

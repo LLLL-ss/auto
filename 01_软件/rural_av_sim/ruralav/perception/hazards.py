@@ -501,12 +501,12 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
             or transform is None or not np.isfinite(transform).all() or not np.isfinite(ob.box).all()):
         return False
 
-    def closed_lid(frame, target):
+    def closed_lid(frame, target, *, motion_review=False):
         # A directly measured footprint has no upper pixel-size limit.
         # The second check handles boxes that include trailing asphalt.
         if _matches_cover(frame, target.box, camera):
             return target.box
-        return vision_cover_box(frame, target, camera)
+        return vision_cover_box(frame, target, camera, motion_review=motion_review)
 
     l, t, r, b = map(round, ob.box)
     pad = max(4, round(.1*(r-l)))
@@ -514,7 +514,7 @@ def pavement_cover(image, previous, pavement, ob, obstacles, camera, transform, 
     h, w = image.shape[:2]
     if min(x, y) < 0 or right >= w or bottom >= h:
         return False
-    plate = closed_lid(image, ob)
+    plate = closed_lid(image, ob, motion_review=True)
     if not plate:
         return False
     if any(other is not ob and other.box[0] < right and other.box[2] > x

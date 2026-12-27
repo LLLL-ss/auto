@@ -176,7 +176,31 @@ def vision_cover(image, target, camera):
     return bool(vision_cover_box(image, target, camera))
 
 
-def vision_cover_box(image, target, camera):
+def _clear_side_margin(image, box, plate):
+    """Check excess asphalt beside a fully enclosed, off-centre plate."""
+    l, t, r, b = box
+    a, c, w, h = plate
+    left, right = a-l, r-a-w
+    if (w < 48 or h < 14 or c < t or c+h > b or 4*w < 3*(r-l)
+            or not 0 <= min(left, right) <= .08*w or max(left, right) < .2*w):
+        return False
+    for start, end in ((l, a), (a+w, r)):
+        if start == end:
+            continue
+        strip = image[t:b, start:end]
+        gray = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY)
+        low, median, high = np.percentile(gray, [5, 50, 95])
+        if (not 100 <= median <= 145 or high-low >= 45 or gray.max() >= 175
+                or np.ptp(strip, axis=2).max() >= 30):
+            return False
+        dark = (gray < 65).astype(np.uint8)
+        if (dark.mean() >= .01 or cv2.boxFilter(dark, -1, (3, 3), normalize=False,
+                                                borderType=cv2.BORDER_CONSTANT).max() > 1):
+            return False
+    return True
+
+
+def vision_cover_box(image, target, camera, *, motion_review=False):
     """Check an over-tall generic box against a square plate with a round lid, from RGB only."""
     if (target.cls != "object" or target.detection_source != "detector" or target.observation_age_s
             or target.wiper_overlap or target.wiper_contact_occluded or target.score >= .75
@@ -202,7 +226,11 @@ def vision_cover_box(image, target, camera):
     if tight and not distant:
         return False
     # The contour and projected box are sampled on integer pixel grids.
-    if not (round(.80*(r-l)) <= w <= 1.17*(r-l) and y <= 10 and
+    # Only the two-view ground-motion check may inspect an asymmetric
+    # box. The earlier exposure must still satisfy the usual width test.
+    side_margin = (motion_review and target.score < .5 and w < round(.80*(r-l))
+                   and _clear_side_margin(image, (l, t, r, b), (x+l-4, y+t-4, w, h)))
+    if not ((side_margin or round(.80*(r-l)) <= w <= 1.17*(r-l)) and y <= 10 and
             ((h >= .35*(b-t) and h >= 8) or (distant and b-t <= 23))):
         return False
     extra = gray[y+h+1:-4, 4:-4]
