@@ -607,6 +607,48 @@ def test_tiny_adjacent_prints_preserve_a_possible_aperture(mirror, case):
     assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (case == "print")
 
 
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('clipped', [False, True])
+@pytest.mark.parametrize('case', ['print', 'shadow', 'split', 'alone', 'cap', 'gap', 'uniform', 'weaker',
+                                  'side_lens', 'border_lens',
+                                  'bright', 'vivid', 'red', 'green', 'strong', 'short', 'center', 'conflict'])
+def test_single_box_needs_two_stripes_and_no_independent_lens(mirror, clipped, case):
+    import cv2
+    from ruralav.perception.lamp_surface import adjacent_ink_strips
+
+    hsv = np.full((96, 160, 3), (14, 25, 144), np.uint8)
+    x = 78 if case == 'center' else 41
+    if case != 'cap':
+        hsv[40, x+1:x+4] = (130, 55, 107)
+    if case in ('shadow', 'split'):
+        hsv[40, x+(1 if case == 'shadow' else 2)] = (0, 0, 95)
+        hsv[45, x] = (16, 140, 55)
+    hsv[42:50, x+1:x+4] = [(17, 165, 132), (18, 87, 150), (16, 107, 82)]
+    if case != 'alone':
+        hsv[40:51, x+6:x+8] = (20, 175, 159 if case == 'weaker' else 200)
+    if case == 'uniform':
+        hsv[42:50, x+1:x+4] = (17, 115, 143)
+    elif case == 'gap':
+        hsv[46, x+1:x+4] = (23, 15, 41)
+    elif case == 'side_lens':
+        hsv[45, x+7] = (20, 217, 235)
+    elif case == 'border_lens':
+        hsv[45, x] = (18, 175, 222)
+    elif case in ('bright', 'vivid', 'red', 'green'):
+        hsv[45, x+2] = dict(bright=(0, 0, 220), vivid=(20, 211, 137),
+                             red=(0, 164, 153), green=(77, 149, 121))[case]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        x = 160-x-5
+    left, right = x+int(clipped and not mirror), x+5-int(clipped and mirror)
+    lamp = TrafficLamp((left, 40, right, 51), .42 if case == 'strong' else .38, 'yellow',
+                       'unknown', True, 5. if case == 'short' else 13.)
+    lamps = [lamp]
+    if case == 'conflict':
+        lamps.append(TrafficLamp((76, 26, 84, 46), .8, 'green', 'round', True, 5.))
+    assert adjacent_ink_strips(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, lamps) == (case in ('print', 'shadow'))
+
+
 @pytest.mark.parametrize('case', ['print', 'single', 'slot', 'lens', 'point', 'strong', 'resolved',
                                   'cool', 'no_rust', 'different_height', 'other_lit'])
 def test_small_fallback_panel_needs_matching_neighbour_and_pale_face(case):
@@ -700,3 +742,265 @@ def test_border_still_stops_and_needs_independent_clear_frames(monkeypatch, case
         assert release == (i == 8 and case == 'clear')
     if case == 'repeat':
         assert signal.state == 'yellow'
+
+
+@pytest.mark.parametrize('case', ['graphic', 'compact', 'strong', 'center', 'independent', 'dim',
+                                  'margin', 'red', 'white', 'dark_top', 'partial', 'saturated', 'no_band'])
+def test_padded_amber_arrow_needs_equal_brightness_at_both_ends(case):
+    import cv2
+    from ruralav.perception.lamp_surface import extended_amber_print
+
+    hsv = np.full((90, 180, 3), (8, 30, 55), np.uint8)
+    x = 86 if case == 'center' else 113
+    hsv[30:47, x+1:x+8] = (18, 178, 185)
+    hsv[30:33, x+2:x+7] = (20, 165, 213)
+    if case != 'no_band':
+        hsv[34, x+1:x+6] = (16, 54, 153)
+    hsv[36:41, x+2:x+7] = (22, 151, 202)
+    hsv[44:46, x+1:x+7] = (21, 165, 206)
+    hsv[33:37, x+6:x+8] = (18, 140, 75)
+    hsv[41:44, x+1:x+2] = (19, 165, 84)
+    lamp = TrafficLamp((x, 30, x+9, 47), .53, 'yellow', 'arrow', True, 21.)
+    if case == 'compact':
+        lamp.size_px = 4.
+    elif case == 'partial':
+        lamp.size_px = 18.
+    elif case == 'strong':
+        lamp.score = .7
+    elif case == 'dark_top':
+        hsv[30:36, x+1:x+8] = (18, 170, 150)
+    elif case == 'margin':
+        hsv[40, x-1] = (20, 160, 241)
+    elif case not in ('graphic', 'center', 'no_band'):
+        hsv[37:40, x+3:x+6] = dict(independent=(20, 155, 220), dim=(18, 215, 135),
+                                   red=(0, 180, 160), white=(18, 20, 225), saturated=(18, 230, 180))[case]
+    assert extended_amber_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'graphic')
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('case', ['print', 'red', 'margin', 'white', 'warm', 'saturated', 'dark', 'green',
+                                  'broken', 'strong', 'compact', 'center', 'round', 'edge', 'edge_lens',
+                                  'clipped'])
+def test_short_turn_vote_needs_full_height_orange_ink_without_a_lens(side, case):
+    import cv2
+    from ruralav.perception.lamp_surface import red_vertical_print
+
+    hsv = np.full((160, 240, 3), (15, 24, 138), np.uint8)
+    x = 116 if case == 'center' else 116+side*65
+    hsv[60:77, x:x+8] = (10, 110, 172)
+    hsv[63:66, x+3:x+6] = (18, 60, 195)
+    arrow = 'arrow_left' if side > 0 else 'arrow_right'
+    lamp = TrafficLamp((x, 60, x+8, 77), .34, 'red', arrow, True, 21.)
+    if case == 'strong':
+        lamp.score = .65
+    elif case == 'round':
+        lamp.shape = 'round'
+    elif case == 'compact':
+        lamp.size_px = 5.
+    elif case == 'edge':
+        lamp.box = (1, 60, 9, 77)
+    elif case == 'broken':
+        hsv[73, x:x+8] = (16, 35, 167)
+    elif case == 'margin':
+        hsv[64, x-2] = (1, 152, 115)
+    elif case == 'edge_lens':
+        hsv[65:67, x:x+2] = (10, 200, 165)
+    elif case == 'clipped':
+        hsv[65, x-1] = (10, 20, 255)
+    elif case not in ('print', 'center'):
+        hsv[64, x+4] = dict(red=(0, 145, 118), white=(0, 0, 236), warm=(13, 136, 219),
+                             saturated=(8, 199, 150), dark=(0, 0, 79), green=(75, 164, 170))[case]
+    assert red_vertical_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp, 2) == (case == 'print')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['print', 'strong', 'bright', 'saturated', 'red', 'green', 'peak',
+                                  'compact', 'center', 'no_base', 'no_side', 'cut', 'no_band'])
+def test_side_graphic_requires_dull_ink_around_a_pale_band(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import bordered_amber_graphic
+
+    hsv = np.zeros((96, 180, 3), np.uint8)
+    x = 84 if case == 'center' else 40
+    hsv[30:51, x:x+12] = (20, 128, 159)
+    if case != 'no_band':
+        hsv[35:40, x+3:x+9] = (18, 45, 156)
+    if case == 'no_base':
+        hsv[45:] = 0
+    elif case == 'no_side':
+        hsv[30:45, x:x+3] = 0
+    elif case == 'cut':
+        hsv = hsv[:48]
+    elif case in ('bright', 'saturated', 'red', 'green', 'peak'):
+        hsv[37, x+6] = dict(bright=(0, 0, 225), saturated=(22, 201, 158), red=(0, 140, 169),
+                            green=(65, 164, 171), peak=(21, 72, 195))[case]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        x = hsv.shape[1]-x-12
+    lamp = TrafficLamp((x, 30, x+12, 45), .42 if case == 'strong' else .23, 'yellow', 'round',
+                       True, 6. if case == 'compact' else 18.)
+    assert bordered_amber_graphic(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (case == 'print')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['pair', 'unboxed', 'off', 'red', 'green', 'strong', 'shifted',
+                                  'compact', 'missing', 'cap', 'spot', 'dim', 'side_lens', 'conflict'])
+def test_striped_pair_requires_both_complete_faces_and_preserves_lenses(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import striped_pair
+
+    hsv = np.full((90, 180, 3), (8, 30, 55), np.uint8)
+    hsv[30:48, 114:121] = (18, 178, 185)
+    hsv[30:33, 115:120] = (20, 165, 213)
+    hsv[34, 114:119] = (16, 54, 153)
+    hsv[36:42, 115:120] = (22, 151, 202)
+    hsv[44:46, 114:120] = (21, 165, 206)
+    hsv[33:37, 119:121] = (18, 140, 75)
+    hsv[42:45, 114] = (19, 165, 84)
+    main = TrafficLamp((113, 30, 122, 48), .44, 'yellow', 'arrow_left', True, 22.)
+    other = TrafficLamp((104, 30, 110, 45), .23, 'yellow', 'arrow_right', True, 13.)
+    if case != 'cap':
+        hsv[30:32, 104:110] = (134, 64, 101)
+    if case != 'missing':
+        hsv[35:43, 105:109] = (17, 149, 134)
+    if case in ('red', 'green', 'off'):
+        other.color = case
+    elif case == 'strong':
+        other.score = .6
+    elif case == 'shifted':
+        other.box = (104, 37, 110, 52)
+    elif case == 'compact':
+        other.size_px = 4.
+    elif case == 'spot':
+        hsv[39, 117] = (18, 190, 233)
+    elif case == 'dim':
+        hsv[38:40, 116:118] = (22, 219, 134)
+    elif case == 'side_lens':
+        hsv[37, 106] = (18, 195, 187)
+    if mirror:
+        hsv = hsv[:, ::-1]
+        for ob in (main, other):
+            a, b, c, d = ob.box
+            ob.box = (180-c, b, 180-a, d)
+    lamps = [main] if case == 'unboxed' else [other, main]
+    if case == 'conflict':
+        lamps.append(TrafficLamp((80, 30, 86, 45), .7, 'red', 'round', True, 6.))
+    assert striped_pair(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamps, 2) == (case in ('pair', 'off', 'unboxed'))
+
+
+@pytest.mark.parametrize('case', ['print', 'dim', 'no_band', 'red', 'bright', 'strong', 'forward', 'short'])
+@pytest.mark.parametrize('shape', ['unknown', 'arrow_left'])
+def test_narrow_cool_graphic_needs_muted_center_and_both_bands(case, shape):
+    import cv2
+    from ruralav.perception.lamp_surface import narrow_cool_print
+
+    hsv = np.full((96, 200, 3), (18, 32, 113), np.uint8)
+    x = 96 if case == 'forward' else 49
+    hsv[27:46, x:x+7] = (15, 117, 204)
+    hsv[31:42, x:x+7] = (117, 31, 152)
+    if case == 'no_band':
+        hsv[27:31, x:x+7] = (100, 26, 134)
+    elif case in ('red', 'dim', 'bright'):
+        hsv[36, x+3] = dict(red=(0, 158, 150), dim=(20, 197, 122), bright=(17, 16, 219))[case]
+    size = 0. if shape == 'unknown' else 22.
+    lamp = TrafficLamp((x, 27, x+7, 46), .55 if case == 'strong' else .27, 'yellow', shape,
+                       True, 5. if case == 'short' else size)
+    assert narrow_cool_print(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (case == 'print')
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('case', ['edge', 'lens', 'red', 'bright', 'dark', 'no_pale', 'gap', 'center'])
+def test_distant_border_checks_for_a_continuation_outside_the_box(mirror, case):
+    import cv2
+    from ruralav.perception.lamp_surface import bordered_amber_graphic
+
+    hsv = np.full((96, 180, 3), (0, 0, 56), np.uint8)
+    x = 88 if case == 'center' else 38
+    hsv[28:45, x:x+6] = (16, 123, 162)
+    if case != 'no_pale':
+        hsv[30:43, x-2:x] = (0, 0, 202)
+    if case == 'gap':
+        hsv[33, x+4:x+6] = (0, 0, 78)
+    elif case in ('lens', 'red', 'dark', 'bright'):
+        hsv[36, x+2] = dict(lens=(17, 213, 133), red=(0, 176, 143), dark=(0, 0, 47),
+                            bright=(19, 113, 218))[case]
+    if mirror:
+        hsv = hsv[:, ::-1]
+        x = 180-x-4
+    lamp = TrafficLamp((x, 30, x+4, 43), .22, 'yellow', 'unknown', True, 17.)
+    assert bordered_amber_graphic(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp) == (case == 'edge')
+
+
+@pytest.mark.parametrize('shape', ['arrow', 'arrow_up', 'arrow_right'])
+@pytest.mark.parametrize('case', ['panel', 'edge', 'paired_edge', 'vivid', 'dim', 'lens', 'margin',
+                                  'white', 'red', 'green', 'broken', 'one_tone', 'solid', 'center',
+                                  'short', 'strong', 'conflict', 'pending'])
+def test_two_tone_vertical_strokes_cannot_seed_a_stop_position(monkeypatch, shape, case):
+    import cv2
+    from ruralav.perception import traffic_light
+    from ruralav.types import Obstacle
+
+    hsv = np.full((480, 640, 3), (0, 15, 45), np.uint8)
+    x = 316 if case == 'center' else 386
+    hsv[190:210, x+1:x+5] = (22, 155, 199)
+    hsv[197:202, x+2:x+4] = (22, 155, 206)
+    if case != 'one_tone':
+        hsv[197:202, x+2:x+4] = (14, 143, 206)
+    if case in ('edge', 'paired_edge'):
+        hsv[197:200, x] = (20, 244, 139)
+    if case == 'paired_edge':
+        hsv[190:192, x-9:x-3] = (140, 65, 112)
+        hsv[195:205, x-8:x-4] = (17, 150, 137)
+    elif case == 'solid':
+        hsv[190:210, x+5:x+9] = (21, 150, 125)
+    elif case == 'broken':
+        hsv[203:210, x+1:x+5] = (22, 105, 134)
+    elif case == 'margin':
+        hsv[199, x-1] = (20, 175, 245)
+    elif case == 'dim':
+        hsv[199:201, x+3:x+5] = (22, 218, 135)
+    elif case in ('vivid', 'lens', 'white', 'red', 'green'):
+        hsv[199, x+4] = dict(vivid=(19, 245, 150), lens=(21, 180, 225), white=(0, 0, 226),
+                            red=(1, 175, 112), green=(68, 150, 141))[case]
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    signs = [Obstacle(1, 'traffic light', .72 if case == 'strong' else .43, (x, 190, x+9, 210))]
+    if case == 'conflict':
+        signs.append(Obstacle(2, 'traffic light', .8, (292, 160, 303, 199)))
+    reader = traffic_light.TrafficLightRecognizer({'obstacles': {'traffic_lights': {}}}, 640, 480)
+    if case == 'pending':
+        reader.stop_heads = [(370., 193.)]
+    monkeypatch.setattr(traffic_light, 'classify_lamp',
+                        lambda img, box, *_: ('yellow', shape, 6. if case == 'short' else 24.)
+                        if box[0] == x else ('red', 'round', 5.))
+    for i in range(3):
+        signal = reader.update(image, signs, i*.2)
+        lamp = next(l for l in signal.lamps if l.box[0] == x)
+        if case == 'panel' or (case == 'paired_edge' and shape != 'arrow_up'):
+            assert lamp.color == 'off' and signal.raw_state == 'none' and reader.stop_heads is None
+        else:
+            assert lamp.color == 'yellow' and signal.state != 'green'
+
+
+@pytest.mark.parametrize('case', ['isolated', 'another_head', 'established_stop'])
+def test_side_graphic_cannot_cancel_a_stop_or_resolve_a_conflict(monkeypatch, case):
+    from ruralav.perception import traffic_light
+    from ruralav.types import Obstacle
+
+    image = np.zeros((480, 640, 3), np.uint8)
+    image[170:191, 190:202] = (72, 133, 159)
+    image[175:180, 193:199] = (129, 144, 156)
+    reader = traffic_light.TrafficLightRecognizer({'obstacles': {'traffic_lights': {}}}, 640, 480)
+    signs = [Obstacle(1, 'traffic light', .23, (190, 170, 202, 185))]
+    if case == 'another_head':
+        signs.append(Obstacle(2, 'traffic light', .89, (307, 160, 321, 198)))
+    if case == 'established_stop':
+        reader.state = 'red'
+    monkeypatch.setattr(traffic_light, 'classify_lamp',
+                        lambda img, box, *_: ('yellow', 'round', 18.) if box[0] == 190 else ('red', 'round', 6.))
+    signal = reader.update(image, signs, 0.)
+    candidate = next(lamp for lamp in signal.lamps if lamp.box[0] == 190)
+    if case == 'isolated':
+        assert candidate.color == 'off' and signal.raw_state == 'none'
+    else:
+        assert candidate.color == 'yellow'
+        assert signal.state != 'green'

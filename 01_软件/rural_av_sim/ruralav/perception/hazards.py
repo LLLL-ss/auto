@@ -223,10 +223,19 @@ class _Track:
         dx, dy = (box[0]+box[2]-x-u)/2, box[3]-v
         # Rounding at camera resolution can quantise one of two width
         # increases to zero. Keep the net growth, texture and motion tests.
-        if not (0. < t-self.last_t <= .35 and w <= nw <= 1.5*w and .85*h <= nh <= 1.6*h
+        elapsed = t-self.last_t
+        if not (0. < elapsed <= .40 and w <= nw <= 1.5*w and .85*h <= nh <= 1.6*h
                 and .3*h <= dy):
             return False
         expanding = abs(dx) > .6*w or dy > 2.6*h
+        # A slow exposure can maintain an already published component,
+        # never start a new one or bridge a miss. Require growth on both
+        # axes and strong current texture in addition to the motion tests.
+        delayed = elapsed > .35
+        if delayed and not (padding and self.tid is not None and self.previous is not None
+                            and not expanding and nw > w and nh > h
+                            and 0. < self.last_t-self.previous[1] <= .35):
+            return False
         if expanding:
             # A close object moves faster as its apparent width increases.
             # Only bridge into a measured detector box, never originate or
@@ -236,6 +245,7 @@ class _Track:
                     and 1.2*w <= nw and nh > h and abs(dx) <= .6*nw and dy <= 2.6*nh):
                 return False
         longer_step = False
+        quantized = False
         if self.previous is not None:
             old, stamp = self.previous
             ratio = (t-self.last_t)/(self.last_t-stamp)
@@ -255,6 +265,22 @@ class _Track:
                 longer_step = True
             elif not .5 <= ratio <= 1.8:
                 return False
+            elif (padding and self.tid is None and not expanding and ratio > 1.
+                  and dy > 2.*ratio*(v-old[3])):
+                # The first two tiny components can round to the same
+                # dimensions. On the first resolved growth, account for
+                # perspective and at most one pixel per measured edge.
+                width = w-2*padding
+                prior_dx = (x+u-old[0]-old[2])/2
+                if not (old[2]-old[0] == w and old[3]-old[1] == h and 0 < width <= 12
+                        and 0 < h-2*padding <= 5 and nw-2*padding >= 1.25*width
+                        and nh > h and v-old[3] >= 3 and dx*prior_dx > 0.):
+                    return False
+                ratio *= (nw-2*padding)/width
+                if (abs(dy-ratio*(v-old[3])) > 2.*ratio+2.
+                        or abs(dx-ratio*prior_dx) > ratio+1.):
+                    return False
+                quantized = True
             if expanding:
                 # The padding is a fixed alignment border, not part of the
                 # measured object. Scale both motion components together.
@@ -277,6 +303,10 @@ class _Track:
                     and abs(dx-ratio*(x+u-old[0]-old[2])/2) <= .35*w):
                 return False
         correlation = cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0]
+        if delayed:
+            return bool(correlation >= .90)
+        if quantized:
+            return bool(correlation >= .86)
         if longer_step:
             return bool(correlation >= .84)
         if expanding:

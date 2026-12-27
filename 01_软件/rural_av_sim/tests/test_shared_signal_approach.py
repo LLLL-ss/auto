@@ -16,6 +16,44 @@ from test_traffic_light import camera, ok_road, road_image
 from test_vehicle_link import frame
 
 
+@pytest.mark.parametrize("path", PROFILES)
+@pytest.mark.parametrize("case", ["clear", "close", "rest", "noise", "lost", "stale", "no_row",
+                                  "no_segment", "reached", "unverified", "unmeasured"])
+def test_a_second_measured_line_keeps_a_rolling_approach_across_detector_changes(path, case):
+    cfg, cam = profile(path), camera()
+    lights = TrafficLightRecognizer(cfg, cam.width, cam.height)
+    fsm = AdvisoryFSM(cfg)
+    # Alternate the transverse and ground-grid observations while coasting.
+    # A change of detector alone must not latch a stop far from the line.
+    depth = 6. if case == "close" else 12.
+    for i, speed in enumerate((.83, .46, .33, .61)):
+        t = i*.25
+        line = road_image(cam, stop_line_m=depth)
+        signal = TrafficSignal(state="red", raw_state="red")
+        lights.locate_stop(signal, line, cam, [], t, offset_m=.8)
+        if i != 2:
+            signal.stop = VisualStop("stop_line", depth-.8, approach=True)
+            signal.stop_measured = False
+        else:
+            assert signal.stop_measured and signal.stop.segment_px is not None
+            speed = {"rest": 0., "noise": .2}.get(case, speed)
+            if case == "lost":
+                signal.raw_state = "none"
+            if case == "stale":
+                signal.observation_age_s = .1
+            if case == "no_row":
+                signal.stop.row_v = math.nan
+            if case == "no_segment":
+                signal.stop.segment_px = None
+            if case == "unmeasured":
+                signal.stop_measured = False
+            signal.stop.reached = case == "reached"
+        advice = fsm.update(ok_road(), [], t, True, signal, speed,
+                            corridor_verified=i != 2 or case != "unverified")
+        assert advice.state == ("SLOW" if i < 2 or case == "clear" else "WAIT")
+        depth -= speed*.25
+
+
 @pytest.mark.parametrize('path', PROFILES)
 @pytest.mark.parametrize('scale', [.55, 1.3])
 def test_manual_obstacle_scale_does_not_rescale_calibrated_stop_bar(path, scale):

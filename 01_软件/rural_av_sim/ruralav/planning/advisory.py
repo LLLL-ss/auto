@@ -105,8 +105,12 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
     # bar and an unlocated target while coasting. Crossing the ordinary
     # rolling threshold must not latch a stop just because the label changed.
     # Keep the stricter dead band at closer ranges or during a missed vote.
-    distant_paint = (tracked and stop.approach and not math.isfinite(stop.coast_range_m)
-                     and math.isfinite(stop.distance_m) and math.isfinite(stop.row_v)
+    # A calibrated ground-grid measurement can take over from the
+    # transverse tracker. Both require current pixels for a distant bar.
+    # A held range, a single edge or an estimated crossing is insufficient.
+    painted_approach = ((stop.approach and not math.isfinite(stop.coast_range_m)) if tracked
+                        else (stop is not None and stop.kind == "stop_line" and signal.stop_measured))
+    distant_paint = (painted_approach and math.isfinite(stop.distance_m) and math.isfinite(stop.row_v)
                      and ((stop.kind == "crosswalk" and stop.distance_m > 11.)
                           or (stop.kind == "stop_line" and stop.segment_px is not None
                               and stop.distance_m > 8.)))

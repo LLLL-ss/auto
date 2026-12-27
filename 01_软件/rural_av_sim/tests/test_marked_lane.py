@@ -55,6 +55,49 @@ def observe(model, image, t, pavement=PAVEMENT, speed=2.8, wiper=False):
     return model.update(image, pavement, t, speed, wiper)
 
 
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('case', ['bend', 'weak', 'short', 'reversed', 'slow', 'gap', 'straight',
+                                  'crossing', 'red', 'same', 'occluded'])
+def test_bend_preview_requires_current_extended_lane_and_pavement(monkeypatch, side, case):
+    from ruralav.perception.local_lane import LaneEstimate
+    from ruralav.types import TrafficSignal
+
+    model = MarkedLane(config.load_config(), CAM, VEH)
+    img = np.zeros((480, 640, 3), np.uint8)
+    lane = LaneEstimate(True, 'tracking', offset_m=side*.08, slope=side*.04,
+                        quadratic=-side*.0095, left_rows=31, right_rows=10,
+                        residual_m=.015, extent_m=10., left_continuous_m=7.5)
+    monkeypatch.setattr(model.detector, 'estimate', lambda *a, **kw: lane)
+    for t in (0., .1, .2):
+        guide = observe(model, img, t)
+    assert guide.valid and guide.target_x_m == 7.
+    if case != 'same':
+        lane = replace(lane, quadratic=-side*.011)
+    if case == 'weak':
+        lane = replace(lane, right_rows=5)
+    elif case == 'short':
+        lane = replace(lane, extent_m=8.5)
+    elif case == 'reversed':
+        lane = replace(lane, quadratic=side*.011, slope=-side*.04, offset_m=-side*.08)
+    elif case == 'straight':
+        lane = replace(lane, quadratic=0.)
+    elif case == 'crossing':
+        monkeypatch.setattr(model.zebra, 'update', lambda *_: True)
+    pavement = PAVEMENT.copy()
+    if case == 'occluded':
+        pavement[140, 155:165] = 0.
+    signal = TrafficSignal(state='red', raw_state='red') if case == 'red' else None
+    g = model.update(img, pavement, .8 if case == 'gap' else .3,
+                     .3 if case == 'slow' else 2.7, False, crossing_signal=signal)
+    if case == 'bend':
+        assert g.valid and g.target_x_m == g.lookahead_m == 10.
+        assert g.target_y_m == pytest.approx(-lane.center(10.))
+    elif case == 'occluded':
+        assert not g.valid
+    else:
+        assert not g.valid or g.target_x_m == 7.
+
+
 @pytest.mark.parametrize('bend', [-.017, 0., .017])
 @pytest.mark.parametrize('scale', [1, 2])
 def test_paint_turn_is_camera_relative(bend, scale):

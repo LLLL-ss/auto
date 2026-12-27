@@ -87,6 +87,27 @@ class MarkedLane:
         return (transverse_bar(image, self.camera, self.offset_m) is None
                 and find_stop_marking(image, self.camera, (), {"max_distance_m": 12.}) is None)
 
+    def _bend_preview(self, image, lane, speed, signal):
+        """Look further into a measured bend before the near lane starts to drift."""
+        previous = self.previous
+        if (not self.locked or previous is None or not 1.5 <= speed <= 3.
+                or (signal is not None and (signal.state != 'none' or signal.raw_state != 'none'))):
+            return False
+        # Both fits must actually reach the longer target. A single edge,
+        # a displaced straight lane or a lane change is not bend evidence.
+        for fit in (previous, lane):
+            if not (fit.reason == 'tracking' and fit.extent_m >= 10. and fit.residual_m <= .035
+                    and min(fit.left_rows, fit.right_rows) >= 8
+                    and max(fit.left_continuous_m, fit.right_continuous_m) >= 6.
+                    and .007 <= abs(fit.quadratic) <= .02 and abs(fit.center(3.)) < .35
+                    and fit.center(10.)*fit.quadratic > 0.):
+                return False
+        near, far = lane.center(7.), lane.center(10.)
+        return (previous.quadratic*lane.quadratic > 0. and near*far > 0.
+                and abs(near) < abs(far) <= 2.05 and abs(far)-abs(near) >= .35
+                and 0. < abs(far)-abs(previous.center(10.)) <= .35
+                and self._clear_of_crossings(image))
+
     def _paired_dashes(self, image, lane):
         """Check the measured paint on a bend, independently of its fitted centre."""
         short, long = sorted((lane.left_continuous_m, lane.right_continuous_m))
@@ -1234,8 +1255,12 @@ class MarkedLane:
         if self.previous is not None and any(abs(lane.center(x)-self.previous.center(x)) > .65
                                              for x in (3., 7.)):
             self._clear("")
-        self.previous = lane
         x = self.stations[self.stations <= lane.extent_m] if lane.reason == "short_bend" else self.stations
+        if self._bend_preview(image, lane, speed, crossing_signal):
+            # The normal full-band pavement and obstruction checks below
+            # include every extra station. Never extrapolate beyond paint.
+            x = np.arange(self.stations[0], 10.01, .25)
+        self.previous = lane
         y = -lane.center(x)
         half = self.width * .5 * np.hypot(1., lane.slope + 2.*lane.quadratic*x)
         band = np.column_stack((np.r_[x, x[::-1]], np.r_[y+half, (y-half)[::-1]]))

@@ -41,10 +41,30 @@ def red_vertical_print(image, lamp, pad, lamps=()):
         return False
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
-    if not (5 <= w <= 9 and 2.5*w <= h <= 4*w and lamp.size_px >= h
+    if not (5 <= w <= 9 and 1.8*w <= h <= 4*w and lamp.size_px >= h
             and pad <= x < right <= image.shape[1]-pad and pad <= y < bottom <= len(image)-pad):
         return False
     hue, sat, val = _channels(image, (x-pad, y-pad, right+pad, bottom+pad))
+    if h < 2.5*w:
+        # A broad orange print can close into an arrow across the entire
+        # padded crop. Require a light backing throughout the unpadded
+        # face and no independent red, coloured or luminous aperture.
+        if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow') or not lamp.relevant
+                or w < 7 or lamp.size_px < h+pad
+                or abs(x+right-image.shape[1]) <= .30*image.shape[1]):
+            return False
+        face = np.s_[pad:-pad, pad:-pad]
+        vivid = (sat >= 190) & (val >= 110)
+        if (val[face].max() >= 230 or val.max() >= 250 or val[face][:, 1:-1].min() < 110
+                or np.median(val[face]) < 160 or sat[face][:, 2:-2].max() >= 190
+                or (vivid.any() and cv2.connectedComponentsWithStats(
+                    vivid.astype(np.uint8))[2][1:, cv2.CC_STAT_AREA].max() >= 3)
+                or ((sat >= 95) & (val >= 95)
+                    & ((hue < 5) | (hue > 36) | (val >= 205) | (sat >= 220))).any()):
+            return False
+        ink = (hue[face] >= 5) & (hue[face] <= 18) & (sat[face] >= 45) & (val[face] >= 120)
+        return bool(ink.mean() >= .75 and ink.mean(axis=1).min() >= .4
+                    and ink[:, 1:-1].any(axis=1).all())
     face = np.s_[pad:pad+h-1, pad:pad+w]
     backing = val[face][:, 1:-1]
     # A turn-shaped vote spanning a whole printed face can include a
@@ -710,18 +730,156 @@ def _full_height_graphic(hue, sat, val):
                 and np.median(middle) <= max(np.median(end) for end in ends)+22)
 
 
+def _striped_graphic(hue, sat, value, pad, *, paired=False):
+    """An exposed amber face with a pale stripe interrupting the upper half."""
+    face = np.s_[pad:-pad, pad+1:-pad-1]
+    different = (sat >= 95) & ((hue < 5) | (hue > 36) | (sat >= 230))
+    if paired:
+        # A single oversaturated speck in the top stripe or a dim seam
+        # right at the bottom can fall inside a jittering box. Never
+        # discount the middle aperture or an independent bright point.
+        if value.max() >= 225 or _dim_aperture(hue[face], sat[face], value[face]):
+            return False
+        top = np.s_[pad:pad+2, pad+1:-pad-1]
+        fleck = (hue[top] >= 12) & (hue[top] <= 30) & (value[top] < 200) & (sat[top] >= 230)
+        if fleck.sum() == 1:
+            different[top] &= ~fleck
+        different[-pad-1] &= value[-pad-1] >= 130
+    # Ignore a dark seam outside the face, but keep even a single bright
+    # coloured sample in the padding or a dim one on the face itself.
+    if (value.max() >= 235 or (different & (value >= 165)).any()
+            or (different & (value >= 120))[face].any()
+            or ((value >= 215) & (sat < 65)).any()
+            or ((value >= 210) & (sat < 65))[pad:-pad, pad:-pad].any()):
+        return False
+    hue, sat, value = hue[face], sat[face], value[face]
+    h, w = hue.shape
+    pale = (sat < 100) & (value >= 105) & (value <= 175)
+    ink = (hue >= 9) & (hue <= 34) & (sat >= 100) & (value >= 120)
+    if (pale[h//5:h//2].mean(axis=1).max() < .5 or ink.mean() < .68
+            or ink.mean(axis=0).max() < .8 or (value < 105).sum() < w):
+        return False
+    # The printed stripe separates two broad patches. An actual lens
+    # can be dim, clipped or more saturated than the paint around it.
+    middle = np.s_[h//3:h-h//3]
+    vivid = sat[middle] >= 210
+    if (vivid.sum() > 4 or (vivid & (value[middle] >= 205)).any()
+            or (vivid & (value[middle] < 170)).sum() > 1 or (value[middle] >= 215).sum() >= 3):
+        return False
+    ends = (value[1:h//3], value[h-h//3:-1]) if paired else (value[:h//3], value[h-h//3:])
+    peaks = [int(end.max()) for end in ends]
+    return bool(min(np.median(end) for end in ends) >= 150
+                and min(ink[:h//3].mean(), ink[h-h//3:].mean()) >= .5
+                and value[middle].max() <= min(max(peaks)+8, min(peaks)+25)
+                and np.median(value[middle]) <= max(np.median(end) for end in ends)+23)
+
+
+def striped_pair(image, lamps, pad):
+    """Check both printed faces even when the dimmer one gets a separate vote."""
+    if not 1 <= len(lamps) <= 2 or pad < 1 or any(l.color not in ('yellow', 'off') for l in lamps):
+        return False
+    main, *others = sorted(lamps, key=lambda l: l.box[0]-l.box[2])
+    x, y, u, v = map(round, main.box)
+    w, h = u-x, v-y
+    if not (8 <= w <= 12 and 1.75*w <= h <= 3*w and 0. < main.score < .55
+            and abs(x+u-image.shape[1]) > .12*image.shape[1]
+            and ((main.color == 'yellow' and main.size_px >= h+pad
+                  and main.shape in ('arrow', 'arrow_left', 'arrow_right'))
+                 or (main.color == 'off' and others and main.shape == 'unknown'))):
+        return False
+    # For a missing box, check the pixels on either side. A measured
+    # second vote must agree in position and pass its own lens checks.
+    if others:
+        other, = others
+        a, b, c, d = map(round, other.box)
+        if not (.5*w <= c-a <= .9*w and 0 <= max(x-c, a-u) <= .5*w
+                and abs(b-y) <= 1 and .75*h <= d-b <= h and 0. < other.score < .3
+                and other.shape in ('unknown', 'arrow', 'arrow_left', 'arrow_right')
+                and (other.color == 'off' or other.size_px >= .75*(d-b))):
+            return False
+        boxes = [other.box]
+    else:
+        gap = round(w/3)
+        boxes = [(x-w, y, x-gap, v-gap), (u+gap, y, u+w, v-gap)]
+    face = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if face is None or not (_striped_graphic(*face, pad, paired=True)
+                            or (main.color == 'yellow' and h >= 18
+                                and _continuous_amber_ink(*face, pad, paired=True))):
+        return False
+    for box in boxes:
+        side = _channels(image, box)
+        if side is None:
+            continue
+        hue, sat, value = side
+        cap = (hue[:3] >= 95) & (hue[:3] <= 165) & (sat[:3] >= 35) & (value[:3] >= 60)
+        other_colour = (sat >= 95) & (value >= 120) & ((hue < 5) | (hue > 36))
+        other_colour[:3] &= ~cap
+        if (value.max() >= 170 or ((sat >= 205) & (value >= 100)).any()
+                or other_colour.any()):
+            continue
+        ink = (hue >= 7) & (hue <= 35) & (sat >= 40) & (value >= 65)
+        body = ink[len(ink)//3:-2, 1:-1]
+        if (cap.mean(axis=1).max() >= .65 and body.mean() >= .7
+                and body.all(axis=0).sum() >= 2 and (value[:, 1:-1] < 90).any()):
+            return True
+    return False
+
+
+def _continuous_amber_ink(hue, sat, value, pad, *, paired=False):
+    """Check for two neighbouring bright strokes through all three lamp positions."""
+    # The classifier measures a padded silhouette. Check the full margin
+    # for other lights and use only the original face to measure the ink.
+    if (value.max() >= 240 or ((value >= 230) & (sat < 65)).any()
+            or ((value >= 155) & (sat >= 95) & ((hue < 5) | (hue > 36))).any()):
+        return False
+    hue, sat, value = (a[pad:-pad, pad:-pad] for a in (hue, sat, value))
+    h, w = value.shape
+    # A dim saturated seam at the very edge is only permissible beside
+    # the independently verified cool-topped second panel.
+    vivid = (value >= 120) & (sat >= 225)
+    if paired:
+        vivid[:, (0, -1)] &= value[:, (0, -1)] >= 155
+    if (_dim_aperture(hue, sat, value) or vivid.any()
+            or ((value >= 210) & (sat < 65))[1:-1].any()
+            or ((value >= 100) & (sat >= 100) & ((hue < 5) | (hue > 36))).any()):
+        return False
+    bright = (hue >= 9) & (hue <= 34) & (sat >= 100) & (value >= 175)
+    columns = bright.mean(axis=0) >= .75
+    if (not (columns[:-1] & columns[1:]).any() or (bright & (hue < 16)).sum() < w//2
+            or (bright & (hue >= 20)).sum() < 2*w):
+        return False
+    # The dark interruptions beside the strokes must also extend through
+    # the whole panel. A local peak or a solid amber casing is insufficient.
+    peaks = []
+    for rows in (slice(0, h//3), slice(h//3, h-h//3), slice(h-h//3, -1)):
+        if (bright[rows].mean() < .30 or (value[rows, 1:-1] < 110).sum() < 2
+                or bright[rows][:, columns].mean(axis=0).min() < .5):
+            return False
+        peaks.append(int(value[rows].max()))
+    top, center, bottom = peaks
+    return center <= min(max(top, bottom)+8, min(top, bottom)+22)
+
+
 def extended_amber_print(image, lamp, pad):
     """Check a full-face vote, or a stripe with a continuation above the crop."""
-    if (lamp.color != 'yellow' or lamp.shape not in ('arrow', 'arrow_left', 'arrow_right')
+    if (lamp.color != 'yellow' or lamp.shape not in ('arrow', 'arrow_left', 'arrow_right', 'arrow_up')
             or not 0. < lamp.score < .55
             or pad < 1):
         return False
     x, y, right, bottom = map(round, lamp.box)
     w, h = right-x, bottom-y
-    if (lamp.score < .4 and 8 <= w <= 12 and 1.75*w <= h <= 3*w and lamp.size_px >= h
-            and x >= pad and y >= pad and right+pad <= image.shape[1] and bottom+pad <= len(image)
-            and _full_height_graphic(*_channels(image, lamp.box))):
-        return True
+    if (8 <= w <= 12 and 1.75*w <= h <= 3*w and lamp.size_px >= h
+            and x >= pad and y >= pad and right+pad <= image.shape[1] and bottom+pad <= len(image)):
+        if (lamp.relevant and h >= 18 and lamp.size_px >= h+pad
+                and abs(x+right-image.shape[1]) > .12*image.shape[1]
+                and _continuous_amber_ink(*_channels(image, (x-pad, y-pad, right+pad, bottom+pad)), pad)):
+            return True
+        if lamp.shape != 'arrow_up' and lamp.score < .4 and _full_height_graphic(*_channels(image, lamp.box)):
+            return True
+        if (lamp.relevant and lamp.shape == 'arrow' and lamp.size_px >= h+(pad if lamp.score >= .4 else 1)
+                and abs(x+right-image.shape[1]) > .12*image.shape[1]
+                and _striped_graphic(*_channels(image, (x-pad, y-pad, right+pad, bottom+pad)), pad)):
+            return True
     if lamp.shape != 'arrow':
         return False
     cropped = (lamp.score < .25 and 12 <= w <= 16 and 1.5*w <= h < 2*w and lamp.size_px >= h)
@@ -758,9 +916,118 @@ def extended_amber_print(image, lamp, pad):
                 and value[face].max() <= int(strip.max())+10)
 
 
+def bordered_amber_graphic(image, lamp):
+    """Reject a pale horizontal graphic surrounded by continuous, dull amber ink."""
+    if (lamp.color != 'yellow' or lamp.shape not in ('round', 'arrow', 'unknown')
+            or not lamp.relevant or not 0. < lamp.score < .30):
+        return False
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if (4 <= w <= 6 and 2*w <= h <= 3.5*w and lamp.shape == 'unknown'
+            and lamp.size_px >= h+2 and lamp.score < .25
+            and abs(x+right-image.shape[1]) > .3*image.shape[1]):
+        # A narrow crop on a facade can pick up the bright vertical
+        # edge outside it. Require a continuous pale edge on one side
+        # and unbroken, dimmer pigment on the other side of the crop.
+        hsv = _channels(image, (x-2, y-2, right+2, bottom+2))
+        if hsv is None:
+            return False
+        hue, sat, value = hsv
+        face = np.s_[2:-2, 2:-2]
+        if (value.max() >= 235 or sat.max() >= 205 or value[face].min() < 85
+                or value[face][:, 1:-1].max() >= 200
+                or ((sat >= 90) & ((hue < 6) | (hue > 32))).any()):
+            return False
+        ink = (hue >= 6) & (hue <= 28) & (sat >= 60) & (value >= 95)
+        pale = (value >= 180) & (sat < 55)
+        left, right = ink[:, :2], ink[:, -2:]
+        return bool(ink[face].mean() >= .70 and ink[face][:-1].any(axis=1).all()
+                    and ((pale[2:-2, :2].mean() >= .7 and right.all(axis=0).any() and right.mean() >= .9)
+                         or (pale[2:-2, -2:].mean() >= .7 and left.all(axis=0).any() and left.mean() >= .9)))
+    if (not 8 <= w <= 24 or not w <= h <= 1.65*w or lamp.size_px < h
+            or abs(x+right-image.shape[1]) <= .24*image.shape[1]):
+        return False
+    hsv = _channels(image, (x, y, right, bottom+w//2))
+    if hsv is None:
+        return False
+    hue, sat, value = hsv
+    # The colour classifier closes holes in the mask. A printed rim can
+    # then look like a solid disc. Use the unclosed, unpadded view here.
+    middle = np.s_[h//3:h-h//3, w//4:w-w//4]
+    if (value.max() >= 205 or np.median(value[:h]) < 130
+            or ((value >= 115) & (sat >= 95) & ((hue < 4) | (hue > 36))).any()
+            or ((value[middle] >= 115) & (sat[middle] >= 150)).any()
+            or _dim_aperture(hue[:h], sat[:h], value[:h])):
+        return False
+    ink = (hue >= 6) & (hue <= 34) & (sat >= 60) & (value >= 100)
+    margin = max(2, w//4)
+    # Both vertical edges must frame a desaturated band. The same pigment
+    # must fill the area below the proposed housing, with no local peak.
+    left, right = ink[1:h, :margin], ink[1:h, -margin:]
+    pale = (sat[middle] < 70) & (value[middle] >= 105)
+    return bool(min(left.mean(axis=0).max(), right.mean(axis=0).max()) >= .85
+                and ink[h:].mean() >= .60 and ink[:h//3].mean() >= .55
+                and pale.mean(axis=1).max() >= .8 and np.median(sat[middle]) < 75
+                and value[middle].max() <= np.median(value[h:])+20)
+
+
+def _paired_stripes(image, box, hue, sat, val):
+    """Resolve the second printed face even when only one was boxed."""
+    x, y, u, v = box
+    w, h = u-x, v-y
+    if (val.max() >= 210 or val[:, 1:-1].max() >= 175 or sat.max() >= 205
+            or ((sat >= 95) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
+        return False
+    # A detector can clip one neutral border. Recover only that border
+    # from the current image. Never crop a possible lens out of the box.
+    left_cut, right_cut = ((sat >= 80) & (val >= 90))[:, (0, -1)].any(axis=0)
+    if left_cut and right_cut:
+        return False
+    if left_cut or right_cut:
+        x -= int(left_cut)
+        u += int(right_cut)
+        w = u-x
+        aligned = _channels(image, (x, y, u, v))
+        if aligned is None or w > 6:
+            return False
+        hue, sat, val = aligned
+        if (val.max() >= 210 or val[:, 1:-1].max() >= 175 or sat.max() >= 205
+                or ((sat >= 80) & (val >= 90))[:, (0, -1)].any()):
+            return False
+    # Look for a muted cool header above a narrow, two-tone print. A
+    # uniform housing, a point source and a dark aperture must all fail.
+    cap = (hue[:2, 1:-1] >= 95) & (hue[:2, 1:-1] <= 165) & (sat[:2, 1:-1] >= 30)
+    ink = (hue >= 7) & (hue <= 32) & (sat >= 40) & (val >= 55)
+    body = ink[h//4:-1, 1:-1]
+    interior = val[h//4:-1, 1:-1]
+    # A three-pixel header may lose one sample to the neutral seam.
+    # Require an adjacent pair of cool pixels even on the narrowest box.
+    if (not (cap[:, 1:] & cap[:, :-1]).any() or cap.mean(axis=1).max() < 2/3
+            or not body.any(axis=1).all() or body.mean() < .7
+            or body.mean(axis=0).max() < .85 or (interior < 105).mean() < .15
+            or (interior >= 125).mean() < .3):
+        return False
+    # Require two continuous, brighter columns on the neighbouring face,
+    # bounded by neutral borders. A second signal lens vetoes the match.
+    for left in (x-w, u):
+        other = _channels(image, (left, y, left+w, v))
+        if other is None:
+            continue
+        nh, ns, nv = other
+        warm = (nh >= 10) & (nh <= 32) & (ns >= 65) & (nv >= 145)
+        margins = ns[:, (0, -1)]
+        if (nv.max() < 225 and ns.max() < 205 and (margins < 90).mean(axis=0).max() >= .9
+                and not ((margins >= 130) & (nv[:, (0, -1)] >= 90)).any()
+                and (warm.sum(axis=0) >= h-2).sum() >= 2
+                and np.median(nv[warm]) >= np.median(interior)+40
+                and not _has_lens(*other) and not _dim_aperture(*other)):
+            return True
+    return False
+
+
 def adjacent_ink_strips(image, lamp, lamps):
     """Check a full-height colour vote on two very small, adjoining vertical prints."""
-    if (lamp.color != "yellow" or lamp.shape != "unknown" or not 0. < lamp.score < .35
+    if (lamp.color != "yellow" or lamp.shape != "unknown" or not 0. < lamp.score < .4
             or not lamp.relevant):
         return False
     x, y, u, v = map(round, lamp.box)
@@ -772,9 +1039,12 @@ def adjacent_ink_strips(image, lamp, lamps):
     if hsv is None:
         return False
     hue, sat, val = hsv
+    if (not any(other is not lamp and other.relevant and other.color != 'off' for other in lamps)
+            and _paired_stripes(image, (x, y, u, v), hue, sat, val)):
+        return True
     # A cool cap and a continuous dull stripe bounded by neutral margins.
     # Even a single bright or highly saturated point can be a distant light.
-    if (val.max() >= 210 or sat.max() >= 185 or sat[:, (0, -1)].max() >= 60
+    if (lamp.score >= .35 or val.max() >= 210 or sat.max() >= 185 or sat[:, (0, -1)].max() >= 60
             or val[:, 1:-1].max() >= 180
             or ((sat >= 95) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
         return False
@@ -801,6 +1071,26 @@ def adjacent_ink_strips(image, lamp, lamps):
                 and not _has_lens(*neighbour) and not _dim_aperture(*neighbour)):
             return True
     return False
+
+
+def narrow_cool_print(image, lamp):
+    """Require the two warm ends and a muted centre even on narrow turn votes."""
+    if (lamp.color != 'yellow' or not lamp.relevant or not 0. < lamp.score < .35
+            or lamp.shape not in ('unknown', 'arrow_left', 'arrow_right', 'arrow')):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (7 <= w < 10 and 2.5*w <= h <= 3.5*w and abs(x+u-image.shape[1]) > .3*image.shape[1]
+            and (lamp.size_px >= h or (lamp.shape == 'unknown' and lamp.size_px == 0.))):
+        return False
+    hsv = _channels(image, (x-2, y-2, u+2, v+2))
+    if hsv is None:
+        return False
+    hue, sat, val = hsv
+    if (val.max() >= 230 or ((sat >= 175) & (val >= 110)).any()
+            or ((sat >= 100) & (val >= 120) & ((hue < 4) | (hue > 36))).any()):
+        return False
+    return _cool_center_print(*(a[2:-2, 2:-2] for a in hsv), narrow=True)
 
 
 def paired_printed_amber(image, lamp, lamps):
@@ -885,10 +1175,10 @@ def is_amber_surface(image, box, *, fallback, score):
             or _diffuse_amber_panel(*hsv) or _housing(*hsv) or _small_print(*hsv))
 
 
-def _cool_center_print(hue, sat, value):
+def _cool_center_print(hue, sat, value, *, narrow=False):
     """Two broad warm bands around a muted blue graphic, without a lit aperture."""
     h, w = value.shape
-    if w < 10 or h < 2*w:
+    if w < (7 if narrow else 10) or h < 2*w:
         return False
     middle = np.s_[h//3:h-h//3, 1:-1]
     if (sat[middle].max() >= 120 or value[middle].max() >= 215 or value[middle].min() < 75

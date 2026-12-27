@@ -35,7 +35,8 @@ from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
-                           adjacent_ink_strips, extended_amber_print, repeated_red_trim, repeating_facade,
+                           adjacent_ink_strips, bordered_amber_graphic, extended_amber_print,
+                           narrow_cool_print, repeated_red_trim, repeating_facade, striped_pair,
                            diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
@@ -3463,11 +3464,19 @@ class TrafficLightRecognizer:
             lamps.append(TrafficLamp(tuple(ob.box), float(ob.score), color, shape, relevant, size))
         # Never dismiss a conflicting colour or release an established stop.
         visible = [lamp for lamp in lamps if lamp.relevant and lamp.color != 'off']
-        if (img is not None and len(visible) == 1 and self.state == "none" and not self.sim_red_pending
-                and not self.stop_heads and not self.pair_votes
+        uncommitted = (img is not None and self.state == "none" and not self.sim_red_pending
+                       and not self.stop_heads and not self.pair_votes)
+        if (uncommitted and visible and not self.single_red_votes and not self.stop_votes
+                and all(l.color == 'yellow' for l in visible)
+                and striped_pair(img, [l for l in lamps if l.relevant], _LAMP_PAD)):
+            for lamp in visible:
+                lamp.color, lamp.size_px = "off", 0.
+        elif (uncommitted and len(visible) == 1
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
                          and (adjacent_ink_strips(img, visible[0], lamps)
+                              or narrow_cool_print(img, visible[0])
+                              or bordered_amber_graphic(img, visible[0])
                               or extended_amber_print(img, visible[0], _LAMP_PAD)
                               or red_trim_above_box(img, visible[0], _LAMP_PAD)
                               or red_vertical_print(img, visible[0], _LAMP_PAD, lamps))))):

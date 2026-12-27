@@ -6,6 +6,81 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize('case', ['growing', 'no_growth', 'reverse', 'jump', 'changed',
+                                  'late', 'duplicate', 'mask', 'vehicle', 'missing'])
+def test_quantized_distant_footprint_needs_a_consistent_third_view(case):
+    detector = _detector()
+    for i, (x, y, w, h, t) in enumerate([(307, 308, 9, 3, .0), (308, 312, 9, 3, .174),
+                                         (311, 325, 12, 4, .453)]):
+        img = np.full((480, 640, 3), 110, np.uint8)
+        others, mask = [], None
+        if i == 2:
+            if case == 'no_growth':
+                w = 9
+            elif case == 'reverse':
+                x -= 7
+            elif case == 'jump':
+                y += 4
+            elif case == 'vehicle':
+                others = [Obstacle(4, 'car', .8, (300, 283, 345, 354))]
+            elif case == 'mask':
+                mask = np.ones(img.shape[:2], np.uint8)
+            t = dict(late=.55, duplicate=.174).get(case, t)
+        if i != 1 or case != 'missing':
+            img[y:y+h, x:x+w] = 229
+            start = y+h-1 if i == 2 and case == 'changed' else y
+            img[start, x:x+w] = (24, 37, 219)
+        out = detector.detect(img, t, others, mask)
+        if i == 2 and case == 'growing':
+            ob, = out
+            assert ob.classification_source == 'contrast' and ob.box == (311, 325, 323, 329)
+            assert ob.score == 0. and not ob.low_profile_confirmed
+        else:
+            assert not out
+
+
+@pytest.mark.parametrize('case', ['clear', 'first_confirmation', 'late', 'expired', 'mask', 'vehicle',
+                                  'changed', 'stationary', 'reversed', 'missing', 'twice'])
+def test_slow_exposure_only_maintains_current_texture_and_growth(case):
+    detector = _detector()
+    steps = [(12, 6, 282, .0), (14, 8, 290, .20), (16, 10, 300, .44), (19, 12, 318, .81)]
+    if case == 'first_confirmation':
+        steps.pop(0)
+    elif case == 'twice':
+        steps.append((22, 14, 338, 1.18))
+    elif case == 'expired':
+        detector.max_gap = .36
+    for i, (width, height, y, t) in enumerate(steps):
+        img = np.full((480, 640, 3), 110, np.uint8)
+        mask, others = None, []
+        last = i == len(steps)-1
+        if last:
+            if case == 'late':
+                t = .85
+            if case == 'stationary':
+                width = 16
+            if case == 'reversed':
+                y = 291
+            if case == 'vehicle':
+                others = [Obstacle(4, 'car', .82, (300, 298, 345, 365))]
+            if case == 'mask':
+                mask = np.zeros(img.shape[:2], np.uint8)
+                mask[y, 314] = 1
+        if not (last and case == 'missing'):
+            img[y:y+height, 314:314+width] = 230
+            top = y+height//2 if last and case == 'changed' else y
+            img[top:top+height//2, 314:314+width] = (22, 45, 213)
+        out = detector.detect(img, t, others, mask)
+        if not last and i >= 2:
+            initial, = out
+        elif last and case == 'clear':
+            ob, = out
+            assert ob.track_id == initial.track_id and ob.box == (314, 318, 333, 330)
+            assert ob.classification_source == 'contrast' and ob.observation_age_s == 0.
+        else:
+            assert not out
+
+
 @pytest.mark.parametrize("case", ["clear", "new", "reverse", "off_path", "changed", "missing",
                                   "gap", "mask", "vehicle", "repeated", "delayed"])
 def test_variable_interval_can_only_continue_a_measured_growing_component(case):
