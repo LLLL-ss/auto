@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+/01_软件/云机管理/_vendor/
 *.egg-info/
 *.part
 *.pid
