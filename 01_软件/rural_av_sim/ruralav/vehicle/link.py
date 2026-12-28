@@ -57,6 +57,13 @@ PRECISION_COLUMNS = ("steer_wheel_deg", "steer_ratio", "steer_units_exact", "ste
                      "steer_sent_units", "steer_round_err", "steer_track_err")
 
 
+def _ms(end, start):
+    if end is None or start is None:
+        return None
+    value = (end - start) * 1000.
+    return round(value, 3) if math.isfinite(value) else None
+
+
 class VehicleLink:
     def __init__(self, cfg: dict, transport=None, clock=time.monotonic, log_dir: str | Path | None = None):
         self.options = cfg["vehicle"]
@@ -125,6 +132,10 @@ class VehicleLink:
         self._last_video_t: float | None = None
         self._last_frame: tuple | None = None       # 最近一次提交的（帧号, 视频时间）；开启自动输出时不清除
         self._hold_until = 0.
+        # 仅供日志。沿用生成目标的那次车速反馈，后到的状态回包不能改变当时的期限。
+        self._result_at = self._capture_at = self._vision_until = None
+        self._frame_feedback: CameraFeedback | None = None
+        self._stop_origin = None
 
     # ------------------------------------------------------------------ 界面线程接口
     def connect(self) -> None:
@@ -173,6 +184,8 @@ class VehicleLink:
                                            else '等待本机 CARLA 无导航模式回报')
                 self.controller.engage(now)
                 self._last_video_t = None
+                self._result_at = self._capture_at = self._vision_until = None
+                self._frame_feedback = self._stop_origin = None
                 self._event("INFO", detail="开启自动输出")
             elif self.controller.engaged or self.controller.remote:
                 if self._server_api_controls_commands():
@@ -244,16 +257,28 @@ class VehicleLink:
             if (fresh and self.controller.engaged and not self._outage
                     and self.camera_policy.superseded_cruise(result, target, self.target, now)):
                 return self.target
-            target = self.camera_policy.evaluate(
-                result, target, now, fresh=fresh, outage=self._outage,
-                feedback=self._camera_feedback(now) if target.mode in MOVING_MODES else None)
+            feedback = self._camera_feedback(now) if target.mode in MOVING_MODES else None
+            target = self.camera_policy.evaluate(result, target, now, fresh=fresh, outage=self._outage,
+                                                 feedback=feedback)
             self.target = target
             self.steer_basis = basis if target.steer_units is not None else None
             self.frame = (result.frame_idx, result.t_s, result.advisory.state)
             self.controller.set_target(target, now, stop_until=stop_until)
             if self._frame_rows and self._log_writer is not None:
                 # 在起步和新鲜度检查之后记录最终目标，避免把视觉建议误当成执行原因。
-                self._event("FRAME", detail=self._frame_detail(result), quiet=True)
+                previous_result, self._result_at = self._result_at, now
+                # 已经过期的反馈会被适配器拦截。仅在日志中补上最后采样的期限。
+                self._frame_feedback = feedback
+                if (feedback is not None and feedback.veto and feedback.observed_at is None
+                        and carla_live_vehicle(self.options) and math.isfinite(self._lane_sample_at)):
+                    self._frame_feedback = CameraFeedback(veto=feedback.veto, observed_at=self._lane_sample_at,
+                                                          valid_until=self._lane_sample_at + MAX_LANE_STATUS_AGE_S)
+                self._capture_at = captured if isinstance(captured, (int, float)) and math.isfinite(captured) else None
+                age = getattr(getattr(result, "road_guidance", None), "observation_age_s", 0.)
+                self._vision_until = (self._capture_at - age + MAX_CAMERA_AGE_S
+                                      if self._capture_at is not None and isinstance(age, (int, float))
+                                      and math.isfinite(age) else None)
+                self._event("FRAME", detail=self._frame_detail(result, now, previous_result), quiet=True)
             accepted = target if self.controller.engaged and live else None
         self._wake.set()
         return accepted
@@ -765,6 +790,11 @@ class VehicleLink:
                         and self.target.mode in MOVING_MODES):
                     self.hold('起步等待本帧路面确认')
                 command = self.controller.poll(now)
+                # send() 可与新画面交错。只在锁内保留决策现场，等发送完成再写盘。
+                stop_trace = (self._stop_trace(command, now) if command is not None and self._frame_rows
+                              and self._log_writer is not None else None)
+                if stop_trace is not None:
+                    stop_columns = self._log_columns()
                 # 指令优先：读取回传在中继上是一次 HTTP 请求，不能排在待发的指令（可能是急停）前面。
                 reply_due = command is None and self._reply_due is not None and now >= self._reply_due
                 if reply_due:
@@ -782,6 +812,8 @@ class VehicleLink:
                 routine = command is protocol.STATUS_POLL
                 if result.ok:
                     self.controller.sent(now)
+                    if command.kind == "start":
+                        self._stop_origin = None
                     self.sent_count += 1
                     if command.kind == "status":
                         if self._reply_due is None:     # 上一次查询的回传还没读：不把读取时刻往后推
@@ -811,6 +843,10 @@ class VehicleLink:
                     quiet = routine and state == self.connection and result.error == self.error
                     self.connection, self.error = state, result.error
                     self._event("ERR", command, False, result.error, quiet=quiet)
+                if stop_trace is not None:
+                    stop_trace["send_finished_ms"] = _ms(now, self._t0)
+                    self._event("STOP", ok=result.ok, quiet=True, columns=stop_columns,
+                                detail=json.dumps(stop_trace, ensure_ascii=False, separators=(",", ":")))
 
     def _delivered(self) -> bool:
         """一条指令发出成功之后，链路是否由不可用恢复为可用。
@@ -1063,8 +1099,54 @@ class VehicleLink:
         self._event("ERR", ok=False, detail=reason, quiet=not changed)
 
     # ------------------------------------------------------------------ 记录
-    def _frame_detail(self, result) -> str:
-        """仅在 FRAME 的原有 detail 列写入诊断字段，保留其他行和 CSV 表头。"""
+    def _timing_detail(self, now):
+        """与控制器共用单调时钟。剩余时间为负表示已过期，空值表示未使用或没有读数。"""
+        c = self.controller
+        feedback = self._frame_feedback
+        return dict(result_age_ms=_ms(now, self._result_at),
+                    exposure_age_ms=_ms(now, self._capture_at),
+                    vision_remaining_ms=_ms(self._vision_until, now),
+                    feedback_age_ms=_ms(now, feedback.observed_at) if feedback else None,
+                    feedback_remaining_ms=_ms(feedback.valid_until, now) if feedback else None,
+                    feedback_veto=feedback.veto if feedback else "",
+                    watchdog_remaining_ms=(_ms(c.watchdog, now - c._target_time)
+                                           if c._target_time is not None else None),
+                    target_remaining_ms=_ms(c._target.valid_until, now))
+
+    def _stop_trace(self, command, now):
+        """记录自动行驶中首次停车指令以及后续制动、重试。排除初始化、滑行和减速点刹。"""
+        c = self.controller
+        release = command.kind == "throttle" and command.value == c.released and c.stopping(now)
+        if not (c.engaged and c.motion == "rolling" and (c.brake_in_flight or release)):
+            return None
+        # 以 poll 用到的原始期限判定，不能用四舍五入后的毫秒数判断边界。
+        expired = {}
+        if c.watchdog_active and command.kind != "estop":
+            if now - c._target_time > c.watchdog:
+                expired["result_gap"] = c._target_time + c.watchdog
+            deadline = c._target.valid_until
+            if deadline is not None and not now <= deadline:
+                for name, until in (("vision", self._vision_until),
+                                    ("feedback", getattr(self._frame_feedback, "valid_until", None))):
+                    if until is not None and now > until:
+                        expired[name] = until
+                if deadline not in expired.values():
+                    expired["target"] = deadline
+        cause = ("emergency" if command.kind == "estop" else "timeout" if expired else
+                 "steering" if c.steer_missing else "hold")
+        earliest = min(expired.values(), default=None)
+        tick = dict(frame_idx=self.frame[0] if isinstance(self.frame[0], int) else None,
+                    elapsed_ms=_ms(now, self._t0), cause=cause,
+                    first_expired=[name for name, t in expired.items() if t == earliest],
+                    reason=c.note)
+        first = self._stop_origin is None
+        if first:
+            self._stop_origin = tick
+        return dict(command=command.text, first=first, trigger=self._stop_origin, decision=tick,
+                    timing=self._timing_detail(now), target_mode=c._target.mode)
+
+    def _frame_detail(self, result, now=None, previous_result=None) -> str:
+        """FRAME 保留本帧等待原因，trigger 只追溯本轮首次停车指令，起步发出后清除。"""
         def text(obj, key):
             value = getattr(obj, key, "")
             return value if isinstance(value, str) else ""
@@ -1082,6 +1164,11 @@ class VehicleLink:
         turn = getattr(result, "steering_wheel_turn", None)
         decision = getattr(result.advisory, "decision", None)
         return json.dumps({
+            "timing": self._timing_detail(now) if now is not None else None,
+            "result_interval_ms": _ms(now, previous_result),
+            "trigger": self._stop_origin if self.controller.engaged else None,
+            "controller_target_reason": text(self.controller._target, "reason"),
+            "controller_target_mode": self.controller._target.mode,
             "initial_state": text(decision, "initial_state"),
             "initial_reason": text(decision, "initial_reason"),
             "constraints": getattr(decision, "constraints", ()),
@@ -1159,7 +1246,16 @@ class VehicleLink:
         self.events.append((datetime.now().strftime("%H:%M:%S.%f")[:-3], "ERR", "", "", reason))
         self.event_total += 1
 
-    def _event(self, kind: str, command=None, ok=True, detail: str = "", quiet: bool = False) -> None:
+    def _log_columns(self):
+        frame_idx, video_t, advisory = self.frame
+        units = self.target.steer_units
+        values = ["" if frame_idx is None else frame_idx, "" if video_t is None else f"{video_t:.3f}",
+                  advisory, self.target.mode, "" if units is None else f"{units:.2f}", self.controller.note]
+        if self._precision_columns:
+            values += self._precision_values(units)
+        return values
+
+    def _event(self, kind: str, command=None, ok=True, detail: str = "", quiet: bool = False, *, columns=None) -> None:
         """quiet：只写进记录文件，不进窗口和命令行的记录（定时查询和它没有变化的结果）。"""
         wall = datetime.now()
         detail = " ".join(str(detail).split())
@@ -1168,15 +1264,10 @@ class VehicleLink:
             self.events.append((wall.strftime("%H:%M:%S.%f")[:-3], kind, text, label, detail))
             self.event_total += 1
         if self._log_writer is not None:
-            frame_idx, video_t, advisory = self.frame
-            units = self.target.steer_units
             row = [
                 wall.isoformat(timespec="milliseconds"), f"{self.clock() - self._t0:.3f}", kind, text, label,
-                int(bool(ok)), detail, "" if frame_idx is None else frame_idx,
-                "" if video_t is None else f"{video_t:.3f}", advisory, self.target.mode,
-                "" if units is None else f"{units:.2f}", self.controller.note]
-            if self._precision_columns:
-                row += self._precision_values(units)
+                int(bool(ok)), detail]
+            row += columns if columns is not None else self._log_columns()
             try:
                 self._log_writer.writerow(row)
             except (OSError, ValueError) as exc:

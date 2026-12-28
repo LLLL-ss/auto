@@ -70,11 +70,11 @@ class RoadExtractor:
         self.occlusion_mask = None
         self.missed = 0
 
-    def _failed(self, reason, mask):
+    def _failed(self, reason, mask, prob):
         self.missed += 1
         if self.missed >= self.reset_frames:
             self.reset()
-        return RowScan(False, reason, mask=mask, prob_map=getattr(self, "current_prob", None))
+        return RowScan(False, reason, mask=mask, prob_map=prob)
 
     def _ignored(self, u: float, v: float) -> bool:
         masked = (self.occlusion_mask is not None and np.isfinite(u) and np.isfinite(v)
@@ -133,11 +133,10 @@ class RoadExtractor:
         H, W = prob.shape
         if (H, W) != (self.H, self.W):
             raise ValueError(f"路面概率图尺寸 {(H, W)} 与工作尺寸 {(self.H, self.W)} 不符")
-        # Keep an independent snapshot, but avoid three full-frame replacement
-        # masks when the segmenter has returned ordinary finite probabilities.
+        # The returned scan owns this snapshot even on failure. Keeping it
+        # on the extractor would copy the previous frame on every B2 trial.
         prob = (prob.copy(order="K") if prob.dtype.kind == "f" and np.isfinite(prob).all()
                 else np.nan_to_num(prob, nan=0.0, posinf=1.0, neginf=0.0))
-        self.current_prob = prob
         self.occlusion_mask = (cv2.resize((occlusion_mask > 0).astype(np.uint8), (W, H),
                                          interpolation=cv2.INTER_NEAREST).astype(bool)
                                if occlusion_mask is not None and np.any(occlusion_mask) else None)
@@ -153,7 +152,7 @@ class RoadExtractor:
         vh = horizon_v_img / self.sy
         v_top, v_bot = int(max(1, vh + self.margin * H)), int(self.roi_bottom * H) - 1
         if v_bot - v_top < 10:
-            return self._failed("地平线位置异常，无法扫描路面", mask)
+            return self._failed("地平线位置异常，无法扫描路面", mask, prob)
         n, lab, mask = self._road_components(mask)
         refs = [W / 2] if self.prev_u is None else [self.prev_u, W / 2]
         found = False
@@ -178,7 +177,7 @@ class RoadExtractor:
                 break
         if not found:
             self.prev_u = None                 # 不让异常的历史位置“卡住”后续帧
-            return self._failed("画面下方未检测到路面", mask)
+            return self._failed("画面下方未检测到路面", mask, prob)
         # A nonzero component already implies pavement, except for the short
         # temporary links across a known occlusion in _road_components.
         road = (lab == best).astype(np.uint8)
@@ -362,7 +361,7 @@ class RoadExtractor:
             w[ids[self.occlusion_mask[rows[ids], xs]]] = 0.
         used = w > 0
         if used.sum() < 4 or np.sum(w>=.4)<4:
-            return self._failed("有效扫描行过少（路面被遮挡或识别不完整）", road)
+            return self._failed("有效扫描行过少（路面被遮挡或识别不完整）", road, prob)
         band = road[v_top:v_bot + 1].astype(bool)
         seg_prob = float(prob[v_top:v_bot + 1][band].mean()) if band.any() else 0.0
         self.prev_u = float(np.clip(mid[np.flatnonzero(used)[0]], 0, self.W - 1))

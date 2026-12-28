@@ -12,6 +12,104 @@ from test_carla_lane_lamps import printed_panel
 from test_traffic_light import light, ok_road
 
 
+def _repeated_panels(mirror=False):
+    hsv = np.full((480, 640, 3), (20, 25, 80), np.uint8)
+    pattern = np.full((31, 10, 3), (22, 175, 205), np.uint8)
+    pattern[11:16, :6] = (15, 184, 193)
+    pattern[9:12, 1:7] = (19, 45, 169)
+    pattern[13:15, 2:4] = (15, 213, 196)
+    pattern[4:13, -3:] = (6, 60, 55)
+    pattern[22:28, -4:-1] = (6, 60, 55)
+    hsv[168:189, 315:325] = pattern[:21]
+    hsv[189:191, 315:325] = (22, 150, 160)
+    hsv[135:197, 406:426] = cv2.resize(pattern, (20, 62), interpolation=cv2.INTER_NEAREST)
+    other = (406, 135, 426, 197)
+    if mirror:
+        hsv = hsv[:, ::-1]
+        other = (214, 135, 234, 197)
+    return cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), [light((315, 168, 325, 189), .36), light(other, .6)]
+
+
+@pytest.mark.parametrize("path", PROFILES)
+@pytest.mark.parametrize("mirror", [False, True])
+def test_cropped_arrow_matching_an_unlit_print_does_not_latch_a_stop(path, mirror):
+    image, boxes = _repeated_panels(mirror)
+    cfg = profile(path)
+    reader, fsm = TrafficLightRecognizer(cfg, 640, 480), AdvisoryFSM(cfg)
+    lone = TrafficLightRecognizer(cfg, 640, 480).update(image, boxes[:1], 0.)
+    assert lone.raw_state == 'yellow'
+    for i in range(6):
+        t = i*.15
+        signal = reader.update(image, boxes, t)
+        assert signal.raw_state == signal.state == 'none'
+        assert fsm.update(ok_road(), [], t, True, signal, 0., corridor_verified=True).state == 'CRUISE'
+
+
+@pytest.mark.parametrize('case', ['stale', 'flow', 'occluded', 'pending', 'turned', 'strong',
+                                  'different', 'history', 'duplicate'])
+def test_repeated_panels_require_independent_current_detections_and_no_stop(case):
+    image, boxes = _repeated_panels()
+    reader = TrafficLightRecognizer({}, 640, 480)
+    if case == 'stale':
+        boxes[0].observation_age_s = .1
+    elif case == 'flow':
+        boxes[1].detection_source = 'optical_flow'
+    elif case == 'occluded':
+        boxes[1].wiper_contact_occluded = True
+    elif case == 'pending':
+        reader.stop_heads = [(320., 178.)]
+    elif case == 'strong':
+        boxes[0].score = .8
+    elif case == 'different':
+        image[135:197, 406:426] = image[135:197, 406:426][:, ::-1]
+    elif case == 'history':
+        assert reader.update(image, boxes[:1], .0).raw_state == 'yellow'
+    elif case == 'duplicate':
+        reader.update(image, [], .15)
+    signal = reader.update(image, boxes, .15, 18. if case == 'turned' else 0.)
+    assert any(lamp.color == 'yellow' for lamp in signal.lamps)
+    assert signal.state != 'green'
+
+
+@pytest.mark.parametrize('point', [(320, 178), (314, 178), (416, 165), (405, 165)])
+@pytest.mark.parametrize('bgr', [(0, 97, 135), (10, 175, 240), (20, 20, 230), (44, 119, 58),
+                                 (225, 225, 225)])
+def test_lit_point_in_either_print_or_its_margin_vetoes_the_match(point, bgr):
+    from ruralav.perception.traffic_light import _repeated_amber_artwork
+    image, boxes = _repeated_panels()
+    small = TrafficLamp(boxes[0].box, .36, 'yellow', 'arrow_left', True, 23.)
+    other = TrafficLamp(boxes[1].box, .6, 'off', 'unknown', True, 0.)
+    assert _repeated_amber_artwork(image, small, [small, other])
+    image[point[1], point[0]] = bgr
+    assert not _repeated_amber_artwork(image, small, [small, other])
+
+
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("case", ['match', 'missing', 'cropped', 'hot', 'white', 'green', 'dim', 'strong', 'round'])
+def test_print_cropped_at_a_pale_stripe_needs_the_extension_and_a_separate_copy(mirror, case):
+    from ruralav.perception.traffic_light import _repeated_amber_artwork
+    hsv = np.full((480, 640, 3), (15, 45, 78), np.uint8)
+    face = np.full((24, 10, 3), (20, 179, 203), np.uint8)
+    face[5, 1:8] = (21, 42, 159)
+    face[6:10, 1:7] = (14, 180, 190)
+    face[3:9, 7:10] = (14, 140, 65)
+    face[14:20, 7:9] = (11, 90, 64)
+    hsv[141:165, 275:285] = face
+    if case != 'missing':
+        hsv[144:168, 335:345] = face
+    if case == 'cropped':
+        hsv[141:146, 275:285] = 0
+    image = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    image[155, 280] = {'hot': (10, 175, 240), 'white': (225, 225, 225), 'green': (44, 119, 58),
+                       'dim': (0, 97, 135)}.get(case, image[155, 280])
+    box = (275, 146, 285, 165)
+    if mirror:
+        image, box = image[:, ::-1], (355, 146, 365, 165)
+    lamp = TrafficLamp(box, .85 if case == 'strong' else .55, 'yellow',
+                       'round' if case == 'round' else 'arrow_up', True, 23.)
+    assert _repeated_amber_artwork(image, lamp, [lamp]) == (case == 'match')
+
+
 @pytest.mark.parametrize("scale", [1, 2, 3])
 @pytest.mark.parametrize("radius", [0, 1, 2, 3])
 def test_saturated_pixel_is_not_a_lens_but_a_dim_round_aperture_is(scale, radius):

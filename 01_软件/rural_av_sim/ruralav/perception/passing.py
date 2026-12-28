@@ -221,8 +221,8 @@ class HazardAssessor:
                 candidates.add(id(ob))
         return candidates
 
-    def current_low_support(self, obstacles, cam, t):
-        """Read current ranged footprints and the low votes, without advancing them."""
+    def current_low_support(self, obstacles, cam, t, *, paint_only=None):
+        """Read clearance votes without advancing them. Separate tentative paint observations."""
         if not self.enabled or cam is None or not cam.calibrated or not math.isfinite(t):
             return set()
         supported = set()
@@ -231,14 +231,24 @@ class HazardAssessor:
                 continue
             source = (ob.cls, ob.classification_source)
             last, label, count = self.low_streaks.get(ob.track_id, (t, None, 0))
-            if label != source or not 0. < t-last <= min(.35, self.window) or count+1 < max(2, self.min_obs):
+            ready = (label == source and 0. < t-last <= min(.35, self.window)
+                     and count+1 >= max(2, self.min_obs))
+            if not ready and paint_only is None:
                 continue
             whole, _ = self._cluster(ob, obstacles)
             left, top, right, bottom = whole.box
-            if not (0. < left < right < self.size[0]-1 and 0. < top < bottom < self.size[1]-1):
+            if not (0. < left < right < self.size[0]-1 and 0. < top < bottom < self.size[1]-3):
                 continue
             width, height = object_size(cam, whole.box, self.size)
             if not (0. < width <= self.small_w and 0. < height <= self.low):
+                continue
+            if not ready:
+                # A stationary lane estimator may measure the stripes while
+                # height votes accumulate. The object still blocks the path.
+                if (whole is ob and source == ('object', 'detector') and ob.original_cls in ('', 'object')
+                        and ob.distance_source in ('ground_calibrated', 'ground_depth_fused')
+                        and 0. < ob.distance_observation_m < math.inf):
+                    paint_only.add(id(ob))
                 continue
             votes = [item[1] for item in self.tracks.get(ob.track_id, ())
                      if 0. < t-item[0] <= self.window and item[-1] == source]

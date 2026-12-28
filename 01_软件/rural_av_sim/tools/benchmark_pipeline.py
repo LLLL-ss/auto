@@ -137,6 +137,71 @@ def compare(reference, current):
     return result
 
 
+def advice_transitions(frames, trace):
+    """Show restarts followed by another veto, even when every profile agrees.
+
+    These are planner transitions. Use the vehicle STOP log for actual braking.
+    Do not count an initial state, or link two independent replay segments.
+    """
+    if len(frames) != len(trace):
+        raise ValueError("Incomplete replay")
+    events = []
+    rolling = began = None
+    for i, (sample, row) in enumerate(zip(frames, trace)):
+        if sample["frame"] != row["frame"]:
+            raise ValueError("Mismatched frame identity")
+        moving = row["advice"] in ("CRUISE", "SLOW", "PASS")
+        if not i or sample.get("scene") != frames[i-1].get("scene"):
+            began = None
+        elif moving != rolling:
+            event = dict(frame=row["frame"], t_s=sample["t_s"], advice=row["advice"],
+                         raw_light=row["raw_light"], light=row["light"],
+                         reason=row["advice_reason"], blocker=row["blocker_kind"],
+                         constraints=(row["decision"] or {}).get("constraints", []))
+            if moving:
+                began = sample
+            elif began is not None:
+                event.update(resumed_at=began["frame"],
+                             moving_advice_s=round(sample["t_s"] - began["t_s"], 4))
+            events.append(event)
+        rolling = moving
+    return events
+
+
+def timing_windows(frames, trace, signal):
+    """Project back-to-back processing only. Never infer a brake or a light from this.
+
+    A decision from exposure i may be needed until result i+1 arrives. For
+    N independent signal samples, N-1 processing intervals separate their
+    exposures. Reset both calculations whenever the replay resets its state.
+    """
+    from ruralav.planning.camera_decision import MAX_CAMERA_AGE_S
+
+    count, limit = int(signal["confirm_frames"]), float(signal["window_s"]) * 1000.
+    if (count < 1 or not math.isfinite(limit) or limit <= 0
+            or not frames or len(frames) != len(trace)):
+        raise ValueError("Invalid timing window or incomplete replay")
+    budget = MAX_CAMERA_AGE_S * 1000.
+    pairs = windows = fits = 0
+    over = []
+    first = 0
+    for i, (sample, row) in enumerate(zip(frames, trace)):
+        if (sample["frame"] != row["frame"] or not math.isfinite(row["ms"]) or row["ms"] <= 0):
+            raise ValueError("Invalid frame order or processing time")
+        if i and sample["scene"] != frames[i-1]["scene"]:
+            first = i
+        if i > first:
+            pairs += 1
+            if trace[i-1]["ms"] + row["ms"] > budget:
+                over.append(trace[i-1]["frame"])
+        if i - first + 1 >= count:
+            windows += 1
+            fits += int(math.fsum(x["ms"] for x in trace[i-count+1:i]) <= limit)
+    return dict(scope="serial processing only, excludes capture, queue, feedback and actuation",
+                camera_budget_ms=budget, pairs=pairs, over_budget_frames=over,
+                signal_frames=count, signal_window_ms=limit, windows=windows, within_window=fits)
+
+
 def stage_summary(rows):
     """Inclusive timings can overlap. Do not sum stage percentiles."""
     summary = {}
@@ -217,6 +282,8 @@ def run(config, device):
                     p95_ms=round(float(np.percentile(dt, 95)), 3),
                     lights=dict(Counter(r["light"] for r in trace)),
                     advice=dict(Counter(r["advice"] for r in trace)), stages=stage_summary(stages),
+                    advice_transitions=advice_transitions(frames, trace),
+                    timing_windows=timing_windows(frames, trace, cfg["obstacles"]["traffic_lights"]),
                     fps=round(len(dt)*1000/sum(dt), 3), trace=trace)
     finally:
         pipe.close()

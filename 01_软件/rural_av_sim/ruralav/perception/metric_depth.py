@@ -14,6 +14,7 @@ from contextlib import nullcontext
 from types import MethodType, SimpleNamespace as NS
 
 import cv2
+import numpy as np
 
 from ..config import ConfigError, resolve_path
 from .inference import FixedShapeInference
@@ -203,12 +204,15 @@ class MetricDepth:
         h, w = bgr.shape[:2]
         scale = min(self.size[0] / h, self.size[1] / w)
         rw, rh = int(w * scale), int(h * scale)
-        rgb = cv2.resize(bgr[:, :, ::-1], (rw, rh), interpolation=cv2.INTER_LINEAR)
+        # Resize the native camera layout first. A reversed channel stride
+        # would force OpenCV to copy the entire source frame before scaling.
+        resized = cv2.resize(bgr, (rw, rh), interpolation=cv2.INTER_LINEAR)
         ph, pw = self.size[0] - rh, self.size[1] - rw
         top, left = ph // 2, pw // 2
-        rgb = cv2.copyMakeBorder(rgb, top, ph - top, left, pw - left,
-                                cv2.BORDER_CONSTANT, value=[123.675, 116.28, 103.53])
-        tensor = torch.from_numpy(rgb.transpose(2, 0, 1).copy()).to(self.device, dtype=torch.float32)
+        padded = cv2.copyMakeBorder(resized, top, ph - top, left, pw - left,
+                                    cv2.BORDER_CONSTANT, value=[103.53, 116.28, 123.675])
+        rgb_chw = np.stack(cv2.split(padded)[::-1])
+        tensor = torch.from_numpy(rgb_chw).to(self.device, dtype=torch.float32)
         tensor = ((tensor - self.mean) / self.std)[None]
         autocast = torch.autocast("cuda", dtype=torch.float16, cache_enabled=False) if self.amp else nullcontext()
         with torch.inference_mode(), autocast:

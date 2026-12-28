@@ -3373,6 +3373,129 @@ def _paired_lenses(image, lamps):
                     lamp.relevant = False
 
 
+def _amber_artwork(image, box):
+    """Return the printed face only if its colour bands have no independent light."""
+    x, y, right, bottom = map(round, box)
+    p = _LAMP_PAD
+    if not (p <= x < right <= image.shape[1]-p and p <= y < bottom <= len(image)-p):
+        return None
+    crop = image[y-p:bottom+p, x-p:right+p]
+    hue, sat, val = cv2.split(cv2.cvtColor(crop, cv2.COLOR_BGR2HSV))
+    # Check the classifier margin too. Allow a pale background along
+    # the border but retain an isolated white peak, even one pixel wide.
+    if (val.max() >= 240 or ((sat >= 235) & (val >= 85)).any()
+            or ((sat >= 80) & (val >= 95) & ((hue < 6) | (hue > 38))).any()
+            or _distinct_amber_lens(image, box)):
+        return None
+    pale_background = ((sat < 80) & (val >= 190)).astype(np.uint8)
+    support = cv2.boxFilter(pale_background, -1, (3, 3), normalize=False, borderType=cv2.BORDER_CONSTANT)
+    if ((sat < 65) & (val >= 215) & (support < 2)).any():
+        return None
+    hue, sat, val = (c[p:-p, p:-p] for c in (hue, sat, val))
+    third = len(val)//3
+    colour = (hue >= 7) & (hue <= 35) & (sat >= 100) & (val >= 130)
+    pale = (sat < 95) & (val >= 125)
+    if (((sat < 65) & (val >= 210)).any() or (val < 95).mean() < .08
+            or colour.mean() < .6 or (colour & (hue <= 15)).mean() < .06
+            or min(colour[:third].mean(), colour[-third:].mean()) < .55
+            or pale[third:-third, 1:-1].mean(axis=1).max() < .5):
+        return None
+    return crop[p:-p, p:-p]
+
+
+def _continued_amber_artwork(image, box):
+    """Check for the missing top of a print and a second copy in the same image."""
+    x, y, right, bottom = map(round, box)
+    w, h = right-x, bottom-y
+    extra, p = w//2, _LAMP_PAD
+    top = y-extra
+    if not (top >= 0 and x >= p and right+p <= image.shape[1] and bottom+p <= len(image)):
+        return False
+    crop = image[top:bottom+p, x-p:right+p]
+    hue, sat, val = cv2.split(cv2.cvtColor(crop, cv2.COLOR_BGR2HSV))
+    # A horizontal pale stripe at the crop boundary has to interrupt
+    # broad, continuous ink. Protect a single hot, saturated or coloured
+    # point, including in the margin used by the original classifier.
+    warm = (hue >= 7) & (hue <= 35) & (sat >= 100) & (val >= 130)
+    pale = (sat < 95) & (val >= 125)
+    inner = slice(p+1, -p-1)
+    middle = np.s_[extra+h//3:extra+h-h//3, inner]
+    if (val.max() >= 235 or ((sat >= 220) & (val >= 85)).any()
+            or ((sat >= 80) & (val >= 110) & ((hue < 6) | (hue > 38))).any()
+            or ((sat < 65) & (val >= 210))[extra:-p-1, inner].any()
+            or warm[:extra, inner].mean(axis=1).min() < .5 or pale[extra, inner].mean() < .5
+            or warm[:-p, inner].mean() < .65 or warm[middle].mean() < .8
+            or (warm & (hue <= 15))[extra:-p, inner].mean() < .07
+            or (val[extra:-p, p:-p] < 95).mean() < .08):
+        return False
+    # The opposite edge can include a column of sky. Search a bounded
+    # neighbourhood at adjacent scales, keeping the continuation in the
+    # template and excluding the observed panel and its margins.
+    left = max(0, x-12*w)
+    strip = image[max(0, top-w):bottom+w, left:right+12*w]
+    for a, b in ((1, 2), (2, 1)):
+        face = image[top:bottom, x+a:right-b]
+        for scale in (1., 1.125, 1.25):
+            sample = cv2.resize(face, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
+            rows, cols = sample.shape[:2]
+            if rows > len(strip) or cols > strip.shape[1]:
+                continue
+            scores = cv2.matchTemplate(strip, sample, cv2.TM_CCOEFF_NORMED)
+            scores[:, max(0, x-left-2*w):right-left+w] = -1
+            _, score, _, (u, v) = cv2.minMaxLoc(scores)
+            if score < .82:
+                continue
+            match = strip[v:v+rows, u:u+cols]
+            if cv2.absdiff(sample, match).mean() >= 20:
+                continue
+            ch, cs, cv = cv2.split(cv2.cvtColor(match, cv2.COLOR_BGR2HSV))
+            ink = (ch >= 7) & (ch <= 35) & (cs >= 100) & (cv >= 130)
+            if (cv.max() < 225 and not ((cs >= 230) & (cv >= 85)).any()
+                    and not ((cs >= 80) & (cv >= 95) & ((ch < 6) | (ch > 38))).any()
+                    and not ((cs < 65) & (cv >= 215)).any() and ink.mean() >= .65
+                    and (cv < 95).mean() >= .06 and ((cs < 95) & (cv >= 125))[:rows//3].mean(axis=1).max() >= .5):
+                return True
+    return False
+
+
+def _repeated_amber_artwork(image, lamp, lamps):
+    """Check a full-height arrow vote against a larger, unlit copy in this image."""
+    x, y, right, bottom = map(round, lamp.box)
+    w, h = right-x, bottom-y
+    if not (lamp.color == 'yellow' and lamp.shape in (*TURN_SHAPES, 'arrow_up') and 0. < lamp.score < .6
+            and 8 <= w <= 16 and 1.75*w <= h <= 3*w and lamp.size_px >= h+_LAMP_PAD
+            and all(other is lamp or other.color == 'off' for other in lamps)):
+        return False
+    if h <= 2.25*w and lamp.size_px >= h+2*_LAMP_PAD and _continued_amber_artwork(image, lamp.box):
+        return True
+    if lamp.shape == 'arrow_up' or lamp.score >= .5:
+        return False
+    face = _amber_artwork(image, lamp.box)
+    if face is None or face.max() >= 230:
+        return False
+    for other in lamps:
+        if other is lamp or not other.relevant or other.shape != 'unknown' or other.score < .4:
+            continue
+        a, b, c, d = map(round, other.box)
+        if not (1.4*w <= c-a <= 3*w and max(x-c, a-right) >= c-a
+                and 2.5*(c-a) <= d-b <= 4*(c-a)):
+            continue
+        height = round(w*(d-b)/(c-a))
+        if height < h:
+            continue
+        full = _amber_artwork(image, other.box)
+        if full is None:
+            continue
+        # A detector can crop the bottom of a small sign. Preserve aspect
+        # ratio and slide vertically, ignoring one column of background bleed.
+        scaled = cv2.resize(full, (w, height), interpolation=cv2.INTER_AREA)
+        scores = cv2.matchTemplate(scaled[:, 1:-1], face[:, 1:-1], cv2.TM_CCOEFF_NORMED)
+        top = int(scores.argmax())
+        if scores[top, 0] >= .82 and cv2.absdiff(scaled[top:top+h, 1:-1], face[:, 1:-1]).mean() < 22:
+            return True
+    return False
+
+
 def _paired_lower_flecks(image, lamp):
     """Reject an isolated amber casing vote. This cannot establish green."""
     if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
@@ -4098,6 +4221,17 @@ def frame_state(lamps: list[TrafficLamp], arrows_separate: bool = False) -> tupl
     return "unknown", "各灯颜色不一致，未能确定直行信号"
 
 
+def _matching_stop_heads(required, current):
+    """Each stop position needs its own unambiguous green on this exposure."""
+    matched = []
+    for head in required:
+        nearby = [point for point in current if math.dist(head, point) <= 8.]
+        if len(nearby) != 1 or nearby[0] in matched:
+            return []
+        matched.append(nearby[0])
+    return matched
+
+
 class TrafficLightRecognizer:
     def __init__(self, cfg: dict, width: int, height: int):
         o = (cfg.get("obstacles") or {}).get("traffic_lights") or {}
@@ -4425,7 +4559,8 @@ class TrafficLightRecognizer:
                 and sum(tuple(ob.box) == lit[0].box for ob in lights) == 1
                 and ((lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
                      or (current_amber and all(_current_detection(ob) for ob in lights)
-                         and repeated_margin_print(img, lit[0], _LAMP_PAD, lights)))):
+                         and (repeated_margin_print(img, lit[0], _LAMP_PAD, lights)
+                              or _repeated_amber_artwork(img, lit[0], lamps))))):
             lit[0].color, lit[0].size_px = 'off', 0.
             lit = []
         if (paired and self.compact_pair_recheck and self.state == "green"
@@ -4478,6 +4613,13 @@ class TrafficLightRecognizer:
                           and not (reviewed and measured == lower))
         if rejected_lower:
             raw, detail = 'unknown', '双灯当前灯孔或检测框未通过复核'
+        # Red versus amber is also a conflict. Neither can support
+        # straight-ahead travel, even if no green was seen on this frame.
+        stop_lamps = [l for l in lit if l.color in ("red", "yellow") and l.shape != "digits"]
+        conflict = rejected_lower or (not turning and raw == "unknown" and bool(stop_lamps) and (
+            any(l.color == "green" for l in lit) or len({l.color for l in stop_lamps}) > 1))
+        if conflict:
+            self.history = deque(entry for entry in self.history if entry[1] != "green")
         # A propagated or occluded box cannot provide a fresh permission.
         # Opposing stop colours still count. A compact pair must itself be
         # visible in this image even if its location came from history.
@@ -4527,15 +4669,15 @@ class TrafficLightRecognizer:
         # A single head has its own consecutive vote. Counting it again
         # in ordinary history would refresh a stop on a missing exposure.
         history_state = "none" if tiny else raw_used
-        # Reflections on successive roadside objects must not combine into
-        # a confirmed yellow. Preserve the immediate raw stop candidate and
-        # count each exposure at most once for each current amber head.
-        amber = [((x1+x2)*.5, (y1+y2)*.5) for lamp in lit
-                 if history_state == lamp.color == "yellow" and lamp.shape != "digits"
-                 and not (separate and lamp.shape in ("arrow_left", "arrow_right"))
-                 for x1, y1, x2, y2 in (lamp.box,)]
+        # Neither roadside amber reflections nor unrelated green signals
+        # can pool votes. Count each exposure once per current head.
+        positions = [((x1+x2)*.5, (y1+y2)*.5) for lamp in lit
+                     if history_state == lamp.color and history_state in ("yellow", "green")
+                     and lamp.shape != "digits" and not (history_state == "green" and lamp.shape in TURN_SHAPES)
+                     and not (separate and lamp.shape in ("arrow_left", "arrow_right"))
+                     for x1, y1, x2, y2 in (lamp.box,)]
         if not duplicate_frame:
-            self.history.append((t, history_state, detail, amber))
+            self.history.append((t, history_state, detail, positions))
         while self.history and t-self.history[0][0] > self.window:
             self.history.popleft()
         colored = [(s, d) for _, s, d, _ in self.history if s in ("red", "yellow", "green")]
@@ -4543,9 +4685,10 @@ class TrafficLightRecognizer:
         if colored:
             for color in ("red", "yellow", "green"):
                 n = sum(s == color for s, _ in colored)
-                if color == "yellow" and n >= self.confirm:
+                if color in ("yellow", "green") and color == history_state and n >= self.confirm:
                     n = max((sum(any(math.dist(center, prev) <= 8. for prev in heads)
-                                 for _, _, _, heads in self.history) for center in amber), default=0)
+                                 for _, phase, _, heads in self.history if phase == color)
+                             for center in positions), default=0)
                 if n >= self.confirm and n >= self.share*len(colored):
                     confirmed = color
                     break
@@ -4564,12 +4707,21 @@ class TrafficLightRecognizer:
         # only the same head(s) can establish a new green, at any rate.
         resolved = False
         centers = []
-        if (not duplicate_frame and not paired and raw_used in ("red", "yellow", "green") and 1 <= len(lit) <= 2
-                and all(head.shape in STRAIGHT_SHAPES and head.color == raw_used
-                        and abs((head.box[0]+head.box[2]-self.W)*.5) < .12*self.W
-                        and any(tuple(ob.box) == head.box and _current_detection(ob) for ob in lights)
-                        for head in lit)):
-            centers = [((x1+x2)*.5, (y1+y2)*.5) for x1, y1, x2, y2 in (head.box for head in lit)]
+        if not duplicate_frame and not paired and not turning and 1 <= len(lit) <= 2:
+            resolved_heads = [head for head in lit if head.shape in STRAIGHT_SHAPES
+                              and abs((head.box[0]+head.box[2]-self.W)*.5) < .12*self.W
+                              and head.box in current_boxes]
+            if conflict and not self.sim_red_pending and self.stop_heads is None:
+                # The green already visible beside a stop lamp cannot grant
+                # release just because the stop lamp drops out of detection.
+                if stop_lamps and all(head in resolved_heads for head in stop_lamps):
+                    self.stop_heads = sorted(((x+r)*.5, (y+b)*.5) for x, y, r, b in
+                                             (head.box for head in stop_lamps))
+            elif len(resolved_heads) == len(lit) and all(head.color == raw_used for head in lit):
+                centers = [((x+r)*.5, (y+b)*.5) for x, y, r, b in (head.box for head in lit)]
+                if raw_used == "green" and self.stop_heads is not None:
+                    centers = _matching_stop_heads(self.stop_heads, centers)
+        if centers:
             resolved = self._vote_for_heads(self.stop_votes, t, raw_used, centers, .4)
             if raw_used in ("red", "yellow") and not self.sim_red_pending:
                 # One current stop candidate vetoes a start. Remember its
@@ -4627,8 +4779,9 @@ class TrafficLightRecognizer:
         else:
             self.pair_votes.clear()
         if self.stop_heads is not None and raw_used == "green":
-            if (resolved and len(centers) == len(self.stop_heads)
-                    and all(math.dist(a, b) <= 8. for a, b in zip(self.stop_heads, sorted(centers)))):
+            # Every green contributing to this vote matched the original
+            # stop positions, even when another green appeared alongside.
+            if resolved:
                 confirmed = "green"
                 self.stop_heads = None
             elif confirmed == "green":
@@ -4776,9 +4929,6 @@ class TrafficLightRecognizer:
         # or release a stop on the strength of a different movement's green.
         arrow_only = (not turning and raw == "unknown" and any(l.color == "green" for l in lit)
                       and all(l.shape in TURN_SHAPES or l.shape == "digits" for l in lit))
-        conflict = (not turning and raw == "unknown" and any(l.color == "green" for l in lit)
-                    and any(l.color in ("red", "yellow") and l.shape != "digits" for l in lit))
-        conflict = conflict or rejected_lower
         state = "unknown" if (arrow_only or conflict) and self.state in ("none", "green") else self.state
         # Keep the immediate stop vote. A padded component larger than
         # its entire housing is not a resolved lens diameter. Mark only

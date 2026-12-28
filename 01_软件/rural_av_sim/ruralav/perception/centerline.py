@@ -47,6 +47,11 @@ def weighted_polyfit(x: np.ndarray, y: np.ndarray, w: np.ndarray, deg: int,
     return coef, _fit_covariance(coef, A, b, len(x))
 
 
+def _fit_coefficients(x, y, w, degree):
+    """Width, affine and warp fits do not need the Kalman covariance."""
+    return _weighted_fit(np.vander(x, degree + 1, increasing=True), y, w)[0]
+
+
 def observation_matrix(anchors, deg: int) -> np.ndarray:
     """系数 → 物理量 [y(x_near), y(x_p), y'(x_p), y'(x_far)] 的线性映射（二次模型取前 3 行）。"""
     xn, xp, xf = (float(a) for a in anchors)
@@ -142,7 +147,7 @@ class CenterlineTracker:
             if valid.sum()<8 or np.ptp(gx[valid])<self.min_span:
                 return None
             x,y = gx[valid],gy[valid]
-            c,_ = weighted_polyfit(x,y,1./np.maximum(x,1.),self.deg)
+            c = _fit_coefficients(x, y, 1. / np.maximum(x, 1.), self.deg)
             pu,pv = self.cam.ground_to_image(x*hs,polyval(c,x)*hs)
             if np.median(np.linalg.norm(np.c_[pu,pv]-pts[valid],axis=1))>3.:
                 return None
@@ -220,7 +225,7 @@ class CenterlineTracker:
         if accepted and self.fit_degree == 1:
             # Do not retain a previous bend's higher-order coefficients when
             # the current observations support a straight model.
-            line, _ = weighted_polyfit(x, polyval(self.c, x), scan.weight[ridx] / np.maximum(x, .5), 1)
+            line = _fit_coefficients(x, polyval(self.c, x), scan.weight[ridx] / np.maximum(x, .5), 1)
             self.c = np.pad(line, (0, self.deg - 1))
         # 急弯时旧曲线即使通过系数门限，也可能已经落到本帧路面外。
         # 仅在本帧拟合有充分观测支持时重新对齐，不能用低质测量强行覆盖历史。
@@ -258,11 +263,14 @@ class CenterlineTracker:
                 # clipped near field. These rows never become measurements.
                 near_rows = ((scan.weight > 0) & ~(scan.left_ok | scan.right_ok)
                              & np.isfinite(scan.mid_u))
-                near_x, _ = self.cam.image_to_ground(scan.mid_u[near_rows], scan.rows_v[near_rows])
-                near_x = near_x / hs
-                near_x = near_x[np.isfinite(near_x) & (near_x >= self.x_min)]
-                if len(near_x) and scan.prob_map is not None:
-                    self.x_near = min(self.x_near, float(near_x.min()))
+                # Calibrated lenses use cv2.undistortPoints, which rejects
+                # an empty input when both road edges are fully visible.
+                if scan.prob_map is not None and near_rows.any():
+                    near_x, _ = self.cam.image_to_ground(scan.mid_u[near_rows], scan.rows_v[near_rows])
+                    near_x = near_x / hs
+                    near_x = near_x[np.isfinite(near_x) & (near_x >= self.x_min)]
+                    if len(near_x):
+                        self.x_near = min(self.x_near, float(near_x.min()))
                 if parts["observed_x_near_h"] - self.x_near > .1:
                     parts["affine_near_extension"] = 1.
         status = "ok" if conf >= self.c_low and accepted else "low"
@@ -431,26 +439,24 @@ class CenterlineTracker:
             gx, wd = gx / hs, (ly - ry) / hs
             keep = np.isfinite(gx) & np.isfinite(wd) & (wd > 0) & (gx >= x_near) & (gx <= x_far)
             if keep.sum() >= 4 and np.ptp(gx[keep]) >= self.min_span:
-                wc, _ = weighted_polyfit(gx[keep], wd[keep], scan.weight[valid][keep], 1)
+                wc = _fit_coefficients(gx[keep], wd[keep], scan.weight[valid][keep], 1)
                 predicted = polyval(wc, xs)
                 if np.all(predicted > 0) and np.all(predicted < 3 * np.max(wd[keep])):
                     width_coef = wc
-                order = np.argsort(gx[keep])
-                wx, wy = gx[keep][order], wd[keep][order]
-                # Smooth local width while keeping actual widening and
-                # curvature. A global width line creates a flaring corridor.
-                padded = np.pad(wy, (2,2), mode="edge")
-                wy = np.median(np.lib.stride_tricks.sliding_window_view(padded, 5), axis=1)
-                observed_width = np.interp(xs, wx, wy)
-                boundary_left = np.interp(xs, wx, (ly[keep]/hs)[order])
-                boundary_right = np.interp(xs, wx, (ry[keep]/hs)[order])
-                # Fit a bounded width profile in the same polynomial space
-                # as the path so exported coefficients match drawn points.
-                wc = (width_coef if self.fit_degree == 1 else
-                      np.polynomial.polynomial.polyfit(xs, observed_width, min(2, len(c)-1)))
-                predicted = polyval(wc, xs)
-                if np.all(predicted > 0) and np.all(predicted < 1.5*max(wy)):
-                    width_coef = wc
+                # Affine boundaries use the width line directly. Only a bend
+                # consumes local width smoothing and interpolated boundaries.
+                if self.fit_degree != 1:
+                    order = np.argsort(gx[keep])
+                    wx, wy = gx[keep][order], wd[keep][order]
+                    padded = np.pad(wy, (2, 2), mode="edge")
+                    wy = np.median(np.lib.stride_tricks.sliding_window_view(padded, 5), axis=1)
+                    observed_width = np.interp(xs, wx, wy)
+                    boundary_left = np.interp(xs, wx, (ly[keep]/hs)[order])
+                    boundary_right = np.interp(xs, wx, (ry[keep]/hs)[order])
+                    wc = np.polynomial.polynomial.polyfit(xs, observed_width, min(2, len(c)-1))
+                    predicted = polyval(wc, xs)
+                    if np.all(predicted > 0) and np.all(predicted < 1.5*max(wy)):
+                        width_coef = wc
         ref[:len(width_coef)] -= self.ref_shift * width_coef
         to_out = unit_scale(len(c), hs)                         # h 单位系数 → 输出单位系数
         cy_, ry_ = polyval(c, xs), polyval(ref, xs)
@@ -461,11 +467,13 @@ class CenterlineTracker:
         if self.ref_shift and scan is not None and scan.prob_map is not None:
             ph, pw = scan.prob_map.shape
             for factor in np.linspace(1., 0., 17):
-                trial = c.copy()
-                trial[:len(width_coef)] -= factor * self.ref_shift * width_coef
-                ty = polyval(trial, xs)
-                tu, tv = self.cam.ground_to_image(xs * hs, ty * hs)
-                coords = np.c_[tu * pw / self.cam.width, tv * ph / self.cam.height]
+                # The first candidate is the full offset projected above.
+                if factor < 1.:
+                    ref = c.copy()
+                    ref[:len(width_coef)] -= factor * self.ref_shift * width_coef
+                    ry_ = polyval(ref, xs)
+                    ru, rv = self.cam.ground_to_image(xs * hs, ry_ * hs)
+                coords = np.column_stack((ru * pw / self.cam.width, rv * ph / self.cam.height))
                 finite = np.isfinite(coords).all(1)
                 uv = np.where(finite[:, None], coords, -1).round().astype(int)
                 inside = finite & (uv[:, 0] >= 0) & (uv[:, 0] < pw) & (uv[:, 1] >= 0) & (uv[:, 1] < ph)
@@ -477,18 +485,19 @@ class CenterlineTracker:
                     old = self.ref_factor
                     chosen = factor if old is None or factor <= old else min(factor, old+.08*getattr(self,"process_scale",1.))
                     self.ref_factor = chosen
-                    trial = c.copy()
-                    trial[:len(width_coef)] -= chosen*self.ref_shift*width_coef
-                    ref, ry_ = trial, polyval(trial, xs)
-                    ru, rv = self.cam.ground_to_image(xs*hs, ry_*hs)
+                    if chosen != factor:
+                        ref = c.copy()
+                        ref[:len(width_coef)] -= chosen * self.ref_shift * width_coef
+                        ry_ = polyval(ref, xs)
+                        ru, rv = self.cam.ground_to_image(xs * hs, ry_ * hs)
                     if factor < 1.0 and status == "ok":
                         status, reason, conf = "low", "右侧可见路面受限，已缩小参考路径偏移", min(conf, 0.6)
                     break
-        local_width = polyval(width_coef, xs)
-        if boundary_left is None or self.fit_degree == 1:
+        if boundary_left is None:
             # The affine reference and corridor must use the same width.
             # Interpolating clipped near rows clamps width at the nearest
             # observed row and flares an otherwise straight corridor.
+            local_width = polyval(width_coef, xs)
             boundary_left, boundary_right = cy_+local_width/2, cy_-local_width/2
         g = RoadGeometry(
             status=status, reason=reason, confidence=float(np.clip(conf, 0, 1)),

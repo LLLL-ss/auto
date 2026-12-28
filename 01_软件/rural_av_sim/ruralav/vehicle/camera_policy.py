@@ -10,11 +10,10 @@ import math
 from dataclasses import dataclass, replace
 
 from ..planning.advisory import SignalRestart, can_approach_stop
+from ..planning.camera_decision import MAX_CAMERA_AGE_S
 from .controller import DriveTarget, VehicleController
 from .mapping import MOVING_MODES, STOPPED_KMH, recorded_speed_kmh
 
-# Includes analysis, result queue and any prior exposure used for guidance.
-MAX_CAMERA_AGE_S = .6
 BRAKE_SPEED_KMH = 16.
 START_SIGNAL_HOLD = "起步信号待确认，等待当前画面确认绿灯或人工接管"
 

@@ -71,3 +71,38 @@ def test_no_road_fails_cleanly():
     tr = CenterlineTracker(cfg, cam)
     g = tr.update(ex.extract(np.zeros((WH, WW), np.float32), cam.horizon_v()), 0.0)
     assert g.status == "fail" and not g.usable and g.reason
+
+
+def test_distorted_camera_with_both_edges_visible_has_no_inferred_near_extension():
+    cfg = load_config()
+    cam = camera()
+    cam.calibrated = True
+    cam.dist = np.array([.03, .01, .002, .001, .001])
+    extractor = RoadExtractor(cfg, W, H, WW, WH)
+    tracker = CenterlineTracker(cfg, cam)
+    scan = extractor.extract(road_prob(cam, 0., 0., 0., width=2.), cam.horizon_v())
+    assert scan.ok and not np.any((scan.weight > 0) & ~(scan.left_ok | scan.right_ok))
+    road = tracker.update(scan, 0.)
+    assert road.usable and road.conf_parts["fit_degree"] == 1
+    assert road.x_near == road.conf_parts["observed_x_near_h"] * cam.height_m
+    assert "affine_near_extension" not in road.conf_parts
+
+
+def test_offset_projection_tracks_gradual_restoration_after_a_clipped_right_edge():
+    cfg, cam = load_config(), camera()
+    extractor = RoadExtractor(cfg, W, H, WW, WH)
+    tracker = CenterlineTracker(cfg, cam)
+    scan = extractor.extract(road_prob(cam, 0., 0., 0.), cam.horizon_v())
+    full = tracker.update(scan, 0.)
+    assert tracker.ref_factor == 1.
+    pavement = scan.prob_map.copy()
+    scan.prob_map[:, int(.52 * WW):] = 0.
+    tracker._geometry("ok", "", .9, {}, scan, tracker.c)
+    clipped = tracker.ref_factor
+    assert clipped < .9
+    scan.prob_map = pavement
+    restored = tracker._geometry("ok", "", .9, {}, scan, tracker.c)
+    assert tracker.ref_factor == clipped + .08
+    delta = full.ref_ground - full.center_ground
+    np.testing.assert_allclose(restored.ref_ground, full.center_ground + tracker.ref_factor * delta)
+    np.testing.assert_array_equal(restored.ref_px, np.column_stack(cam.ground_to_image(*restored.ref_ground.T)))

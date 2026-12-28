@@ -413,3 +413,65 @@ def test_braked_vehicle_needs_fresh_low_observations_and_a_verified_path_to_star
             break
     else:
         pytest.fail('A confirmed low object on a freshly verified road never released the brake')
+
+
+@pytest.mark.parametrize('fault', [None, 'conflict', 'stale', 'borrowed', 'edge', 'shadow', 'neighbour',
+                                  'predicted', 'limited', 'contrast', 'too_tall', 'missing', 'underfoot'])
+def test_tentative_paint_fit_keeps_original_obstacle_hole_and_never_advances_height_votes(fault):
+    assessor = HazardAssessor({}, 640, 480)
+    ob = _pavement_object()
+    changes = {
+        'conflict': dict(distance_conflict=True), 'stale': dict(observation_age_s=.1),
+        'borrowed': dict(distance_borrowed=True), 'edge': dict(box=(0., 401., 26., 411.)),
+        'predicted': dict(distance_source='track_predicted'), 'limited': dict(distance_limited=True),
+        'contrast': dict(classification_source='contrast'), 'too_tall': dict(box=(307., 357., 333., 411.)),
+        'missing': dict(distance_observation_m=np.nan), 'underfoot': dict(box=(307., 468., 333., 478.)),
+    }
+    ob = replace(ob, **changes.get(fault, {}))
+    objects = [ob]
+    if fault == 'neighbour':
+        objects.append(Obstacle(99, 'person', .9, (335., 374., 368., 407.)))
+    current = np.ones((240, 320), np.float32)
+    if fault == 'shadow':
+        current[204, 159] = .2
+    masked = current.copy()
+    masked[197:209, 150:170] = 0.
+    tentative = set()
+    assert not assessor.current_low_support(objects, CAM, 5., paint_only=tentative)
+    result = pipeline._paint_observation(masked, current, objects, tentative, 640, 480)
+    assert not assessor.low_streaks and not assessor.tracks and not confirmed_low_profile(ob)
+    assert not masked[204, 159]
+    assert bool(result[204, 159]) == (fault is None)
+    assert bool(tentative) == (fault is None)
+
+
+@pytest.mark.parametrize('profile', PROFILES)
+def test_stationary_paint_and_height_votes_share_only_fresh_exposures(replay, monkeypatch, profile):
+    image = road_image()
+    road = np.ones((240, 320), np.float32)
+    road[:124] = 0.
+    spec = (41, 'object', .62, (333., 383., 359., 394.))
+    observations = iter(['low'] * 5 + ['estimated'] * 4 + ['low'])
+
+    def measure(self, objects, t, pending, occlusion):
+        ob, = objects
+        ob.distance_m = ob.distance_forward_m = ob.distance_observation_m = 1.54
+        ob.distance_lateral_m = -.2
+        ob.distance_source = 'ground_depth_fused'
+        ob.distance_status = next(observations)
+        return 0.
+
+    monkeypatch.setattr(Pipeline, '_range_exposure', measure)
+    trace = replay(profile, road, [(image, (spec,), 'none')] * 10, speed_kmh=0.)
+    for i, frame in enumerate(trace):
+        target, = frame.obstacles
+        assert target.in_corridor
+        assert confirmed_low_profile(target) == (i in (7, 8))
+        if i in (7, 8):
+            assert frame.road_guidance.source == 'painted_lane'
+            assert frame.road_guidance.restart_path_verified and frame.steering_wheel_turn.valid
+            assert frame.advisory.state == 'SLOW'
+        else:
+            assert frame.advisory.state in ('WAIT', 'STOP')
+            assert not frame.road_guidance.restart_path_verified
+            assert 'occupied_near_path' in frame.advisory.decision.constraints

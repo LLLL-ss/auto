@@ -45,3 +45,19 @@ def test_clipped_rows_preserve_pixel_precision_at_float_threshold():
     assert result.ok
     expected = .25 if np.float32(.7) >= .7 else 0.
     np.testing.assert_array_equal(result.weight[:8], np.full(8, expected))
+
+
+def test_failed_scan_owns_current_probability_even_when_history_resets():
+    tracker = RoadExtractor(load_config(), 160, 120, 160, 120)
+    tracker.reset_frames = 1
+    prob = np.full((120, 160), .15, np.float32)
+    prob[3, :3] = [np.nan, np.inf, -np.inf]
+    scan = tracker.extract(prob, 50.)
+    assert not scan.ok and tracker.missed == 0
+    expected = np.nan_to_num(prob, nan=0., posinf=1., neginf=0.)
+    prob.fill(.7)
+    newer = tracker.extract(prob, 119.)
+    assert not newer.ok
+    np.testing.assert_array_equal(scan.prob_map, expected)
+    np.testing.assert_array_equal(newer.prob_map, prob)
+    assert not np.shares_memory(newer.prob_map, prob)

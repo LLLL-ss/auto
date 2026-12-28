@@ -21,7 +21,7 @@ if __name__ == "__main__":
 from ruralav import config, live
 from ruralav.video import recorded_frame_times
 from tools.benchmark_perception import benchmark_options
-from tools.benchmark_pipeline import (SAFETY_FIELDS, compare, match_camera_geometry, require_camera_models,
+from tools.benchmark_pipeline import (SAFETY_FIELDS, advice_transitions, compare, match_camera_geometry, require_camera_models,
                                       reset_replay, stage_summary, trace_frame)
 
 
@@ -237,6 +237,7 @@ def main():
         diffs = compare(base, current)
         constraints = Counter(key for row in trace if row["decision"] for key in row["decision"]["constraints"])
         reports[name] = dict(trace=trace, vs_recording=diffs, advice=dict(Counter(r["advice"] for r in trace)),
+                             advice_transitions=advice_transitions(inputs, trace),
                              constraints=dict(constraints), stages=stage_summary(stages))
         print(json.dumps(diffs), flush=True)
         gc.collect()

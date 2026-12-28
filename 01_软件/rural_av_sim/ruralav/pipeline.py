@@ -293,6 +293,31 @@ def _guidance_road_and_occlusion(road, evidence, occlusion, obstacles, width, he
     return replace(road, support_mask=support), allowed
 
 
+def _paint_observation(pavement, original, obstacles, candidates, width, height):
+    """Only let the paint fit observe current road pixels under an isolated low candidate."""
+    if not candidates:
+        return pavement
+    h, w = pavement.shape
+    if original.shape != pavement.shape:
+        candidates.clear()
+        return pavement
+    result = pavement.copy()
+    for ob in obstacles:
+        if id(ob) not in candidates:
+            continue
+        x, y, r, b = ob.box
+        a, c = int(x*w/width)-3, int(r*w/width)+4
+        top, end = int(y*h/height)-3, int(b*h/height)+4
+        if (a < 0 or top < 0 or c > w or end > h or not np.all(original[top:end, a:c] >= .95)
+                or any(other is not ob and int(other.box[0]*w/width)-3 < c and int(other.box[2]*w/width)+4 > a
+                       and int(other.box[1]*h/height)-3 < end and int(other.box[3]*h/height)+4 > top
+                       for other in obstacles)):
+            candidates.discard(id(ob))
+            continue
+        result[top:end, a:c] = original[top:end, a:c]
+    return result
+
+
 def _review_near_pavement(pavement, review):
     """Recheck a small enclosed uncertainty on this exposure with the larger road model."""
     h, w = pavement.shape
@@ -1156,6 +1181,7 @@ class Pipeline:
             self.road_failures = 0
         range_elapsed = None
         low_support = set()
+        paint_only = set()
         moving_patches = set()
         if self.cam.calibrated and (patches or covers or (isinstance(assessor, HazardAssessor)
                                          and assessor.enabled and any(o.cls in HAZARD_CLASSES for o in obstacles))):
@@ -1165,7 +1191,10 @@ class Pipeline:
             height = getattr(self.ranger, 'height_m', None)
             early_cam = replace(self.visible_verge.cam, height_m=height) if height else None
             if early_cam is not None and not wiper.active and occlusion is None and isinstance(assessor, HazardAssessor):
-                low_support = assessor.current_low_support(obstacles, early_cam, t)
+                stopped = (0. <= speed_mps <= .03 and signal is not None and signal.state == signal.raw_state == 'none'
+                           and not signal.unresolved_amber and not signal.distant_stop_candidate)
+                low_support = assessor.current_low_support(
+                    obstacles, early_cam, t, paint_only=paint_only if stopped else None)
                 moving_patches = rolling_patch_support(obstacles, patches, early_cam, assessor, speed_mps)
         # Preserve the objects and their ranges. These IDs affect pavement
         # holes only, and are separately checked before releasing the brakes.
@@ -1310,7 +1339,10 @@ class Pipeline:
             # mask, but interrupt lane samples only when it obscures the road.
             blocked = wiper.active and (occlusion is None or
                                         np.any(occlusion[max(0, int(self.horizon_v)):]))
-            marked = markings.update(img, preview_evidence, t, speed_mps, blocked,
+            # Confirm the lane and obstacle height on the same exposures.
+            # Keep all obstacle holes for the actual guidance and anchor checks.
+            paint_evidence = _paint_observation(preview_evidence, segmented[0], obstacles, paint_only, self.W, self.H)
+            marked = markings.update(img, paint_evidence, t, speed_mps, blocked,
                                      road_pixels=lane_pixels, obstacles=obstacles,
                                      crossing_signal=signal)
         contacts, verified_mask = {}, None
@@ -1538,7 +1570,8 @@ class Pipeline:
         adv, guidance, steering_wheel_turn = self._plan_camera_motion(
             road, guidance, primary_guidance, preview_guidance, motion, obstacles, speed_mps, speed_source, speed_key, t,
             signal=signal, marked=marked, markings=markings, opening=opening, route_note=route_note,
-            low_candidates=low_support, prediction=prediction, surface_hold=surface_hold,
+            low_candidates=low_support | {id(ob) for ob in obstacles if id(ob) in paint_only and ob.in_corridor},
+            prediction=prediction, surface_hold=surface_hold,
             approved_covers=approved_covers)
         wording = getattr(self, "turn_wording", None)
         if wording is not None and steering_wheel_turn is not None:

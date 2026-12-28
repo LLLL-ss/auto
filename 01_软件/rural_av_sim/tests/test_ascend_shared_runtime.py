@@ -17,6 +17,42 @@ from tools.build_ascend_kit import PIPELINE_WEIGHTS
 from tools.compare_camera_profiles import process, profiles
 
 
+def test_common_green_restart_then_stop_is_visible_even_when_all_modes_agree():
+    frames = [dict(frame=i, scene=scene, t_s=i*.2) for i, scene in enumerate("aaaaaabb")]
+    trace = [dict(frame=i, advice=state, raw_light="green", light="green", advice_reason="",
+                  blocker_kind="", decision=None) for i, state in enumerate(
+                      ("WAIT", "CRUISE", "SLOW", "WAIT", "STOP", "PASS", "WAIT", "CRUISE"))]
+    trace[3].update(raw_light="yellow", advice_reason="waiting", decision=dict(constraints=["signal_restart"]))
+    events = benchmark_pipeline.advice_transitions(frames, trace)
+    assert [row["frame"] for row in events] == [1, 3, 5, 7]
+    assert events[1]["moving_advice_s"] == .4 and events[1]["resumed_at"] == 1
+    assert events[1]["raw_light"] == "yellow" and events[1]["light"] == "green"
+    assert events[1]["constraints"] == ["signal_restart"]
+    assert "resumed_at" not in events[-1]
+    with pytest.raises(ValueError):
+        benchmark_pipeline.advice_transitions(frames, trace[:-1])
+    with pytest.raises(ValueError):
+        benchmark_pipeline.advice_transitions(frames, trace[::-1])
+
+
+def test_timing_windows_use_exposure_intervals_and_never_bridge_replay_resets():
+    frames = [dict(frame=i, scene=name) for i, name in enumerate("aaaabbbb")]
+    trace = [dict(frame=i, ms=ms) for i, ms in enumerate((300, 300, 150, 900, 300, 301, 150, 1))]
+    signal = dict(confirm_frames=4, window_s=.75)
+    report = benchmark_pipeline.timing_windows(frames, trace, signal)
+    assert report["pairs"] == 6
+    assert report["over_budget_frames"] == [2, 4]
+    assert report["windows"] == 2 and report["within_window"] == 1
+    assert benchmark_pipeline.timing_windows(frames, trace, dict(signal, confirm_frames=1))["within_window"] == 8
+    with pytest.raises(ValueError):
+        benchmark_pipeline.timing_windows(frames, trace[:-1], signal)
+    with pytest.raises(ValueError):
+        benchmark_pipeline.timing_windows(frames, trace[::-1], signal)
+    trace[2]["ms"] = float("nan")
+    with pytest.raises(ValueError):
+        benchmark_pipeline.timing_windows(frames, trace, signal)
+
+
 @pytest.fixture
 def fork_image(monkeypatch):
     # The two starting states would select opposite free exits in production.
