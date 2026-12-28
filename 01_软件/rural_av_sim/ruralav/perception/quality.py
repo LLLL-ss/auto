@@ -23,6 +23,43 @@ def refinement_can_win(scan):
                              or unobserved_fraction(scan) <= MAX_UNOBSERVED_FRACTION))
 
 
+def clipped_pavement(scan):
+    """Strong semantic pavement with both verges outside the near field of view."""
+    if (not scan.ok or scan.prob_map is None or not scan.seg_prob >= .95
+            or not unobserved_fraction(scan) >= .5):
+        return None
+    prob = scan.prob_map
+    pavement = prob[prob.shape[0] // 2:] >= .8
+    if not pavement.size or not np.all(pavement[len(pavement)*2//3:].mean(axis=1) >= .97):
+        return None
+    return pavement
+
+
+def clipped_near_rows(scan):
+    """Both verges leave the image throughout the closest two thirds of the scan.
+
+    The extractor orders the rows near to far. A positive weight with no
+    observed edge requires a full-width run and measured central pavement.
+    Missing rows, inferred single edges and box exclusions are not enough.
+    """
+    n = (2 * len(scan.weight) + 2) // 3
+    return bool(scan.ok and n and np.all((scan.weight[:n] > 0)
+                                         & ~(scan.left_ok[:n] | scan.right_ok[:n])))
+
+
+def same_clipped_view(review, t, pavement):
+    """Bound redundant work by the last actual trial, never by a skipped frame."""
+    if review is None or pavement is None:
+        return False
+    observed, mask = review
+    if not 0. < t - observed <= .6 or pavement.shape != mask.shape:
+        return False
+    delta = pavement != mask
+    # A local interruption (e.g. a narrow transverse gap) can be tiny in area.
+    return bool(delta.mean() <= .015 and delta.mean(axis=1).max() <= .15
+                and delta.mean(axis=0).max() <= .12)
+
+
 def needs_refinement(road, threshold=.65):
     if road.status == "ok" and road.confidence >= threshold:
         return False

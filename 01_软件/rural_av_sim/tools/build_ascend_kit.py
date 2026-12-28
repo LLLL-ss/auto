@@ -2,8 +2,8 @@
 
 Pass --replay-dir to reuse an extracted simulation replay instead of the local
 historical recordings. Its manifest.json is a list of objects with frame (local
-640x480 JPEG name), scene, t_s (relative seconds), speed_kmh (or null), and
-sha256 (hex digest of that JPEG). Only include authorized synthetic captures.
+640x480 JPEG or PNG name), scene, t_s (relative seconds), speed_kmh (or null),
+and sha256 (hex digest of that file). Only include authorized synthetic captures.
 """
 from __future__ import annotations
 
@@ -36,14 +36,14 @@ FILES = (
         "selfcalib/egomotion", "selfcalib/tracks",
         "geometry/__init__", "geometry/camera", "geometry/calibration", "geometry/horizon", "geometry/poly")),
     *(f"ruralav/planning/{name}.py" for name in (
-        "advisory", "anchored_guidance", "corridor_steering", "geometric_reasoning", "guidance_selection",
+        "advisory", "anchored_guidance", "camera_decision", "corridor_steering", "geometric_reasoning", "guidance_selection",
         "local_cruise", "marked_lane", "observation", "paired_support", "prediction", "reference_filter",
         "road_guidance", "road_preview", "roaming", "steering_wheel", "steering", "verge_confidence", "visual_stop")),
     *(f"ruralav/perception/{name}.py" for name in (
         "approach_path", "autoware_color", "centerline", "detection_trace", "display_centerline", "display_mask",
-        "lamp_surface", "local_lane", "cover_geometry",
+        "lamp_surface", "local_lane", "cover_geometry", "pavement_patch",
         "motion", "passing", "person_review", "preview_verge", "quality", "range_tracking", "ranging",
-        "reference_offset", "road_extract", "road_loss", "road_motion", "shadow", "side_opening", "surface",
+        "reference_offset", "road_extract", "road_loss", "road_motion", "shadow", "side_opening", "surface", "surface_evidence",
         "traffic_light", "turn_geometry", "verge_fit", "visible_verge", "wiper", "zebra")),
     "tools/benchmark_perception.py", "ruralav/__init__.py", "ruralav/config.py", "ruralav/types.py",
     "ruralav/vehicle/__init__.py", "ruralav/vehicle/protocol.py", "configs/bytetrack_occlusion.yaml",
@@ -77,7 +77,7 @@ README = """# 昇腾 910B2 离线验证
     npu-smi info
     python -c "import lap; print(lap.__version__)"
     python -c "import torch, torch_npu; print(torch.__version__, torch_npu.__version__, torch_npu.npu.device_count())"
-    python tools/benchmark_perception.py --config configs/cloud_ascend.yaml --device npu:0 --out results/npu0{perception_reference} --repeats 4 frames/01.jpg frames/02.jpg frames/03.jpg
+    python tools/benchmark_perception.py --config configs/cloud_ascend.yaml --device npu:0 --out results/npu0{perception_reference} --repeats 4 {examples}
     python tools/benchmark_pipeline.py --config configs/cloud_ascend.yaml --device npu:0 --out results/pipeline0.json{pipeline_reference}
 
 车端离线开发板可改用 configs/vehicle_ascend.yaml。先跑单卡，第二卡独立进程改用 npu:1 与不同输出文件。
@@ -162,9 +162,9 @@ def selected_replay(directory: Path, files: dict) -> list:
         if not isinstance(row, dict) or set(row) != {"frame", "scene", "t_s", "speed_kmh", "sha256"}:
             raise ValueError("Expected only frame, scene, t_s, speed_kmh and sha256")
         name, scene, t, speed = row["frame"], row["scene"], row["t_s"], row["speed_kmh"]
-        if (not isinstance(name, str) or not re.fullmatch(r"[\w.-]+\.jpg", name)
+        if (not isinstance(name, str) or not re.fullmatch(r"[\w.-]+\.(jpg|png)", name)
                 or name.casefold() in names or not isinstance(scene, str) or not re.fullmatch(r"[\w.-]+", scene)):
-            raise ValueError("Expected unique local JPEG names and simple scene identifiers")
+            raise ValueError("Expected unique local JPEG or PNG names and simple scene identifiers")
         if (type(t) not in (int, float) or not math.isfinite(t) or t < 0
                 or (previous_scene == scene and t <= previous_t)
                 or (speed is not None and (type(speed) not in (int, float) or not math.isfinite(speed) or speed < 0))):
@@ -173,7 +173,8 @@ def selected_replay(directory: Path, files: dict) -> list:
         if path.parent != directory or not path.is_file():
             raise ValueError(f"Missing or external image: {name}")
         data = path.read_bytes()
-        if not data.startswith(b"\xff\xd8") or hashlib.sha256(data).hexdigest() != row["sha256"]:
+        header = b"\x89PNG\r\n\x1a\n" if name.endswith(".png") else b"\xff\xd8"
+        if not data.startswith(header) or hashlib.sha256(data).hexdigest() != row["sha256"]:
             raise ValueError(f"Unexpected replay image or digest: {name}")
         image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if image is None or image.shape != (480, 640, 3):
@@ -182,7 +183,7 @@ def selected_replay(directory: Path, files: dict) -> list:
         files["replay/"+name] = path
         previous_scene, previous_t = scene, t
     for i, row in enumerate((rows[0], rows[len(rows)//2], rows[-1]), 1):
-        files[f"frames/{i:02d}.jpg"] = files["replay/"+row["frame"]]
+        files[f"frames/{i:02d}{Path(row['frame']).suffix}"] = files["replay/"+row["frame"]]
     return rows
 
 
@@ -232,6 +233,7 @@ def build(out: Path, pipeline_reference: Path | None = None, *, replay_dir: Path
         option = " --reference reference/pipeline_cuda.json"
     extra["README.md"] = README.format(
         pipeline_reference=option, perception_reference="" if replay_dir else " --reference reference/cuda.npz",
+        examples=" ".join(sorted(name for name in files if name.startswith("frames/"))),
         frames=len(frames), scenes=len({row["scene"] for row in frames})).encode()
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "x") as kit:
@@ -252,6 +254,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path, help="New private ZIP archive, no overwrite")
     parser.add_argument("--pipeline-reference", type=Path, help="Include a verified CUDA pipeline report")
     parser.add_argument("--replay-dir", type=Path, help="Explicit synthetic replay directory with manifest.json "
-                        "and at least three 640x480 JPGs. Omits the historical CUDA perception reference.")
+                        "and at least three 640x480 JPGs or PNGs. Omits the historical CUDA perception reference.")
     args = parser.parse_args()
     build(args.output, args.pipeline_reference, replay_dir=args.replay_dir)

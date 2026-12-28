@@ -304,11 +304,52 @@ class AmberRecheck:
         return allowed and self.count >= self.required
 
 
+class SignalRestart:
+    """One transition rule for planning and for the last check before sending.
+
+    Each consumer advances on its own exposure clock. The sender may miss
+    frames, or have an intervening brake, so it must never copy a clearance
+    counter or a release from the planner.
+    """
+
+    def __init__(self, release_frames):
+        self.pending = False
+        self.amber = AmberRecheck(release_frames)
+
+    def require_green(self):
+        self.pending = True
+        self.amber.reset()
+
+    def update(self, signal, stamp, *, stopped, fresh, can_release, stationary,
+               clear, allow_amber, after_non_signal_stop=False, review=True, review_fresh=True):
+        prior = self.pending
+        self.pending = pending_start_signal(
+            signal, prior, stopped=stopped, can_release=fresh and can_release,
+            after_non_signal_stop=after_non_signal_stop)
+        green_release = prior and not self.pending
+        if not self.pending or not review:
+            self.amber.reset()
+        elif self.amber.observe(signal, stamp, first=not prior, fresh=fresh and review_fresh,
+                                stationary=stationary, clear=clear, allowed=allow_amber):
+            self.pending = False
+            self.amber.reset()
+        return green_release
+
+
 class _QueueLead(NamedTuple):
     track_id: int
     seen_at: float
     box: tuple
     lateral_m: float
+
+
+class _VehicleObservation(NamedTuple):
+    t: float
+    lateral: float
+    forward: float
+    left: float
+    right: float
+    reliable: bool
 
 
 class AdvisoryFSM:
@@ -358,19 +399,28 @@ class AdvisoryFSM:
         self.blind_since = None
         self.weak = deque()
         self.ahead_seen = {}
+        self.approaching_tracks = {}
         self.still_since = None
         self.yaw = deque()
         self.release_now = False
         self.right_active = False
         self.light_memory = None
-        self.start_signal_pending = False
-        self._amber = AmberRecheck(self.release)
+        self.restart = SignalRestart(self.release)
         self.waiting_for_green = False
         self.queue_lead = None
         self.blocker_clear_frames = self.release
         self.hazard_in_path = False
         self.last_update = None
         self.restart_candidate = None
+
+    @property
+    def start_signal_pending(self):
+        return self.restart.pending
+
+    @start_signal_pending.setter
+    def start_signal_pending(self, value):
+        self.restart.pending = value
+        self.restart.amber.reset()
 
     def _right_heading(self, t: float, yaw_rate_deg_s: float) -> float:
         """Heading change to the right over the last moments, in degrees (positive = turned right)."""
@@ -395,6 +445,7 @@ class AdvisoryFSM:
             self.calm = self.blocker_clear_frames = 0
             self.fail_since = self.blind_since = self.still_since = None
             self.ahead_seen.clear()
+            self.approaching_tracks.clear()
         self.restart_candidate = None
         fresh_frame = math.isfinite(t) and (self.last_update is None or t > self.last_update)
         if fresh_frame:
@@ -407,6 +458,11 @@ class AdvisoryFSM:
             yaw_rate_deg_s, corridor_verified, first_exposure=first_exposure)
         if fresh_frame:
             self.hazard_in_path = any(ob.in_corridor and ob.cls in HAZARD_CLASSES for ob in obs)
+            crossing = self._entering_vehicle(obs, t, calibrated, speed_mps, yaw_rate_deg_s)
+            if crossing is not None and SEVERITY[want] < SEVERITY['WAIT']:
+                ob = obs[crossing]
+                want, index, kind = 'WAIT', crossing, 'ahead'
+                why = f'{CLS_TEXT[ob.cls]}#{ob.track_id} 正在横向进入车前，停车让行'
         if not fresh_frame:
             # Stale observations can raise an alarm but must not erase a
             # continuously observed queue on the active camera timeline.
@@ -435,16 +491,10 @@ class AdvisoryFSM:
             # A slow approach is not a new start. Never request braking on
             # the strength of a single lamp candidate while rolling.
             stopped = abs(speed_mps) <= .03
-            prior_pending = self.start_signal_pending
-            self.start_signal_pending = pending_start_signal(
-                signal, prior_pending, stopped=stopped, can_release=fresh_frame)
-            if self.start_signal_pending and self._amber.observe(
-                    signal, t, first=not prior_pending, fresh=fresh_frame, stationary=stopped,
-                    clear=not opening and corridor_available and (corridor_verified or road.status == 'ok'),
-                    allowed=want in ('CRUISE', 'SLOW', 'PASS') and not self.waiting_for_green):
-                self.start_signal_pending = False
-            if not self.start_signal_pending:
-                self._amber.reset()
+            self.restart.update(
+                signal, t, stopped=stopped, fresh=fresh_frame, can_release=True, stationary=stopped,
+                clear=not opening and corridor_available and (corridor_verified or road.status == 'ok'),
+                allow_amber=want in ('CRUISE', 'SLOW', 'PASS') and not self.waiting_for_green)
             if stopped and self.start_signal_pending and want in ("CRUISE", "SLOW", "PASS"):
                 want, why = "WAIT", "起步时检测到红黄灯，等待当前画面确认绿灯"
                 index, kind = None, ""
@@ -468,6 +518,60 @@ class AdvisoryFSM:
                 return Advisory(self.state, f"{self.base_reason}（等待解除 {self.calm}/{self.release}）")
         self.state, self.base_reason, self.calm = want, why, 0
         return Advisory(want, why, blocker_index=index, blocker_kind=kind)
+
+    def _entering_vehicle(self, obs, t, calibrated, speed, yaw_rate):
+        """Anticipate an inward crossing on a straight approach before corridor overlap.
+
+        Use the same ByteTrack ID for three consecutive detector observations.
+        Range drift alone can be caused by the ground fit. Require the box to
+        translate inward too, including its trailing edge. No extrapolated box
+        is ever published or used to clear a stop.
+        """
+        previous, self.approaching_tracks = self.approaching_tracks, {}
+        if not (self.emergency_enabled and calibrated and self.moving < speed < math.inf
+                and abs(yaw_rate) < 2.):
+            return None
+        nearest = None
+        for i, ob in enumerate(obs):
+            if (ob.cls not in ('car', 'truck', 'bus') or ob.track_id is None
+                    or ob.detection_source != 'detector' or ob.observation_age_s != 0.
+                    or ob.detector_box is None or ob.wiper_contact_occluded
+                    or ob.distance_source != 'ground_depth_fused' or not ob.distance_valid
+                    or ob.distance_borrowed or ob.distance_conflict
+                    or ob.distance_status not in ('measured', 'estimated', 'low')
+                    or not 0. < ob.distance_forward_m <= self.slow_d
+                    or not math.isfinite(ob.distance_lateral_m)):
+                continue
+            left, top, right, bottom = ob.detector_box
+            if not (left < right and top < bottom and all(map(math.isfinite, ob.detector_box))):
+                continue
+            c = _VehicleObservation(t, ob.distance_lateral_m, ob.distance_forward_m,
+                                    left, right, ob.distance_status != 'low')
+            history = previous.get(ob.track_id, ())
+            if history and not 0. < t - history[-1].t <= .5:
+                history = ()
+            self.approaching_tracks[ob.track_id] = history[-1:] + (c,)
+            # edge_flank describes separation now. A crossing starts outside
+            # the path. It must still satisfy both metric and image motion.
+            if len(history) < 2 or ob.in_corridor:
+                continue
+            a, b = history
+            # A poor third range can corroborate two good ones but cannot
+            # establish a trajectory by itself. Both sides use the same test.
+            side = 1 if a.lateral > 0 else -1
+            if not (a.reliable and b.reliable and a.lateral*side > b.lateral*side > c.lateral*side > 0.
+                    and abs(a.lateral) > self.vehicle_half
+                    and c.forward <= a.forward and c.forward <= self.stop_d + speed*self.reaction):
+                continue
+            shift = (a.lateral-c.lateral)*side
+            if (shift <= self.ahead_drift or (abs(c.lateral)-self.vehicle_half)*(t-a.t) > shift*self.reaction
+                    or (b.left+b.right-a.left-a.right)*side <= 0.
+                    or (c.left+c.right-b.left-b.right)*side <= 0.
+                    or min((c.left-a.left)*side, (c.right-a.right)*side) < .25*(a.right-a.left)):
+                continue
+            if nearest is None or c.forward < obs[nearest].distance_forward_m:
+                nearest = i
+        return nearest
 
     def _evaluate(self, road: RoadGeometry, obs: list[Obstacle], t: float, calibrated: bool, signal=None,
                   speed_mps: float = math.nan, corridor_available: bool = True,

@@ -129,14 +129,19 @@ class VehicleController:
         self._estop_again_at = -math.inf
         self._estop_request = False
         self._pending_stop_until = -math.inf   # 已收到、尚未发出的相机急停，仅限本次自动输出
+        self._rolling_stop = False      # 行驶中普通停车的松油门和制动是同一序列
         self._estop_clear_since: float | None = None
         self._parking = False
         self._slow_tapped = False
         self._status_request = False
+        self._status_queries = deque(maxlen=64)
+        self._query_started = -math.inf
+        self._untracked_queries = 0
         self._manual: deque[Command] = deque()
         self._manual_epoch = 0          # 人工指令队列每被清空一次加一；在途的人工指令据此得知队列已不是原来那一个
         self._pending: _Step | None = None
         self.last_rolling_brake_at = -math.inf  # 行驶中发出停车制动的时刻，和相机采集时间用同一单调时钟
+        self.last_brake_at = -math.inf  # 包括初次建立制动、重复急停，供近处占道清除确认使用
         self._in_sequence = False       # 这次规划处在换挡 / 起步 / 停车挂空挡的序列里（可能正在等间隔）
         self._retry_at: float | None = None
         self._t_send = self._t_gear = self._t_throttle = self._t_steer = self._t_status = -math.inf
@@ -152,6 +157,7 @@ class VehicleController:
         self._drop_manual()
         self._target, self._target_time, self._steer_desired, self._steer_time = DriveTarget(), None, None, None
         self._pending_stop_until = -math.inf
+        self._rolling_stop = False
         self._steer_trend = 0
         self.motion, self.gear = ("braked" if self.motion == "estop" else "unknown"), "?"
         self.throttle = self.brake = self.steer = None
@@ -216,9 +222,11 @@ class VehicleController:
         self._drop_manual()
         self._retry_at = None           # 每次按下都立即发一次，不等上一次失败后的重试间隔
 
-    def emergency_stop_sent(self) -> None:
+    def emergency_stop_sent(self, now: float | None = None) -> None:
         """AT+B1 已由链路在状态机之外直接发出成功（收发线程出错时）：未送达的人工急停不必再发，
         车辆按已急刹处理（随后的 link_lost 不再记“恢复后先停车”）。"""
+        if now is not None:
+            self.last_brake_at = now
         self._estop_request = False
         self.engaged = self._parking = False
         self.motion, self.gear, self.throttle, self.brake = "estop", "?", None, None
@@ -256,6 +264,15 @@ class VehicleController:
     def set_target(self, target: DriveTarget, now: float, *, stop_until: float | None = None) -> None:
         if target.mode not in MODES:
             raise ValueError(f"未知行驶方式：{target.mode!r}")
+        # START releases the brake. A veto during the write must survive
+        # until we have explicitly stopped, even if a clear frame arrives.
+        starting = self._pending is not None and self._pending.command.kind == 'start'
+        if self.engaged and (self.motion == 'rolling' or starting or self._rolling_stop):
+            if target.mode == 'hold':
+                self._rolling_stop = True
+            elif self._rolling_stop and target.mode != 'estop':
+                # 不缓存制动前的行驶目标，停车后由新画面重新决定。
+                target = DriveTarget('hold', None, '等待停车制动完成')
         if target.mode == "estop":
             self._estop_clear_since = None
             # 收发线程可能还在处理上一条指令。后续帧不能抹掉尚未发出的急停，
@@ -271,8 +288,26 @@ class VehicleController:
                 self._steer_trend = 1 if desired > self._steer_desired else -1
             self._steer_desired, self._steer_time = desired, now
 
+    def limit_throttle(self, original: DriveTarget, limited: DriveTarget) -> None:
+        """Apply only to the matching command. Keep exposure, watchdog and steering clocks."""
+        if (original is self._target and original.mode in ('slow', 'cruise')
+                and limited.mode in (original.mode, 'coast') and limited.throttle_floor >= original.throttle_floor
+                and original.valid_until == limited.valid_until and original.steer_units == limited.steer_units):
+            self._target = limited
+
     def request_status(self) -> None:
         self._status_request = True
+
+    def reset_queries(self) -> None:
+        self._status_queries.clear()
+        self._untracked_queries = 0
+
+    def answer_query(self, unmatched: float = -math.inf) -> float:
+        """Old requests without retained times still own their reply slots."""
+        if self._untracked_queries:
+            self._untracked_queries -= 1
+            return -math.inf
+        return self._status_queries.popleft() if self._status_queries else unmatched
 
     def _allowed_while_latched(self, command: Command) -> bool:
         """急停锁定期间可以发的人工指令：急刹、状态查询、刹车（不含 AT+X0 松刹车）、松开油门、挂空挡、
@@ -336,6 +371,11 @@ class VehicleController:
         """在原曝光有效期内，待发的自动急停同样禁止提前起步。"""
         return self.engaged and now <= self._pending_stop_until
 
+    def stopping(self, now: float) -> bool:
+        """从行驶中请求停车到制动发出，含重试间隔。滑行松油门不算停车。"""
+        return (self.brake_in_flight or self.camera_stop_pending(now)
+                or (self.engaged and self._rolling_stop))
+
     @property
     def in_control(self) -> bool:
         """本软件是否向车辆发过、或正要发状态查询以外的指令。只连接并查询过状态时为假。"""
@@ -346,11 +386,17 @@ class VehicleController:
         if self._pending is not None:
             return None
         self._pending = self._plan(now)
+        if self._pending is not None and self._pending.command.kind == 'status':
+            # A reply may have been sampled while sendall was blocked. Only
+            # the dispatch time is a lower bound on the sample timestamp.
+            self._query_started = now
         return self._pending.command if self._pending else None
 
     def sent(self, now: float) -> None:
-        if self.motion == 'rolling' and self.brake_in_flight:
-            self.last_rolling_brake_at = now
+        if self.brake_in_flight:
+            self.last_brake_at = now
+            if self.motion == 'rolling' or self._rolling_stop:
+                self.last_rolling_brake_at = now
         step, self._pending = self._pending, None
         if step is None:
             return
@@ -364,6 +410,9 @@ class VehicleController:
             self._t_steer = now
         elif kind == "status":
             self._t_status = now
+            if len(self._status_queries) == self._status_queries.maxlen:
+                self._untracked_queries += 1
+            self._status_queries.append(min(now, self._query_started))
         self.commanded = self.commanded or kind != "status"
         self._retry_at, self.failures, self.link_down = None, 0, False
         step.apply(now)
@@ -372,6 +421,12 @@ class VehicleController:
         step, self._pending = self._pending, None
         self._retry_at = now + self.retry
         self.failures += 1
+        if step is not None and step.command.kind == 'start' and self.engaged:
+            # A failed write does not prove that the brake stayed applied.
+            self.motion, self.throttle, self.brake = 'unknown', None, None
+            self._rolling_stop = True
+            if self._target.mode != 'estop':
+                self._target = DriveTarget('hold', None, '起步未确认，重新制动')
         if step is not None and step.command.kind == "status" and self.link_down:
             # 链路已按中断处理：查询照常按 status_interval_s 进行（用来发现恢复），不按重试间隔加密。
             self._t_status = now
@@ -520,6 +575,9 @@ class VehicleController:
         """松油门，再刹车。已处于刹车状态时返回 None。"""
         if self.motion == "braked":
             return None
+        if self.motion == 'rolling':
+            # 看门狗或转向缺失也可直接触发停车，未必经过 set_target(hold)。
+            self._rolling_stop = True
         if self.throttle != self.released:
             return _Step(protocol.throttle(self.released), self._set_throttle(self.released))
         return _Step(protocol.brake(self.hold_brake), self._after_brake)
@@ -654,6 +712,7 @@ class VehicleController:
         return apply
 
     def _after_brake(self, _now) -> None:
+        self._rolling_stop = False
         self.motion, self.brake = "braked", self.hold_brake
 
     def _after_start(self, now) -> None:
@@ -673,6 +732,7 @@ class VehicleController:
 
     def _after_estop(self, now) -> None:
         # 急刹后的挡位由车辆决定，这里按未知处理：重新起步必须再走 空挡→前进挡。
+        self._rolling_stop = False
         self._pending_stop_until = -math.inf
         manual, self._estop_request = self._estop_request, False
         self.motion, self.gear, self.throttle, self.brake = "estop", "?", None, None

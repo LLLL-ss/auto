@@ -27,7 +27,8 @@ from . import protocol
 from .carla_status import MAX_LANE_STATUS_AGE_S, MAX_REPLY_AGE_S, CarlaStatus, parse_carla_status
 from .controller import MODE_TEXT, DriveTarget, VehicleController
 from .mapping import MOVING_MODES, steer_basis, target_from_result
-from .transport import UDP_REJECTED, RemoteRejected, SendResult, ServerControlApi, create_transport, estop_repeat
+from .transport import (UDP_REJECTED, RemoteRejected, SendResult, ServerControlApi, TcpTransport,
+                        create_transport, estop_repeat)
 from ..config import camera_vision_active, carla_live_vehicle
 from .camera_policy import CameraFeedback, CameraPolicy, MAX_CAMERA_AGE_S, START_SIGNAL_HOLD
 
@@ -86,6 +87,9 @@ class VehicleLink:
         self._carla_status: CarlaStatus | None = None
         self._lane_frame = None
         self._lane_frame_at = -math.inf
+        self._lane_sample_at = -math.inf
+        self._speed_stamp = 0
+        self._lane_speed = None
         self._collision_latched = False
         self._collision_hits: int | None = None
         self.server_control: bool | None = None
@@ -126,8 +130,14 @@ class VehicleLink:
     def connect(self) -> None:
         """启动收发线程并用 AT+STA 检查链路；结果通过 snapshot() 读取。"""
         with self._lock:
+            active = self._thread is not None and self._thread.is_alive()
+            if active and self.controller.engaged:
+                if self.target.mode in MOVING_MODES:
+                    self.hold('重新检查车辆连接，等待新的车辆回报和画面')
+                else:
+                    self.camera_policy.interrupt()
             self._clear_report()
-            if self._thread is not None and self._thread.is_alive():
+            if active:
                 self.connection, self.error = "checking", ""
                 self._unanswered = 0
                 self.controller.request_status()
@@ -179,12 +189,15 @@ class VehicleLink:
 
     def _camera_feedback(self, now):
         """Translate the connected adapter's measurements. Never use a UI setpoint as feedback."""
+        if self.controller.engaged and self.connection not in USABLE:
+            return CameraFeedback(veto='等待重新确认车辆连接')
         if not carla_live_vehicle(self.options):
             return None
         status = self._fresh_carla_status(now)
         if not self._camera_status_ready(status) or self._collision_latched:
             return CameraFeedback(veto='等待本机 CARLA 相机回报')
-        return CameraFeedback(status.speed_kmh, 'carla_telemetry', self._lane_frame_at + MAX_LANE_STATUS_AGE_S)
+        return CameraFeedback(status.speed_kmh, 'carla_telemetry', self._lane_sample_at + MAX_LANE_STATUS_AGE_S,
+                              observed_at=self._lane_sample_at)
 
     @property
     def _start_signal_pending(self):
@@ -193,7 +206,7 @@ class VehicleLink:
     def _guard_start_signal(self, result, target, was_approaching, now, fresh):
         return self.camera_policy._guard_start_signal(result, target, was_approaching, now, fresh)
 
-    def update(self, result, live: bool = True) -> None:
+    def update(self, result, live: bool = True) -> DriveTarget | None:
         """提交一帧分析结果。只有播放中送来的新画面才是行驶目标：
 
         - 与上一次提交是同一帧（暂停时切换图层、改参考比例引起的重绘）：不是新的画面结果，直接忽略，
@@ -213,7 +226,7 @@ class VehicleLink:
             # this live exposure must still reach the pending-stop latch.
             if duplicate and not (live and current_exposure and target.mode == "estop"
                                   and self.target.mode != "estop"):
-                return
+                return self.target if self.controller.engaged and live else None
             self._last_frame = frame
             previous, self._last_video_t = self._last_video_t, result.t_s
             video_step = result.t_s - previous if previous is not None else 0.
@@ -228,6 +241,9 @@ class VehicleLink:
             elif not live:
                 target = DriveTarget("hold", None, "播放暂停")
             fresh = live and now >= self._hold_until and (previous is None or video_step > 0.)
+            if (fresh and self.controller.engaged and not self._outage
+                    and self.camera_policy.superseded_cruise(result, target, self.target, now)):
+                return self.target
             target = self.camera_policy.evaluate(
                 result, target, now, fresh=fresh, outage=self._outage,
                 feedback=self._camera_feedback(now) if target.mode in MOVING_MODES else None)
@@ -238,14 +254,16 @@ class VehicleLink:
             if self._frame_rows and self._log_writer is not None:
                 # 在起步和新鲜度检查之后记录最终目标，避免把视觉建议误当成执行原因。
                 self._event("FRAME", detail=self._frame_detail(result), quiet=True)
+            accepted = target if self.controller.engaged and live else None
         self._wake.set()
+        return accepted
 
     def hold(self, reason: str) -> None:
         """立即改为刹车等待（暂停播放、开始拖动进度条）。暂停之后不再有新帧，update 里 live=False 那一支
         走不到，不在这里刹车就要等看门狗。之后的新帧照常按 update 的规则决定目标。"""
         with self._lock:
             target = DriveTarget("hold", None, reason)
-            self.camera_policy.interrupt_approach()
+            self.camera_policy.interrupt()
             if self.target == target:
                 return
             self.target = target
@@ -264,7 +282,7 @@ class VehicleLink:
                 raise RuntimeError(f"服务端刹车 API 失败：{exc}") from exc
             else:
                 with self._lock:
-                    self.controller.emergency_stop_sent()
+                    self.controller.emergency_stop_sent(self.clock())
                     self.controller.estop_latched = True
                     self._sync_server_snapshot(data.get("state"))
                     self._event("INFO", detail="人工刹车已交由车载服务端处理")
@@ -438,6 +456,12 @@ class VehicleLink:
         # Keep the frame number across reconnects. Only an advancing
         # camera frame can restore the measurement after a link loss.
         self._lane_frame_at = -math.inf
+        self._lane_sample_at = -math.inf
+        # A recheck does not drain the receive buffer. Retain outstanding
+        # requests until the connection that owns them is actually closed.
+        if not isinstance(self.transport, TcpTransport) or self.transport.sock is None:
+            self.controller.reset_queries()
+            self._speed_stamp = 0
         self._reported_vehicle = {}
         self._reported_at = self._pressure_at = -math.inf
         self._server_stamp = 0
@@ -617,6 +641,7 @@ class VehicleLink:
                 "sent_steer": c.steer,
                 "note": self._collision_lock_reason() if self._collision_latched else c.note,
                 "mode": self.target.mode, "mode_text": MODE_TEXT[self.target.mode],
+                "start_signal_pending": self.camera_policy.start_signal_pending,
                 "reason": self.target.reason, "steer_target": self.target.steer_units,
                 "steer_goal": c.steer_goal, "steer_limit": c.steer_limit,
                 "steer_wheel_deg": None if self.steer_basis is None else self.steer_basis[0],
@@ -709,7 +734,7 @@ class VehicleLink:
                 result = SendResult(False, error=f"{type(failure).__name__}: {failure}")
         with self._lock:
             if result is not None and result.ok:
-                self.controller.emergency_stop_sent()
+                self.controller.emergency_stop_sent(self.clock())
             self.controller.link_lost()
             self._clear_report()
             if self.controller.estop_pending:
@@ -727,6 +752,15 @@ class VehicleLink:
         while not self._stop:
             now = self.clock()
             with self._lock:
+                # A queued status can already veto START or throttle when its
+                # timer and the next command slot coincide. TCP reads here are
+                # bounded and nonblocking. Never wait on a relay before braking.
+                if (isinstance(self.transport, TcpTransport) and self.transport.sock is not None
+                        and self.controller.engaged and self.target.mode in MOVING_MODES
+                        and not self.controller.estop_pending and not self.controller.stopping(now)):
+                    due = self._reply_due is not None and now >= self._reply_due
+                    self._read_reply(probe=not due)
+                    now = self.clock()
                 if (self.camera_policy.rolling_only and self.controller.engaged and self.controller.motion != 'rolling'
                         and self.target.mode in MOVING_MODES):
                     self.hold('起步等待本帧路面确认')
@@ -799,17 +833,28 @@ class VehicleLink:
             self._event("INFO", detail="链路恢复：中断时车辆正按本软件的指令行驶，先停车并挂空挡")
             self._wake.set()
 
-    def _read_reply(self) -> None:
-        """状态查询发出 return_delay_s 之后：读取回传，并据此判断对端是否还在接收。"""
+    def _read_reply(self, *, probe=False) -> None:
+        """Early TCP checks honor vetoes but an empty probe is not a missed query."""
         reply = self.transport.read_reply()
         with self._lock:
-            visible, self._reply_visible = self._reply_visible, False
-            if getattr(self.transport, "rejected", False):
+            closed = isinstance(self.transport, TcpTransport) and self.transport.sock is None
+            if probe and not closed and not reply:
+                return
+            visible = self._reply_visible
+            if closed or not probe or any(line.startswith('STA ') for line in reply.splitlines()):
+                self._reply_visible, self._reply_due = False, None
+            if closed:
+                # Retain an explicit collision or rejection in the last lines,
+                # then revoke all driving authority from the closed socket.
+                if reply:
+                    self._consume_reply(reply, visible)
+                self._down('lost', 'TCP 连接已断开，等待重新确认车辆状态')
+            elif getattr(self.transport, "rejected", False):
                 # UDP：状态查询被对端拒收。指令没有人接收，不能显示为已连接。
                 self.transport.rejected = False
                 self._down("unreachable", UDP_REJECTED)
             else:
-                self._consume_reply(reply, visible, query_completed=True)
+                self._consume_reply(reply, visible, query_completed=not probe)
 
     def _consume_reply(self, reply: str, visible: bool, query_completed: bool = False) -> None:
         """解析随发送或延迟读取返回的同一套状态/拒绝回复。"""
@@ -846,6 +891,8 @@ class VehicleLink:
 
     def _rejected_reply(self, reply: str, visible: bool) -> None:
         parts = reply.split(maxsplit=2)
+        if len(parts) == 3 and parts[1] == protocol.STATUS.text:
+            self.controller.answer_query()
         reason = parts[-1]
         if "权限" in reason or "本机遥控中" in reason:
             match = re.search(r" STAMP=([0-9]{1,20})$", reason)
@@ -887,25 +934,53 @@ class VehicleLink:
         self.last_reply = reply
         self._last_reply_at = self.clock()
         self._carla_status = parse_carla_status(reply)
+        # The server may have sampled the speed before a just-delivered
+        # brake. Use the oldest outstanding request as a lower bound. Read
+        # replies in order, even when several arrived in one TCP packet.
         if carla_live_vehicle(self.options):
             status = self._carla_status
+            # The ordered vehicle server returns exactly one stamped status
+            # per query. HTTP snapshots have a separate sequence. An unrelated
+            # serial summary or repeated stamp must not advance this queue.
+            if isinstance(self.transport, TcpTransport):
+                queried_at = -math.inf
+                if status is not None and stamp > self._speed_stamp:
+                    self._speed_stamp = stamp
+                    queried_at = self.controller.answer_query()
+            else:
+                # Standalone camera replays can inject a measurement directly.
+                queried_at = self.controller.answer_query(self._last_reply_at)
             # The camera clock also drives read-only telemetry. A missing
             # steering calibration prevents motion, not a speed reading.
             ready = self._camera_status_ready(status)
             if ready and (self._lane_frame is None or status.frame > self._lane_frame):
                 self._lane_frame = status.frame
+                self._lane_speed = status.speed_kmh
                 self._lane_frame_at = self._last_reply_at
-            elif not ready or status.frame != self._lane_frame:
+                self._lane_sample_at = min(queried_at, self._last_reply_at)
+            elif (not ready or status.frame != self._lane_frame
+                  or status.speed_kmh != self._lane_speed):
                 self._lane_frame_at = -math.inf
-            if self.controller.engaged and self.target.mode in MOVING_MODES:
-                if not ready or not math.isfinite(self._lane_frame_at):
-                    self.hold('仿真回报失效')
+            if self.controller.engaged:
+                if (not ready or not math.isfinite(self._lane_frame_at)
+                        or not 0. <= self._last_reply_at - self._lane_sample_at <= MAX_LANE_STATUS_AGE_S):
+                    reason = '仿真回报失效'
                 elif not status.vision_tl14:
-                    self.hold('仿真转向标尺不匹配')
+                    reason = '仿真转向标尺不匹配'
                 else:
                     reason = self.camera_policy.feedback_veto(status.speed_kmh)
-                    if reason:
+                if reason:
+                    if self.target.mode in MOVING_MODES:
                         self.hold(reason)
+                    else:
+                        self.camera_policy.interrupt()
+                elif self.target.mode in MOVING_MODES:
+                    limited = self.camera_policy.limit_throttle(self.target, status.speed_kmh)
+                    if limited != self.target:
+                        self.controller.limit_throttle(self.target, limited)
+                        self.target = limited
+        else:
+            self.controller.answer_query()
         self._answers, self._unanswered = True, 0
         changed = self._alive("dry_run" if self.transport.kind == "dry_run" else "online")
         self._handle_carla_status(self._carla_status)
@@ -937,7 +1012,7 @@ class VehicleLink:
             return None
         limit = MAX_REPLY_AGE_S
         if carla_live_vehicle(self.options) and self._camera_status_ready(status):
-            replied_at = min(replied_at, self._lane_frame_at)
+            replied_at = min(replied_at, self._lane_frame_at, self._lane_sample_at)
             limit = MAX_LANE_STATUS_AGE_S
         age = (self.clock() if now is None else now) - replied_at
         return status if 0. <= age <= limit else None
@@ -1005,7 +1080,13 @@ class VehicleLink:
         blocker = boxes[index] if isinstance(index, int) and 0 <= index < len(boxes) else None
         guidance = getattr(result, "road_guidance", None)
         turn = getattr(result, "steering_wheel_turn", None)
+        decision = getattr(result.advisory, "decision", None)
         return json.dumps({
+            "initial_state": text(decision, "initial_state"),
+            "initial_reason": text(decision, "initial_reason"),
+            "constraints": getattr(decision, "constraints", ()),
+            "planner_signal_pending": bool(getattr(decision, "signal_pending", False)),
+            "waiting_for_green": bool(getattr(decision, "waiting_for_green", False)),
             "advisory_reason": text(result.advisory, "reason"),
             "target_reason": text(self.target, "reason"),
             "signal_state": text(signal, "state"),

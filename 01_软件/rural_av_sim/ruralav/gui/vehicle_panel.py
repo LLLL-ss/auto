@@ -794,7 +794,7 @@ class VehicleWindow(QWidget):
         self.calibration.raise_()
         self.calibration.activateWindow()
 
-    def on_frame(self, result, live: bool = True) -> None:
+    def on_frame(self, result, live: bool = True):
         """live=False：这一帧是暂停时显示的（逐帧移动、跳转后停住），车辆刹车等待。"""
         if self.link is None or self._closing_deadline is not None:
             return
@@ -809,7 +809,7 @@ class VehicleWindow(QWidget):
             if type(captured) not in (int, float) or not math.isfinite(captured):
                 self.link.hold('等待有采集时刻的实时画面')
                 return
-        self.link.update(result, live)
+        return self.link.update(result, live)
 
     def hold(self, reason: str) -> None:
         """暂停播放、开始拖动进度条：车辆立即刹车等待，不等看门狗。"""

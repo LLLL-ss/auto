@@ -29,7 +29,20 @@ def _class_sum(probabilities, labels):
     """Slice contiguous model channels without copying a host index list to CUDA."""
     if labels and labels == list(range(labels[0], labels[0]+len(labels))):
         return probabilities[labels[0]:labels[0]+len(labels)].sum(0)
+    if labels and probabilities.device.type == "cuda":
+        # Pole and sign are separated by traffic light in Cityscapes.
+        return torch.stack([probabilities[i] for i in labels]).sum(0)
     return probabilities[labels].sum(0)
+
+
+def _read_maps(*maps):
+    """Read differently sized semantic maps with one device synchronization."""
+    present = [value for value in maps if value is not None]
+    if len(present) < 2 or present[0].device.type != "cuda":
+        return tuple(None if value is None else value.cpu().numpy() for value in maps)
+    packed = torch.cat([value.flatten() for value in present]).cpu()
+    parts = iter(packed.split([value.numel() for value in present]))
+    return tuple(None if value is None else next(parts).view(value.shape).numpy() for value in maps)
 
 
 class RoadSegmenter(ABC):
@@ -57,10 +70,13 @@ class RoadSegmenter(ABC):
             x = (x - m) / s
         return x[None]
 
-    def _to_work(self, p: torch.Tensor) -> np.ndarray:
+    def _work_tensor(self, p: torch.Tensor) -> torch.Tensor:
         w, h = self.work_size
         p = torch.nn.functional.interpolate(p[None, None].float(), size=(h, w), mode="bilinear", align_corners=False)
-        return p[0, 0].clamp_(0, 1).cpu().numpy()
+        return p[0, 0].clamp_(0, 1)
+
+    def _to_work(self, p: torch.Tensor) -> np.ndarray:
+        return self._work_tensor(p).cpu().numpy()
 
 
 class SegFormerRoad(RoadSegmenter):
@@ -96,17 +112,25 @@ class SegFormerRoad(RoadSegmenter):
         self.inference = FixedShapeInference(lambda x: self.model(pixel_values=x).logits,
                                               c.get("cuda_graph", True), self.label)
 
-    @torch.inference_mode()
-    def predict(self, img_bgr: np.ndarray) -> np.ndarray:
-        self._scene_probabilities = None
+    def _probabilities(self, img_bgr):
         x = self._to_tensor(img_bgr, self.input_size, True)
         if self.half:
             x = x.half()
-        logits = self.inference(x).float()
-        probabilities = torch.softmax(logits, 1)[0]
+        return torch.softmax(self.inference(x).float(), 1)[0]
+
+    @torch.inference_mode()
+    def predict_contexts(self, img_bgr, *, person, surface):
+        """Compute requested channels on one exposure before waiting for the host."""
+        self._scene_probabilities = None
+        probabilities = self._probabilities(img_bgr)
         self._scene_probabilities = probabilities
-        p = _class_sum(probabilities, self.idx)
-        return self._to_work(p)
+        road = self._work_tensor(_class_sum(probabilities, self.idx))
+        human = self._person_tensor(probabilities) if person else None
+        sidewalk = self._surface_tensor(probabilities) if surface else None
+        return _read_maps(road, human, sidewalk)
+
+    def predict(self, img_bgr: np.ndarray) -> np.ndarray:
+        return self.predict_contexts(img_bgr, person=False, surface=False)[0]
 
     @torch.inference_mode()
     def submit(self, img_bgr: np.ndarray):
@@ -118,36 +142,34 @@ class SegFormerRoad(RoadSegmenter):
         covers the shared fixed-shape input/output buffers of the graph.
         """
         with self._submit_lock:
-            x = self._to_tensor(img_bgr, self.input_size, True)
-            if self.half:
-                x = x.half()
-            probabilities = torch.softmax(self.inference(x).float(), 1)[0]
-        w, h = self.work_size
-        resize = lambda p: torch.nn.functional.interpolate(
-            p[None, None].float(), size=(h, w), mode="bilinear", align_corners=False)[0, 0].clamp_(0, 1)
-        road = resize(_class_sum(probabilities, self.idx))
-        sidewalk = resize(_class_sum(probabilities, self.sidewalk_idx)) if self.sidewalk_idx else None
-        return road, sidewalk
+            probabilities = self._probabilities(img_bgr)
+        road = self._work_tensor(_class_sum(probabilities, self.idx))
+        return road, self._surface_tensor(probabilities)
 
     @staticmethod
     def collect(handle):
-        road, sidewalk = handle
-        return road.cpu().numpy(), None if sidewalk is None else sidewalk.cpu().numpy()
+        return _read_maps(*handle)
+
+    def _person_tensor(self, p):
+        if p is None or not self.human_idx or not self.fixture_idx:
+            return None
+        return torch.stack((_class_sum(p, self.human_idx), _class_sum(p, self.fixture_idx)))
+
+    def _surface_tensor(self, p):
+        if p is None or not self.sidewalk_idx:
+            return None
+        return self._work_tensor(_class_sum(p, self.sidewalk_idx))
 
     @torch.inference_mode()
     def person_context(self):
         """Read two semantic channels from this frame; do not run the model again."""
-        p = self._scene_probabilities
-        if p is None or not self.human_idx or not self.fixture_idx:
-            return None
-        return torch.stack((_class_sum(p, self.human_idx), _class_sum(p, self.fixture_idx))).cpu().numpy()
+        value = self._person_tensor(self._scene_probabilities)
+        return None if value is None else value.cpu().numpy()
 
     @torch.inference_mode()
     def surface_context(self):
-        p = self._scene_probabilities
-        if p is None or not self.sidewalk_idx:
-            return None
-        return self._to_work(_class_sum(p, self.sidewalk_idx))
+        value = self._surface_tensor(self._scene_probabilities)
+        return None if value is None else value.cpu().numpy()
 
 
 class TwinLiteRoad(RoadSegmenter):

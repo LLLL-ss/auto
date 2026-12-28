@@ -290,19 +290,79 @@ class VehicleAnchoredGuidance:
 
     def _blocked(self, left, right, camera, scale):
         """Index of the first cross-section that touches a detected object box (len if none)."""
-        if not self.boxes:
+        if not self.boxes or not len(left):
             return len(left)
         # Vehicle body width, without the safety margin: an object beside the
         # path (a parked car) must not shorten the band.
         inset = .5*(1.-self.body/self.half)
-        weights = np.linspace(inset, 1.-inset, 7)[None, :, None]
+        # A perspective projection maps a line to a line. With lens distortion
+        # follow the projected curve with four subsegments between each
+        # original pair of vertices, keeping all seven original contacts.
+        samples = 25 if camera.dist is not None else 2
+        weights = np.linspace(inset, 1.-inset, samples)[None, :, None]
         ground = left[:, None, :]*(1.-weights)+right[:, None, :]*weights
-        uv = self._project(camera, scale, ground.reshape(-1, 2)).reshape(len(left), -1, 2)
-        hit = np.zeros(len(left), bool)
+        uv = self._project(camera, scale, ground.reshape(-1, 2)).reshape(ground.shape)
+        a, b = uv[:, :-1], uv[:, 1:]
+        # A homography can cross infinity in either direction. Clip each
+        # branch in ground coordinates before testing its visible segments.
+        # For a pinhole only the part in front of the camera can be seen.
+        station = None
+        if camera.H is not None or not np.isfinite(uv).all():
+            if camera.H is None:
+                normal = np.array([math.cos(camera.yaw), math.sin(camera.yaw)])*math.cos(camera.pitch)
+                depth = ground @ normal / scale + camera.height_m*math.sin(camera.pitch)
+                planes = (depth,)
+                near = 1.e-6
+            else:
+                row = np.linalg.inv(camera.H)[2]
+                depth = ground @ row[:2] / scale + row[2]
+                planes = (depth, -depth)
+                near = 1.e-12
+            sections = []
+            for z in planes:
+                p, q = z[:, :-1], z[:, 1:]
+                crossing = (p >= near) != (q >= near)
+                if not crossing.any():
+                    continue
+                # Keep the finite endpoint and intersect the other end with
+                # the near plane. Never connect points across a projection pole.
+                u, v = ground[:, :-1][crossing], ground[:, 1:][crossing]
+                # Interpolating exactly on the cutoff can round back onto
+                # the invalid side. Bound the rounding by the segment depths.
+                z0, z1 = p[crossing], q[crossing]
+                padding = 32.*np.finfo(float).eps*np.maximum(np.abs(z0), np.abs(z1))
+                t = np.clip((near+padding-z0)/(z1-z0), 0., 1.)
+                edge = self._project(camera, scale, u+t[:, None]*(v-u))
+                end = np.where((p[crossing] >= near)[:, None], a[crossing], b[crossing])
+                sections.append((np.nonzero(crossing)[0], end, edge))
+            if sections:
+                valid = (depth[:, :-1] >= near) & (depth[:, 1:] >= near)
+                if camera.H is not None:
+                    valid |= (depth[:, :-1] <= -near) & (depth[:, 1:] <= -near)
+                sections.append((np.nonzero(valid)[0], a[valid], b[valid]))
+                station, a, b = (np.concatenate(parts) for parts in zip(*sections))
+
+        # Separating axis test for a closed segment and an axis-aligned box:
+        # the image axes and the segment normal. Keep subpixel coordinates
+        # (cv2.clipLine rounds to integers). Only clip the box to the image.
+        low, high = np.minimum(a, b), np.maximum(a, b)
+        dx, dy = np.moveaxis(b-a, -1, 0)
+        tol = 32.*np.finfo(float).eps*max(camera.width, camera.height)
+        hit = np.zeros(dx.shape, bool)
         for x1, y1, x2, y2 in self.boxes:
-            inside = (uv[..., 0] >= x1) & (uv[..., 0] <= x2) & (uv[..., 1] >= y1) & (uv[..., 1] <= y2)
-            hit |= inside.any(axis=1)
-        ids = np.flatnonzero(hit)
+            x1, y1 = max(x1, 0.), max(y1, 0.)
+            x2, y2 = min(x2, camera.width), min(y2, camera.height)
+            if x2 < x1 or y2 < y1:
+                continue
+            overlap = ((low[..., 0] <= x2+tol) & (high[..., 0] >= x1-tol)
+                       & (low[..., 1] <= y2+tol) & (high[..., 1] >= y1-tol))
+            if overlap.any():
+                x, y = .5*(x1+x2)-a[..., 0], .5*(y1+y2)-a[..., 1]
+                radius = np.abs(dx)*(.5*(y2-y1)+tol) + np.abs(dy)*(.5*(x2-x1)+tol)
+                hit |= overlap & (np.abs(dx*y-dy*x) <= radius)
+        if station is not None:
+            return int(station[hit].min(initial=len(left)))
+        ids = np.flatnonzero(hit.any(axis=1))
         return int(ids[0]) if len(ids) else len(left)
 
     def _fraction(self, pixels, camera, mask, *, bottom=None):

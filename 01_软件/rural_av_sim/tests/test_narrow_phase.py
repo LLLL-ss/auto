@@ -7,6 +7,411 @@ from ruralav.perception.lamp_surface import separated_yellow_rims, side_paint_wi
 from ruralav.types import TrafficLamp
 
 
+def _tiny_red_to_green_pair(*, faults=()):
+    from ruralav.perception.traffic_light import _registered_disc_pair
+
+    old = np.zeros((40, 80, 3), np.uint8)
+    now = old.copy()
+    faces = []
+    cores = []
+    for x in (20, 50):
+        y = 10
+        crop = old[y-1:y+7, x-2:x+2]
+        crop[0, 1:3] = (30, 55, 250)
+        crop[1, 1:3] = (30, 55, 250)
+        crop[2, 1:3] = (45, 145, 200)
+        crop[5, 1:3] = (45, 145, 200)
+        before = crop.copy()
+        current = now[y-1:y+7, x-2:x+2]
+        current[2, 1:3] = (45, 145, 200)
+        current[5, 1:3] = (45, 145, 200)
+        current[6, 1:3] = (150, 245, 180)
+        current[7, 1:3] = (70, 100, 135)
+        faces.append((x+.5, y+.5, before))
+        cores.append((x+.5, y+5.5))
+    if 'one_lens' in faults:
+        now[15, 50] = 0
+    if 'yellow_middle' in faults:
+        now[12, 20] = (20, 238, 230)
+    if 'red_still_lit' in faults:
+        now[10, 20] = (25, 45, 250)
+    if 'housing_changed' in faults:
+        now[9, 18] = (150, 180, 230)
+    return _registered_disc_pair(now, faces, cores)
+
+
+@pytest.mark.parametrize('faults,expected', [
+    ((), True), (('one_lens',), False), (('yellow_middle',), False),
+    (('red_still_lit',), False), (('housing_changed',), False),
+])
+def test_registered_tiny_pair_requires_both_fixed_lamps_to_switch(faults, expected):
+    assert _tiny_red_to_green_pair(faults=faults) is expected
+
+
+def _rim_exposures():
+    old = np.full((480, 640, 3), 55, np.uint8)
+    now = old.copy()
+    for x in (304, 334):
+        before = old[199:207, x-1:x+1]
+        before[0] = (60, 145, 195)
+        before[1] = ((60, 125, 200), (110, 175, 252))
+        before[2] = before[5] = (18, 158, 189)
+        before[2, 0] = (4, 212, 244)
+        before[3:5, 0] = (42, 115, 138)
+        before[3:5, 1] = (74, 86, 93)
+        before[6] = (55, 80, 83)
+        face = now[199:207, x-1:x+1]
+        face[:] = before
+        face[:2] = (63, 89, 104)
+        face[4, 0] = (46, 124, 158)
+        face[6] = ((124, 188, 176), (180, 250, 205))
+        face[7] = (87, 140, 155)
+    return old, now
+
+
+@pytest.mark.parametrize('x', [304, 334])
+@pytest.mark.parametrize('fault', ['clear', 'middle', 'centre', 'flashed', 'changed', 'no_rim', 'upper',
+                                   'missing', 'weak', 'glare', 'isolated', 'dim_green', 'dim_blue', 'moved'])
+def test_static_warm_rim_needs_two_current_green_lenses(x, fault):
+    from ruralav.perception.traffic_light import _registered_disc_pair
+
+    old, now = _rim_exposures()
+    if fault == 'clear':
+        other = 334 if x == 304 else 304
+        now[203, other-1] = old[203, other-1]
+    elif fault == 'middle':
+        now[202, x] = (35, 245, 250)
+    elif fault == 'centre':
+        old[203, x] = now[203, x] = (46, 124, 158)
+    elif fault == 'flashed':
+        old[203, x-1] = (42, 106, 138)
+    elif fault == 'changed':
+        old[203, x-1] = (42, 115, 132)
+    elif fault == 'no_rim':
+        old[202, x-1] = now[202, x-1] = (110, 115, 138)
+    elif fault == 'upper':
+        now[200, x] = (60, 80, 244)
+    elif fault == 'missing':
+        now[205, x] = old[205, x]
+    elif fault == 'weak':
+        now[205, x] = (180, 250, 221)
+    elif fault == 'glare':
+        now[205, x] = 250
+    elif fault == 'isolated':
+        now[205, x-1] = (124, 188, 184)
+    elif fault == 'dim_green':
+        old[205, x-1, 1] = 104
+    elif fault == 'dim_blue':
+        now[205, x-1, 0] = 114
+    elif fault == 'moved':
+        now[203, x+1] = 100
+    faces = _red_faces(old, [(304.5, 200.5), (334.5, 200.5)])
+    assert _registered_disc_pair(now, faces, [(304.5, 205.5), (334.5, 205.5)]) == (fault == 'clear')
+
+
+@pytest.mark.parametrize('fault', ['clear', 'stale', 'duplicate', 'turn', 'conflict', 'interrupted'])
+def test_static_warm_rim_requires_four_fresh_matching_exposures(fault):
+    from ruralav.perception.traffic_light import TrafficLightRecognizer
+    from test_traffic_light import light
+
+    old, now = _rim_exposures()
+    reader = TrafficLightRecognizer({}, 640, 480)
+    boxes = [light((x-2, 198, x+3, 208)) for x in (304, 334)]
+    for i in range(4):
+        signal = reader.update(old, boxes, .2*i)
+    assert signal.state == 'red' and reader.sim_red_pending
+    for i in range(4):
+        stamp = .8 + .2*i
+        image, boxes = now.copy(), []
+        if fault == 'stale':
+            stamp += 2.5
+        elif fault == 'duplicate':
+            stamp = .8
+        elif fault == 'conflict':
+            image[200:203, 318:321] = (12, 24, 247)
+            boxes.append(light((317, 199, 322, 208), .9))
+        elif fault == 'interrupted' and i == 2:
+            image[205, 334] = 55
+        signal = reader.update(image, boxes, stamp, 20. if fault == 'turn' else 0.)
+        if i == 3 and fault == 'clear':
+            assert signal.state == signal.raw_state == 'green'
+            assert signal.green_pair_frames == 4 and signal.observation_age_s == 0.
+        else:
+            assert signal.state != 'green' and reader.sim_red_pending
+
+
+def _sampled_lower_pair(*, mirror=False, wide_upper=False):
+    from test_traffic_light import light
+
+    old = np.full((480, 640, 3), 65, np.uint8)
+    now = old.copy()
+    boxes = []
+    for x in (302, 336):
+        boxes.append(light((x-2, 189, x+2, 200), .47))
+        upper = old[190:199, x-1:x+1]
+        upper[2] = upper[5] = (22, 165, 190)
+        if x == 302:
+            upper[5, 1] = (18, 216, 242)  # Stationary yellow divider.
+        lower = now[190:199, x-1:x+1]
+        lower[:] = upper
+        upper[:2] = (80, 174, 252)
+        if x == 302:
+            upper[0, 1] = (85, 172, 242)
+        elif not wide_upper:
+            upper[:2, 0] = 65
+        # Both lower apertures light over two rows. Only one row survives
+        # the strict green mask. On the right just one column survives.
+        cols = slice(0 if x == 302 else 1, 2)
+        lower[6, cols] = (128, 198, 172)
+        lower[7, cols] = (171, 253, 205)
+        lower[8] = (169, 195, 195)
+        if x == 336:
+            lower[7, 0] = (101, 232, 230)
+    if mirror:
+        old, now = old[:, ::-1].copy(), now[:, ::-1].copy()
+        for ob in boxes:
+            x1, y1, x2, y2 = ob.box
+            ob.box = 640-x2, y1, 640-x1, y2
+    return old, now, boxes
+
+
+def _stopped_at_sampled_pair(old, boxes):
+    from ruralav.perception.traffic_light import TrafficLightRecognizer
+
+    reader = TrafficLightRecognizer({}, 640, 480)
+    for i in range(4):
+        signal = reader.update(old, boxes, .2*i)
+    assert signal.state == 'red' and reader.sim_red_pending
+    assert len(reader.red_faces) == 2
+    return reader
+
+
+@pytest.mark.parametrize('mirror', [False, True])
+@pytest.mark.parametrize('wide_upper', [False, True])
+@pytest.mark.parametrize('fault', ['clear', 'middle', 'removed_divider'])
+def test_registered_lower_pair_rejects_a_new_amber_beside_a_fixed_rim(mirror, wide_upper, fault):
+    old, now, boxes = _sampled_lower_pair(mirror=mirror, wide_upper=wide_upper)
+    reader = _stopped_at_sampled_pair(old, boxes)
+    x = 640-1-302 if mirror else 302
+    if fault == 'middle':
+        # Two disconnected warm pixels previously escaped the ordinary
+        # upper-slot check, although a single one vetoed the same pair.
+        now[193, x] = (60, 238, 252)
+    elif fault == 'removed_divider':
+        now[195, x] = 65
+    for i in range(4):
+        signal = reader.update(now, boxes, .8+.2*i)
+        if fault == 'clear' and i == 3:
+            assert signal.state == signal.raw_state == 'green'
+            assert signal.green_pair_frames == 4 and signal.observation_age_s == 0.
+        else:
+            assert signal.state != 'green' and reader.sim_red_pending
+        if fault != 'clear':
+            assert not reader.pair_votes and signal.green_pair_frames == 0
+
+
+@pytest.mark.parametrize('fault', ['middle', 'other_middle', 'adjacent_red', 'red', 'moved', 'halo',
+                                   'weak', 'missing', 'stale', 'flow', 'wiper', 'occluded', 'short',
+                                   'conflict', 'turn', 'duplicate', 'expired'])
+def test_registered_lower_pair_discards_interrupted_votes(fault):
+    from test_traffic_light import light
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    for i in range(2):
+        reader.update(now, boxes, .8+.2*i)
+    assert len(reader.pair_votes) == 2
+    changed, signals = now.copy(), boxes[:]
+    signals[1] = light(boxes[1].box, boxes[1].score)
+    if fault == 'middle':
+        changed[193, 302] = (60, 238, 252)
+    elif fault == 'other_middle':
+        changed[194, 336] = (60, 238, 252)
+    elif fault == 'adjacent_red':
+        changed[194, 335] = (41, 95, 249)
+    elif fault == 'red':
+        changed[191, 302] = old[191, 302]
+    elif fault == 'moved':
+        changed = np.roll(changed, 1, axis=1)
+    elif fault == 'halo':
+        changed[196, 336] = old[196, 336]
+    elif fault == 'weak':
+        changed[197, 336] = (171, 239, 205)
+    elif fault == 'missing':
+        signals.pop()
+    elif fault == 'stale':
+        signals[1].observation_age_s = .1
+    elif fault == 'flow':
+        signals[1].detection_source = 'optical_flow'
+    elif fault == 'wiper':
+        signals[1].wiper_overlap = True
+    elif fault == 'occluded':
+        signals[1].wiper_contact_occluded = True
+    elif fault == 'short':
+        signals[1].box = (334., 189., 338., 196.)
+    elif fault == 'conflict':
+        changed[191:195, 318:321] = (28, 43, 250)
+        signals.append(light((317, 189, 322, 200)))
+    stamp = {'duplicate': 1., 'expired': 3.}.get(fault, 1.2)
+    signal = reader.update(changed, signals, stamp, 18. if fault == 'turn' else 0.)
+    assert signal.state != 'green' and reader.sim_red_pending and not reader.pair_votes
+    for i in range(4):
+        signal = reader.update(now, boxes, stamp+.2*(i+1))
+        if fault == 'expired' or i < 3:
+            assert signal.state != 'green' and reader.sim_red_pending
+        else:
+            assert signal.state == 'green' and signal.green_pair_frames == 4
+
+
+@pytest.mark.parametrize('fault', ['middle', 'other_middle', 'upper', 'missing', 'stale', 'flow', 'wiper', 'halo'])
+@pytest.mark.parametrize('duration,interval', [(2, .08), (22, .2)])
+def test_registered_lower_pair_cannot_reacquire_through_conflict(fault, duration, interval):
+    from ruralav.planning.advisory import pending_start_signal
+    from test_traffic_light import light
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    for i in range(4):
+        signal = reader.update(now, boxes, .8+.2*i)
+    assert signal.state == 'green' and signal.green_pair_frames == 4
+    changed, damaged = now.copy(), [boxes[0], light(boxes[1].box, boxes[1].score)]
+    if fault == 'middle':
+        changed[193, 302] = (60, 238, 252)
+    elif fault == 'other_middle':
+        changed[194, 336] = (60, 238, 252)
+    elif fault == 'upper':
+        changed[191, 302] = old[191, 302]
+    elif fault == 'missing':
+        damaged.pop()
+    elif fault == 'stale':
+        damaged[1].observation_age_s = .1
+    elif fault == 'flow':
+        damaged[1].detection_source = 'optical_flow'
+    elif fault == 'wiper':
+        damaged[1].wiper_overlap = True
+    elif fault == 'halo':
+        changed[196, 336] = 65
+    # The short interruption stays inside the ordinary colour window.
+    # The long one outlives both the 0.6 s and 4 s position memories.
+    for i in range(1, duration+1):
+        signal = reader.update(changed, damaged, 1.4+interval*i)
+        assert pending_start_signal(signal, True, stopped=True)
+        assert not reader.pair_votes and signal.green_pair_frames == 0
+    if duration*interval > 4.:
+        assert reader.green_reference is None
+    for i in range(1, 5):
+        signal = reader.update(now, boxes, 1.4+interval*(duration+i))
+        assert pending_start_signal(signal, True, stopped=True) == (i < 4)
+        if i == 4:
+            assert signal.state == signal.raw_state == 'green'
+            assert signal.green_pair_frames == 4 and signal.observation_age_s == 0.
+
+
+@pytest.mark.parametrize('switch', ['moved', 'reset', 'next_red'])
+def test_registered_lower_pair_new_scene_uses_only_current_lamps(switch):
+    from test_traffic_light import light
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    for i in range(4):
+        signal = reader.update(now, boxes, .8+.2*i)
+    assert signal.state == 'green' and signal.green_pair_frames == 4
+    changed = now.copy()
+    changed[193, 302] = (60, 238, 252)
+    for i in range(1, 8):
+        reader.update(changed, boxes, 1.4+.2*i)
+    if switch == 'reset':
+        reader.reset()
+    elif switch == 'moved':
+        now = np.roll(now, 16, axis=1)
+        boxes = [light((x+16, y, right+16, bottom)) for x, y, right, bottom in (ob.box for ob in boxes)]
+    else:
+        for i in range(4):
+            signal = reader.update(old, boxes, 3.+.2*i)
+        assert signal.state == 'red' and reader.sim_red_pending
+    stamp = 3.8 if switch == 'next_red' else 3.
+    for i in range(4):
+        signal = reader.update(now, boxes, stamp+.2*i)
+        assert (signal.state == signal.raw_state == 'green' and signal.observation_age_s == 0.) == (i == 3)
+    assert signal.green_pair_frames == 4 and not reader.sim_red_pending
+
+
+@pytest.mark.parametrize('change', ['wider', 'narrower', 'taller', 'shift', 'gap', 'turn', 'duplicate'])
+@pytest.mark.parametrize('released', [False, True])
+def test_registered_middle_conflict_cannot_hide_behind_a_different_lower_blob(change, released):
+    from ruralav.planning.advisory import pending_start_signal
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    stamp = .6
+    if released:
+        for i in range(4):
+            stamp = .8+.2*i
+            signal = reader.update(now, boxes, stamp)
+        assert signal.green_pair_frames == 4
+    changed = now.copy()
+    changed[193, 302] = (60, 238, 252)
+    if change == 'wider':
+        changed[197, 335] = changed[197, 336]
+    elif change == 'narrower':
+        changed[197, 301] = 65
+    elif change == 'taller':
+        changed[196, 301:303] = changed[197, 301:303]
+    elif change == 'shift':
+        changed = np.roll(changed, 1, axis=1)
+    elif change == 'gap':
+        stamp += .55
+    elif change == 'duplicate':
+        stamp = reader.last_t
+        signal = reader.update(changed, boxes, stamp)
+        assert pending_start_signal(signal, True, stopped=True)
+    for i in range(1, 15):
+        yaw = 20. if change == 'turn' and i == 1 else 0.
+        signal = reader.update(changed, boxes, stamp+.08*i, yaw)
+        assert pending_start_signal(signal, True, stopped=True)
+        assert not signal.green_pair_frames
+
+
+@pytest.mark.parametrize('offset', [6, 16, -15])
+def test_registered_lower_pair_cannot_donate_green_votes_to_another_scene(offset):
+    from ruralav.planning.advisory import pending_start_signal
+    from test_traffic_light import light
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    for i in range(4):
+        signal = reader.update(now, boxes, .8+.2*i)
+    assert signal.green_pair_frames == 4
+    shifted = np.roll(now, offset, axis=1)
+    other = [light((x+offset, y, right+offset, bottom)) for x, y, right, bottom in (ob.box for ob in boxes)]
+    for i in range(1, 5):
+        signal = reader.update(shifted, other, 1.4+.08*i)
+        assert pending_start_signal(signal, True, stopped=True) == (i < 4)
+    assert signal.green_pair_frames == 4
+
+
+@pytest.mark.parametrize('wait', [0, 28])
+@pytest.mark.parametrize('top', [127, 182])
+def test_registered_pair_does_not_latch_onto_a_different_horizontal_head(wait, top):
+    from ruralav.planning.advisory import pending_start_signal
+    from test_traffic_light import GREEN, housing, light
+
+    old, now, boxes = _sampled_lower_pair()
+    reader = _stopped_at_sampled_pair(old, boxes)
+    for i in range(4):
+        signal = reader.update(now, boxes, .8+.2*i)
+    assert signal.green_pair_frames == 4
+    for i in range(1, wait+1):
+        reader.update(np.zeros_like(now), [], 1.4+.2*i)
+    # A single resolved horizontal head can span both previous positions.
+    image, box = housing(GREEN, at=(275, top))
+    image = image[:480, :640].copy()
+    for i in range(1, 5):
+        signal = reader.update(image, [light(box)], 1.4+.2*wait+.08*i)
+        assert pending_start_signal(signal, True, stopped=True) == (i < 4)
+    assert signal.green_pair_frames == 0
+
+
 @pytest.mark.parametrize('mirror', [False, True])
 @pytest.mark.parametrize('fault', ['clear', 'bright', 'no_panel', 'red', 'dark', 'compact',
                                    'strong', 'round', 'white', 'unpaired', 'single_ink'])

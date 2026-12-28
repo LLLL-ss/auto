@@ -108,13 +108,13 @@ class MarkedLane:
                 and 0. < abs(far)-abs(previous.center(10.)) <= .35
                 and self._clear_of_crossings(image))
 
-    def _paired_dashes(self, image, lane):
+    def _paired_dashes(self, image, lane, *, samples=None):
         """Check the measured paint on a bend, independently of its fitted centre."""
         short, long = sorted((lane.left_continuous_m, lane.right_continuous_m))
         if not (lane.reason == "tracking" and lane.extent_m >= 10. and lane.residual_m <= .025
                 and 1.5 <= short < 5. and long >= 6. and abs(lane.center(7.)) >= .5):
             return False
-        rows, offsets, strength = self.detector.candidates(image)
+        rows, offsets, strength = self.detector.candidates(image) if samples is None else samples
         x = self.detector.forward[rows]
         lateral = (offsets-lane.center(x)) / np.hypot(1., lane.slope + 2.*lane.quadratic*x)
         strong = (x <= lane.extent_m) & (strength >= 25.)
@@ -628,7 +628,7 @@ class MarkedLane:
                 confirmed.add(id(ob))
         return confirmed
 
-    def _visible_pavement(self, image, mask, pavement, road_pixels, obstacles, *, crossing=False):
+    def _visible_pavement(self, image, mask, pavement, road_pixels, obstacles, *, crossing=False, samples=None):
         selected = mask != 0
         if np.all(pavement[selected] >= .5):
             return True
@@ -637,7 +637,6 @@ class MarkedLane:
         if road_pixels is None or not np.all(road_pixels[selected] >= .5):
             return False
         h, w = mask.shape
-        samples = None
         confirmed = set()
         for ob in obstacles:
             left, top, right, bottom = ob.box
@@ -1041,7 +1040,7 @@ class MarkedLane:
                 return a, b
         return (a+cut, b) if side > 0 else (a, b-cut)
 
-    def _split_dash(self, image, lane):
+    def _split_dash(self, image, lane, *, samples=None):
         # The near fit ends at 10 m. On a straight the next white dash
         # can fall just beyond it. Require a second, independently visible
         # pair of rows on the same line without extending the steering fit.
@@ -1053,7 +1052,7 @@ class MarkedLane:
                 or abs(lane.quadratic) > .002 or abs(lane.slope) > .035
                 or max(abs(lane.center(x)-prev.center(x)) for x in (3., 5., 7.)) > .08):
             return False
-        rows, lateral, strength = self.detector.candidates(image)
+        rows, lateral, strength = self.detector.candidates(image) if samples is None else samples
         x = self.detector.forward[rows]
         matches = (np.abs(lateral-lane.center(x)-1.75) <= .12) & (strength >= 20.)
         close = np.unique(rows[matches & (x >= 5.) & (x <= 10.)])
@@ -1061,7 +1060,7 @@ class MarkedLane:
         return bool(len(close) == 2 and close[1]-close[0] == 1 and len(far) >= 2
                     and np.any(np.diff(far) == 1))
 
-    def _faint_stripes(self, image, lane):
+    def _faint_stripes(self, image, lane, *, samples=None):
         # A lightly shaded divider can fall below the strong-contrast
         # threshold even while both boundaries fit on the current image.
         # Require continuity with the last confirmed lane AND current paint.
@@ -1070,7 +1069,7 @@ class MarkedLane:
                 or min(lane.left_rows, lane.right_rows) < 7 or lane.residual_m > .10
                 or max(abs(lane.center(x)-self.previous.center(x)) for x in (3., 5., 7.)) > .12):
             return False
-        idx, offsets, _ = self.detector.candidates(image)
+        idx, offsets, _ = self.detector.candidates(image) if samples is None else samples
         x = self.detector.forward[idx]
         gap = np.abs(offsets-lane.center(x)) / np.hypot(1., lane.slope+2.*lane.quadratic*x)
         rows = np.unique(idx[(x <= 5.) & (np.abs(gap-1.75) <= .20)])
@@ -1199,13 +1198,17 @@ class MarkedLane:
             return self._clear("车道观测中断，等待新画面")
         if self.times and interrupted(t, self.times, self.gap):
             self._clear("")
-        lane = self.lane = self.detector.estimate(image, previous=self.previous if self.locked else None)
+        # A capture backend can overwrite the same array for the next exposure.
+        # Keep paint local to this call, including retries and pavement checks.
+        samples = self.detector.candidates(image) if self.detector.accepts(image) else None
+        previous = self.previous if self.locked else None
+        lane = self.lane = self.detector.estimate(image, previous=previous, samples=samples)
         if (lane.reason == "weak_anchor" and not lane.extent_m and self.locked
                 and self.previous is not None and self.previous.reason in ("tracking", "paired_retry", "short_bend")):
             # A dashed bend can fail the wide search by a few centimetres.
             # Refit to the current measurements, never copy the prior curve.
             prev = self.previous
-            idx, offsets, strengths = self.detector.candidates(image)
+            idx, offsets, strengths = samples
             retry = self.detector._fit(idx, self.detector.forward[idx], offsets, strengths,
                                        (prev.offset_m, prev.slope, prev.quadratic, 1.75), False)
             strong_pair = (retry.residual_m < .025 and retry.extent_m >= 8.
@@ -1227,9 +1230,9 @@ class MarkedLane:
                 and abs(lane.center(6.5)) > .75 and abs(lane.slope) <= .36 and abs(lane.quadratic) < .03
                 and max(abs(lane.center(x)-self.previous.center(x)) for x in (3.,5.,6.5)) < .15):
             lane = self.lane = replace(lane, valid=True, reason="short_bend")
-        if self._split_dash(image, lane):
+        if self._split_dash(image, lane, samples=samples):
             lane = self.lane = replace(lane, valid=True, reason="split_dash")
-        if self._faint_stripes(image, lane):
+        if self._faint_stripes(image, lane, samples=samples):
             lane = self.lane = replace(lane, valid=True, reason="faint_stripes")
         # A measured departure from an established lane must veto motion
         # extrapolation, even if the paint subsequently leaves the image.
@@ -1304,14 +1307,14 @@ class MarkedLane:
         self.band = px
         mask = cv2.fillPoly(np.zeros((h, w), np.uint8), [points.astype(np.int32)], 1)
         if not self._visible_pavement(image, mask, pavement, road_pixels, obstacles,
-                                      crossing=through or phase == "bar"):
+                                      crossing=through or phase == "bar", samples=samples):
             self._clear("")
             return self._wait("本车道路面被遮挡或未确认")
         self.times = [stamp for stamp in self.times if t-stamp <= self.window+1e-9]
         self.times.append(t)
         if len(self.times) < 3 or t-self.times[0]+1e-9 < self.confirm:
             return self._wait("等待三帧连续本车道观测")
-        paired_dashes = not obstacles and speed <= 3. and self._paired_dashes(image, lane)
+        paired_dashes = not obstacles and speed <= 3. and self._paired_dashes(image, lane, samples=samples)
         clear_solid_bend = (not obstacles and speed <= 3. and lane.reason == 'tracking'
                             and .006 < abs(lane.quadratic) <= .02 and lane.extent_m >= 10.
                             and min(lane.left_continuous_m, lane.right_continuous_m) >= 7.

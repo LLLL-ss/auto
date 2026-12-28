@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import math
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PyQt5.QtCore import QPoint, Qt, QTimer
@@ -16,6 +17,7 @@ from ..carla_session import CAMERA_URL, client_profile
 from ..config import (carla_live_vehicle, load_config, save_live_settings, save_reference_scale, save_steering_wheel_settings,
                       save_vehicle_settings, vehicle_settings_path_for_config)
 from ..live import describe_source, is_live, live_path, parse_source
+from ..planning.camera_decision import execution_advice
 from ..speed import operator_speed_kmh
 from ..types import turn_label
 from ..video import frame_time
@@ -917,7 +919,14 @@ class MainWindow(QMainWindow):
         # A layer change may re-emit an already processed sample. It must not renew control.
         if not preview or not preview.analysis or preview.analysis[1].frame_idx != r.frame_idx:
             playing = not self._pause_requested and bool(d.get('playing')) and (not preview or preview.timer.isActive())
-            self.vehicle.on_frame(r, live=playing and (not self._is_live() or d.get('live') is True))
+            target = self.vehicle.on_frame(r, live=playing and (not self._is_live() or d.get('live') is True))
+            if d.get('live') and target is not None:
+                advice = execution_advice(r.advisory, target)
+                if advice is not r.advisory:
+                    d = {**d, 'display_result': replace(d.get('display_result', r), advisory=advice)}
+        elif d.get('live') and preview.analysis[1].t_s == r.t_s:
+            # A layer change reuses the same exposure and its previous sender verdict.
+            d = {**d, 'display_result': replace(d.get('display_result', r), advisory=preview.analysis[1].advisory)}
         # Preserve every control observation above, including transient stops.
         # Skip only obsolete display work during continuous live playback.
         if (preview and d.get('playing') and preview.timer.isActive()

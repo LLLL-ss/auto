@@ -21,6 +21,7 @@ import numpy as np
 from ..config import camera_vision_active, resolve_path
 from ..types import Obstacle
 from .occlusion_support import box_overlap
+from .pavement_patch import pavement_patch, same_stopped_patch
 
 log = logging.getLogger(__name__)
 
@@ -502,67 +503,6 @@ def simulator_paper(img, box, cls, score):
                 and np.mean((low >= 75) & (high <= 155) & (high-low <= 35)) >= .20)
 
 
-def pavement_patch(image, previous, pavement, ob, camera, transform):
-    """Test whether a thin bright patch follows the measured ground plane.
-
-    This only decides whether a rectangular detection should punch a hole
-    in the road mask. The original detection still goes to the risk assessor.
-    """
-    # Compact components are already confirmed on three growing exposures.
-    # They have no network score. Apply exactly the same calibrated ground
-    # and shadow checks before using their pixels for road fitting.
-    measured = ((ob.classification_source == "detector" and 0. < ob.score < .85)
-                or (ob.classification_source == "contrast" and ob.track_id is not None and ob.score == 0.))
-    if (not measured or ob.cls != "object" or ob.original_cls not in ("", "object")
-            or ob.detection_source != "detector"
-            or ob.observation_age_s != 0. or ob.wiper_overlap or ob.wiper_contact_occluded
-            or not camera.calibrated or previous is None or image.shape != previous.shape
-            or transform is None or not np.isfinite(transform).all()):
-        return False
-    x, y, r, b = map(round, ob.box)
-    w, h = r-x, b-y
-    height, width = image.shape[:2]
-    pad = max(4, round(.007*width))
-    if (w < 12 or h < 5 or w < 1.35*h or min(x, y) < pad or r+pad > width or b+pad > height):
-        return False
-    forward, lateral = camera.image_to_ground([x, r], [b, b])
-    if (not np.isfinite([forward, lateral]).all() or min(forward) < 1.9
-            or max(forward) > 5. or abs(lateral[1]-lateral[0]) > .36):
-        return False
-    ph, pw = pavement.shape
-    roi = pavement[int((y-pad)*ph/height):int((b+pad)*ph/height)+1,
-                   int((x-pad)*pw/width):int((r+pad)*pw/width)+1]
-    if not roi.size or not np.all(roi >= .95):
-        return False
-    chip = image[y-pad:b+pad, x-pad:r+pad]
-    # The complete face needs to be isolated on asphalt, without a shadow
-    # or a connected dark edge. A single hot pixel is not a bright patch.
-    def face(patch):
-        low = patch.min(axis=2)
-        return (low >= 170) & (patch.max(axis=2)-low <= 45)
-
-    dark = (chip.min(axis=2) < 65).astype(np.uint8)
-    if cv2.boxFilter(dark, -1, (3, 3), normalize=False).max() >= 4:
-        return False
-    mask = face(chip)
-    if not .22 <= mask.sum()/(w*h) <= .74:
-        return False
-    points = cv2.findNonZero(mask.astype(np.uint8))
-    (cx, cy), shape, _ = cv2.minAreaRect(points)
-    short, long = sorted(shape)
-    if (not .75*w <= long <= 1.18*w or not .15*long <= short <= .44*long
-            or abs(cx-pad-w/2) > .15*w or abs(cy-pad-h/2) > .25*h):
-        return False
-    # Warp just the box and its immediate surround. Require enough parallax
-    # that a stationary image or an unrelated patch cannot verify itself.
-    local = np.array([[1., 0., pad-x], [0., 1., pad-y], [0., 0., 1.]]) @ transform
-    predicted = cv2.warpPerspective(previous, local, (w+2*pad, h+2*pad))
-    expected = face(predicted)
-    if np.count_nonzero(expected & mask) < .5*np.count_nonzero(expected | mask):
-        return False
-    return np.count_nonzero(face(previous[y-pad:b+pad, x-pad:r+pad]) & mask) < .1*mask.sum()
-
-
 def _ground_row_shift(image, previous, transform, x, y, w, h, *, preceding_shift=0):
     """Estimate small pitch residuals from two independent strips of road."""
     # Across a longer baseline the two strips may move one more row
@@ -939,12 +879,8 @@ class HazardDetector:
             track.patch = patch
             self.pending_small.append(track)
 
-    def detect(self, img: np.ndarray, t: float, others=(), occlusion_mask=None) -> list[Obstacle]:
-        """`others` = obstacles of the general detector on this frame; a hazard box lying
-        inside one of them (load on a truck, a person's bag) is not reported."""
-        if self.last_t is not None and not 0 < t-self.last_t <= .5:
-            self.reset()
-        self.last_t = t
+    def infer_rows(self, img: np.ndarray) -> np.ndarray:
+        """Run the second network independently of this frame's vehicle tracks."""
         from .inference import detection_rows
         data = detection_rows(self.model, getattr(self, "inference", None), img, conf=self.low_conf,
                               imgsz=self.imgsz, **self.precision, max_det=50, classes=self.class_ids,
@@ -955,6 +891,17 @@ class HazardDetector:
             from .inference import FixedShapeInference
             self.inference = FixedShapeInference(self.model.predictor.model, label="Hazard YOLO")
             self.model.predictor.inference = self.inference
+        return data
+
+    def detect(self, img: np.ndarray, t: float, others=(), occlusion_mask=None) -> list[Obstacle]:
+        return self.track_rows(img, t, self.infer_rows(img), others, occlusion_mask)
+
+    def track_rows(self, img, t, data, others=(), occlusion_mask=None) -> list[Obstacle]:
+        """`others` = obstacles of the general detector on this frame; a hazard box lying
+        inside one of them (load on a truck, a person's bag) is not reported."""
+        if self.last_t is not None and not 0 < t-self.last_t <= .5:
+            self.reset()
+        self.last_t = t
         H, W = img.shape[:2]
         # Flow can still span pavement exposed by a passing vehicle. Only
         # current detections can veto a new box or a measured RGB component.

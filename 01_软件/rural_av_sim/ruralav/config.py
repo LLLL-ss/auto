@@ -1063,17 +1063,23 @@ def npu_runtime():
     return torch.npu if runtime is None else runtime
 
 
+def configure_opencv(cfg: dict) -> None:
+    """Apply the camera worker's thread budget after detector imports, before workers start."""
+    import cv2
+
+    threads = int(cfg.get("opencv_threads", 4))
+    if threads >= 0 and cv2.getNumThreads() != max(1, threads):
+        cv2.setNumThreads(threads)
+
+
 def resolve_device(cfg: dict) -> str:
     import torch
-    import cv2
 
     want = _device_name(cfg.get("device", "auto"))
     threads = int(cfg.get("torch_threads", 0) or 0)
     if threads > 0:
         torch.set_num_threads(threads)
-    cv_threads = int(cfg.get("opencv_threads", 4))
-    if cv_threads >= 0:
-        cv2.setNumThreads(cv_threads)
+    configure_opencv(cfg)
     if want == "cpu":
         return "cpu"
     if want.startswith("npu:"):

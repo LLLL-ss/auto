@@ -38,11 +38,27 @@ def match_camera_geometry(cfg, reference):
 # A matching advisory alone cannot establish the same stop/restart behavior.
 SAFETY_FIELDS = ("crosswalk_only", "crosswalk", "blocker_kind", "observation_age_s",
                  "turning", "unresolved_amber", "guidance_age_s", "vehicle_anchored",
-                 "in_corridor", "distant_stop_candidate")
+                 "in_corridor", "distant_stop_candidate", "decision", "advice_reason",
+                 "raw_speed_mps", "speed_mps", "lamps", "green_pair_frames", "stop_age_s",
+                 "stop_bar_m", "obstacle_evidence", "refinement", "refinement_adopted")
 
 
 def _finite_or_none(value):
     return float(value) if value is not None and math.isfinite(value) else None
+
+
+def _obstacle_evidence(out):
+    # A tracker can assign different numeric IDs on a fresh process. Preserve
+    # which observation blocked motion, including changes within one class.
+    rows = [dict(cls=ob.cls, box=list(map(float, ob.box)), source=ob.detection_source,
+                 classification=ob.classification_source, age_s=_finite_or_none(ob.observation_age_s),
+                 corridor=bool(ob.in_corridor), outside_lane=bool(ob.lane_outside),
+                 blocker=i == out.advisory.blocker_index, clear_kind=ob.clear_kind,
+                 low_profile_confirmed=bool(ob.low_profile_confirmed), pass_side=ob.pass_side,
+                 distance_status=ob.distance_status, distance_m=_finite_or_none(ob.distance_m),
+                 distance_conflict=bool(ob.distance_conflict))
+            for i, ob in enumerate(out.obstacles)]
+    return sorted(rows, key=lambda row: (row["cls"], row["box"], row["source"], row["blocker"]))
 
 
 def trace_frame(frame, out, cfg):
@@ -53,7 +69,20 @@ def trace_frame(frame, out, cfg):
     basis = steer_basis(out, cfg["vehicle"], cfg["steering_wheel"]["steering_ratio"])
     stop = out.signal.stop
     gap = stop.distance_m if stop is not None else math.nan
+    decision = getattr(out.advisory, "decision", None)
+    if decision is not None:
+        decision = dict(initial_state=decision.initial_state, initial_reason=decision.initial_reason,
+                        constraints=list(decision.constraints), signal_pending=bool(decision.signal_pending),
+                        waiting_for_green=bool(decision.waiting_for_green))
     return dict(frame=frame, light=out.signal.state, raw_light=out.signal.raw_state, advice=out.advisory.state,
+                decision=decision, advice_reason=out.advisory.reason,
+                raw_speed_mps=_finite_or_none(out.prediction.raw_speed_mps),
+                speed_mps=_finite_or_none(out.prediction.speed_mps),
+                lamps=sorted([lamp.color, lamp.shape, bool(lamp.relevant)] for lamp in out.signal.lamps),
+                green_pair_frames=int(out.signal.green_pair_frames),
+                stop_age_s=_finite_or_none(stop.observation_age_s) if stop is not None else None,
+                stop_bar_m=_finite_or_none(stop.stop_bar_m) if stop is not None else None,
+                obstacle_evidence=_obstacle_evidence(out),
                 crosswalk_only=bool(out.advisory.crosswalk_only), crosswalk=bool(out.advisory.crosswalk),
                 blocker_kind=out.advisory.blocker_kind,
                 observation_age_s=_finite_or_none(out.signal.observation_age_s),
@@ -73,6 +102,7 @@ def trace_frame(frame, out, cfg):
                 restart_path_blocked=bool(guide.restart_path_blocked),
                 restart_path_verified=bool(guide.restart_path_verified),
                 pavement_unverified=bool(guide.pavement_unverified),
+                refinement_adopted=bool(out.timing_ms.get("refinement_adopted", False)),
                 refinement=bool(out.timing_ms["refinement_attempted"]))
 
 
@@ -120,6 +150,19 @@ def stage_summary(rows):
     return summary
 
 
+def require_camera_models(pipe, cfg, width, height):
+    """Both replay tools must exercise the same five models on every device."""
+    if pipe.device == "cpu" and pipe.refiner is None and cfg["segmentation"]["refinement"]["enabled"]:
+        # CPU live mode omits the slower B2. Restore it for offline comparisons.
+        from ruralav.perception.segmentation import build_segmenter
+        refined = deepcopy(cfg)
+        model = cfg["segmentation"]["refinement"]["model_dir"]
+        refined["segmentation"]["segformer"].update(model_dir=model, cpu_model_dir=model)
+        pipe.refiner = build_segmenter(refined, "cpu", width, height)
+    if not all((pipe.refiner, pipe.detector, pipe.hazards, pipe.metric_depth, pipe.marked_lane)):
+        raise RuntimeError("Expected B2 refinement, both detectors, depth and marked lane")
+
+
 def run(config, device):
     from ruralav.config import load_config
     from ruralav.pipeline import Pipeline
@@ -142,16 +185,7 @@ def run(config, device):
     benchmark_options(cfg, cfg["device"], False)
     pipe = Pipeline(cfg, "offline_sequence", 640, 480)
     try:
-        if pipe.device == "cpu" and pipe.refiner is None and cfg["segmentation"]["refinement"]["enabled"]:
-            # CPU live mode omits the slower B2. Offline comparisons must exercise
-            # the same five model files as the NPU and CUDA reference runs.
-            from ruralav.perception.segmentation import build_segmenter
-            refined = deepcopy(cfg)
-            model = cfg["segmentation"]["refinement"]["model_dir"]
-            refined["segmentation"]["segformer"].update(model_dir=model, cpu_model_dir=model)
-            pipe.refiner = build_segmenter(refined, "cpu", 640, 480)
-        if not all((pipe.refiner, pipe.detector, pipe.hazards, pipe.metric_depth, pipe.marked_lane)):
-            raise RuntimeError("Expected B2 refinement, both detectors, depth and marked lane")
+        require_camera_models(pipe, cfg, 640, 480)
         models = {}
         for name in (cfg["segmentation"]["segformer"]["model_dir"] + "/pytorch_model.bin",
                      cfg["segmentation"]["refinement"]["model_dir"] + "/pytorch_model.bin",

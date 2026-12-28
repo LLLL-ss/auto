@@ -123,3 +123,25 @@ def test_held_paint_does_not_mask_a_new_stop_advisory(tmp_path):
     frame.advisory.state = 'STOP'
     link.update(frame)
     assert link.controller.poll(10.) is protocol.EMERGENCY_STOP
+
+
+@pytest.mark.parametrize('order', ['before', 'after', 'still_rolling', 'clear'])
+def test_standstill_during_analysis_of_rolling_only_obstacle(tmp_path, order):
+    link = camera_link(PROFILES[-1], tmp_path, 'rolling', speed=4.6)
+    frame = sample(age=0., unverified=False)
+    frame.prediction.raw_speed_mps = 1.278
+    frame.advisory.state = 'SLOW'
+    frame.road_guidance.restart_path_blocked = order != 'clear'
+    frame.road_guidance.restart_path_verified = order == 'clear'
+    if order == 'before':
+        report(link, 0., tick=41)
+    link.update(frame)
+    if order in ('after', 'clear'):
+        assert link.target.mode == 'slow'
+        report(link, 0., tick=41)
+    if order in ('before', 'after'):
+        assert link.target.mode == 'hold'
+        assert link.controller.poll(10.) == protocol.brake(link.controller.hold_brake)
+    else:
+        assert link.target.mode == 'slow'
+        assert link.controller.poll(10.).kind == 'throttle'

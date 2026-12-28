@@ -236,18 +236,25 @@ class ObstacleDetector:
         self.exposure_times.clear()
         self.last_t = None
 
-    def detect(self, img: np.ndarray, t: float, occlusion_mask=None, *, trace=None) -> list[Obstacle]:
-        from ultralytics.engine.results import Boxes
-
-        if self.last_t is not None and not 0 < t - self.last_t <= .5:
-            self.reset()
-        self.last_t = t
+    def infer_rows(self, img: np.ndarray) -> np.ndarray:
+        """Run the detector without reading or advancing tracking history."""
         data = detection_rows(self.model, getattr(self, "inference", None), img, conf=self.low_conf,
                               imgsz=self.imgsz, **self.precision, max_det=100, classes=self.predict_ids,
                               device=self.device, verbose=False)
         if self.graph_enabled and self.inference is None:
             self.inference = FixedShapeInference(self.model.predictor.model, label="YOLO")
             self.model.predictor.inference = self.inference
+        return data
+
+    def detect(self, img: np.ndarray, t: float, occlusion_mask=None, *, trace=None) -> list[Obstacle]:
+        return self.track_rows(img, t, self.infer_rows(img), occlusion_mask, trace=trace)
+
+    def track_rows(self, img, t, data, occlusion_mask=None, *, trace=None) -> list[Obstacle]:
+        from ultralytics.engine.results import Boxes
+
+        if self.last_t is not None and not 0 < t - self.last_t <= .5:
+            self.reset()
+        self.last_t = t
         out: list[Obstacle] = []
         # Keep the detector output distinct from boxes/scores supplied to the tracker.
         raw = data

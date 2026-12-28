@@ -221,6 +221,31 @@ class HazardAssessor:
                 candidates.add(id(ob))
         return candidates
 
+    def current_low_support(self, obstacles, cam, t):
+        """Read current ranged footprints and the low votes, without advancing them."""
+        if not self.enabled or cam is None or not cam.calibrated or not math.isfinite(t):
+            return set()
+        supported = set()
+        for ob in obstacles:
+            if not _usable_height_observation(ob) or ob.distance_forward_m > self.within:
+                continue
+            source = (ob.cls, ob.classification_source)
+            last, label, count = self.low_streaks.get(ob.track_id, (t, None, 0))
+            if label != source or not 0. < t-last <= min(.35, self.window) or count+1 < max(2, self.min_obs):
+                continue
+            whole, _ = self._cluster(ob, obstacles)
+            left, top, right, bottom = whole.box
+            if not (0. < left < right < self.size[0]-1 and 0. < top < bottom < self.size[1]-1):
+                continue
+            width, height = object_size(cam, whole.box, self.size)
+            if not (0. < width <= self.small_w and 0. < height <= self.low):
+                continue
+            votes = [item[1] for item in self.tracks.get(ob.track_id, ())
+                     if 0. < t-item[0] <= self.window and item[-1] == source]
+            if len(votes)+1 >= self.min_obs and sum(votes)+1 >= self.share*(len(votes)+1):
+                supported.add(id(ob))
+        return supported
+
     @staticmethod
     def _cluster(ob: Obstacle, obstacles: list[Obstacle]):
         """(the object with the union box of the hazard boxes touching it, the other obstacles)."""

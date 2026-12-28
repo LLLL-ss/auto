@@ -27,8 +27,11 @@ def test_reordered_clear_exposure_cannot_override_more_recent_caution(tmp_path, 
     link = camera_link(path, tmp_path, "rolling", speed=7.)
     link.update(_observation(link, 1, 9.90, "SLOW"))
     assert link.target.mode == "slow"
+    original = link.target
+    sent_at = link.controller._target_time
     link.update(_observation(link, 2, captured, "CRUISE"))
-    assert link.target.mode in ("slow", "hold")
+    assert link.target is original and link.controller._target_time == sent_at
+    assert not link.controller.stopping(10.)
     link.update(_observation(link, 3, 9.95, "CRUISE"))
     assert link.target.mode == "cruise"
 

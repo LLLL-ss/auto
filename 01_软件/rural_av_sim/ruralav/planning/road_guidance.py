@@ -440,7 +440,7 @@ class VisibleRoadGuidance:
             lookahead_m=float(np.linalg.norm(target)), distance_m=length, width_m=2.*half,
             observation_age_s=age, temporally_smoothed=False, partially_visible=partial)
 
-    def update(self, road, t_s, speed_mps, occlusion_mask=None, transform=None):
+    def update(self, road, t_s, speed_mps, occlusion_mask=None, transform=None, *, _search=None):
         if not math.isfinite(t_s):
             self.reset()
             return self._empty("当前帧时间无效")
@@ -464,7 +464,7 @@ class VisibleRoadGuidance:
         self.recovery_confirmed = bool(was_bridge and transported is not None
             and self.anchor_t is not None and t_s-self.anchor_t <= .25)
         saved_history = self.history.copy()
-        current = self._current(road, t_s, speed_mps)
+        current = self._current(road, t_s, speed_mps, _search)
         bridge = self._bridge(road, t_s, speed_mps, occlusion_mask, transported, projection, scale)
         shortened_by_wiper = bool(bridge is not None and current.valid and
             (current.distance_m < .8*bridge.distance_m
@@ -494,7 +494,24 @@ class VisibleRoadGuidance:
             self.tracked_t = None
         return self.last_result
 
-    def _current(self, road, t_s, speed_mps):
+    def _runs(self, points, normal, shifts, offsets, samples, projection, scale, mask):
+        """Full-width feasibility for one observed reference, independent of tracker history."""
+        lateral = shifts[:, None] + offsets[None, :]
+        h, w = mask.shape
+        feasible = np.empty((len(points), len(shifts)), bool)
+        step = max(1, 20_000//lateral.size) if _level_camera(projection) else len(points)
+        for start in range(0, len(points), step):
+            rows = slice(start, start+step)
+            x = points[rows, 0, None, None] + normal[rows, 0, None, None] * lateral
+            y = points[rows, 1, None, None] + normal[rows, 1, None, None] * lateral
+            u, v = _project(projection, x.ravel(), y.ravel(), scale)
+            valid, supported = self._section_support_uv(
+                u * (w / projection.width), v * (h / projection.height), mask, x.shape)
+            original_supported = supported[:, len(shifts)//2, len(offsets)//2]
+            feasible[rows] = valid & original_supported[:, None]
+        return _first_supported_runs(feasible, samples, float(self.options.get("min_length_m", 3.)))
+
+    def _current(self, road, t_s, speed_mps, search=None):
         o = self.options
         if not o.get("enabled", True):
             self.anchor_t = self.anchor_curvature = None
@@ -568,22 +585,13 @@ class VisibleRoadGuidance:
         room = float(road.width)*scale if math.isfinite(road.width) else 0.
         max_shift = min(float(o.get("max_lateral_adjustment_m", 1.8)), .3*room)
         shifts = np.linspace(-max_shift, max_shift, 37) if max_shift > 0 else np.array([0.])
-        # Bound working memory for the dense pinhole search. Assemble the
-        # entire feasibility matrix before finding runs across tile edges.
-        lateral = shifts[:, None] + offsets[None, :]
-        h, w = mask.shape
-        feasible = np.empty((len(points), len(shifts)), bool)
-        step = max(1, 20_000//lateral.size) if _level_camera(projection) else len(points)
-        for start in range(0, len(points), step):
-            rows = slice(start, start+step)
-            x = points[rows, 0, None, None] + normal[rows, 0, None, None] * lateral
-            y = points[rows, 1, None, None] + normal[rows, 1, None, None] * lateral
-            u, v = _project(projection, x.ravel(), y.ravel(), scale)
-            valid, supported = self._section_support_uv(
-                u * (w / projection.width), v * (h / projection.height), mask, x.shape)
-            original_supported = supported[:, len(shifts)//2, len(offsets)//2]
-            feasible[rows] = valid & original_supported[:, None]
-        candidates = _first_supported_runs(feasible, samples, float(o.get("min_length_m", 3.)))
+        # The two fits can describe the same observed road. Only pure width
+        # and raster queries can be shared. Ranking and history remain local.
+        if search is None:
+            search = {}
+        if 'runs' not in search:
+            search['runs'] = self._runs(points, normal, shifts, offsets, samples, projection, scale, mask)
+        candidates = search['runs']
         if not candidates:
             return self._empty("当前道路连续支持范围过短")
         # Ignore tiny isolated fragments before a usable visible section, but
@@ -623,6 +631,13 @@ class VisibleRoadGuidance:
         # Cross-sections alone can miss a small interior hole. Ranking such a
         # candidate first must not discard every other currently supported
         # parallel offset. Validate candidates before committing to the score.
+        def check(first, stop, selected):
+            key = first, stop, selected
+            if key not in search:
+                path = points[first:stop]+normal[first:stop]*shifts[selected]
+                search[key] = path, self._supported_prefix(path, half, projection, scale, mask)
+            return search[key]
+
         ranked = sorted(candidates, key=candidate_score, reverse=True)
         if o.get("topology_reasoning", False):
             # Detection first: score only full-width, raster-checked prefixes.
@@ -630,8 +645,7 @@ class VisibleRoadGuidance:
             validated = []
             for item in ranked:
                 first, stop, selected, proposed_length = item
-                candidate = points[first:stop]+normal[first:stop]*shifts[selected]
-                checked = self._supported_prefix(candidate, half, projection, scale, mask)
+                candidate, checked = check(first, stop, selected)
                 if (checked is not None and np.ptp(checked[1][1][:, 1]) >=
                         projection.height*float(o.get("min_visible_height_ratio", .08))):
                     checked_length = float(np.linalg.norm(np.diff(checked[0], axis=0), axis=1).sum())
@@ -641,8 +655,7 @@ class VisibleRoadGuidance:
                     validated.append((score, (first, first+len(checked[0]), selected, proposed_length)))
             ranked = [item for _, item in sorted(validated, key=lambda pair: pair[0], reverse=True)]
         for first, stop, selected, _ in ranked:
-            candidate = points[first:stop]+normal[first:stop]*shifts[selected]
-            checked = self._supported_prefix(candidate, half, projection, scale, mask)
+            candidate, checked = check(first, stop, selected)
             if (checked is not None and np.ptp(checked[1][1][:, 1]) >=
                     projection.height*float(o.get("min_visible_height_ratio", .08))):
                 break
@@ -681,6 +694,9 @@ class VisibleRoadGuidance:
             if checked is None:
                 return self._empty("引导带内部存在未观测路面或障碍遮挡")
         points, (polygon, pixels) = checked
+        if unchanged:
+            # Each tracker owns its published arrays, even for identical fits.
+            points, polygon, pixels = points.copy(), polygon.copy(), pixels.copy()
         length = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
         if np.ptp(pixels[:, 1]) < projection.height*float(o.get("min_visible_height_ratio", .08)):
             return self._empty("可见道路引导带过短，等待更多路面")
@@ -740,6 +756,21 @@ class VisibleRoadGuidance:
             width_m=2.*half, observation_age_s=0., temporally_smoothed=smoothed,
             partially_visible=partial, near_connected=near_connected)
         return self.last_result
+
+def visible_guidance_pair(preview, primary, preview_road, primary_road, t, speed, transform,
+                          preview_occlusion, primary_occlusion):
+    """Share geometric queries only inside this pair of updates on one exposure."""
+    same = (preview_road is primary_road and type(preview) is type(primary) is VisibleRoadGuidance
+            and preview.cam is primary.cam and preview.options is primary.options
+            and preview.vehicle.get('width_m') == primary.vehicle.get('width_m')
+            and (primary_road.unit == 'm' or preview.height_m == primary.height_m))
+    options = {'_search': {}} if same else {}
+    first = preview.update(preview_road, t, speed, occlusion_mask=preview_occlusion,
+                           transform=transform, **options)
+    second = primary.update(primary_road, t, speed, occlusion_mask=primary_occlusion,
+                            transform=transform, **options)
+    return first, second
+
 
 class CrawlSpeedGate:
     """Speed handed to the road guidance while crawling and during a short stop.

@@ -280,10 +280,14 @@ class LaneCamera:
         return LaneEstimate(True, 'tracking', float(offset-width/2), float(slope), 0.,
                             len(rows), len(curb), float(np.median(error)), float(depth[-1]))
 
-    def estimate(self, image, *, previous=None):
-        if not isinstance(image, np.ndarray) or image.shape != self.image_shape or image.dtype != np.uint8:
+    def accepts(self, image):
+        return isinstance(image, np.ndarray) and image.shape == self.image_shape and image.dtype == np.uint8
+
+    def estimate(self, image, *, previous=None, samples=None):
+        """Fit only this exposure, optionally using its already extracted paint."""
+        if not self.accepts(image):
             return LaneEstimate(reason='camera_format')
-        indices, lateral, strength = self.candidates(image)
+        indices, lateral, strength = self.candidates(image) if samples is None else samples
         if not len(indices):
             return LaneEstimate()
         # A guardrail beyond a measured curb can mimic a dashed white line.

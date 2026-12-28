@@ -5,6 +5,58 @@ import pytest
 from ruralav.perception.wiper import WiperOcclusion
 
 
+@pytest.mark.parametrize('case', ['same', 'one_hole', 'different_camera', 'different_width', 'different_history'])
+@pytest.mark.parametrize('topology', [False, True])
+def test_shared_road_queries_keep_independent_observations_and_histories(monkeypatch, case, topology):
+    from dataclasses import replace
+    from ruralav.planning.road_guidance import VisibleRoadGuidance, visible_guidance_pair
+    from test_road_guidance import scene
+
+    cfg, camera, road = scene()
+    cfg['road_guidance']['topology_reasoning'] = topology
+    other = replace(camera, pitch=.13) if case == 'different_camera' else camera
+    vehicle = {'width_m': 2.} if case == 'different_width' else {}
+    a, b, c, d = [VisibleRoadGuidance(cfg, cam, vehicle=v)
+                  for cam, v in ((camera, {}), (other, vehicle))*2]
+    if case == 'different_history':
+        for tracker in (a, c):
+            for t in (0., .1, .2):
+                tracker.update(road, t, 2.)
+    if case == 'one_hole':
+        primary = replace(road, support_mask=np.zeros_like(road.support_mask))
+    else:
+        primary = road
+    calls = []
+    original = VisibleRoadGuidance._runs
+
+    def count(self, *args):
+        calls.append(self)
+        return original(self, *args)
+
+    monkeypatch.setattr(VisibleRoadGuidance, '_runs', count)
+    for step in range(5):
+        if step == 4:
+            # An in-place change to the same mask is still a new exposure.
+            road.support_mask[:] = 0
+        t = .3+step*.1
+        calls.clear()
+        got = visible_guidance_pair(a, b, road, primary, t, 2., None, None, None)
+        assert len(calls) == (1 if case in ('same', 'different_history') else 2)
+        expected = c.update(road, t, 2.), d.update(primary, t, 2.)
+        for actual, ref in zip(got, expected):
+            assert (actual.valid, actual.reason) == (ref.valid, ref.reason)
+            for field in ('center_ground', 'polygon_ground', 'polygon_px'):
+                np.testing.assert_array_equal(getattr(actual, field), getattr(ref, field))
+        if step == 0 and case == 'different_history':
+            assert got[0].valid and not got[1].valid
+        if step == 3 and case == 'same':
+            assert all(x.valid for x in got)
+            for field in ('center_ground', 'polygon_ground', 'polygon_px'):
+                assert not np.shares_memory(getattr(got[0], field), getattr(got[1], field))
+        if step == 4:
+            assert not any(x.valid for x in got)
+
+
 def test_expired_wiper_reference_needs_no_per_pixel_history_and_rearms():
     image = np.full((480, 640, 3), 175, np.uint8)
     detector = WiperOcclusion({}, 640, 480)
@@ -98,6 +150,59 @@ def test_refinement_requires_enough_observed_edges_on_its_own_scan(missing, expe
     assert refinement_can_win(scan) is expected
     scan.ok = False
     assert not refinement_can_win(scan)
+
+
+@pytest.mark.parametrize('case', ['stable', 'gap', 'verge', 'weak', 'failure', 'stale', 'rewind',
+                                  'duplicate', 'changed_size', 'lost', 'narrow', 'no_trial'])
+def test_only_recent_matching_clipped_review_can_avoid_a_second_trial(case):
+    from ruralav.perception.quality import clipped_pavement, same_clipped_view
+    from ruralav.perception.road_extract import RowScan
+
+    visible = np.arange(20) >= 14
+    p = np.ones((160, 200), np.float32)
+    scan = RowScan(True, left_ok=visible, right_ok=visible.copy(), weight=np.ones(20),
+                   seg_prob=.99, prob_map=p)
+    old = clipped_pavement(scan)
+    assert old is not None
+    if case == 'gap':
+        p[96, 50:100] = .1
+    elif case == 'narrow':
+        p[87:109, 91] = .1
+    elif case == 'verge':
+        scan.left_ok[:] = True
+    elif case == 'weak':
+        scan.seg_prob = .7
+    elif case == 'failure':
+        scan.ok = False
+    elif case == 'lost':
+        p[-2, :14] = .3
+    elif case == 'changed_size':
+        scan.prob_map = p[:, :180]
+    t = {'stale': 1.61, 'rewind': .9, 'duplicate': 1.}.get(case, 1.21)
+    trial = None if case == 'no_trial' else (1., old)
+    assert same_clipped_view(trial, t, clipped_pavement(scan)) is (case == 'stable')
+    # A skip must not roll the age forward for another frame.
+    assert not same_clipped_view(trial, 1.7, clipped_pavement(scan))
+
+
+@pytest.mark.parametrize('case', ['far', 'one_side', 'gap', 'empty', 'failed', 'boundary'])
+def test_full_width_rows_must_be_continuous_from_the_near_end(case):
+    from ruralav.perception.quality import clipped_near_rows
+    from ruralav.perception.road_extract import RowScan
+
+    valid = np.arange(20) >= 14
+    scan = RowScan(True, weight=np.where(valid, 1., .25), left_ok=valid, right_ok=valid.copy())
+    if case == 'one_side':
+        scan.right_ok[1] = True
+    elif case == 'gap':
+        scan.weight[1] = 0.
+    elif case == 'empty':
+        scan = RowScan(True)
+    elif case == 'failed':
+        scan.ok = False
+    elif case == 'boundary':
+        scan.left_ok[13] = True
+    assert clipped_near_rows(scan) is (case == 'far')
 
 
 def test_unchanged_local_window_and_weights_do_not_repeat_fits(monkeypatch):

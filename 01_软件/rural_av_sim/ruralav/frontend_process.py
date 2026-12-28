@@ -23,6 +23,7 @@ import logging
 import multiprocessing as mp
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import shared_memory
 
 import numpy as np
@@ -30,24 +31,59 @@ import numpy as np
 from .perception.person_review import human_candidate
 
 log = logging.getLogger(__name__)
+_DETECTION_POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="camera-tracking")
+
+
+def _observe_wiper(wiper, img, t):
+    started = time.perf_counter()
+    observation = wiper.update(img, t)
+    return observation, (time.perf_counter()-started)*1e3
+
+
+def _warmed_detector(detector):
+    return getattr(getattr(detector, "inference", None), "graph", None) is not None
+
+
+def _overlap_rows(detector, img, cpu_work, *args):
+    """Keep CUDA and NMS on their owning thread. Join CPU state updates even on failure."""
+    pending = _DETECTION_POOL.submit(cpu_work, *args)
+    try:
+        rows = detector.infer_rows(img)
+    finally:
+        completed = pending.result()
+    return rows, completed
 
 
 def front_detect(wiper, detector, img, t, hazards=None):
-    """Wiper mask and obstacle detection/tracking: depends on the image and its own history only."""
+    """Only independent work within one camera exposure may overlap."""
     started = time.perf_counter()
-    observation = wiper.update(img, t)
-    occlusion = observation.mask if observation.active else None
-    wiper_ms = (time.perf_counter()-started)*1e3
-    obstacles = (detector.detect(img, t, occlusion_mask=occlusion) if occlusion is not None
-                 else detector.detect(img, t)) if detector else []
+    hazard_rows = None
+    if _warmed_detector(detector):
+        rows, (observation, wiper_ms) = _overlap_rows(detector, img, _observe_wiper, wiper, img, t)
+        occlusion = observation.mask if observation.active else None
+        if _warmed_detector(hazards):
+            hazard_rows, obstacles = _overlap_rows(hazards, img, detector.track_rows, img, t, rows, occlusion)
+        else:
+            obstacles = detector.track_rows(img, t, rows, occlusion)
+    else:
+        observation, wiper_ms = _observe_wiper(wiper, img, t)
+        occlusion = observation.mask if observation.active else None
+        obstacles = (detector.detect(img, t, occlusion_mask=occlusion) if occlusion is not None
+                     else detector.detect(img, t)) if detector else []
     if hazards is not None:       # fallen rocks / large debris: a second model the general detector cannot replace
-        obstacles = obstacles + hazards.detect(img, t, obstacles, occlusion)
+        extras = (hazards.detect(img, t, obstacles, occlusion) if hazard_rows is None else
+                  hazards.track_rows(img, t, hazard_rows, obstacles, occlusion))
+        obstacles = obstacles + extras
     return observation, occlusion, obstacles, wiper_ms, (time.perf_counter()-started)*1e3
 
 
 def front_segment(segmenter, img, obstacles, person_enabled, surface_enabled):
     """Road probability and the semantic channels later stages read from the same forward pass."""
     started = time.perf_counter()
+    if hasattr(segmenter, "predict_contexts"):
+        prob, person, surface = segmenter.predict_contexts(
+            img, person=person_enabled and any(map(human_candidate, obstacles)), surface=surface_enabled)
+        return prob, person, surface, (time.perf_counter()-started)*1e3
     prob = segmenter.predict(img)
     person = surface = None
     if person_enabled and hasattr(segmenter, "person_context") and any(map(human_candidate, obstacles)):
@@ -101,9 +137,9 @@ def _serve(conn, cfg, device, width, height, shm_name, resource_dir, person_enab
         for name in ("stdout", "stderr"):       # windowless parent (pythonw): give libraries a stream
             if getattr(sys, name) is None:
                 setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
-        import cv2
         import torch
 
+        from .config import configure_opencv
         from .perception.obstacles import ObstacleDetector
         from .perception.segmentation import build_segmenter
         from .perception.wiper import WiperOcclusion
@@ -111,13 +147,12 @@ def _serve(conn, cfg, device, width, height, shm_name, resource_dir, person_enab
         threads = int(cfg.get("torch_threads", 0) or 0)
         if threads > 0:
             torch.set_num_threads(threads)
-        if int(cfg.get("opencv_threads", -1)) >= 0:
-            cv2.setNumThreads(int(cfg["opencv_threads"]))
         wiper = WiperOcclusion(cfg, width, height)
         segmenter = build_segmenter(cfg, device, width, height)
         detector = ObstacleDetector(cfg, device) if cfg["obstacles"]["enabled"] else None
         from .perception.hazards import build_hazard_detector
         hazards = build_hazard_detector(cfg, device)
+        configure_opencv(cfg)
         shm = shared_memory.SharedMemory(name=shm_name)
         frame = np.ndarray((height, width, 3), np.uint8, buffer=shm.buf)
         motion = None               # built when the parent sends its camera: FrontEndProcess.start_motion

@@ -37,8 +37,8 @@ from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_hou
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print,
                            narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade, striped_pair,
-                           diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
-                           side_amber_reflection, side_housing_strip,
+                           check_amber_aperture, diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
+                           red_facade_end, repeated_margin_print, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
                            unresolved_amber_border)
 
@@ -1896,6 +1896,187 @@ def _registered_column_switch(image, faces, cores):
     return True
 
 
+def _static_middle_rim(before, after, delta):
+    """Check a warm edge beside a dark middle aperture on a registered lamp."""
+    # Only the eight-row housing has this two-row middle slot. The centre
+    # must stay dark and the adjacent paint must be present on the red
+    # exposure as well. Reject a new highlight or a change in either row.
+    if before.shape != (8, 4, 3):
+        return False
+    middle = delta[3:5, 1:3]
+    if np.abs(middle).max() > 24 or np.abs(middle[:, :, 1]).max() > 16:
+        return False
+    for face in (before, after):
+        if face[3:5, 2].max() >= 145:
+            return False
+        b, g, r = face[3:5, 1].T
+        luma = .299*r + .587*g + .114*b
+        if not ((luma < 145) & (g < 145) & (r > g) & (r-g < 40) & (g-b >= 48)).all():
+            return False
+    # Require stronger current green and a larger change across both
+    # lower columns. All normal lens and conflict checks still apply.
+    return (after[-2, 2, 1]-after[-2, 2, 2] >= 30
+            and (delta[-2, 1:3, 1] >= 85).all() and (delta[-2, 1:3, 0] >= 60).all())
+
+
+def _registered_disc_pair(image, faces, cores):
+    """Compare fixed housings when the lower lens is sampled on a single row.
+
+    Register the change on both columns of each aperture. A projected
+    separation can be a row too long, but the two measured separations
+    must agree. The outside columns, separators and middle aperture are
+    controls for camera motion, exposure changes and an active yellow.
+    """
+    if len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]:
+        return False
+    spacing = .2 * abs(faces[1][0]-faces[0][0])
+    step = cores[0][1]-faces[0][1]
+    if not (5 <= step <= 7 and step == int(step) and 0. <= spacing-step <= 1.):
+        return False
+    for (cx, cy, old), (gx, gy) in zip(faces, sorted(cores)):
+        x, y = int(cx), int(cy)
+        if (cx-x != .5 or cy-y != .5 or gx not in (x, cx) or gy-cy != step
+                or old.shape != (int(step)+3, 4, 3) or x < 2 or y < 1):
+            return False
+        current = image[y-1:y-1+len(old), x-2:x+2]
+        if current.shape != old.shape:
+            return False
+        before, after = old.astype(np.int16), current.astype(np.int16)
+        delta = after-before
+        if (np.abs(delta[:, ::3]).max() > 32 or np.abs(delta[2:-2]).max() > 32
+                or after[1, 1:3].max() >= 145 or before[-2, 1:3].max() >= 125):
+            return False
+        if after[3:-3, 1:3].max() >= 155 and not _static_middle_rim(before, after, delta):
+            return False
+        b, g, r = before[1, 1:3].T
+        if (r[1] < 245 or r[1]-g[1] < 55 or g[1] >= 205 or b[1] >= 165
+                or r[0] < 175 or r[0]-g[0] < 45 or (delta[0, 1:3, 2] > -30).any()
+                or delta[1, 1, 2] > -60 or delta[1, 2, 2] > -100):
+            return False
+        b, g, r = after.transpose(2, 0, 1)
+        rims = (r > g) & (g >= 105) & (g-b >= 55)
+        if (not rims[[2, -3], 1:3].all() or ((r >= 215) & (r-g >= 45)).any()
+                or (g[1:-2, 1:3] >= 230).any() or g[-2, 2] < 241
+                or g[-2, 2]-r[-2, 2] < 23 or not 95 < b[-2, 2] < 220
+                or r[-2, 2] <= 130 or g[-2, 1] < 175 or g[-2, 1]-r[-2, 1] < 5
+                or (delta[-2, 1:3, 1] < 70).any() or (delta[-2, 1:3, 0] < 40).any()
+                or (delta[-1, 1:3, 1] < 20).any()):
+            return False
+    return True
+
+
+def _lower_pair_geometry(faces, cores):
+    """Identify the sampled lower apertures from a registered pair of red heads."""
+    if (len(faces) != 2 or faces[0][1] != faces[1][1] or len(cores) != 2
+            or round(.2*(faces[1][0]-faces[0][0])) != 7
+            or cores[0][1] != cores[1][1] or sorted(cx % 1 for cx, _ in cores) != [0., .5]):
+        return ()
+    positions = []
+    for (px, py, old), (cx, cy) in zip(faces, sorted(cores)):
+        x, y = int(px), int(py)
+        if (old.shape != (9, 4, 3) or y != py or cy-py != 6.5 or x < 2 or y < 1
+                or abs(cx-px) > .5 or (cx == int(cx) and cx != px)):
+            return ()
+        positions.append((px, py, cx, cy))
+    return tuple(positions)
+
+
+def _bright_middle_pixels(face):
+    """The middle socket occupies both rows between the two painted dividers."""
+    return (face[3:5, :, 1] >= 190) | (face[3:5, :, 2] >= 220)
+
+
+def _new_middle_light(image, faces, cores):
+    """Veto a newly lit slot even when the lower blob changed its shape."""
+    if (len(faces) != 2 or any(old.shape != (9, 4, 3) or y % 1 or abs(cx-x) > 1.5
+                               or not 5.5 <= cy-y <= 7.5
+                               for (x, y, old), (cx, cy) in zip(faces, sorted(cores)))):
+        return False
+    for px, py, old in faces:
+        x, y = int(px), int(py)
+        now = image[y-1:y+8, x-2:x+2]
+        if now.shape != old.shape:
+            return True
+        # A darkened rim next to a stationary highlight cannot light the
+        # socket. The changed pixel must itself be bright in this image.
+        changed = cv2.absdiff(now[3:5], old[3:5]).max(axis=2) > 32
+        if (changed & _bright_middle_pixels(now)).any():
+            return True
+    return False
+
+
+def _current_lower_pair(image, positions, anchors, current_boxes):
+    """Require the complete lower apertures, dark upper slots and two current boxes."""
+    boxes = []
+    for px, py, cx, cy in positions:
+        x, y = int(px), int(py)
+        # Both the upper and lower aperture must be inside the same fresh
+        # detector observation. Do not promote an arrow or a stop colour.
+        matched = [l for l in anchors if l.relevant and l.box in current_boxes and l.score >= .20
+                   and l.shape == 'unknown' and l.color in ('off', 'green')
+                   and l.box[0] <= min(cx, px)-.5 and l.box[2] >= max(cx, px)+.5
+                   and l.box[1] <= y-1 and l.box[3] >= cy+.5]
+        if len(matched) != 1:
+            return False
+        boxes.append(matched[0])
+        now = image[y-1:y+8, x-2:x+2]
+        if now.shape != (9, 4, 3):
+            return False
+        after = now.astype(np.int16)
+        # Scattered warm pixels are not evidence of a dark middle slot.
+        b, g, r = after.transpose(2, 0, 1)
+        if (((r >= 215) & (r-g >= 45)).any() or ((r >= 245) & (g >= 230)).any()
+                or g[:2].max() >= 210 or g[2:6].max() >= 230 or _bright_middle_pixels(after).any()):
+            return False
+        # A one-column lens has a half-integer centre.
+        col = int(cx)-x+2
+        cols = slice(col, col+1) if cx % 1 else slice(1, 3)
+        cur = after[:, cols]
+        if (np.count_nonzero((g >= 241) & (g-r >= 23)) != cur.shape[1]
+                or max(cur[3:5].max(), cur[:2].max()) >= 145
+                or np.ptp(cur[:2], axis=2).max() >= 65):
+            return False
+        b, g, r = cur[[2, 5]].transpose(2, 0, 1)
+        if not ((r > g) & (g >= 135) & (g-b >= 55)).all():
+            return False
+        b, g, r = cur[7].T
+        if (not ((g >= 241) & (g-r >= 23) & (r > 130) & (b > 95) & (b < 220)).all()
+                or cur[6, :, 1].min() < 165 or (cur[6, :, 1]-cur[6, :, 2]).min() < 5):
+            return False
+    # Also require the independent full-height lens comparison. Do not
+    # mutate any lamp or discard competing colours during this check.
+    return len(boxes) == 2 and boxes[0] is not boxes[1] and any(
+        vote == 'green' for _, _, vote, _, _ in _lens_pairs(image, boxes))
+
+
+def _registered_lower_pair(image, faces, cores, anchors, current_boxes):
+    """Additionally require a measured red-to-green change before releasing a stop."""
+    positions = _lower_pair_geometry(faces, cores)
+    if not positions or not _current_lower_pair(image, positions, anchors, current_boxes):
+        return False
+    for (px, py, old), (_, _, cx, _) in zip(faces, positions):
+        x, y = int(px), int(py)
+        before = old.astype(np.int16)
+        delta = image[y-1:y+8, x-2:x+2]-before
+        col = int(cx)-x+2
+        cols = slice(col, col+1) if cx % 1 else slice(1, 3)
+        prev, change = before[:, cols], delta[:, cols]
+        if (np.abs(delta[2:6]).max() > 32 or delta[:2].max() > 32 or delta[6:].min() < -32
+                or prev[3:5].max() >= 145 or prev[6:8].max() >= 130 or np.ptp(prev[7], axis=1).max() >= 60):
+            return False
+        b, g, r = prev[:2].transpose(2, 0, 1)
+        red = (r >= 245) & (r-g >= 55) & (g < 205) & (b < 165)
+        if (not red.any(axis=0).all() or not red.any(axis=1).all() or r.min() < 235
+                or (r-g).min() < 50 or change[:2, :, 2].max() > -100):
+            return False
+        b, g, r = prev[[2, 5]].transpose(2, 0, 1)
+        if (not ((r > g) & (g >= 135) & (g-b >= 55)).all()
+                or change[7, :, 1].min() < 130 or change[7, :, 0].min() < 65
+                or change[6, :, 1].min() < 70 or change[6, :, 0].min() < 50):
+            return False
+    return True
+
+
 def _single_pixel_switch(image, faces, cores):
     """Check two saturated green pixels against the complete preceding red faces.
 
@@ -1903,6 +2084,8 @@ def _single_pixel_switch(image, faces, cores):
     The adjoining column must change too, with the same dark middle slot
     and stationary separators. A solitary green point is insufficient.
     """
+    if _registered_disc_pair(image, faces, cores):
+        return True
     if (len(faces) != 2 or len(cores) != 2 or faces[0][1] != faces[1][1]
             or not 22.5 <= faces[1][0]-faces[0][0] < 27.5):
         return False
@@ -2470,7 +2653,8 @@ def _split_red_sample(image, faces, anchors):
 
 
 def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_green=True,
-                     follow_green=False, compact_pair_recheck=False, weak_red=(), red_faces=()):
+                     follow_green=False, compact_pair_recheck=False, weak_red=(), red_faces=(),
+                     current_boxes=(), reviewed_lower=()):
     """Two level front-facing lamp cores in the shared camera image.
 
     The small lower lenses can be one saturated pixel wide. Look for the
@@ -2678,6 +2862,10 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 if ((not distant and not 20 <= span <= 154) or abs(top-v) > max(2., .15*size)
                         or abs((u+left)/2-mid) > .072*width or max(w,h,other,bottom) > .50*size):
                     continue
+                if (compact_pair_recheck and color == 'green' and prior_red and not allow_new_green
+                        and sorted(prior_red) == [(px, py) for px, py, _ in red_faces]
+                        and _new_middle_light(image, red_faces, ((u, v), (left, top)))):
+                    continue
                 vertical = (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and w == other == 1 and h == bottom == 2 and 23 <= span <= 27
                             and all(cy % 1 == .5 and len(face) == 7 for _, cy, face in red_faces))
@@ -2774,6 +2962,24 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
                 switched = vertical or staggered or registered or (compact_pair_recheck and color == "green" and prior_red and red_faces
                             and max(w, other) <= 2 and h == bottom <= 3
                             and _stationary_change(image, red_faces, ((u, v), (left, top))))
+                if (follow_green and color == 'green' and reviewed_lower and h == bottom == 1
+                        and sorted((w, other)) == [1, 2]
+                        and tuple(sorted(((u, v), (left, top)))) == reviewed_lower):
+                    # The current image resolved both lenses. This path is
+                    # available only while following a confirmed green.
+                    switched = True
+                if (not switched and compact_pair_recheck and color == 'green' and prior_red
+                        and (not allow_new_green or follow_green) and h == bottom == 1
+                        and sorted((w, other)) == [1, 2] and len(red_faces) == 2
+                        and all(len(face) == 9 and py == int(py) for _, py, face in red_faces)):
+                    # Never fall back to counting disconnected yellow flecks
+                    # when these same two registered housings disagree.
+                    if (any(oy != py or abs(ox-px) > (.5 if follow_green else 0.)
+                            for (ox, oy), (px, py, _) in zip(sorted(prior_red), red_faces))
+                            or not _registered_lower_pair(image, red_faces, ((u, v), (left, top)),
+                                                          anchors, current_boxes)):
+                        continue
+                    switched = True
                 shaded = (switched and w == other == 2 and h == bottom == 1
                           and all(cy == py+5.5 for (_, cy), (_, py, _) in
                                   zip(sorted(((u, v), (left, top))), red_faces))
@@ -3104,8 +3310,8 @@ def _simulator_heads(image, lamps, prior_red=None, *, red_only=False, allow_new_
     return False
 
 
-def _paired_lenses(image, lamps):
-    """Resolve small, front-facing simulated signals despite yellow paint and JPEG chroma bleed."""
+def _lens_pairs(image, lamps):
+    """Compare the upper, middle and lower bands of two current lamp boxes."""
     height, width = image.shape[:2]
     votes = []
     for lamp in lamps:
@@ -3147,17 +3353,24 @@ def _paired_lenses(image, lamps):
         for b, other, v, z, k in votes[i+1:]:
             if (other == vote and abs(u-v) >= 1.5*max(h, k) and abs(y-z) <= .25*h
                     and .75*h <= k <= 1.34*h and abs((u+v)/2-width/2) <= .07*width):
-                a.color = b.color = vote
-                a.size_px = b.size_px = min(h, k)/3.
-                if vote == "green":
-                    # Small off-axis yellow backs are not straight heads.
-                    # Keep reds, directional arrows and central conflicts.
-                    for lamp in lamps:
-                        x, _, right, _ = lamp.box
-                        if (lamp.color == "yellow" and lamp.shape in ("unknown", "round")
-                                and lamp.box[3]-lamp.box[1] <= 1.5*max(h, k)
-                                and abs((x+right)/2-width/2) > .12*width):
-                            lamp.relevant = False
+                yield a, b, vote, h, k
+
+
+def _paired_lenses(image, lamps):
+    """Resolve small, front-facing signals despite yellow paint and JPEG chroma bleed."""
+    width = image.shape[1]
+    for a, b, vote, h, k in _lens_pairs(image, lamps):
+        a.color = b.color = vote
+        a.size_px = b.size_px = min(h, k)/3.
+        if vote == "green":
+            # Small off-axis yellow backs are not straight heads.
+            # Keep reds, directional arrows and central conflicts.
+            for lamp in lamps:
+                x, _, right, _ = lamp.box
+                if (lamp.color == "yellow" and lamp.shape in ("unknown", "round")
+                        and lamp.box[3]-lamp.box[1] <= 1.5*max(h, k)
+                        and abs((x+right)/2-width/2) > .12*width):
+                    lamp.relevant = False
 
 
 def _paired_lower_flecks(image, lamp):
@@ -3928,6 +4141,7 @@ class TrafficLightRecognizer:
         self._empty_red_exposure = None
         self.red_faces = ()
         self.green_reference = None
+        self._lower_pair_guard = ()
         self.pair_votes = deque(maxlen=max(1, self.confirm))
         self.divided_votes = deque(maxlen=max(1, self.confirm))
         self.stop_votes = deque(maxlen=max(1, self.confirm))
@@ -3968,7 +4182,7 @@ class TrafficLightRecognizer:
         if not self.enabled:
             return TrafficSignal(enabled=False)
         previous_t = self.last_t
-        if ((self.sim_red_pending or self.stop_heads is not None)
+        if ((self.sim_red_pending or self.stop_heads is not None or self._lower_pair_guard)
                 and (not math.isfinite(t) or (previous_t is not None and t <= previous_t))):
             # A replay interrupts the vote. Keep the original stop positions
             # and their expiry time, so an unrelated green cannot take over
@@ -3988,7 +4202,11 @@ class TrafficLightRecognizer:
             heads = self.stop_heads if t > self.last_t else None
             pixel = self.first_red_pixel if t > self.last_t else None
             candidate_guard = self._distant_candidate_lamp is not None
+            # A capture gap invalidates every vote and image. The old
+            # positions can only veto an unverified return in the same boxes.
+            lower_guard = self._lower_pair_guard
             self.reset()
+            self._lower_pair_guard = lower_guard
             self.sim_red_pending = pending
             self.stop_heads = heads
             self.first_red_pixel = pixel
@@ -3998,6 +4216,8 @@ class TrafficLightRecognizer:
                 self._distant_candidate_lamp = object()
         self.last_t = t
         lamps: list[TrafficLamp] = []
+        current_boxes = set()
+        conflicting_colour = False
         weak_red = []
         for ob in sorted(lights, key=lambda item: -item.score):
             if ob.score < self.min_conf:
@@ -4012,6 +4232,7 @@ class TrafficLightRecognizer:
                    for kept in lamps):
                 continue
             color, shape, size = classify_lamp(img, ob.box, self.options, float(ob.score))
+            conflicting_colour |= color in ('red', 'green')
             amber_board = shape == "board"
             if amber_board:
                 shape = "unknown"
@@ -4026,6 +4247,7 @@ class TrafficLightRecognizer:
                         and not (amber_board and aw.color == "yellow")
                         and (self.color_backend == "autoware_hsv" or color == "off")):
                     color = aw.color
+                    conflicting_colour |= color in ('red', 'green')
             if (color in ('red', 'yellow') and (shape == 'unknown' or shape in TURN_SHAPES
                                                 or (color == 'yellow' and shape == 'arrow_up'))
                     and _warm_print_without_lens(img, ob.box, ob.score, color, shape)):
@@ -4052,13 +4274,40 @@ class TrafficLightRecognizer:
                 cut = True
             relevant = (not cut and abs(u-self.W/2) <= self.lateral*self.W and bottom <= self.max_bottom*self.H)
             lamps.append(TrafficLamp(tuple(ob.box), float(ob.score), color, shape, relevant, size))
+            if _current_detection(ob):
+                current_boxes.add(lamps[-1].box)
         # Never dismiss a conflicting colour or release an established stop.
         visible = [lamp for lamp in lamps if lamp.relevant and lamp.color != 'off']
         uncommitted = (img is not None and self.state == "none" and not self.sim_red_pending
                        and not self.stop_heads and not self.pair_votes)
+        # Account for every input, including detections below the normal
+        # score cutoff. A weak neighbour must match the second printed face.
+        neighbour = None
+        if len(lights) == 2 and len(lamps) == 1:
+            weak = min(lights, key=lambda ob: ob.score)
+            if 0. < weak.score < min(.20, self.min_conf) and _current_detection(weak):
+                neighbour = weak.box
+        current_single = (uncommitted and len(visible) == 1 and visible[0].box in current_boxes
+                          and math.isfinite(t) and (previous_t is None or continuous)
+                          and self.first_red_pixel is None
+                          and not (self.divided_votes or self.green_reference or self._lower_pair_guard
+                                   or self.sim_red_heads or self.red_faces or self.red_lamps
+                                   or self.stop_memory or self.stop_candidate or self._distant_candidate_lamp))
+        current_amber = current_single and not conflicting_colour and visible[0].color == 'yellow'
+        isolated_amber = (current_amber and (len(lights) == 1 or neighbour is not None)
+                          and all(entry[1] == 'none' for entry in self.history))
+        # A countdown alone casts no phase vote. Only allow a review of
+        # the dimmer panel if both boxes are independently observed now.
+        current_pair = (current_amber and len(lights) == len(lamps) == len(current_boxes) == 2
+                        and all(lamp.relevant for lamp in lamps)
+                        and all(color == 'none' or (color == 'unknown' and when == previous_t
+                                and not positions and all(l.color == 'off' or l.shape == 'digits'
+                                                          for l in self._last_lamp_objects))
+                                for when, color, _, positions in self.history))
         if (uncommitted and visible and not self.single_red_votes and not self.stop_votes
                 and all(l.color == 'yellow' for l in visible)
-                and striped_pair(img, [l for l in lamps if l.relevant], _LAMP_PAD)):
+                and striped_pair(img, [l for l in lamps if l.relevant], _LAMP_PAD,
+                                 isolated=isolated_amber, neighbour=neighbour, current_pair=current_pair)):
             for lamp in visible:
                 lamp.color, lamp.size_px = "off", 0.
         elif (uncommitted and len(visible) == 1
@@ -4075,6 +4324,9 @@ class TrafficLightRecognizer:
             visible[0].color, visible[0].size_px = "off", 0.
         if len(visible) == 1 and _oversized_amber_glare(img, visible[0]):
             visible[0].color, visible[0].size_px = 'off', 0.
+        if (uncommitted and len(visible) == 1 and not self.single_red_votes and not self.stop_votes
+                and not self.divided_votes):
+            check_amber_aperture(img, visible[0], _LAMP_PAD, isolated=isolated_amber and neighbour is None)
         previous = self.sim_red_heads
         red_heads = None
         if previous:
@@ -4095,13 +4347,25 @@ class TrafficLightRecognizer:
         # a search for current red cores. Never extend green permission.
         if self.green_reference and not 0. < t-self.green_reference[0] <= 4.:
             self.green_reference = None
+        guarded = self._lower_pair_guard
+        lower = tuple((cx, cy) for _, _, cx, cy in guarded)
+        same_boxes = any(l.relevant and l.box[2]-l.box[0] <= l.box[3]-l.box[1]
+                         and l.box[0] <= x <= l.box[2] and l.box[1] <= y <= l.box[3]
+                         for x, y in lower for l in lamps)
         follow_green = (not red_heads and not self.sim_red_pending and self.state == "green"
+                        and (not guarded or same_boxes)
                         and self.green_reference is not None and 0. < t-self.green_reference[0] <= .6)
         if follow_green:
             red_heads = self.green_reference[1]
+        # Keep only the geometry of this previously confirmed switch. The
+        # current image must pass independently, before the ordinary pair
+        # classifier replaces the original detector colours and shapes.
+        reviewed = (lower if same_boxes and img is not None
+                    and _current_lower_pair(img, guarded, lamps, current_boxes) else ())
         paired = bool(lamps or red_heads or weak_red) and _simulator_heads(
             img, lamps, red_heads, allow_new_green=not self.sim_red_pending, follow_green=follow_green,
-            compact_pair_recheck=self.compact_pair_recheck, weak_red=weak_red, red_faces=self.red_faces)
+            compact_pair_recheck=self.compact_pair_recheck, weak_red=weak_red, red_faces=self.red_faces,
+            current_boxes=current_boxes, reviewed_lower=reviewed)
         if (not paired and self.compact_pair_recheck and red_heads and self.sim_red_pending
                 and self.state == 'red' and continuous and previous[0] == previous_t
                 and img is not None and sorted(red_heads) == [(x, y) for x, y, _ in self.red_faces]):
@@ -4151,6 +4415,19 @@ class TrafficLightRecognizer:
         heading = abs(sum(step for _, step in self.yaw_history))
         turning = (math.isfinite(yaw_rate_deg_s) and abs(yaw_rate_deg_s) > self.turn_rate) or heading > self.turn_heading
         lit = [l for l in lamps if l.relevant and l.color in ("red", "yellow", "green")]
+        # Review the isolated raw vote only after every pair and conflict
+        # check. Never change a verified phase or create a green vote.
+        if (current_single and not turning and not paired and not divided and len(lit) == 1
+                and lit[0] is visible[0] and not weak_red
+                and not self.single_red_votes and not self.stop_votes
+                and all(entry[1] == 'none' for entry in self.history)
+                and all(l.color != 'green' for l in lamps)
+                and sum(tuple(ob.box) == lit[0].box for ob in lights) == 1
+                and ((lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
+                     or (current_amber and all(_current_detection(ob) for ob in lights)
+                         and repeated_margin_print(img, lit[0], _LAMP_PAD, lights)))):
+            lit[0].color, lit[0].size_px = 'off', 0.
+            lit = []
         if (paired and self.compact_pair_recheck and self.state == "green"
                 and not self.sim_red_pending and not self.stop_heads and not turning
                 and self.seen_t is not None and 0. < t-self.seen_t <= 1.):
@@ -4180,6 +4457,27 @@ class TrafficLightRecognizer:
             self.arrows_separate_t = t
         separate = self.arrows_separate_t is not None and t-self.arrows_separate_t <= self.arrow_memory
         raw, detail = frame_state(lamps, separate)
+        # A conflict can outlast both tracking windows. Neither an ordinary
+        # colour vote nor a newly acquired pair at the same positions may
+        # bypass the current lens check. It can only veto a fresh result.
+        measured = tuple(sorted(paired)) if paired else ()
+        # A wider or narrower blob in the same aperture cannot evade the
+        # veto. Only an exact match can supply a fresh green observation.
+        same_lower = same_boxes or any(abs(x-cx) <= 1.5 and abs(y-cy) <= 1.
+                                       for cx, cy in lower for x, y in measured)
+        new_group = guarded and not same_lower and raw == 'green' and not turning and (
+            paired or any(l.color == 'green' and l.shape in STRAIGHT_SHAPES and l.box in current_boxes
+                          for l in lit))
+        if new_group:
+            # Independent lamps need their own votes, even inside the old
+            # colour window and the eight-pixel tracking tolerance.
+            self.history = deque(row for row in self.history if row[1] != 'green')
+            self.pair_votes.clear()
+            self.green_reference = None
+        rejected_lower = (raw == 'green' and bool(guarded) and not new_group
+                          and not (reviewed and measured == lower))
+        if rejected_lower:
+            raw, detail = 'unknown', '双灯当前灯孔或检测框未通过复核'
         # A propagated or occluded box cannot provide a fresh permission.
         # Opposing stop colours still count. A compact pair must itself be
         # visible in this image even if its location came from history.
@@ -4322,7 +4620,7 @@ class TrafficLightRecognizer:
                     reacquired_red = previous_t == previous_empty
             if (confirmed is None or raw_used == 'yellow') and pair_confirmed:
                 confirmed = raw_used
-            elif follow_green and raw_used == 'green' and not pair_confirmed:
+            elif (follow_green or same_lower) and raw_used == 'green' and not pair_confirmed:
                 # After a miss or a conflict, pre-gap votes still in the
                 # colour window must not make a returning pair fresh.
                 confirmed = None
@@ -4352,10 +4650,15 @@ class TrafficLightRecognizer:
             # Do not release a visually established red on a missed box or
             # a green billboard. Require positive evidence on this frame.
             if confirmed == raw_used == "green" and pair_confirmed:
+                self._lower_pair_guard = _lower_pair_geometry(self.red_faces, paired)
+                if self._lower_pair_guard:
+                    self.red_faces = ()
                 self.sim_red_pending = False
                 self.sim_red_heads = None
             elif confirmed == "green":
                 confirmed = None
+        if self.sim_red_pending or new_group:
+            self._lower_pair_guard = ()
         if (paired and raw_used == "green" and red_heads and not turning and not self.sim_red_pending
                 and (confirmed == "green" or (self.state == "green" and confirmed is None))):
             # Renew positions from this image, without extending the colour
@@ -4475,6 +4778,7 @@ class TrafficLightRecognizer:
                       and all(l.shape in TURN_SHAPES or l.shape == "digits" for l in lit))
         conflict = (not turning and raw == "unknown" and any(l.color == "green" for l in lit)
                     and any(l.color in ("red", "yellow") and l.shape != "digits" for l in lit))
+        conflict = conflict or rejected_lower
         state = "unknown" if (arrow_only or conflict) and self.state in ("none", "green") else self.state
         # Keep the immediate stop vote. A padded component larger than
         # its entire housing is not a resolved lens diameter. Mark only

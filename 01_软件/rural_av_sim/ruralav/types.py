@@ -341,6 +341,16 @@ class Obstacle:
         return f"{'约 ' if self.distance_estimated else ''}{self.distance_m:.1f} m"
 
 
+@dataclass(frozen=True)
+class CameraDecision:
+    """One exposure's behavior, independent vetoes and signal interlock."""
+    initial_state: str
+    initial_reason: str
+    constraints: tuple[str, ...]
+    signal_pending: bool
+    waiting_for_green: bool
+
+
 @dataclass
 class Advisory:
     state: str = "CRUISE"                     # CRUISE | SLOW | LOST | PASS | WAIT | STOP
@@ -354,6 +364,7 @@ class Advisory:
     # Index in this frame's obstacles. Never carries across release hysteresis.
     blocker_index: int | None = None
     blocker_kind: str = ""                   # corridor | ahead
+    decision: CameraDecision | None = None
 
 
 @dataclass

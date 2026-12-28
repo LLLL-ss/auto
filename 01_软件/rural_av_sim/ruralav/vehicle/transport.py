@@ -383,6 +383,7 @@ class TcpTransport:
         self.line_ending = options.get("line_ending", "cr")
         self.timeout = float(options.get("timeout_s", 1.))
         self.sock: socket.socket | None = None
+        self._partial = b""
 
     def describe(self) -> str:
         return describe_link({"kind": "tcp", "host": self.host, "port": self.port, "dry_run": False})
@@ -396,29 +397,37 @@ class TcpTransport:
             self.sock.sendall(command.encode(self.line_ending))
         except OSError as exc:
             self.close()
-            return SendResult(False, error=f"TCP 连接或发送失败：{exc}")
+            return SendResult(False, error=f"TCP 连接或发送失败：{exc}", fatal=True)
         return SendResult(True)
 
     def read_reply(self) -> str:
         if self.sock is None:
             return ""
-        chunks = []
-        self.sock.settimeout(0.)
-        while True:
-            try:
+        # TCP preserves bytes, not message boundaries. Decode complete lines
+        # only. A short read must not consume a pending status query.
+        received = bytearray(self._partial)
+        try:
+            self.sock.settimeout(0.)
+            while len(received) <= 64 * 1024:
                 data = self.sock.recv(4096)
-            except (BlockingIOError, socket.timeout):
-                break
-            except OSError:
+                if not data:
+                    self.close()
+                    break
+                received.extend(data)
+        except (BlockingIOError, socket.timeout):
+            pass
+        except OSError:
+            self.close()
+        end = max(received.rfind(b"\n"), received.rfind(b"\r")) + 1
+        if self.sock is not None:
+            if len(received) - end > 64 * 1024:
                 self.close()
-                break
-            if not data:
-                self.close()
-                break
-            chunks.append(data)
-        return _decode(b"".join(chunks)).strip()
+            else:
+                self._partial = bytes(received[end:])
+        return _decode(bytes(received[:end])).strip()
 
     def close(self) -> None:
+        self._partial = b""
         if self.sock is not None:
             try:
                 self.sock.close()

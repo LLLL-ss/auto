@@ -9,12 +9,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from ..planning.advisory import AmberRecheck, can_approach_stop, pending_start_signal
+from ..planning.advisory import SignalRestart, can_approach_stop
 from .controller import DriveTarget, VehicleController
 from .mapping import MOVING_MODES, STOPPED_KMH, recorded_speed_kmh
 
 # Includes analysis, result queue and any prior exposure used for guidance.
 MAX_CAMERA_AGE_S = .6
+BRAKE_SPEED_KMH = 16.
 START_SIGNAL_HOLD = "起步信号待确认，等待当前画面确认绿灯或人工接管"
 
 
@@ -25,6 +26,7 @@ class CameraFeedback:
     source: str | None = None
     valid_until: float | None = None
     veto: str = ""
+    observed_at: float | None = None
 
 
 def _start_speed_kmh(result):
@@ -47,30 +49,52 @@ class CameraPolicy:
                                    decel=float(signal.get('comfort_decel_mps2', 2.5)),
                                    signal_near=float(signal.get('stop_within_m', 25.)))
         self._rolling_only = False
+        self._restart_blocked = False
+        self._obstacle_stop = False
+        self._occupied = False
+        self._clear_exposure = None
         self._unverified_rolling_frame = False
+        self._crosswalk_only = False
         self._approach_signal = None
-        self._start_signal_pending = False
         self._awaiting_green_start = False
-        self._amber = AmberRecheck(int(cfg.get('advisory', {}).get('release_frames', 8)))
+        self._restart = SignalRestart(int(cfg.get('advisory', {}).get('release_frames', 8)))
         self._latest_exposure = -math.inf
         self._stop_exposure = -math.inf  # 最近一次映射为停车的相机曝光，独立于后续的路面确认
 
     @property
     def start_signal_pending(self):
-        return self._start_signal_pending
+        return self._restart.pending
 
     @property
     def amber_clear_frames(self):
-        return self._amber.count if self._amber.last is not None else None
+        amber = self._restart.amber
+        return amber.count if amber.last is not None else None
 
     @property
     def rolling_only(self):
         return self._rolling_only
 
-    def interrupt_approach(self):
+    def interrupt(self):
+        """Account for a veto between exposures, including during gear preparation."""
+        self._clear_exposure = None
+        if self._occupied and self.controller.engaged:
+            self._obstacle_stop = True
         if self._approach_signal is not None:
-            self._start_signal_pending = True
+            self._restart.require_green()
             self._approach_signal = None
+
+    def superseded_cruise(self, result, target, current, now):
+        """Ignore an older all-clear without refreshing the newer caution's deadline."""
+        stamp = getattr(result, 'lane_capture_time', None)
+        signal = getattr(result, 'signal', None)
+        return (target.mode == 'cruise' and current.mode in ('slow', 'coast')
+                and self.controller.motion == 'rolling' and not self.controller.stopping(now)
+                and current.valid_until is not None and now <= current.valid_until
+                and type(stamp) in (float, int) and 0. <= now - stamp <= MAX_CAMERA_AGE_S
+                and stamp <= self._latest_exposure
+                and getattr(signal, 'state', 'none') == getattr(signal, 'raw_state', 'none') == 'none'
+                and not getattr(getattr(result.advisory, 'decision', None), 'constraints', ())
+                and not getattr(result.road_guidance, 'restart_path_blocked', False))
 
     def evaluate(self, result, target, now, *, fresh, outage, feedback):
         self._outage = outage
@@ -88,13 +112,15 @@ class CameraPolicy:
                   or not now <= feedback.valid_until or feedback.speed_kmh is None
                   or not 0. <= feedback.speed_kmh < math.inf or not feedback.source):
                 target = DriveTarget('hold', None, '车辆反馈缺失或过期')
-            elif feedback.speed_kmh >= 16.:
+            elif feedback.speed_kmh >= BRAKE_SPEED_KMH:
                 target = DriveTarget('hold', None, '实测车速限速制动')
             else:
                 target = replace(target, valid_until=min(target.valid_until, feedback.valid_until))
                 speed_kmh, feedback_source = feedback.speed_kmh, feedback.source
         was_approaching = self._approach_signal is not None
         self._approach_signal = None
+        self._crosswalk_only = False
+        self._restart_blocked = bool(getattr(result.road_guidance, 'restart_path_blocked', False))
         self._unverified_rolling_frame = (speed_kmh is not None and recorded_speed_kmh(result) >= STOPPED_KMH
                                           and not getattr(result.road_guidance, 'restart_path_verified', False))
         if target.mode in MOVING_MODES and target.valid_until is not None:
@@ -109,7 +135,53 @@ class CameraPolicy:
             else:
                 fresh = False
         target = self._guard_start_signal(result, target, was_approaching, now, fresh)
-        return target
+        return self._guard_obstacle_restart(result, target, now, fresh, feedback)
+
+    def _guard_obstacle_restart(self, result, target, now, fresh, feedback):
+        """A disappearing close detection cannot release a path stop on its first miss."""
+        c = self.controller
+        decision = getattr(result.advisory, 'decision', None)
+        occupied = 'occupied_near_path' in getattr(decision, 'constraints', ())
+        stamp = getattr(result, 'lane_capture_time', None)
+        if c.motion == 'rolling' and self._clear_exposure is not None:
+            # START actually went out. Gear / steering preparation alone is insufficient.
+            self._obstacle_stop = False
+            self._clear_exposure = None
+        if not c.engaged or not (self.camera_control or stamp is not None):
+            self._clear_exposure = None
+            return target
+        # A later feedback veto or watchdog may stop the car on the same
+        # occupied exposure. Observe the transition before replacing it.
+        if ((occupied or self._occupied) and (target.mode not in MOVING_MODES
+                                              or c.motion != 'rolling' or c.stopping(now))):
+            self._obstacle_stop = True
+        if fresh or occupied:
+            self._occupied = occupied
+        if not self._obstacle_stop:
+            return target
+        if target.mode not in MOVING_MODES:
+            self._clear_exposure = None
+            return target
+        guide = result.road_guidance
+        after = c.last_brake_at
+        # A newer status message for a repeated speed sample is not new evidence.
+        # Without a separate adapter require a measured speed on this exposure.
+        if feedback is not None:
+            measured = (feedback.observed_at is not None and after < feedback.observed_at <= now
+                        and feedback.source == getattr(result.prediction, 'speed_source', None))
+        else:
+            measured = (math.isfinite(_start_speed_kmh(result)) and result.prediction.speed_source in
+                        ('sensor', 'vehicle_sensor', 'can', 'canbus', 'gnss', 'measured'))
+        if (not occupied and fresh and not self._outage and measured and stamp > after
+                and c.motion in ('braked', 'estop') and not c.stopping(now)
+                and getattr(guide, 'restart_path_verified', False) and not self._restart_blocked
+                and guide.vehicle_anchored and not self._rolling_only):
+            previous, self._clear_exposure = self._clear_exposure, stamp
+            if previous is not None and after < previous and 0. < stamp - previous <= MAX_CAMERA_AGE_S:
+                return target
+        else:
+            self._clear_exposure = None
+        return DriveTarget('hold', None, '近处占道停车后，等待制动后测速和连续两帧可通行路面')
 
     def _camera_target(self, result, target, now):
         """Use the timestamp of the evidence, even when the UI carries a band forward."""
@@ -140,20 +212,22 @@ class CameraPolicy:
         # A result can arrive during the send or just after it. Its image
         # may still predate the brake even if it meets the normal age limit.
         observed = captured - age
-        if (self.controller.camera_stop_pending(now) or self.controller.brake_in_flight
-                or observed <= self.controller.last_rolling_brake_at):
+        if self.controller.stopping(now) or observed <= self.controller.last_rolling_brake_at:
             return DriveTarget('hold', None, '等待制动指令发出后的新画面')
         # 换了帧号的旧曝光仍可要求急停，但不能在制动指令发出前撤销停车建议。
         if captured <= self._stop_exposure:
             return DriveTarget('hold', None, '停车后等待新的相机画面')
         if captured <= self._latest_exposure:
             return DriveTarget('hold', None, '相机曝光重复或乱序，等待新画面')
-        if self.controller.motion != 'rolling' and getattr(guidance, 'restart_path_blocked', False):
+        if (getattr(guidance, 'restart_path_blocked', False)
+                and (self.controller.motion != 'rolling' or recorded_speed_kmh(result) < STOPPED_KMH)):
             return DriveTarget('hold', None, '停车后等待本帧近处路面确认')
         return replace(target, valid_until=observed + MAX_CAMERA_AGE_S)
 
     def _camera_speed_target(self, result, target, speed_kmh, feedback_source):
         """Apply the same stop envelope to new feedback without promoting a WAIT or STOP."""
+        if speed_kmh is not None and self._restart_needs_road(speed_kmh):
+            return DriveTarget('hold', None, '停车后等待本帧近处路面确认')
         signal = getattr(result, 'signal', None)
         stop = getattr(signal, 'stop', None)
         if (result.advisory.state == 'SLOW' and not getattr(result.advisory, 'crosswalk_only', False)
@@ -175,27 +249,38 @@ class CameraPolicy:
                 return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
             self._approach_signal = signal
             coast_only = math.isfinite(getattr(stop, 'coast_range_m', math.nan))
-            mode = 'coast' if coast_only or speed_kmh >= 5.5 or target.mode == 'coast' else 'slow'
-            return replace(target, mode=mode, reason=result.advisory.reason)
+            mode = 'coast' if coast_only or target.mode == 'coast' else 'slow'
+            return self.limit_throttle(replace(target, mode=mode, reason=result.advisory.reason), speed_kmh)
         if speed_kmh is None:
             return target
-        if self._restart_needs_road(speed_kmh):
-            return DriveTarget('hold', None, '停车后等待本帧近处路面确认')
         # A matched chassis speed can only limit the target. A zebra
         # alone can limit gas, but never substitutes for the stop-bar checks.
         zebra = target.mode == 'slow' and getattr(result.advisory, 'crosswalk', False)
-        if zebra and speed_kmh < 11. and getattr(result.advisory, 'crosswalk_only', False):
+        self._crosswalk_only = zebra and getattr(result.advisory, 'crosswalk_only', False)
+        floor = 219 if zebra and not self._crosswalk_only else 0
+        return self.limit_throttle(replace(target, reason=result.advisory.reason, throttle_floor=floor), speed_kmh)
+
+    def limit_throttle(self, target, speed_kmh):
+        """A speed update can reduce drive on this exposure, never restore it."""
+        if target.mode not in ('cruise', 'slow') or target.valid_until is None:
+            return target
+        if self._approach_signal is not None:
+            return replace(target, mode='coast') if speed_kmh >= 5.5 else target
+        if self._crosswalk_only and speed_kmh < 11.:
             floor = round(max(204., min(233., 219. + 3.*(speed_kmh-7.))))
-            return replace(target, reason=result.advisory.reason, throttle_floor=floor)
+            return replace(target, throttle_floor=max(target.throttle_floor, floor))
         if speed_kmh >= (9. if target.mode == 'slow' else 12.):
             return replace(target, mode='coast', reason='实测车速限速')
-        return replace(target, reason=result.advisory.reason, throttle_floor=219 if zebra else 0)
+        return target
 
     def _restart_needs_road(self, speed_kmh):
         # A post-brake image may have used the last rolling speed. A halt
         # reported before or after analysis must veto the same pending start.
-        return (self._unverified_rolling_frame and self.controller.motion in ('braked', 'estop')
-                and speed_kmh < STOPPED_KMH)
+        # 'rolling' describes commands, not motion. A live standstill may
+        # arrive before the next exposure or even before its analysis ends.
+        return speed_kmh < STOPPED_KMH and (
+            self._restart_blocked or (self._unverified_rolling_frame
+                                      and self.controller.motion in ('braked', 'estop')))
 
     def _guard_rolling_only(self, result, target, speed_kmh):
         """A held display corridor may bridge a short gap, never authorize a restart."""
@@ -218,6 +303,10 @@ class CameraPolicy:
     def feedback_veto(self, speed_kmh):
         # Between images the chassis can veto an already verified approach.
         # Feedback alone must never refresh the exposure or permit a start.
+        if not 0. <= speed_kmh < math.inf:
+            return '车辆反馈缺失或过期'
+        if speed_kmh >= BRAKE_SPEED_KMH:
+            return '实测车速限速制动'
         if self._rolling_only and speed_kmh < STOPPED_KMH:
             return '起步等待本帧路面确认'
         if self._restart_needs_road(speed_kmh):
@@ -227,14 +316,13 @@ class CameraPolicy:
             return '红黄灯前缓行条件不足，停车等待'
         return ''
 
-    def _recheck_yellow(self, result, target, now, fresh, first):
+    def _review_conditions(self, result, target, now, fresh, first):
         c = self.controller
         captured = getattr(result, 'lane_capture_time', None)
         guide = getattr(result, 'road_guidance', None)
         speed = _start_speed_kmh(result)
         if c.remote or c.estop_latched or target.mode == 'estop':
-            self._amber.reset()
-            return False
+            return dict(review=False, stationary=False, clear=False, allow_amber=False)
         current = (self.camera_control and fresh and not self._outage and not c.link_down
                    and math.isfinite(speed) and type(captured) in (float, int)
                    and 0. <= now - captured <= MAX_CAMERA_AGE_S)
@@ -242,8 +330,7 @@ class CameraPolicy:
                     and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
                     and guide.restart_path_verified and not guide.restart_path_blocked
                     and not guide.pavement_unverified and guide.observation_age_s == 0.)
-        ready = (verified and c.motion in ('unknown', 'braked') and not c.brake_in_flight
-                 and not c.camera_stop_pending(now))
+        ready = verified and c.motion in ('unknown', 'braked') and not c.stopping(now)
         signal = getattr(result, 'signal', None)
         # A stop-colour vote can arrive after the camera has measured
         # standstill but before the controller finishes a pending restart.
@@ -252,33 +339,38 @@ class CameraPolicy:
         candidate_at_rest = (first and verified and 0. <= speed <= .03 * 3.6
                              and getattr(signal, 'unresolved_amber', False)
                              and getattr(result.advisory, 'blocker_index', None) is None
-                             and not c.brake_in_flight and not c.camera_stop_pending(now))
-        return self._amber.observe(
-            signal, captured, first=first, fresh=current,
+                             and not c.stopping(now))
+        return dict(
+            review_fresh=current,
             stationary=(ready and speed < STOPPED_KMH) or candidate_at_rest,
             clear=ready,
-            allowed=target.mode in MOVING_MODES and target.valid_until is not None)
+            allow_amber=target.mode in MOVING_MODES and target.valid_until is not None)
 
     def _guard_start_signal(self, result, target, was_approaching, now, fresh):
         """Veto a new start during a stop-colour vote. Never issue a movement command."""
         signal = getattr(result, "signal", None)
+        decision = getattr(result.advisory, 'decision', None)
+        must_wait = bool(getattr(decision, 'waiting_for_green', False))
+        planned_hold = must_wait or bool(getattr(decision, 'signal_pending', False))
         # A WAIT frame can carry the only stop-colour observation. Latch
         # it even when another gate already vetoed motion. A green can
         # clear it only after age, pause, route, steering and obstacle gates.
+        if planned_hold and target.mode in MOVING_MODES:
+            target = DriveTarget('hold', None, START_SIGNAL_HOLD)
         moving_target = target.mode in MOVING_MODES
         # A stop for a car can coincide with the last sighting of a signal.
         # The controller still reports rolling until the brake is sent.
         stopped = (not moving_target or self.controller.motion != 'rolling'
-                   or self.controller.brake_in_flight or self.controller.camera_stop_pending(now))
+                   or self.controller.stopping(now))
         # A watchdog brake or intervening obstacle may catch the light
         # above the image. Require a new green before moving off again.
-        if was_approaching and stopped:
-            self._start_signal_pending = True
-            self._amber.reset()
+        if must_wait or (was_approaching and stopped):
+            self._restart.require_green()
         # A green can permit shifting or steering without sending START.
         # Recheck every new image until the controller actually starts.
-        was_pending = self._start_signal_pending or (
-            self._awaiting_green_start and self.controller.motion != 'rolling')
+        if self._awaiting_green_start and self.controller.motion != 'rolling':
+            self._restart.require_green()
+        was_pending = self._restart.pending
         # A single unresolved red/yellow pixel can appear long after an
         # unrelated obstacle or road-quality stop. It must not create a new
         # start veto once the braking event is over. Keep the conservative
@@ -287,28 +379,26 @@ class CameraPolicy:
         # pending_start_signal unchanged.
         pending_signal = signal
         after_non_signal_stop = False
-        if (signal is not None and not was_pending and not self._start_signal_pending
+        if (signal is not None and not was_pending and not planned_hold
                 and getattr(signal, 'state', 'none') == 'none'
                 and getattr(signal, 'raw_state', 'none') in ('red', 'yellow')
                 and getattr(signal, 'stop', None) is None):
             last_brake = getattr(self.controller, 'last_rolling_brake_at', -math.inf)
-            recent_brake = (self.controller.brake_in_flight
-                            or self.controller.camera_stop_pending(now)
+            recent_brake = (self.controller.stopping(now)
                             or (math.isfinite(last_brake) and 0. <= now-last_brake <= MAX_CAMERA_AGE_S))
             cold_start = not math.isfinite(last_brake)
             advisory_state = getattr(getattr(result, 'advisory', None), 'state', '')
             after_non_signal_stop = bool(recent_brake and advisory_state not in ('WAIT', 'STOP'))
             if not recent_brake and not cold_start and advisory_state not in ('WAIT', 'STOP'):
                 pending_signal = replace(signal, raw_state='none')
-        self._start_signal_pending = pending_start_signal(
-            pending_signal, was_pending, stopped=stopped, can_release=moving_target and fresh,
-            after_non_signal_stop=after_non_signal_stop)
-        self._awaiting_green_start = was_pending and not self._start_signal_pending
-        if not self._start_signal_pending:
-            self._amber.reset()
-        elif self._recheck_yellow(result, target, now, fresh, first=not was_pending):
-            self._start_signal_pending = False
-            self._amber.reset()
-        if not moving_target or not self._start_signal_pending:
+        conditions = self._review_conditions(result, target, now, fresh, first=not was_pending)
+        self._awaiting_green_start = self._restart.update(
+            pending_signal, getattr(result, 'lane_capture_time', None), stopped=stopped,
+            fresh=fresh, can_release=moving_target, after_non_signal_stop=after_non_signal_stop,
+            **conditions)
+        # A dropped first vote cannot become a permission on the next blank frame.
+        if planned_hold and not self._restart.pending:
+            self._restart.require_green()
+        if not moving_target or not self._restart.pending:
             return target
         return DriveTarget("hold", None, START_SIGNAL_HOLD)

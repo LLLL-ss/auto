@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import random
 from collections import deque
+from dataclasses import dataclass
 
 import cv2
 import numpy as np
@@ -18,6 +19,19 @@ from .visual_stop import _clear_approach, front_pair, transverse_bar, zebra_edge
 _MAX_EXIT_SHIFT_M = .55
 _AT_REST_MPS = .03  # Same speed tolerance as AdvisoryFSM.
 _LATERAL_GRID_M = np.linspace(-9., 9., 181)
+
+
+@dataclass(frozen=True)
+class _PendingExit:
+    """A moving camera can follow one candidate while fresh votes accumulate."""
+
+    key: tuple[int, int]
+    first_m: float
+    last_m: float
+
+    def follows(self, key, end, half):
+        return (key == self.key and abs(end - self.last_m) <= _MAX_EXIT_SHIFT_M
+                and abs(end - self.first_m) <= half)
 
 
 class VisualRoaming:
@@ -42,6 +56,7 @@ class VisualRoaming:
         self.times = deque(maxlen=6)
         self.votes = {}
         self.chosen_end = None
+        self._pending_exit = None
         self._last_exit = None
         self._closing_steps = 0
         self.through = False
@@ -72,7 +87,11 @@ class VisualRoaming:
             return checked
         return None
 
-    def _exits(self, pavement):
+    def _matches_exit(self, key, end, pending):
+        return (abs(end - self.chosen_end) <= self.half
+                or (pending is not None and pending.follows(key, end, self.half)))
+
+    def _exits(self, pavement, pending=None):
         # Look for separated *road* components before removing objects.
         # Cutting a hole behind a parked car must not create two exits.
         h, w = pavement.shape
@@ -113,7 +132,7 @@ class VisualRoaming:
         # camera view. A single, unfragmented road can only continue the
         # previously selected exit. Its new topology needs fresh votes.
         if (self.chosen_end is not None and components == 1 and exits
-                and abs(exits[0] - self.chosen_end) <= self.half):
+                and self._matches_exit((1, 0), exits[0], pending)):
             return exits
         if len(exits) < 2 or max(exits) - min(exits) < 2 * self.half + .8:
             return []
@@ -346,6 +365,7 @@ class VisualRoaming:
         self._flanks.clear()
         self.mask = None
         committed = self.chosen_end is not None
+        pending, self._pending_exit = self._pending_exit, None
         previous_exit, self._last_exit = self._last_exit, None
         closing_steps, self._closing_steps = self._closing_steps, 0
         if not math.isfinite(t) or (self.times and t <= self.times[-1]):
@@ -358,10 +378,13 @@ class VisualRoaming:
         if interrupted(t, self.times, self.gap):
             self.times.clear()
             self.votes.clear()
+            pending = None
             previous_exit = None
             continuing = False
             closing_steps = 0
         self.times.append(t)
+        if speed <= _AT_REST_MPS:
+            pending = None
         # Yaw alone sets turning even on unlit roads. Only continue an
         # already moving, uninterrupted choice with absolutely no heads,
         # stops or obstacles. Never acquire a new exit or hand off here.
@@ -402,8 +425,8 @@ class VisualRoaming:
         if not search and not (marked and marked.valid) and (committed or self._exits(pavement)):
             self.votes.clear()
             return self._wait()
-        exits = self._exits(pavement) if (search and signal.state == 'none' and signal.stop is None
-                                         and not any(l.relevant and l.color != 'off' for l in signal.lamps)) else []
+        exits = self._exits(pavement, pending) if (search and signal.state == 'none' and signal.stop is None
+                                                  and not any(l.relevant and l.color != 'off' for l in signal.lamps)) else []
         if not exits and not committed and not (marked and marked.valid):
             self.votes.clear()
             return None
@@ -517,23 +540,20 @@ class VisualRoaming:
         # its order in the full fork, before removing occupied branches.
         # A different number of exits cannot inherit the old votes.
         for index, end in enumerate(exits):
+            key = len(exits), index
+            if committed and not self._matches_exit(key, end, pending):
+                continue
             path = self._turn(end)
             band = self._band(path)
             if band is not None:
-                current[len(exits), index] = (path, band, end)
+                current[key] = (path, band, end)
+        if committed and len(current) != 1:
+            self.votes.clear()
+            return self._wait()
         ready = [k for k, (_, _, end) in current.items() if self._confirmed(k, end, t)]
         self.votes = {k: v for k, v in self.votes.items() if k in current}
         if committed:
-            # A newly visible branch can shift the order. Follow only a
-            # unique, continuous endpoint with a clear band in this frame.
-            # After an occlusion the vehicle may have rolled farther in a
-            # turn. A larger shift requires three fresh observations and
-            # the old centre still inside the new full-width band at 10 m.
-            matches = [k for k, (_, _, end) in current.items()
-                       if abs(end - self.chosen_end) <= (self.half if k in ready else _MAX_EXIT_SHIFT_M)]
-            if len(matches) != 1:
-                return self._wait()
-            selected = matches[0]
+            selected = next(iter(current))
         elif ready:
             selected = self.rng.choice(ready) if len(ready) > 1 else ready[0]
         else:
@@ -542,17 +562,24 @@ class VisualRoaming:
         if signal.turning and (selected != previous_exit or selected not in ready):
             self.votes.clear()
             return self._wait()
+        if selected not in ready:
+            # Never move the chosen endpoint on a WAIT. Only a continuous
+            # series on the same branch can track the turn while rolling.
+            # Bound both frame-to-frame motion and total provisional drift.
+            if pending is not None and pending.follows(selected, end, self.half):
+                self._pending_exit = _PendingExit(selected, pending.first_m, end)
+            elif speed > _AT_REST_MPS and abs(end - self.chosen_end) <= _MAX_EXIT_SHIFT_M:
+                self._pending_exit = _PendingExit(selected, end, end)
+            return self._wait()
         # At rest, small fluctuations of the measured centre must not
         # accumulate into a different branch. A later frame still needs
         # current clearance at its own observed centre, even at zero speed.
-        if (selected == previous_exit == (1, 0) and selected in ready and not obstacles
+        if (selected == previous_exit == (1, 0) and not obstacles
                 and speed > _AT_REST_MPS and self.chosen_end*end > 0.
                 and .1 <= abs(self.chosen_end)-abs(end) <= _MAX_EXIT_SHIFT_M):
             self._closing_steps = closing_steps+1
         if not committed or speed > _AT_REST_MPS:
             self.chosen_end = end
-        if selected not in ready:
-            return self._wait()
         if speed > _AT_REST_MPS:
             self._last_exit = selected
         side = '左' if end > 1.25 else '右' if end < -1.25 else '前'
