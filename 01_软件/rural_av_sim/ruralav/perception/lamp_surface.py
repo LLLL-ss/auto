@@ -302,7 +302,36 @@ def red_facade_end(image, lamp, pad, detections):
     patch = _channels(image, (x-pad, y-pad, u+pad, v+pad))
     if patch is None or not _unlit_red_print(*patch, pad):
         return False
-    left, right = max(0, x-24*w), min(image.shape[1], u+24*w)
+    return _facade_assembly(image, lamp.box, pad, detections)
+
+
+def weak_facade_neighbour(image, box, pad, detections):
+    """Corroborate an independently classified unlit, subthreshold neighbour."""
+    x, y, u, v = map(round, box)
+    w, h = u-x, v-y
+    if not (4 <= w <= 6 and w <= h <= 2*w and pad >= 1):
+        return False
+    patch = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if patch is None:
+        return False
+    hue, sat, val = patch
+    ink = ((hue <= 10) | (hue >= 160)) & (sat >= 85) & (val >= 90)
+    face = np.s_[pad:-pad, pad:-pad]
+    # Check the padded area too. A small new light overrides the graphics.
+    if (val.max() >= 230 or val[face].max() >= 185 or ink[face].mean() < .6
+            or ((sat >= 220) & (val >= 85)).any() or ((sat >= 135) & (val >= 175)).any()
+            or ((sat >= 115) & (val >= 100) & ~ink).any()):
+        return False
+    return _facade_assembly(image, box, pad, detections, uncertainty=1)
+
+
+def _facade_assembly(image, box, pad, detections, *, uncertainty=0):
+    """Require the entire fascia and both unlit ends in this exposure."""
+    x, y, u, v = map(round, box)
+    w, h = u-x, v-y
+    # Allow a one-pixel detector rounding error only on an unlit neighbour.
+    scale = w+uncertainty
+    left, right = max(0, x-24*scale), min(image.shape[1], u+24*scale)
     top, bottom = y-h, v+2*h
     hsv = _channels(image, (left, top, right, bottom))
     if hsv is None:
@@ -322,7 +351,7 @@ def red_facade_end(image, lamp, pad, detections):
                 and b <= h and b+height >= 2*h and ink.sum() >= .50*width*height
                 and value[ink].max() < 220):
             bands.append((a, a+width))
-        if (abs(width-w) <= 1 and abs(height-h) <= 1 and abs(b-h) <= 2
+        if (abs(width-w) <= 1+uncertainty and abs(height-h) <= 1+uncertainty and abs(b-h) <= 2
                 and ink.sum() >= .5*w*h and value[ink].max() < 190
                 and not ((sat[ink] >= 205) & (value[ink] >= 100)).any()):
             ends.append((a, b, a+width, b+height, np.median(value[ink])))
@@ -345,10 +374,11 @@ def red_facade_end(image, lamp, pad, detections):
     # this vote makes it ambiguous even below the normal score cutoff.
     if any(ob.box[0] < left+last[2]+pad and ob.box[2] > left+first[0]-pad
            and ob.box[1] < v+h and ob.box[3] > y-h for ob in detections
-           if tuple(ob.box) != lamp.box):
+           if tuple(ob.box) != tuple(box)):
         return False
-    return (any(end[:4] == (x-left, h, u-left, 2*h) for end in ends)
-            and 0 < a-first[2] <= 4*w and 0 < last[0]-b <= 4*w
+    expected = (x-left, h, u-left, 2*h)
+    return (any(all(abs(p-q) <= uncertainty for p, q in zip(end[:4], expected)) for end in ends)
+            and 0 < a-first[2] <= 4*scale and 0 < last[0]-b <= 4*scale
             and abs(first[-1]-last[-1]) <= 20)
 
 
@@ -1015,6 +1045,66 @@ def _full_height_graphic(hue, sat, val):
     return bool(max(levels)-min(levels) <= 16 and min(levels) >= 165)
 
 
+class AmberPanel:
+    """Re-inspect a single oversized amber contour against a fixed crop.
+
+    The first observation is still a stop vote. Do not follow a moving
+    template, count a missing box as evidence or estimate any lamp phase.
+    """
+    def __init__(self, image, box, stamp):
+        self.stamp, self.box = stamp, tuple(map(round, box))
+        x, y, u, v = self.box
+        self.template = image[y:v, x:u].copy()
+
+    @classmethod
+    def capture(cls, image, lamp, stamp, pad):
+        if (image is None or pad < 1 or lamp.color != 'yellow' or lamp.shape != 'arrow' or not lamp.relevant
+                or not 0. < lamp.score < .35 or not np.isfinite(stamp)):
+            return None
+        x, y, u, v = map(round, lamp.box)
+        if not (8 <= u-x <= 32 and 1.75*(u-x) <= v-y <= 3*(u-x) and lamp.size_px >= v-y+pad
+                and min(x, y, image.shape[1]-u, len(image)-v) >= 2*pad):
+            return None
+        face = _channels(image, lamp.box)
+        if (face[2].max() >= 235 or not _diffuse_amber_panel(*face)
+                or np.std(face[2]) < 25.):
+            return None
+        return cls(image, lamp.box, stamp)
+
+    def check(self, image, lamps, detections, pad):
+        """Return None to abandon the review, False to restart its streak."""
+        x, y, u, v = self.box
+        if (image is None or pad < 1 or min(x, y, image.shape[1]-u, len(image)-v) < 2*pad
+                or len(lamps) > 1 or len(detections) != 1):
+            return None
+        # Even below the colour-vote threshold there must be a current
+        # detection of the same panel. Never coast on the template alone.
+        detected = detections[0]
+        if (not .10 <= detected.score < .35
+                or any(abs(a-b) > pad for a, b in zip(self.box, detected.box))):
+            return None
+        if lamps:
+            lamp = lamps[0]
+            countdown = (lamp.color == 'yellow' and lamp.shape == 'digits'
+                         and lamp.size_px >= lamp.box[3]-lamp.box[1])
+            if (not lamp.relevant or lamp.score >= .35 or not (lamp.color == 'off' or countdown)
+                    or any(abs(a-b) > pad for a, b in zip(self.box, lamp.box))):
+                return None
+        match = cv2.matchTemplate(image[y-pad:v+pad, x-pad:u+pad], self.template, cv2.TM_CCOEFF_NORMED)
+        _, peak, _, (i, j) = cv2.minMaxLoc(match)
+        if not peak >= .75 or max(abs(i-pad), abs(j-pad)) >= pad:
+            return None
+        hsv = _channels(image, (x+i-2*pad, y+j-2*pad, u+i, v+j))
+        hue, sat, value = hsv
+        if (value.max() >= 235 or ((value >= 215) & (sat < 65)).any()
+                or ((value >= 180) & (sat >= 100) & ((hue < 5) | (hue > 36))).any()):
+            return None
+        if (peak < .92 or ((value >= 120) & (sat >= 230)).any()
+                or ((value >= 155) & (sat >= 100) & ((hue < 5) | (hue > 36))).any()):
+            return False
+        return bool(_full_height_graphic(*(a[pad:-pad, pad:-pad] for a in hsv)))
+
+
 def _pale_print(hue, sat, value):
     """Check a broad HSV fallback vote against the light backing in all three slots.
 
@@ -1344,6 +1434,140 @@ def _matching_capped_print(image, boxes, *, neighbour=None, min_value=120):
                 and body.all(axis=0).sum() >= 2 and (value[:, 1:-1] < 90).any()):
             return True
     return False
+
+
+def possible_lens(image, box, pad):
+    """A weak detection is still a veto if any socket may be illuminated."""
+    x, y, u, v = map(round, box)
+    hsv = _channels(image, box)
+    outside = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if hsv is None or outside is None or u-x < 3 or v-y < 6:
+        return True
+    hue, sat, value = outside
+    coloured = (sat >= 95) & ((hue < 7) | (hue > 36))
+    if (value.max() >= 225 or (coloured & (value >= 165)).any()
+            or ((sat >= 215) & (value >= 165)).any() or _has_lens(*hsv) or _dim_aperture(*hsv)):
+        return True
+    # Preserve a tiny bright central source even if the housing dominates
+    # its colour. A warm area reaching outside the detector can be trim.
+    hot = (value >= 185) & (sat >= 65)
+    _, _, components, _ = cv2.connectedComponentsWithStats(hot.astype(np.uint8))
+    return any(left >= pad and top >= pad and left+width <= u-x+pad and top+height <= v-y+pad
+               for left, top, width, height, _ in components[1:])
+
+
+def adjacent_prints(image, lamp, pad, detections):
+    """Attribute an oversized colour contour to the box that owns its bright pixels.
+
+    The padded HSV crop can include another detection. Require two distinct
+    faces, a muted continuous stroke under a cool top, and a second unlit
+    full-height strip. Neither a missing neighbour nor a dark lamp suffices.
+    """
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+            or not 0. < lamp.score < .35 or pad < 1):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (4 <= w <= 8 and 2*w <= h <= 3.5*w and lamp.size_px >= .85*h):
+        return False
+    neighbours = [ob for ob in detections if tuple(ob.box) != lamp.box
+                  and -1 <= max(ob.box[0]-u, x-ob.box[2]) <= pad
+                  and abs(ob.box[1]-y) <= pad and abs(ob.box[3]-v) <= pad]
+    if len(neighbours) != 1 or not 0. < neighbours[0].score < .55:
+        return False
+    neighbour = neighbours[0]
+    a, b, c, d = map(round, neighbour.box)
+    if not (3 <= c-a <= 1.5*w and .75*h <= d-b <= 1.25*h):
+        return False
+    patch = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    other = _channels(image, neighbour.box)
+    if patch is None or other is None or _has_lens(*other) or _dim_aperture(*other):
+        return False
+    hue, sat, value = other
+    bright = (hue >= 7) & (hue <= 35) & (sat >= 80) & (value >= 110)
+    if (value.max() >= 225 or ((sat >= 210) & (value >= 110)).any()
+            or ((sat >= 95) & (value >= 145) & ~bright).any()
+            or (bright.sum(0) >= .75*(d-b)).sum() < 2
+            or not is_amber_surface(image, neighbour.box, fallback=False, score=neighbour.score)):
+        return False
+    hue, sat, value = patch
+    # Every bright warm margin pixel must actually belong to the other
+    # observed face. Reject any competing colour in the complete crop.
+    rows, cols = np.ogrid[y-pad:v+pad, x-pad:u+pad]
+    owned = (rows >= b) & (rows < d) & (cols >= a) & (cols < c)
+    warm = (hue >= 7) & (hue <= 35) & (sat >= 65)
+    if (value.max() >= 225 or ((sat >= 160) & (value >= 100) & ~owned).any()
+            or ((sat >= 95) & (value >= 145) & ~warm).any()
+            or ((value >= 175) & warm & ~owned).any() or (owned & warm & (value >= 175)).sum() < h//2):
+        return False
+    hue, sat, value = (channel[pad:-pad, pad:-pad] for channel in patch)
+    cap = (hue[:3] >= 95) & (hue[:3] <= 165) & (sat[:3] >= 30) & (value[:3] >= 55)
+    ink = (hue >= 7) & (hue <= 35) & (sat >= 50) & (value >= 90)
+    return bool(cap.sum() >= 2 and ink.sum(0).max() >= .5*h
+                and ink[h//3:-h//3].all(axis=0).any() and not _has_lens(hue, sat, value))
+
+
+def unlit_capped_print(image, lamp, pad):
+    """Check a narrow amber vote against both the cap and the entire padded crop."""
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+            or not 0. < lamp.score < .35 or pad < 1):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (4 <= w <= 8 and 2*w <= h <= 3*w and w < lamp.size_px <= h+2*pad):
+        return False
+    patch = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if patch is None or not _matching_capped_print(image, [lamp.box], min_value=100):
+        return False
+    hue, sat, value = patch
+    face = np.s_[pad:-pad, pad:-pad]
+    a, s, val = (channel[face] for channel in patch)
+    cap = (a[:3] >= 95) & (a[:3] <= 165) & (s[:3] >= 35) & (val[:3] >= 60)
+    foreign = (sat >= 95) & (value >= 100) & ((hue < 5) | (hue > 36))
+    foreign[pad:pad+3, pad:-pad] &= ~cap
+    # A dark outline on both sides can bound a narrow, continuous
+    # printed stroke. Require a complete cool header, two uninterrupted
+    # pigment columns and a uniform intensity along the entire stroke.
+    # A local peak or a separate colour in the margin vetoes this case.
+    if (not foreign.any() and value.max() < 180 and not ((sat >= 205) & (value >= 100)).any()
+            and cap.all(axis=1).any() and val[:4].max() < 120 and (val[2:4] < 90).all()
+            and not possible_lens(image, lamp.box, pad)):
+        body = np.s_[h//3:-2]
+        pigment = (a >= 7) & (a <= 35) & (s >= 40) & (val >= 65)
+        stripe = pigment[body].all(axis=0)
+        levels = val[body].max(axis=1)
+        # Anti-aliasing can carry the pigment into a dark outline. Compare
+        # that edge with the adjacent interior on the same scanline, never
+        # with the brightest sample elsewhere on the panel.
+        edges = val[body][:, (0, -1)]
+        inside = val[body][:, (1, -2)].astype(np.int16)
+        dark_border = (edges < 95) | ((edges < 110) & (inside-edges >= 20)
+                                    & pigment[body][:, (0, -1)] & pigment[body][:, (1, -2)])
+        if ((stripe[:-1] & stripe[1:]).any() and dark_border.all()
+                and levels.min() >= 120 and np.ptp(levels) <= 35 and val[-2:].max() <= levels.max()+8
+                and not ((s >= 150) & (val >= 100) & ~pigment).any()):
+            return True
+    if (foreign.any() or value.max() >= 200 or ((sat < 65) & (value >= 185)).any()
+            or ((sat >= 95) & (value >= 170)).any()
+            or ((sat >= 200) & (value >= 100)).any() or _has_lens(a, s, val)
+            or _dim_aperture(a, s, val) or (cap.mean(axis=1) >= .6).sum() < 2):
+        return False
+    # Preserve even a disconnected dot. The one exception is a muted
+    # border sample continuous with a brighter margin of the same hue.
+    ink = (a >= 7) & (a <= 35) & (s >= 75) & (val >= 100)
+    for col, outside in ((0, pad-1), (-1, -pad)):
+        side = np.s_[pad:-pad, outside]
+        bleed = ((s[:, col] < 95) & (val[:, col] < 115) & (sat[side] >= s[:, col])
+                 & (value[side] > val[:, col]) & (np.abs(hue[side].astype(int)-a[:, col]) <= 3))
+        ink[:, col] &= ~bleed
+    _, _, components, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8))
+    if len(components) != 2:
+        return False
+    left, top, width, height, _ = components[1]
+    if (val[top:top+height, left:left+width] < 45).any():
+        return False
+    return (top >= 3 and left > 0 and left+width < w and height >= 2*width
+            and ink.sum(axis=0).max() >= .55*h and ink[top:top+height].all(axis=0).any())
 
 
 def _continuous_amber_ink(hue, sat, value, pad, *, paired=False, full_span=False):

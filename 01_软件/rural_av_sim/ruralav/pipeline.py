@@ -15,7 +15,7 @@ from .config import apply_camera_profile, configure_opencv, npu_runtime, resolve
 from .geometry.calibration import build_camera, load_calibration, vehicle_params
 from .geometry.horizon import load_or_estimate
 from .perception.centerline import CenterlineTracker
-from .perception.obstacles import ObstacleDetector, apply_vehicle_observations, assign_zones
+from .perception.obstacles import ObstacleDetector, apply_vehicle_observations, approaching_in_path, assign_zones
 from .perception.person_review import PersonSemanticReview, human_candidate
 from .perception.ranging import ObstacleRanger
 from .perception.metric_depth import build_metric_depth
@@ -39,7 +39,7 @@ from .perception.wiper import WiperOcclusion
 from .perception.traffic_light import TrafficLightRecognizer, split_lights
 from .perception.passing import confirmed_low_profile
 from .perception.passing import BypassFinder, HazardAssessor, HAZARD_CLASSES
-from .perception.surface_evidence import SurfaceEvidence, rolling_patch_support, valid_cover_range
+from .perception.surface_evidence import NearFieldGuard, SurfaceEvidence, rolling_patch_support, valid_cover_range
 from .perception.occlusion_support import OcclusionSupport, mask_boxes, mark_obstacles, resized_mask
 from .planning.advisory import AdvisoryFSM
 from .planning.camera_decision import camera_decision
@@ -455,6 +455,7 @@ class Pipeline:
         self.last_idx: int | None = None
         self.previous_road_prob = None
         self.surface_evidence = SurfaceEvidence()
+        self.near_field = NearFieldGuard()
         self.road_failures = 0
         c = self.cfg["camera"]
         self.dyn = bool(c.get("dynamic_horizon", True)) and not self.cam.calibrated   # 标定后以实测俯仰为准
@@ -641,6 +642,8 @@ class Pipeline:
         self.previous_road_prob = None
         if getattr(self, 'surface_evidence', None) is not None:
             self.surface_evidence.reset()
+        if getattr(self, 'near_field', None) is not None:
+            self.near_field.reset()
         self.road_failures = 0
         self.prev_straight = False
         self._set_horizon(self.v0)
@@ -830,7 +833,14 @@ class Pipeline:
         # Drop ndarray subclasses (including annotations on old JPEG replays).
         img = np.asarray(img)
         if self.last_idx is not None and idx != self.last_idx + 1:
+            # Seeking in a recording begins a new replay. A dropped live
+            # frame must not clear a hazard under the bumper with the tracker.
+            guard = getattr(self, 'near_field', None)
+            lost = (guard.hidden.union(guard.contacts, guard.braking) if guard is not None
+                    and getattr(self.speed, 'live', False) else set())
             self.reset()
+            if lost:
+                guard.hidden.update(lost)
         # Freeze one observation before starting inference. Every consumer
         # sees the same speed and key even if a new reading arrives mid-frame.
         speed_mps, speed_source, speed_key = self.speed.sample_at(t)
@@ -866,12 +876,12 @@ class Pipeline:
                     and motion_tracker.prev is not None and motion_tracker.prev_occlusion is None):
                 corners = _MOTION_POOL.submit(motion_tracker.prepare_points)
             try:
-                wiper, occlusion, obstacles, wiper_ms, detect_ms = self._front_detect(img, t)
+                wiper, occlusion, obstacles, wiper_ms, detect_ms, approaching_boxes = self._front_detect(img, t)
             finally:
                 if corners is not None:
                     prepared = corners.result()
         else:
-            (wiper, occlusion, obstacles, wiper_ms, detect_ms), segmented, motion_ahead = front
+            (wiper, occlusion, obstacles, wiper_ms, detect_ms, approaching_boxes), segmented, motion_ahead = front
         placeable = _placeable(obstacles)
         if placeable is not obstacles:
             tm["boxes_dropped"] = len(obstacles)-len(placeable)
@@ -1372,6 +1382,7 @@ class Pipeline:
         # which cuts the band must remain a hazard after that band is shortened.
         assign_zones(obstacles, corridor, self.horizon_v, self.H, self.zone_mid,
                      self.zone_near, self.cam, parametric=True)
+        approaching = approaching_in_path(approaching_boxes, corridor, self.horizon_v, self.H, self.zone_mid)
         planned_guidance = guidance
         anchor_boxes = _anchor_obstacles(obstacles, guidance, corridor, markings, marked,
                                          img, lane_pixels, scraps, contacts)
@@ -1533,6 +1544,16 @@ class Pipeline:
                     pending_patches, obstacles, t, markings, marked, prediction,
                     predicted_corridor, planned_guidance, guidance)):
                 guidance = replace(guidance, restart_path_blocked=True, restart_path_verified=False)
+        near_field = getattr(self, 'near_field', None)
+        road_bottom = self.cfg.get('road', {}).get('roi_bottom_ratio', 1.)
+        if near_field is not None:
+            approaching = near_field.easing_off(approaching, t, speed_mps)
+            if near_field.update(obstacles, stop_cam, road_bottom, speed_mps, t,
+                                 reaction=self.fsm.reaction, decel=self.fsm.decel,
+                                 covers=approved_covers, clear=not wiper.active and occlusion is None):
+                surface_hold = surface_hold or ('近处障碍物进入视野盲区，停车等待复核或人工接管'
+                                                if near_field.hidden else '前方障碍物未确认可通行，停车等待复核')
+                guidance = replace(guidance, restart_path_blocked=True, restart_path_verified=False)
         opening = ""
         route_note = guidance.reason if branch is not None and guidance.valid else ''
         if getattr(self, "side_opening", None):
@@ -1557,7 +1578,11 @@ class Pipeline:
                 signal=signal, reacquiring=reacquiring,
                 visible=visible_road if guidance.valid and guidance.vehicle_anchored else None)
             approaching_line = (opening and roaming and roaming.can_approach(signal, guidance, speed_mps, self.fsm))
-            if opening and (route_note or approaching_line or (roaming and roaming.through and roaming.supports(guidance))):
+            divided = (roaming and roaming.divided_lane(
+                opening, t, speed_mps, img if not wiper.active else None, markings, marked,
+                guidance, signal, obstacles))
+            if opening and (route_note or approaching_line or divided
+                            or (roaming and roaming.through and roaming.supports(guidance))):
                 # This frame has a separately verified route. Keep the
                 # detector latched so a lost path immediately vetoes motion.
                 route_note = route_note or (f'{opening}侧有开口，沿本车道减速接近停止线' if approaching_line
@@ -1572,7 +1597,7 @@ class Pipeline:
             signal=signal, marked=marked, markings=markings, opening=opening, route_note=route_note,
             low_candidates=low_support | {id(ob) for ob in obstacles if id(ob) in paint_only and ob.in_corridor},
             prediction=prediction, surface_hold=surface_hold,
-            approved_covers=approved_covers)
+            approved_covers=approved_covers, approaching=approaching)
         wording = getattr(self, "turn_wording", None)
         if wording is not None and steering_wheel_turn is not None:
             grade = wording.update(steering_wheel_turn.angle_deg, t, steering_wheel_turn.valid)
@@ -1626,7 +1651,7 @@ class Pipeline:
     def _plan_camera_motion(self, road, guidance, primary_guidance, preview_guidance, motion, obstacles,
                             speed_mps, speed_source, speed_key, t, *, signal, marked,
                             markings, opening, route_note, low_candidates, prediction, surface_hold="",
-                            approved_covers=()):
+                            approved_covers=(), approaching=False):
         """One behavior/steering transition before display filters, for every input."""
         control_signal = signal
         if (marked is not None and marked.valid
@@ -1679,6 +1704,7 @@ class Pipeline:
                                                   note=f"疑似{opening}侧路口")
         adv = camera_decision(
             adv, guidance, steering_wheel_turn, opening=opening, route_note=route_note,
+            approaching=approaching,
             occupied_near_path=any(ob.in_corridor and ob.zone in ('near', 'truncated')
                                    and ob.cls in HAZARD_CLASSES and id(ob) not in approved_covers
                                    and not confirmed_low_profile(ob) for ob in obstacles),

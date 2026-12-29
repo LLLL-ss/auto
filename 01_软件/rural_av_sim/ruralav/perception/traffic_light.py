@@ -26,6 +26,7 @@ from __future__ import annotations
 import math
 import warnings
 from collections import deque
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -33,14 +34,16 @@ import numpy as np
 
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
-from .lamp_surface import (_distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
+from .signal_reference import SignalPairReference
+from .lamp_surface import (AmberPanel, _distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print,
                            narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade, striped_pair,
                            check_amber_aperture, diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            red_facade_end, repeated_margin_print, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
-                           unresolved_amber_border)
+                           unresolved_amber_border, weak_facade_neighbour, unlit_capped_print,
+                           adjacent_prints, possible_lens)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -4274,6 +4277,8 @@ class TrafficLightRecognizer:
         self.sim_red_heads = None
         self._empty_red_exposure = None
         self.red_faces = ()
+        self._signal_reference = None
+        self._amber_panel = None
         self.green_reference = None
         self._lower_pair_guard = ()
         self.pair_votes = deque(maxlen=max(1, self.confirm))
@@ -4327,6 +4332,7 @@ class TrafficLightRecognizer:
             self.stop_votes.clear()
             self.single_red_votes.clear()
             self._empty_red_exposure = None
+            self._signal_reference = None
             return TrafficSignal(state="unknown", observation_age_s=math.inf,
                                  note="信号灯画面时间异常，等待重新确认")
         duplicate_frame = self.last_t is not None and t == self.last_t
@@ -4382,9 +4388,12 @@ class TrafficLightRecognizer:
                         and (self.color_backend == "autoware_hsv" or color == "off")):
                     color = aw.color
                     conflicting_colour |= color in ('red', 'green')
+            surface = False
             if (color in ('red', 'yellow') and (shape == 'unknown' or shape in TURN_SHAPES
                                                 or (color == 'yellow' and shape == 'arrow_up'))
                     and _warm_print_without_lens(img, ob.box, ob.score, color, shape)):
+                surface = color == 'yellow' and is_amber_surface(
+                    img, ob.box, fallback=size == 0. and shape == 'unknown', score=ob.score)
                 color, shape, size = 'off', 'unknown', 0.
             if color == 'red' and (
                     (shape == 'unknown' and (_printed_red_panel(img, ob.box)
@@ -4399,6 +4408,7 @@ class TrafficLightRecognizer:
                 color, shape, size = "off", "unknown", 0.
             if color == "yellow" and is_amber_surface(
                     img, ob.box, fallback=size == 0. and shape == "unknown", score=ob.score):
+                surface = True
                 color, shape, size = "off", "unknown", 0.
             u, bottom = (ob.box[0]+ob.box[2])/2, ob.box[3]
             # A housing cut by the image border shows part of its lamps: neither colour set nor shape is reliable.
@@ -4407,7 +4417,8 @@ class TrafficLightRecognizer:
                 # Partial horizontal sliver left as the head passes overhead.
                 cut = True
             relevant = (not cut and abs(u-self.W/2) <= self.lateral*self.W and bottom <= self.max_bottom*self.H)
-            lamps.append(TrafficLamp(tuple(ob.box), float(ob.score), color, shape, relevant, size))
+            lamps.append(TrafficLamp(tuple(ob.box), float(ob.score), color, shape, relevant, size,
+                                     surface_verified=bool(surface and not cut and _current_detection(ob))))
             if _current_detection(ob):
                 current_boxes.add(lamps[-1].box)
         # Never dismiss a conflicting colour or release an established stop.
@@ -4496,6 +4507,10 @@ class TrafficLightRecognizer:
         # classifier replaces the original detector colours and shapes.
         reviewed = (lower if same_boxes and img is not None
                     and _current_lower_pair(img, guarded, lamps, current_boxes) else ())
+        # The spatial pair search can relabel or synthesize a lamp. Keep
+        # the detector evidence separate until the phase vote is decided.
+        phase_reference = self._signal_reference if not duplicate_frame else None
+        observed = [replace(lamp) for lamp in lamps] if phase_reference is not None else []
         paired = bool(lamps or red_heads or weak_red) and _simulator_heads(
             img, lamps, red_heads, allow_new_green=not self.sim_red_pending, follow_green=follow_green,
             compact_pair_recheck=self.compact_pair_recheck, weak_red=weak_red, red_faces=self.red_faces,
@@ -4548,19 +4563,52 @@ class TrafficLightRecognizer:
             self.yaw_history.popleft()
         heading = abs(sum(step for _, step in self.yaw_history))
         turning = (math.isfinite(yaw_rate_deg_s) and abs(yaw_rate_deg_s) > self.turn_rate) or heading > self.turn_heading
+        # A tracked red pair supplies a photometric baseline, never a
+        # green vote. Require two fresh detections and both current lower
+        # apertures. Keep the ordinary stop and consecutive-frame voting.
+        rejected_switch = False
+        if turning or divided or duplicate_frame or (not red_heads and not self.sim_red_pending):
+            self._signal_reference = None
+        elif phase_reference is not None and (self.sim_red_pending or follow_green):
+            proposes_green = any(l.relevant and l.color == 'green' for l in lamps)
+            if not paired or proposes_green:
+                current = ()
+                # An expired search can only reject an independently found
+                # pair. It must not supply a position or a fresh vote.
+                if img is not None and not any(classify_lamp(img, ob.box, self.options, ob.score)[0] == 'red'
+                                                for ob in weak_red):
+                    current = phase_reference.observe(img, red_heads or phase_reference.heads,
+                                                      observed, current_boxes, following=follow_green)
+                # The independent full-disc matcher measures both columns
+                # of both lenses in this exposure. Preserve that stronger
+                # measurement when the detector returned no boxes at all.
+                registered = (not lights and red_heads and paired and proposes_green
+                              and _registered_disc_pair(img, self.red_faces, paired))
+                if current and red_heads:
+                    paired, lamps = current, observed
+                elif not current and proposes_green and not registered:
+                    rejected_switch = True
         lit = [l for l in lamps if l.relevant and l.color in ("red", "yellow", "green")]
         # Review the isolated raw vote only after every pair and conflict
         # check. Never change a verified phase or create a green vote.
         if (current_single and not turning and not paired and not divided and len(lit) == 1
-                and lit[0] is visible[0] and not weak_red
+                and lit[0] is visible[0]
                 and not self.single_red_votes and not self.stop_votes
                 and all(entry[1] == 'none' for entry in self.history)
                 and all(l.color != 'green' for l in lamps)
                 and sum(tuple(ob.box) == lit[0].box for ob in lights) == 1
-                and ((lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
+                and ((not weak_red and lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
                      or (current_amber and all(_current_detection(ob) for ob in lights)
-                         and (repeated_margin_print(img, lit[0], _LAMP_PAD, lights)
-                              or _repeated_amber_artwork(img, lit[0], lamps))))):
+                         and ((not weak_red and repeated_margin_print(img, lit[0], _LAMP_PAD, lights))
+                              or (not weak_red and adjacent_prints(img, lit[0], _LAMP_PAD, lights))
+                              or (isolated_amber and unlit_capped_print(img, lit[0], _LAMP_PAD)
+                                  and all(classify_lamp(img, ob.box, self.options, ob.score)[0] not in ('red', 'green')
+                                          and not possible_lens(img, ob.box, _LAMP_PAD) for ob in lights
+                                          if tuple(ob.box) != lit[0].box))
+                              or (_repeated_amber_artwork(img, lit[0], lamps)
+                                  and all(classify_lamp(img, ob.box, self.options, ob.score)[0] == 'off'
+                                          and weak_facade_neighbour(img, ob.box, _LAMP_PAD, lights)
+                                          for ob in weak_red)))))):
             lit[0].color, lit[0].size_px = 'off', 0.
             lit = []
         if (paired and self.compact_pair_recheck and self.state == "green"
@@ -4609,8 +4657,8 @@ class TrafficLightRecognizer:
             self.history = deque(row for row in self.history if row[1] != 'green')
             self.pair_votes.clear()
             self.green_reference = None
-        rejected_lower = (raw == 'green' and bool(guarded) and not new_group
-                          and not (reviewed and measured == lower))
+        rejected_lower = (raw == 'green' and (rejected_switch or
+                          (bool(guarded) and not new_group and not (reviewed and measured == lower))))
         if rejected_lower:
             raw, detail = 'unknown', '双灯当前灯孔或检测框未通过复核'
         # Red versus amber is also a conflict. Neither can support
@@ -4707,6 +4755,8 @@ class TrafficLightRecognizer:
         # only the same head(s) can establish a new green, at any rate.
         resolved = False
         centers = []
+        if new_group or raw_used in ('red', 'yellow') or (conflict and not self.sim_red_pending):
+            self._signal_reference = None
         if not duplicate_frame and not paired and not turning and 1 <= len(lit) <= 2:
             resolved_heads = [head for head in lit if head.shape in STRAIGHT_SHAPES
                               and abs((head.box[0]+head.box[2]-self.W)*.5) < .12*self.W
@@ -4799,6 +4849,9 @@ class TrafficLightRecognizer:
             if paired:
                 self.sim_red_heads = (t, paired)
                 self.red_faces = _red_faces(img, paired)
+                if (self.compact_pair_recheck and self.red_faces and pair_confirmed
+                        and not turning and not conflict):
+                    self._signal_reference = SignalPairReference.capture(img, self.red_faces, lamps, current_boxes)
         if self.sim_red_pending:
             # Do not release a visually established red on a missed box or
             # a green billboard. Require positive evidence on this frame.
@@ -4949,7 +5002,25 @@ class TrafficLightRecognizer:
                 middle = face[len(face)//3:len(face)-len(face)//3, 1:-1]
                 _, sat, value = cv2.split(cv2.cvtColor(middle, cv2.COLOR_BGR2HSV))
                 unresolved_amber = bool(value.max() < 210 and not ((sat >= 150) & (value >= 110)).any())
+        panel, self._amber_panel = self._amber_panel, None
+        inspected = False
+        if (uncommitted and state == 'none' and not turning and not paired and not divided
+                and not conflicting_colour and not self.stop_heads and not self.sim_red_pending
+                and not self.stop_memory and not self.green_reference and not self._lower_pair_guard
+                and not self.single_red_votes and not weak_red and all(_current_detection(ob) for ob in lights)):
+            if (raw == 'yellow' and current_amber and len(lamps) == 1
+                    and (len(lights) == 1 or (neighbour is not None and not possible_lens(img, neighbour, _LAMP_PAD)))
+                    and all(when == t or (color in ('none', 'unknown') and not positions)
+                            for when, color, _, positions in self.history)):
+                self._amber_panel = AmberPanel.capture(img, lamps[0], t, _LAMP_PAD)
+            elif (panel is not None and continuous and 0. < t-panel.stamp <= 20.
+                  and (raw == 'none' or (raw == 'unknown' and len(lamps) == 1))):
+                verified = panel.check(img, lamps, lights, _LAMP_PAD)
+                if verified is not None:
+                    self._amber_panel, inspected = panel, verified
         return TrafficSignal(enabled=True, state=state, raw_state=raw, lamps=lamps,
+                             amber_panel_at=self._amber_panel.stamp if self._amber_panel else None,
+                             amber_panel_verified=inspected,
                              unresolved_amber=unresolved_amber,
                              note=detail if (arrow_only or conflict) and state == "unknown" else note,
                              green_pair_frames=len(self.pair_votes) if self.state == raw_used == "green" else 0,

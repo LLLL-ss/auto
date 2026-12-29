@@ -149,8 +149,11 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
                     and 0. <= signal.observation_age_s <= 1. and stop.segment_px is not None
                     and stop.distance_m == stop.coast_range_m and stop.distance_m > max(8., margin))
         if stop.kind == 'crosswalk':
-            return (stop.approach and signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
-                    and 0. <= signal.observation_age_s <= 1. and math.isfinite(stop.distance_m)
+            yellow = (signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
+                      and 0. <= signal.observation_age_s <= 1.)
+            current_red = (signal.state == signal.raw_state == 'red' and signal.observation_age_s == 0.
+                           and math.isfinite(stop.row_v) and stop.coast_range_m <= stop.distance_m-3.6)
+            return (stop.approach and (yellow or current_red) and math.isfinite(stop.distance_m)
                     and stop.distance_m > 15. and max(margin, 11.) < stop.coast_range_m < stop.distance_m)
         current_red = (signal.raw_state == 'red' and signal.observation_age_s == 0.
                        and math.isfinite(signal.light_distance_m) and signal.light_distance_m >= stop.coast_range_m)
@@ -258,6 +261,24 @@ class AmberRecheck:
         self.last = None
         self.count = 0
         self.region = None
+        self.auxiliary = None
+        self.panel_at = None
+
+    def _separate(self, box):
+        """Exclude overlap, including the padded colour crop of each detection."""
+        if self.region is None:
+            return False
+        x, y, r, b = self.region
+        left, top, right, bottom = box
+        return max(left-r, x-right, top-b, y-bottom) > 4.
+
+    def _same_auxiliary(self, box):
+        return (self.auxiliary is not None and len(box) == 4
+                and all(abs(a-b) <= 2. for a, b in zip(self.auxiliary, box)))
+
+    def _surface(self, lamp):
+        return (getattr(lamp, 'surface_verified', False) and lamp.color == 'off'
+                and self._separate(lamp.box) and self._same_auxiliary(lamp.box))
 
     def _near(self, box):
         if self.region is None:
@@ -275,9 +296,51 @@ class AmberRecheck:
             return False
         observed = (signal is not None and signal.enabled and not signal.turning
                     and signal.observation_age_s == 0.)
-        if signal is not None and (signal.state != 'none' or signal.stop is not None
-                                   or signal.stop_measured or signal.raw_state not in ('none', 'yellow')):
+        if signal is not None and (signal.state != 'none' or signal.stop is not None or signal.stop_measured):
             self.reset()
+            return False
+        panel_at = getattr(signal, 'amber_panel_at', None)
+        if self.panel_at is not None:
+            # Only a positive remeasurement of the original pattern counts.
+            # A second stop vote, a different reference or a conflict ends
+            # this exception. Neither consumer inherits the other's count.
+            if (not observed or not fresh or panel_at != self.panel_at or not stamp > self.last
+                    or signal.raw_state not in ('none', 'unknown')
+                    or (signal.raw_state == 'none' and any(l.color != 'off' for l in signal.lamps))
+                    or (signal.raw_state == 'unknown' and not (len(signal.lamps) == 1
+                        and signal.lamps[0].shape == 'digits' and signal.lamps[0].color == 'yellow'))):
+                self.reset()
+                return False
+            continuous = stamp-self.last <= .4
+            self.last = stamp
+            if not (clear and stationary and signal.amber_panel_verified):
+                self.count = 0
+                return False
+            self.count = self.count+1 if continuous else 1
+            return allowed and self.count >= self.required
+        if (first and observed and fresh and panel_at is not None and math.isfinite(panel_at)
+                and signal.raw_state == 'yellow' and len(signal.lamps) == 1
+                and signal.lamps[0].shape == 'arrow' and signal.lamps[0].color == 'yellow'
+                and signal.lamps[0].relevant and 0. < signal.lamps[0].score < .35
+                and signal.lamps[0].size_px > signal.lamps[0].box[3]-signal.lamps[0].box[1] > 0.):
+            self.panel_at, self.last = panel_at, stamp
+            return False
+        if signal is not None and signal.raw_state not in ('none', 'yellow'):
+            # A countdown alone has no straight signal vote. Pause an
+            # unresolved single-colour review only for a separate, weak,
+            # oversized countdown. Never count it or a missing box as
+            # clearance. The same footprint must be positively identified
+            # as an unlit surface on every subsequent clear exposure.
+            visible = [lamp for lamp in signal.lamps if lamp.relevant]
+            other = visible[0] if len(visible) == 1 else None
+            if (not first and observed and fresh and stamp > self.last and signal.raw_state == 'unknown'
+                    and other is not None and other.color == 'yellow' and other.shape == 'digits'
+                    and 0. < other.score < .35 and other.size_px >= other.box[3]-other.box[1] > 0.
+                    and self._separate(other.box) and (self.auxiliary is None or self._same_auxiliary(other.box))):
+                self.auxiliary = other.box
+                self.last, self.count = stamp, 0
+            else:
+                self.reset()
             return False
         if signal is not None and signal.raw_state == 'yellow':
             lit = [l for l in signal.lamps if l.relevant and l.color != 'off']
@@ -287,7 +350,8 @@ class AmberRecheck:
             # A repeated, consecutive vote or a second housing can be a real
             # signal. A lone flicker in the same region after clean exposures
             # restarts the count, never shortens it.
-            repeat = (self.count > 0 and unresolved and self.region is not None and self._near(lamp.box))
+            repeat = (self.count > 0 and unresolved and self.region is not None and self.auxiliary is None
+                      and self._near(lamp.box))
             eligible = unresolved or (stationary and (not lit or (isolated and signal.unresolved_amber)))
             if fresh and observed and eligible and (first or repeat):
                 self.last, self.count = stamp, 0
@@ -296,7 +360,9 @@ class AmberRecheck:
                 self.reset()
             return False
         if (self.last is None or not fresh or not observed or not clear or stamp <= self.last
-                or any(l.relevant and (l.color != 'off' or self._near(l.box)) for l in signal.lamps)):
+                or (self.auxiliary is not None and not any(l.relevant and self._surface(l) for l in signal.lamps))
+                or any(l.relevant and (l.color != 'off' or (self._near(l.box) and not self._surface(l)))
+                       for l in signal.lamps)):
             self.count = 0
             return False
         self.count = self.count + 1 if stamp - self.last <= .6 else 1

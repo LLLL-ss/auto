@@ -42,6 +42,49 @@ def signal_entry():
     return dict(signal=signal, obstacles=[], lane=lane, marked=marked, blocked=False)
 
 
+@pytest.mark.parametrize('sign', [-1, 1])
+@pytest.mark.parametrize('fault', ['clear', 'gap', 'single', 'missing', 'crossing', 'bar', 'stale', 'red',
+                                   'car', 'person', 'fork', 'lost', 'old', 'duplicate', 'swapped', 'short',
+                                   'bad_fit', 'blocked', 'far_gap', 'unverified', 'late'])
+def test_short_opposite_dash_needs_three_independent_divider_and_road_observations(planner, sign, fault):
+    from test_distant_opening import approach
+    from ruralav.planning.marked_lane import MarkedLane, PaintedLaneGuidance
+    from test_marked_lane import VEH
+
+    markings = MarkedLane(load_config(), CAM, VEH)
+    markings.locked = markings.straight_entry = True
+    side = '左' if sign < 0 else '右'
+    left, right = (32, 4) if sign < 0 else (4, 32)
+    lane = LaneEstimate(True, 'tracking', left_rows=left, right_rows=right, residual_m=.01,
+                        extent_m=10., left_continuous_m=(left-1)/4, right_continuous_m=(right-1)/4)
+    marked = PaintedLaneGuidance(valid=True, source='painted_lane', target_x_m=7., target_y_m=0.,
+                                 speed_mps=1., vehicle_anchored=True, restart_path_verified=True,
+                                 center_ground=np.array([[x, 0.] for x in np.arange(2.25, 7.01, .25)]))
+    for i in range(3):
+        issue = fault if i == 1 else 'clear'
+        t = 0. if issue == 'duplicate' else .2*i
+        image = approach(sign, issue, adjacent=True) if issue != 'missing' else None
+        if issue == 'bar':
+            image[293:300] = 225
+        pavement = surface(False)
+        if issue == 'far_gap':
+            pavement[270:274] = 0.
+        current = replace(lane, valid=issue != 'lost', extent_m=8. if issue == 'short' else 10.,
+                          residual_m=.07 if issue == 'bad_fit' else .01)
+        guide = replace(marked, observation_age_s=.1 if issue == 'stale' else 0.,
+                        restart_path_verified=issue != 'unverified')
+        markings.times.append(t-.1 if issue == 'late' else t)
+        markings.lane, markings.crossing, markings.unmarked_fork = current, issue == 'crossing', issue == 'fork'
+        signal = TrafficSignal(raw_state='red' if issue == 'red' else 'none',
+                               observation_age_s=.1 if issue == 'old' else 0.)
+        obs = [Obstacle(9, issue, .8, (300., 220., 345., 320.))] if issue in ('car', 'person') else []
+        planner.update(pavement, t, 1., signal=signal, obstacles=obs, marked=marked, lane=current,
+                       blocked=issue == 'blocked', image=image)
+        check = ('左' if side == '右' else '右') if issue == 'swapped' else side
+        ok = planner.divided_lane(check, t, 1., image, markings, marked, guide, signal, obs)
+        assert ok == (fault == 'clear' and i == 2)
+
+
 def test_entry_needs_both_transverse_paint_and_current_zebra_stripes():
     from ruralav.planning.marked_lane import MarkedLane
     from test_marked_lane import PAVEMENT, VEH, road_image

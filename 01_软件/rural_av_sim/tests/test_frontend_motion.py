@@ -47,7 +47,7 @@ class Pipe:
 
 
 def frame_reply(measured=None):
-    return "frame", ((None, 0., 0., False, ""), [], 1., 2., ("road", None, None, 3.), measured)
+    return "frame", ((None, 0., 0., False, ""), [], 1., 2., ("road", None, None, 3.), measured, ((1, 2, 3, 4),))
 
 
 def handle(replies=(), motion=True):
@@ -123,7 +123,8 @@ def test_each_frame_is_given_its_pitch_exactly_once():
     job = front.submit(np.ones((2, 4, 3), np.uint8), .5)
     job.provide(.125)
     job.provide(.75)                                  # the value is final when first supplied
-    (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented, got = job.result()
+    (observation, occlusion, obstacles, wiper_ms, detect_ms, candidates), segmented, got = job.result()
+    assert candidates == ((1, 2, 3, 4),)
     assert front.conn.sent == [("frame", .5), ("pitch", .125)]
     assert job.pitch == .125 and got == measured and segmented[0] == "road"
     assert occlusion is None and not observation.active and (wiper_ms, detect_ms) == (1., 2.)

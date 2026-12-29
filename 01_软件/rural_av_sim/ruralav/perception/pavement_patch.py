@@ -158,6 +158,69 @@ def _printed_patch(image, pavement, ob, obstacles, camera, low_height_m, box, pa
     return True
 
 
+def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *, anchor_box=None,
+                         reference_only=False):
+    """Validate a *measured* outline against motion of two separate road strips.
+
+    The component has no neural confidence. This only qualifies its foot for
+    independent ranging. The road mask, detector score and box stay unchanged.
+    """
+    if (ob.classification_source != 'contrast' or not _observed(ob) or pavement is None
+            or previous is None or previous.shape != image.shape or transform is None):
+        return False
+    box = tuple(map(round, ob.box))
+    x, y, u, v = box
+    w, h = u-x, v-y
+    # A foreshortened contour can be tracked before it is tall enough
+    # to range. Only the motion-reference path accepts that extra row.
+    if not ((8 <= h <= 24 or (reference_only and h == 7)) and max(14, 1.5*h) <= w <= 3*h):
+        return False
+    pad = max(4, round(.007*image.shape[1]))
+    strips = _strips(box, pad)
+    if not all(_paved(image, pavement, rect, ob, obstacles)
+               for rect in [(x-pad, y-pad, u+pad, v+pad), *strips]):
+        return False
+    chip = image[y-pad:v+pad, x-pad:u+pad]
+    white, colour, shadow = _parts(chip)
+    if shadow or white.sum() < .22*w*h or colour.sum() < .05*w*h:
+        return False
+    _, _, stats, _ = cv2.connectedComponentsWithStats((white | colour).astype(np.uint8))
+    if len(stats) != 2:
+        return False
+    a, b, width, height, area = stats[1]
+    # Thresholds for extracting a contrast outline and separating paint
+    # colours can disagree by a pixel. Only retain an existing reference
+    # in that case. Never use the smaller contour as a height measurement.
+    fringe = int(reference_only and anchor_box is not None)
+    if (not pad-fringe <= a <= pad+1 or not pad-fringe <= b <= pad+1
+            or not pad+w-1 <= a+width <= pad+w+fringe
+            or not pad+h-1 <= b+height <= pad+h+fringe
+            or not .35 <= area/(w*h) <= .8):
+        return False
+    offset = _register(image, previous, transform, strips, pad)
+    if offset is None:
+        return False
+    predicted = _predict(previous, transform, box, pad, offset)
+    if anchor_box is None:
+        return max(map(abs, offset)) <= 2. and _matches(chip, predicted)
+    # Brake pitch can move both road strips vertically together. Match
+    # the SAME moving exposure on every stationary frame, with no search
+    # over the object itself. No unbounded horizontal or vertical drift.
+    if abs(offset[0]) > pad//2 or abs(offset[1]) > 2*pad:
+        return False
+    corners = np.float64(anchor_box).reshape(2, 1, 2)
+    projected = cv2.perspectiveTransform(corners, transform).reshape(2, 2) + offset
+    overlap = box_iou(projected.ravel(), box)
+    if overlap < .75 or not _matches(chip, predicted):
+        return False
+    # A seven-row image is ineligible for ranging. Require stricter
+    # geometric overlap to retain it during braking. Full measurements
+    # must still meet the original texture criterion on every exposure.
+    if reference_only and h == 7 and overlap >= .8:
+        return True
+    return cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .9
+
+
 def same_stopped_patch(image, anchor, box, ob):
     """Gate re-inspection against a fixed moving reference. No new evidence at rest."""
     if (not _observed(ob) or ob.track_id is None or anchor is None or anchor.shape != image.shape

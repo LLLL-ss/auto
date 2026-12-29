@@ -132,10 +132,43 @@ def side_clearance(road: np.ndarray, cam, blocker: Obstacle, obstacles: list[Obs
 HAZARD_CLASSES = ("rock", "debris", "object")
 
 
+def same_outline(box, detector):
+    """A small component may lack a dim row included by the detector."""
+    x, y, r, b = box
+    a, t, u, v = detector
+    # For a ten-row contour a subpixel offset can exclude the centres
+    # of either one or two rows. Require coverage on the sampled grid as
+    # well as overlap of the original continuous measurements.
+    left, top, right, bottom = map(round, detector)
+    return (r-x >= 14 and b-y >= 8 and box_iou(box, detector) >= .70
+            and max(abs(a-x), abs(u-r)) <= 2 and max(abs(t-y), abs(v-b)) <= 3
+            and (min(r, right)-max(x, left))*(min(b, bottom)-max(y, top)) >= .9*(r-x)*(b-y))
+
+
+def registered_component(ob):
+    if (not ob.compact_ground_match or ob.cls != 'object' or ob.original_cls not in ('', 'object')
+            or ob.track_id is None or ob.detection_source != 'detector' or ob.observation_age_s != 0.
+            or ob.wiper_overlap != 0. or ob.wiper_contact_occluded):
+        return False
+    if ob.classification_source == 'contrast':
+        return ob.score == 0.
+    return (ob.classification_source == 'detector' and .2 <= ob.score <= 1.
+            and ob.compact_box is not None and np.isfinite(ob.box).all()
+            and same_outline(ob.compact_box, ob.box))
+
+
 def _usable_height_observation(ob):
+    # Contrast components intentionally keep score zero and a low display
+    # confidence. Qualify height only with current road registration AND
+    # independent agreeing unscaled ground/depth readings on the same foot.
+    compact = (ob.distance_status == 'low' and registered_component(ob)
+               and ob.distance_source == 'ground_depth_fused' and ob.distance_target == 'ground_contact'
+               and .5 <= ob.distance_ground_m <= 5. and .5 <= ob.distance_depth_m <= 5.
+               and abs(ob.distance_depth_m-ob.distance_ground_m) <= .25*ob.distance_ground_m
+               and 0. < ob.distance_observation_m < math.inf)
     return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
             and ob.detection_source == 'detector' and ob.observation_age_s == 0.
-            and ob.distance_valid and ob.distance_status in ('estimated', 'measured')
+            and ob.distance_valid and (ob.distance_status in ('estimated', 'measured') or compact)
             and math.isfinite(ob.distance_forward_m) and ob.distance_forward_m > 0.
             and not ob.distance_borrowed and not ob.distance_conflict and not ob.distance_limited
             and ob.distance_source != 'track_predicted'
@@ -271,6 +304,14 @@ class HazardAssessor:
                     members.append(other)
                     grown = True
         whole = ob if len(members) == 1 else replace(ob, box=tuple(box))
+        # Measure the union even when the network trims the top of the
+        # associated contour. Do not alter either original measurement.
+        for member in members:
+            if member.compact_ground_match and member.compact_box is not None:
+                x, y, u, v = member.compact_box
+                box = [min(x, box[0]), min(y, box[1]), max(u, box[2]), max(v, box[3])]
+        if tuple(box) != tuple(whole.box):
+            whole = replace(whole, box=tuple(box))
         return whole, [other for other in obstacles if not any(other is member for member in members)]
 
     def update(self, obstacles: list[Obstacle], road: np.ndarray | None, cam, t: float, offset_m: float = 0.,

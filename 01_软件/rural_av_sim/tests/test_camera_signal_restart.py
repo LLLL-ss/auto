@@ -36,6 +36,34 @@ def test_countdown_and_turn_arrow_do_not_hold_a_straight_vehicle_after_a_timeout
     assert not pending_start_signal(signal, False, stopped=True, after_non_signal_stop=True)
 
 
+@pytest.mark.parametrize('fault', ['none', 'missing', 'unverified', 'different', 'late', 'motion',
+                                   'red', 'repeat', 'confirmed', 'path', 'unknown'])
+def test_oversized_amber_needs_eight_clean_stationary_rechecks_from_one_reference(fault):
+    from ruralav.planning.advisory import SignalRestart
+    candidate = TrafficSignal(raw_state='yellow', amber_panel_at=8., lamps=[
+        TrafficLamp((310, 190, 320, 211), .26, 'yellow', 'arrow', True, 25.)])
+    restart = SignalRestart(8)
+    for i in range(9):
+        signal = TrafficSignal(amber_panel_at=8., amber_panel_verified=True)
+        if i == 0 or (i == 4 and fault == 'repeat'):
+            signal = candidate
+        elif i == 4:
+            if fault == 'missing':
+                signal = TrafficSignal()
+            elif fault == 'unverified':
+                signal.amber_panel_verified = False
+            elif fault == 'different':
+                signal.amber_panel_at = 9.
+            elif fault in ('unknown', 'red'):
+                signal.raw_state = fault
+            elif fault == 'confirmed':
+                signal.state = 'yellow'
+        restart.update(signal, 11.+i*.2, stopped=True, fresh=not (i == 4 and fault == 'late'),
+                       stationary=not (i == 4 and fault == 'motion'), can_release=True,
+                       clear=not (i == 4 and fault == 'path'), allow_amber=True)
+        assert restart.pending == (i < 8 or fault != 'none')
+
+
 @pytest.fixture(params=PROFILES, ids=lambda path: path.stem if path else 'camera')
 def drive(request, tmp_path):
     link = camera_link(request.param, tmp_path, 'rolling', speed=7.8)
@@ -67,6 +95,30 @@ def drive(request, tmp_path):
         return issue(link.controller, now)
 
     return link, step, simulated
+
+
+@pytest.mark.parametrize('fault', ['none', 'lost', 'change', 'red', 'blocked'])
+def test_sender_rechecks_the_same_oversized_panel_after_a_brake(drive, fault):
+    link, step, simulated = drive
+    candidate = TrafficSignal(raw_state='yellow', amber_panel_at=4., lamps=[
+        TrafficLamp((310, 190, 320, 211), .26, 'yellow', 'arrow', True, 25.)])
+    assert step(candidate) == protocol.brake(200)
+    assert link._start_signal_pending
+    for i in range(8):
+        signal = TrafficSignal(amber_panel_at=4., amber_panel_verified=True)
+        if i == 4:
+            if fault == 'lost':
+                signal = TrafficSignal()
+            elif fault == 'change':
+                signal.amber_panel_at = 4.5
+            elif fault == 'red':
+                signal.raw_state = 'red'
+        command = step(signal, road=not (fault == 'blocked' and i == 4))
+        assert command is (protocol.START if simulated and i == 7 and fault == 'none' else None)
+    assert link._start_signal_pending == (fault != 'none')
+    if not simulated:
+        assert link.target.mode == 'hold'
+        assert step(kmh=5.) is (protocol.START if fault == 'none' else None)
 
 
 @pytest.mark.parametrize('scenario', ['slowing', 'just_started'])
@@ -126,3 +178,44 @@ def test_overlapping_brake_needs_a_fresh_clear_path_even_after_planner_release(d
     assert step(veto=True) is None
     assert link._start_signal_pending
     assert step(kmh=0. if simulated else 5.) is protocol.START
+
+
+@pytest.mark.parametrize('fault', ['clear', 'dark', 'missing', 'overlap', 'shift', 'resolved',
+                                   'red', 'strong', 'second', 'stop', 'conflict', 'road'])
+def test_intervening_countdown_requires_repeated_current_surface_evidence(drive, fault):
+    from dataclasses import replace
+    from ruralav.types import StopTarget
+
+    link, step, simulated = drive
+    assert step(kmh=8., veto=True) == protocol.brake(200)
+    candidate = amber(.22)
+    candidate.lamps[0].box = (340, 183, 354, 213)
+    assert step(candidate, kmh=7.8) is None
+    assert link._start_signal_pending
+    box = (322, 202, 331, 220) if fault != 'overlap' else (336, 202, 345, 220)
+    display = TrafficLamp(box, .25, 'yellow', 'digits', True, 20.)
+    interruption = TrafficSignal(raw_state='unknown', lamps=[display])
+    if fault == 'resolved':
+        display.size_px = 3.
+    elif fault == 'red':
+        display.color = 'red'
+    elif fault == 'strong':
+        display.score = .8
+    elif fault == 'second':
+        interruption.lamps.append(replace(display, box=(320, 175, 329, 193)))
+    elif fault == 'stop':
+        interruption.stop = StopTarget('stop_line', 4.)
+    elif fault == 'conflict':
+        interruption.state = 'unknown'
+    for _ in range(2):
+        assert step(interruption) is None
+    assert step() is None
+    panel = TrafficLamp(box, .26, 'off', relevant=True, surface_verified=fault != 'dark')
+    if fault == 'shift':
+        panel.box = (315, 202, 324, 220)
+    current = TrafficSignal(lamps=[] if fault == 'missing' else [panel])
+    for i in range(7):
+        assert step(current, road=fault != 'road' or i != 5) is None
+    assert link._start_signal_pending
+    assert step(current, kmh=0. if simulated else 5.) is (protocol.START if fault == 'clear' else None)
+    assert link._start_signal_pending == (fault != 'clear')

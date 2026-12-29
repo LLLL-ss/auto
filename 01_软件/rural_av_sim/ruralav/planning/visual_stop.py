@@ -239,6 +239,12 @@ class _StopPair:
 
 def zebra_edge(image, camera, offset_m):
     """Find repeated paint and report whether two distinct rows agree."""
+    edge = _zebra_sample(image, camera, offset_m)
+    return edge[:3] if edge is not None else None
+
+
+def _zebra_sample(image, camera, offset_m):
+    """Return lateral stripe occupancy on the same four-metre ground grid."""
     if (not camera.calibrated or camera.H is not None or camera.dist is not None or camera.yaw != 0.
             or image.shape != (camera.height, camera.width, 3)):
         return None
@@ -270,14 +276,43 @@ def zebra_edge(image, camera, offset_m):
     supported = good[1:] & good[:-1] & ((white[1:] == white[:-1]).mean(1) >= .78)
     if supported.any():
         i = np.flatnonzero(supported)[-1]+1
-        return float(z[i])-offset_m, float(v[i]), True
-    # Far away a crossing can occupy just one row. It must be
-    # corroborated by a neighbouring exposure with multiple rows.
+        return float(z[i])-offset_m, float(v[i]), True, white[i].copy()
+    # A single scan line by itself cannot establish a crossing.
     if good.any():
         i = np.flatnonzero(good)[-1]
         if z[i]-offset_m > 15.:
-            return float(z[i])-offset_m, float(v[i]), False
+            return float(z[i])-offset_m, float(v[i]), False, white[i].copy()
     return None
+
+
+@dataclass
+class _StripeTrack:
+    """Check a distant stripe against independent exposures and measured travel."""
+    t: float
+    gap: float
+    speed: float
+    pattern: np.ndarray
+    count: int = 1
+    travel: float = 0.
+    start_gap: float = math.nan
+
+    def follows(self, previous, tolerance):
+        self.start_gap = self.gap
+        if previous is None or not consecutive_signal_frames(self.t, previous.t):
+            return False
+        travel = (self.speed + previous.speed)*.5*(self.t-previous.t)
+        if (not 0. < travel <= 1.4 or not 0. <= previous.gap-self.gap <= travel+tolerance
+                or (self.pattern == previous.pattern).mean() < .88):
+            return False
+        cumulative = previous.travel+travel
+        change = previous.start_gap-self.gap
+        if abs(change-cumulative) > tolerance:
+            return False
+        self.count = previous.count+1
+        self.travel, self.start_gap = cumulative, previous.start_gap
+        # Static texture, a frozen frame and an isolated row jump cannot
+        # establish a range. A new observation is required at every step.
+        return self.count >= 3 and cumulative >= .75 and change > 0.
 
 
 def _bar_before_zebra(image, camera, offset_m, gap, *, prior_bar=None):
@@ -479,6 +514,7 @@ class VisualApproach:
         self.distant_range = math.nan
         self.dash_fit = None
         self.zebra = None
+        self.stripes = None
         self.crossing_vote = None
 
     def update(self, image, camera, lane, signal, t, speed, straight, crossing):
@@ -486,6 +522,7 @@ class VisualApproach:
         self.current = None
         pending, self.pending_bar = self.pending_bar, None
         previous_zebra, self.zebra = self.zebra, None
+        previous_stripes, self.stripes = self.stripes, None
         previous_vote, self.crossing_vote = self.crossing_vote, None
         previous_pair, self.stop_pair = self.stop_pair, None
         previous_fit, self.dash_fit = self.dash_fit, None
@@ -522,12 +559,19 @@ class VisualApproach:
         # Require distinct exposures, a straight approach and matching
         # ground locations. Far away, one pixel can span over a metre.
         crossing_gap = None
+        moving_stripes = False
         if straight and (color in ("red", "yellow") or signal.state in ("red", "yellow") or green):
-            edge = zebra_edge(image, camera, self.offset_m)
+            edge = _zebra_sample(image, camera, self.offset_m)
             if edge is not None:
-                gap, row, multiple = edge
+                gap, row, multiple, pattern = edge
                 self.zebra = t, gap, multiple
                 tolerance = min(2.2, .3 + (gap+self.offset_m)**2 / (camera.fy*camera.height_m))
+                if (not multiple and not self.stopped and speed > 0. and self.closest == math.inf
+                        and lane.valid and lane.reason == 'tracking' and color in ('red', 'yellow')
+                        and min(lane.left_rows, lane.right_rows) >= 7 and lane.extent_m >= 9.5
+                        and not any(l.relevant and l.color not in ('off', color) for l in signal.lamps)):
+                    self.stripes = _StripeTrack(t, gap, speed, pattern)
+                    moving_stripes = self.stripes.follows(previous_stripes, tolerance)
                 if (previous_zebra and (multiple or previous_zebra[2])
                         and consecutive_signal_frames(t, previous_zebra[0])
                         and -tolerance <= previous_zebra[1]-gap <= 1.4+tolerance):
@@ -649,6 +693,16 @@ class VisualApproach:
         observed_stop = (signal.state == color and color in ('red', 'yellow')
                          and signal.observation_age_s == 0. and not any(
                              l.relevant and l.color == 'green' for l in signal.lamps))
+        if (moving_stripes and observed_stop and long_lane and bar is None and crossing_gap is None
+                and any(l.relevant and l.color == color and l.shape in ('unknown', 'round', 'arrow_up')
+                        and abs(.5*(l.box[0]+l.box[2])-camera.cx) < .10*camera.width for l in signal.lamps)):
+            # Account for pixel quantisation and reserve room for an
+            # unresolved nearer bar. A coarse edge only permits coasting.
+            bound = gap-tolerance-3.6
+            if bound > 11.:
+                self.current = VisualStop('crosswalk', gap, row_v=row, approach=True,
+                                          coast_range_m=bound, note='远端斑马线与行驶距离一致，仅松油门')
+                return None
         # During a yellow-to-red vote the confirmed colour can age while
         # both new stop lamps are already visible. Require repeated
         # crossing evidence and an independently observed bar. Never

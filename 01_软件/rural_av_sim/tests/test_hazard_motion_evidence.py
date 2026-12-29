@@ -27,6 +27,21 @@ def confirmed_pair():
     return detector, second.track_id
 
 
+@pytest.mark.parametrize('case', ['same', 'too_small', 'dim', 'different', 'duplicate', 'late'])
+def test_subpixel_width_on_first_disjoint_step_requires_strong_current_texture(case):
+    detector = _detector()
+    pattern = np.array([[45, 40, 80, 195], [40, 210, 190, 130], [40, 80, 210, 210]], np.uint8)
+    if case == 'dim':
+        pattern = pattern//3 + 90
+    initial, = exposure(detector, 0., [((315, 210, 336, 221), pattern, .78, 2)])
+    # 21 * 1.15 = 24.15, within half a pixel of the new measured width.
+    measured = (320, 232, 343 if case == 'too_small' else 344, 246)
+    texture = pattern[::-1] if case == 'different' else pattern
+    stamp = {'duplicate': 0., 'late': .4}.get(case, .2)
+    found = exposure(detector, stamp, [(measured, texture, .82, 2)])
+    assert any(ob.track_id == initial.track_id for ob in found) == (case == 'same')
+
+
 @pytest.mark.parametrize("mirror", [False, True])
 @pytest.mark.parametrize("case", ["clear", "weaker", "missing", "texture", "class", "masked",
                                   "late", "flat", "ambiguous", "no_growth", "lateral", "other_track"])

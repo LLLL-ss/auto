@@ -6,6 +6,20 @@ from ruralav.perception import inference
 from tools import benchmark_pipeline
 
 
+def test_only_dense_class_predictions_use_host_postprocessing():
+    from types import SimpleNamespace
+    predictor = SimpleNamespace(model=SimpleNamespace(names=['car', 'person'], end2end=False))
+    prediction = torch.randn(1, 6, 720, dtype=torch.float16)
+    outputs = (prediction, {})
+    assert inference._camera_predictions(outputs, predictor) is prediction
+    for other in (torch.ones(1, 6, 6), torch.ones(1, 720, 6), torch.ones(2, 6, 720),
+                  torch.ones(1, 9, 720), torch.ones(1, 6, 720, dtype=torch.int32)):
+        data = (other, {})
+        assert inference._camera_predictions(data, predictor) is data
+    predictor.model.end2end = True
+    assert inference._camera_predictions(outputs, predictor) is outputs
+
+
 def test_fused_detector_keeps_outputs_and_needs_no_stride_readback():
     from ultralytics.nn.tasks import DetectionModel
 

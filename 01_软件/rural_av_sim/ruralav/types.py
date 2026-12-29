@@ -299,6 +299,8 @@ class Obstacle:
     lane_outside: bool = False                # 当前帧经已确认车道标线证实在本车道外
     edge_flank: bool = False                  # 实时视觉无标线确认时，贴近画面边缘且未覆盖中心的旁车候选
     low_profile_confirmed: bool = False  # 当前检测和连续有效观测均满足低矮物通行高度
+    compact_ground_match: bool = False   # 当前完整轮廓与相邻路面的运动一致，不代表通过高度复核
+    compact_box: tuple | None = None    # 与本帧检测框唯一对应的双色轮廓，保留完整检测框测高
 
     @property
     def distance_caveat(self) -> str:
@@ -387,6 +389,7 @@ class TrafficLamp:
     relevant: bool = False                    # 位于画面中部上方，作为本车方向的信号参与判断
     size_px: float = 0.0                      # 发光区域的最大边长
     size_pair_px: tuple | None = None         # 由双灯间距估算灯径时记录两端像素坐标
+    surface_verified: bool = False            # 当前检测框已按非发光表面复核，区别于灯孔未亮
 
 
 @dataclass
@@ -421,6 +424,8 @@ class TrafficSignal:
     green_pair_frames: int = 0               # 已确认绿灯期间，连续复核到同一对绿灯的帧数
     distant_stop_candidate: bool = False    # 仅首帧远端未解红点，当前标定路面已排除近端停车依据
     unresolved_amber: bool = False         # 单帧弱黄灯，色块大于灯箱且没有独立发光孔
+    amber_panel_at: float | None = None    # 单次疑似图案的原始画面时间，不能跨候选使用
+    amber_panel_verified: bool = False      # 当前画面在同一位置重新确认了未发光图案
 
 
 @dataclass

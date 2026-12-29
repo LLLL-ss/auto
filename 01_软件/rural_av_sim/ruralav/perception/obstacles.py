@@ -530,6 +530,16 @@ def prepare_polynomial_corridor(road,cam,cfg,vehicle=None):
         conf_parts={**road.conf_parts,'corridor_clipped_points':len(road.ref_ground)-len(ids)}),polygon
 
 
+def approaching_in_path(boxes, corridor, horizon_v, image_height, zone_mid):
+    """Check unconfirmed *current* footprints on the uncut path, before anchoring."""
+    if not boxes or corridor is None or len(corridor) < 4:
+        return False
+    threshold = horizon_v + zone_mid*(image_height-horizon_v)
+    return any(threshold <= foot < image_height and left < right and top < foot
+               and _box_in_parametric_corridor(corridor, left, right, foot)
+               for left, top, right, foot in boxes)
+
+
 def _box_in_parametric_corridor(poly, x1, x2, yb, *, trimmed=False):
     points = np.asarray(poly, float)
     if not np.isfinite(points).all() or not points[:, 1].min() <= yb <= points[:, 1].max():

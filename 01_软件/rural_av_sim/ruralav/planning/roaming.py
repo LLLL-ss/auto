@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 from ..types import RoadGuidanceOutput
+from ..perception.side_opening import _parallel_divider
 from .advisory import can_approach_stop
 from .marked_lane import PaintedLaneGuidance
 from .observation import interrupted
@@ -65,6 +66,7 @@ class VisualRoaming:
         self._lane_after_green = False
         self._stop_lane = None
         self._clear_lane_at = None
+        self._divider = None
         self._flanks = []
         self.mask = None
 
@@ -369,6 +371,7 @@ class VisualRoaming:
         previous_exit, self._last_exit = self._last_exit, None
         closing_steps, self._closing_steps = self._closing_steps, 0
         if not math.isfinite(t) or (self.times and t <= self.times[-1]):
+            self._divider = None
             self.votes.pop('crossing', None)
             self._clear_lane_at = None
             if not self.times or t != self.times[-1]:
@@ -376,6 +379,7 @@ class VisualRoaming:
                 self._green_at = None
             return self._wait() if committed else None
         if interrupted(t, self.times, self.gap):
+            self._divider = None
             self.times.clear()
             self.votes.clear()
             pending = None
@@ -609,6 +613,53 @@ class VisualRoaming:
             return False
         return can_approach_stop(signal, speed, verified_path=True, moving=fsm.moving,
                                  reaction=fsm.reaction, decel=fsm.decel, signal_near=fsm.signal_near)
+
+    def divided_lane(self, side, t, speed, image, markings, marked, guidance, signal, obstacles):
+        """Recheck the current straight lane beside a possible opening.
+
+        A short opposite dash cannot establish a route. Require a measured
+        double divider *on the opening side* and the obstacle-masked pavement
+        of this exposure all the way past the target. Never clear the latch.
+        """
+        previous, self._divider = self._divider, None
+        if (side not in ('左', '右') or self.chosen_end is not None or self.mask is None
+                or not self.times or self.times[-1] != t or not 0. <= speed <= 3.
+                or image is None or not self.cam.calibrated or guidance is None or not self.supports(guidance)
+                or not guidance.restart_path_verified or guidance.restart_path_blocked
+                or signal is None or not signal.enabled or signal.turning or signal.stop is not None
+                or signal.state != 'none' or signal.raw_state != 'none' or signal.observation_age_s != 0.
+                or signal.stop_measured or signal.distant_stop_candidate or signal.unresolved_amber
+                or any(l.relevant and l.color != 'off' for l in signal.lamps)
+                or marked is None or not marked.valid or marked.source != 'painted_lane'
+                or marked.partially_visible or marked.pavement_unverified or marked.observation_age_s != 0.
+                or not math.isfinite(marked.target_y_m) or getattr(marked, 'green_crossing', False)
+                or markings is None or not markings.locked or not markings.straight_entry
+                or not markings.times or markings.times[-1] != t or markings.unmarked_fork
+                or any(ob.in_corridor or (ob.cls in ('person', 'bicycle', 'motorcycle')
+                       and ob.box[0] <= .65*self.cam.width and ob.box[2] >= .35*self.cam.width)
+                       for ob in obstacles)):
+            return False
+        lane = markings.lane
+        if (not lane or not lane.valid or lane.reason != 'tracking' or not lane.extent_m >= 10.
+                or not lane.residual_m <= .025 or not abs(lane.quadratic) <= .003
+                or min(lane.left_rows, lane.right_rows) < 4
+                or min(lane.left_continuous_m, lane.right_continuous_m) < .5
+                or not (lane.left_continuous_m if side == '左' else lane.right_continuous_m) >= 7.):
+            return False
+        x = np.arange(2.25, 12.01, .25)
+        y = -lane.center(x)
+        if (not np.max(np.abs(y)) <= .35 or self._band(np.column_stack((x, y))) is None
+                or not _parallel_divider(image, self.cam, lane, side, self.mask, adjacent=True)
+                or not markings._clear_of_crossings(image)
+                or zebra_edge(image, self.cam, markings.offset_m) is not None):
+            return False
+        start, count = t, 1
+        if (previous and previous[0] == side and 0. < t-previous[1] <= min(.4, self.gap)
+                and len(self.times) >= 2 and self.times[-2] == previous[1]
+                and abs(previous[2]-marked.target_y_m) <= .15):
+            start, count = previous[3], previous[4]+1
+        self._divider = side, t, marked.target_y_m, start, count
+        return count >= 3 and t-start >= self.confirm-1e-9
 
     def supports(self, guidance):
         """Revalidate the actual anchored path, including its near blend."""

@@ -30,6 +30,7 @@ from ..live import LiveSource, is_live, live_config, parse_source, session_name
 from ..pipeline import Pipeline
 from ..video import VideoSource
 from ..viz.render import DEFAULT_LAYERS, Renderer
+from .camera_cpu import prefer_performance_cores
 from .vehicle_panel import _fresh_carla_status, carla_display_result
 
 log = logging.getLogger(__name__)
@@ -175,6 +176,8 @@ class PlaybackWorker(QThread):
             cfg, name = self._open_source()
             if self._quit:
                 return
+            if self.live and QThread.currentThread() is self and prefer_performance_cores():
+                log.info('实时视觉分析线程优先使用性能核心')
             self.status.emit("正在加载识别模型…")
             self.pipe = Pipeline(cfg, name, self.src.width, self.src.height,
                                  progress=lambda i, n: self.status.emit(f"首次打开：正在估计道路消失点 {i}/{n}"),

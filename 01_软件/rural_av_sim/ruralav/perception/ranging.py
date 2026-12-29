@@ -15,6 +15,7 @@ import numpy as np
 from ..config import ConfigError, validate_reference_scale
 from ..types import DISTANCE_ORIGIN_TEXT, DISTANCE_SOURCE_TEXT, Obstacle
 from .range_tracking import RangeConsistency
+from .passing import registered_component
 
 
 class GroundContactRanger:
@@ -300,7 +301,11 @@ class ObstacleRanger(GroundContactRanger):
         x1, y1, x2, y2 = ob.box
         if y2 >= cam.height - 3:
             return None, "框底被画面截断，接地点不可见"
-        if y2 - y1 < self.min_box_h:
+        # A registered component supplies a full-width contact edge even
+        # when its height alone is too small for a generic detector box.
+        compact = (cam.calibrated and registered_component(ob)
+                   and y2-y1 >= 8 and x2-x1 >= self.min_box_h and not self._side_clipped(ob))
+        if y2 - y1 < self.min_box_h and not compact:
             return None, "目标过小，接地点不可靠"
         contact, reason = self._contact(ob, obstacles, cam)
         if contact is None:

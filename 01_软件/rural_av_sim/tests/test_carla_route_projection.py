@@ -29,9 +29,9 @@ def test_all_camera_sources_use_the_same_predicted_corridor(monkeypatch, navigat
     detect = pipe._front_detect
 
     def detect_cars(img, timestamp):
-        wiper, occlusion, _, wiper_ms, detect_ms = detect(img, timestamp)
+        wiper, occlusion, _, wiper_ms, detect_ms, candidates = detect(img, timestamp)
         return wiper, occlusion, [Obstacle(1, 'car', .9, (290., 300., 345., 365.)),
-                                  Obstacle(2, 'car', .9, (45., 300., 100., 365.))], wiper_ms, detect_ms
+                                  Obstacle(2, 'car', .9, (45., 300., 100., 365.))], wiper_ms, detect_ms, candidates
 
     monkeypatch.setattr(pipe, '_front_detect', detect_cars)
     try:

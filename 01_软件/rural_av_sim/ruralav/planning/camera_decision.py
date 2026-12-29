@@ -14,7 +14,7 @@ MAX_CAMERA_AGE_S = .6
 
 def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note='',
                     crosswalk=False, unverified_surface='', signal_pending=False,
-                    waiting_for_green=False, occupied_near_path=False) -> Advisory:
+                    waiting_for_green=False, occupied_near_path=False, approaching=False) -> Advisory:
     """Keep stronger stops and report all vetoes, even when they coincide."""
     constraints = []
     state, reason = advice.state, advice.reason
@@ -31,6 +31,8 @@ def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note=
     # full-width corridor was truncated. Preserve that evidence for restart.
     if occupied_near_path:
         constraints.append('occupied_near_path')
+    if approaching:
+        require('approaching_hazard', 'SLOW', '通道内路面目标连续接近，松油门复核')
     if signal_pending or waiting_for_green:
         require('signal_restart', 'WAIT', '起步信号待确认，等待当前画面确认绿灯')
     if opening:

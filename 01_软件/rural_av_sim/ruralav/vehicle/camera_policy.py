@@ -124,6 +124,14 @@ class CameraPolicy:
                                           and not getattr(result.road_guidance, 'restart_path_verified', False))
         if target.mode in MOVING_MODES and target.valid_until is not None:
             target = self._camera_speed_target(result, target, speed_kmh, feedback_source)
+        decision = getattr(result.advisory, 'decision', None)
+        if target.mode in MOVING_MODES and 'approaching_hazard' in getattr(decision, 'constraints', ()):
+            # A tentative track can reduce throttle only. Never let SLOW
+            # request a new start while the candidate is unresolved.
+            if self.controller.motion == 'rolling' and not self.controller.stopping(now):
+                target = replace(target, mode='coast', reason=result.advisory.reason)
+            else:
+                target = DriveTarget('hold', None, '起步等待通道内路面目标复核')
         target = self._guard_rolling_only(result, target, speed_kmh)
         # A new frame ID can refer to another analysis of the same exposure.
         # It can still veto motion but cannot undo a more recent signal stop.
@@ -339,11 +347,19 @@ class CameraPolicy:
                              and getattr(signal, 'unresolved_amber', False)
                              and getattr(result.advisory, 'blocker_index', None) is None
                              and not c.stopping(now))
+        # The operator's zero setting independently holds the car. Finish
+        # a stationary panel review while that veto still applies. Never
+        # turn the hold into a movement request or count a rolling image.
+        panel_at_rest = (ready and c.motion == 'braked' and target.mode == 'hold' and speed == 0.
+                         and getattr(result.prediction, 'speed_source', None) == 'live_operator'
+                         and getattr(signal, 'amber_panel_verified', False)
+                         and result.advisory.state in ('CRUISE', 'SLOW')
+                         and getattr(result.advisory, 'blocker_index', None) is None)
         return dict(
             review_fresh=current,
             stationary=(ready and speed < STOPPED_KMH) or candidate_at_rest,
             clear=ready,
-            allow_amber=target.mode in MOVING_MODES and target.valid_until is not None)
+            allow_amber=panel_at_rest or (target.mode in MOVING_MODES and target.valid_until is not None))
 
     def _guard_start_signal(self, result, target, was_approaching, now, fresh):
         """Veto a new start during a stop-colour vote. Never issue a movement command."""

@@ -164,7 +164,12 @@ def test_moving_patch_restart_requires_positive_separation_in_each_camera_path(
         assert all(ob.distance_status == 'low' and ob.clear_kind == 'pending'
                    and not confirmed_low_profile(ob) for ob in result.obstacles)
         assert any(ob.in_corridor for ob in result.obstacles) == occupied
-        assert result.advisory.state == ('SLOW' if occupied else 'CRUISE')
+        # At 2 m/s these on-path contacts have less than a metre left in
+        # view. The road fit remains valid, but a brake must now take priority.
+        assert result.advisory.state == ('WAIT' if occupied else 'CRUISE')
+        if occupied:
+            assert result.advisory.decision.initial_state == 'SLOW'
+            assert 'surface' in result.advisory.decision.constraints
         guide = result.road_guidance
         assert guide.valid and guide.vehicle_anchored and guide.source == 'painted_lane'
         assert guide.restart_path_blocked == blocked

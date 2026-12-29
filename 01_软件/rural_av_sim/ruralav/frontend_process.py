@@ -74,7 +74,9 @@ def front_detect(wiper, detector, img, t, hazards=None):
         extras = (hazards.detect(img, t, obstacles, occlusion) if hazard_rows is None else
                   hazards.track_rows(img, t, hazard_rows, obstacles, occlusion))
         obstacles = obstacles + extras
-    return observation, occlusion, obstacles, wiper_ms, (time.perf_counter()-started)*1e3
+    preview = getattr(hazards, 'approaching_candidates', None)
+    candidates = preview(t) if preview is not None and occlusion is None else ()
+    return observation, occlusion, obstacles, wiper_ms, (time.perf_counter()-started)*1e3, candidates
 
 
 def front_segment(segmenter, img, obstacles, person_enabled, surface_enabled):
@@ -179,11 +181,12 @@ def _serve(conn, cfg, device, width, height, shm_name, resource_dir, person_enab
                 continue
             _, t = message
             img = frame.copy()          # the parent may overwrite the buffer for the next frame
-            observation, occlusion, obstacles, wiper_ms, detect_ms = front_detect(wiper, detector, img, t, hazards)
+            observation, occlusion, obstacles, wiper_ms, detect_ms, candidates = front_detect(
+                wiper, detector, img, t, hazards)
             segmented = front_segment(segmenter, img, obstacles, person_enabled, surface_enabled)
             measured = measure_ahead(conn, motion, img, t, obstacles, occlusion) if motion is not None else None
             conn.send(("frame", ((occlusion, observation.coverage, observation.confidence, observation.active,
-                                  observation.note), obstacles, wiper_ms, detect_ms, segmented, measured)))
+                                  observation.note), obstacles, wiper_ms, detect_ms, segmented, measured, candidates)))
     except (EOFError, KeyboardInterrupt):
         pass
     except BaseException as exc:      # report, then let the parent fall back
@@ -269,10 +272,11 @@ class FrontEndProcess:
             raise FrontEndError(f"前端进程应答顺序异常：{kind}")
         if kind != "frame":
             return payload
-        (occlusion, coverage, confidence, active, note), obstacles, wiper_ms, detect_ms, segmented, measured = payload
+        wiper, obstacles, wiper_ms, detect_ms, segmented, measured, candidates = payload
+        occlusion, coverage, confidence, active, note = wiper
         observation = self._observation(occlusion if occlusion is not None else self._empty_mask,
                                         coverage, confidence, active, note)
-        return (observation, occlusion, obstacles, wiper_ms, detect_ms), segmented, measured
+        return (observation, occlusion, obstacles, wiper_ms, detect_ms, candidates), segmented, measured
 
     def _send(self, message):
         try:

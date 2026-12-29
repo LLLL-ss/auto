@@ -6,6 +6,39 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize('case', ['same', 'no_approach', 'missing', 'covered', 'late', 'changed', 'repeated'])
+def test_only_current_pixels_can_maintain_an_established_contact_during_braking(case):
+    detector = _detector()
+    steps = [(313, 314, 14, 7), (316, 326, 17, 9), (319, 340, 21, 12),
+             (319, 343, 21, 12), (319, 343, 21, 12)]
+    if case == 'no_approach':
+        steps = [steps[-1]] * len(steps)
+    for i, (x, y, w, h) in enumerate(steps):
+        image = np.full((480, 640, 3), 103, np.uint8)
+        mask = np.zeros(image.shape[:2], np.uint8)
+        t = .2*i
+        if i == 4 and case == 'late':
+            t += .18
+        if i == 4 and case == 'repeated':
+            t = .2*3
+        if i == 4 and case == 'covered':
+            mask[y, x] = 1
+        if not (i == 4 and case == 'missing'):
+            image[y:y+h, x:x+w] = 232
+            top = y+h//2 if i == 4 and case == 'changed' else y
+            image[top:top+h//2, x:x+w] = (30, 51, 216)
+        found = detector.detect(image, t, occlusion_mask=mask)
+        if i < 2 or case == 'no_approach' or (i == 4 and case != 'same'):
+            assert not found
+        else:
+            current, = found
+            if i == 2:
+                original = current.track_id
+            assert current.track_id == original and current.box == (x, y, x+w, y+h)
+            assert current.classification_source == 'contrast' and current.score == 0.
+            assert not current.low_profile_confirmed
+
+
 @pytest.mark.parametrize('case', ['clear', 'mirror', 'missing', 'reversed', 'late', 'different',
                                   'gap', 'no_growth', 'occluded', 'weak_start'])
 def test_equal_height_for_one_short_interval_needs_established_motion(case):

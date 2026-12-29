@@ -41,7 +41,7 @@ FILES = (
         "road_guidance", "road_preview", "roaming", "steering_wheel", "steering", "verge_confidence", "visual_stop")),
     *(f"ruralav/perception/{name}.py" for name in (
         "approach_path", "autoware_color", "centerline", "detection_trace", "display_centerline", "display_mask",
-        "lamp_surface", "local_lane", "cover_geometry", "pavement_patch",
+        "lamp_surface", "signal_reference", "local_lane", "cover_geometry", "pavement_patch",
         "motion", "passing", "person_review", "preview_verge", "quality", "range_tracking", "ranging",
         "reference_offset", "road_extract", "road_loss", "road_motion", "shadow", "side_opening", "surface", "surface_evidence",
         "traffic_light", "turn_geometry", "verge_fit", "visible_verge", "wiper", "zebra")),

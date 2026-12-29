@@ -143,6 +143,22 @@ def torch_detection_rows(network, image, *, device, imgsz, conf, classes, max_de
     return rows[:, :6].numpy().copy()
 
 
+def _camera_predictions(outputs, predictor):
+    """Download one dense YOLO prediction before the predictor's normal NMS.
+
+    Indexing variable-length detections on a busy GPU otherwise requires
+    several host waits per network. Keep the original dtype, class filters,
+    coordinate transform and Ultralytics postprocessor. Other tasks and
+    end-to-end heads retain the native output contract.
+    """
+    pred = outputs[0] if isinstance(outputs, (list, tuple)) and outputs else outputs
+    if (not getattr(predictor.model, 'end2end', False) and isinstance(pred, torch.Tensor)
+            and pred.ndim == 3 and pred.shape[0] == 1 and pred.shape[1] == 4 + len(predictor.model.names)
+            and pred.shape[2] > 6 and pred.dtype in (torch.float16, torch.float32)):
+        return pred.cpu()
+    return outputs
+
+
 @torch.inference_mode()
 def detection_rows(model, inference, image, **settings):
     """Run normal preprocessing, inference and NMS without device-wide stage timers.
@@ -169,5 +185,6 @@ def detection_rows(model, inference, image, **settings):
             predictor.batch = (predictor.batch[0], inputs, [""])
             tensor = predictor.preprocess(inputs)
             outputs = predictor.inference(tensor)
+            outputs = _camera_predictions(outputs, predictor)
             return rows(predictor.postprocess(outputs, tensor, inputs)[0])
     return rows(model.predict(image, **settings)[0])

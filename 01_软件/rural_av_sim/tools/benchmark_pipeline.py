@@ -37,7 +37,8 @@ def match_camera_geometry(cfg, reference):
 
 # A matching advisory alone cannot establish the same stop/restart behavior.
 SAFETY_FIELDS = ("crosswalk_only", "crosswalk", "blocker_kind", "observation_age_s",
-                 "turning", "unresolved_amber", "guidance_age_s", "vehicle_anchored",
+                 "turning", "unresolved_amber", "amber_panel_at", "amber_panel_verified",
+                 "guidance_age_s", "vehicle_anchored",
                  "in_corridor", "distant_stop_candidate", "decision", "advice_reason",
                  "raw_speed_mps", "speed_mps", "lamps", "green_pair_frames", "stop_age_s",
                  "stop_bar_m", "obstacle_evidence", "refinement", "refinement_adopted")
@@ -55,6 +56,8 @@ def _obstacle_evidence(out):
                  corridor=bool(ob.in_corridor), outside_lane=bool(ob.lane_outside),
                  blocker=i == out.advisory.blocker_index, clear_kind=ob.clear_kind,
                  low_profile_confirmed=bool(ob.low_profile_confirmed), pass_side=ob.pass_side,
+                 compact_ground_match=bool(ob.compact_ground_match),
+                 compact_box=list(map(float, ob.compact_box)) if ob.compact_box is not None else None,
                  distance_status=ob.distance_status, distance_m=_finite_or_none(ob.distance_m),
                  distance_conflict=bool(ob.distance_conflict))
             for i, ob in enumerate(out.obstacles)]
@@ -87,6 +90,7 @@ def trace_frame(frame, out, cfg):
                 blocker_kind=out.advisory.blocker_kind,
                 observation_age_s=_finite_or_none(out.signal.observation_age_s),
                 turning=bool(out.signal.turning), unresolved_amber=bool(out.signal.unresolved_amber),
+                amber_panel_at=out.signal.amber_panel_at, amber_panel_verified=bool(out.signal.amber_panel_verified),
                 distant_stop_candidate=bool(out.signal.distant_stop_candidate),
                 guidance_age_s=_finite_or_none(guide.observation_age_s),
                 vehicle_anchored=bool(guide.vehicle_anchored),
