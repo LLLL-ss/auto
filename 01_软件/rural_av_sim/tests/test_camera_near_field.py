@@ -193,15 +193,17 @@ def test_zero_score_component_requires_independent_range_and_current_contact(fau
         stamp = .45 + .2*i
         ob = contact(score=0., classification_source='contrast', compact_ground_match=True,
                      box=(309., 358., 327., 367.))
-        ranger.update([ob], stamp, np.full_like(pavement, 2.86, dtype=np.float32))
-        assert ob.distance_source == 'ground_depth_fused' and ob.distance_status == 'low'
+        z = 1.5 if fault == 'wrong_depth' and i == 2 else 2.86
+        ranger.update([ob], stamp, np.full_like(pavement, z, dtype=np.float32))
+        if z == 2.86:
+            assert ob.distance_source == 'ground_depth_fused' and ob.distance_status == 'low'
         assert ob.distance_confidence == ob.score == 0.
         if i == 2:
             changes = {'height': dict(box=(309., 333., 327., 367.)), 'blind': dict(zone='truncated'),
                        'identity': dict(track_id=44), 'stale': dict(observation_age_s=.1),
                        'wiper': dict(wiper_overlap=.1), 'flow': dict(detection_source='optical_flow'),
                        'borrowed': dict(distance_borrowed=True), 'limited': dict(distance_limited=True),
-                       'conflict': dict(distance_conflict=True), 'wrong_depth': dict(distance_depth_m=1.5),
+                       'conflict': dict(distance_conflict=True),
                        'weak': dict(score=.1), 'unregistered': dict(compact_ground_match=False),
                        'missing': dict(distance_observation_m=math.nan), 'no_ground': dict(distance_ground_m=math.nan)}
             ob = replace(ob, **changes.get(fault, {}))
@@ -209,6 +211,35 @@ def test_zero_score_component_requires_independent_range_and_current_contact(fau
         released = i == 2 and fault == 'clear'
         assert confirmed_low_profile(ob) == released
         assert guard.update([ob], CAM, .875, 0., stamp) != released
+
+
+@pytest.mark.parametrize('offset', [0., .846, 1.2])
+@pytest.mark.parametrize('fault', ['none', 'depth', 'bearing', 'occluded', 'surface', 'missing', 'behind'])
+def test_current_ground_depth_agreement_uses_camera_scale(offset, fault):
+    from ruralav.perception.ranging import ObstacleRanger, _Estimate
+
+    ranger = ObstacleRanger({'obstacles': {'distance': {'camera_to_front_m': offset}}}, CAM)
+    ground = _Estimate(np.array([3.1-offset, .3]), .2, 'ground', '')
+    depth = _Estimate(np.array([2.49-offset, .28]), .2, 'depth', '')
+    if fault == 'depth':
+        depth = replace(depth, xy=np.array([2.1-offset, .28]))
+    elif fault == 'bearing':
+        depth = replace(depth, xy=np.array([3.1-offset, -.6]))
+    elif fault == 'occluded':
+        ground = replace(ground, quality=.6)
+    elif fault == 'surface':
+        depth = replace(depth, target='visible_surface')
+    elif fault == 'missing':
+        depth = None
+    elif fault == 'behind':
+        depth = replace(depth, xy=np.array([-.1, .28]))
+    relative_error = ranger._ground_depth_relative_error(ground, depth)
+    if fault == 'none':
+        assert relative_error == pytest.approx(math.hypot(.61, .02)/math.hypot(3.1, .3))
+    elif fault in ('depth', 'bearing'):
+        assert relative_error > .25
+    else:
+        assert math.isnan(relative_error)
 
 
 @pytest.mark.parametrize('fault', ['none', 'dark', 'displaced', 'masked', 'overlap', 'mono', 'missing_strip'])

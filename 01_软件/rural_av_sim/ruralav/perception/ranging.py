@@ -80,6 +80,7 @@ class GroundContactRanger:
         metric_cam = replace(self.cam, height_m=self.height_m) if self.height_m is not None else None
         for ob in obstacles:
             ob.distance_observation_m = ob.distance_ground_m = math.nan
+            ob.distance_ground_depth_relative_error = math.nan
             ob.distance_status = "unavailable"
             ob.distance_m = ob.distance_forward_m = ob.distance_lateral_m = math.nan
             ob.distance_source, ob.distance_estimated = "unavailable", True
@@ -499,6 +500,17 @@ class ObstacleRanger(GroundContactRanger):
         return _Estimate(xy, math.sqrt(variance), "ground_depth_fused",
                          "地面与 Metric3D 深度一致性加权；不确定度为未校准估计", quality=min(ground.quality, depth.quality)), False
 
+    def _ground_depth_relative_error(self, ground, depth):
+        # The scale of these image measurements is set by camera distance.
+        # Restore the forward coordinate before computing the horizontal norm.
+        # Compare positions so lateral disagreement cannot cancel a range error.
+        if (ground is None or depth is None or ground.quality < 1.
+                or depth.target != "ground_contact" or min(ground.xy[0], depth.xy[0]) <= 0.
+                or not np.isfinite(ground.xy).all() or not np.isfinite(depth.xy).all()):
+            return math.nan
+        camera_range = math.hypot(ground.xy[0] + self.offset, ground.xy[1])
+        return math.hypot(*(ground.xy - depth.xy)) / camera_range
+
     def _same_track(self, ob, previous, choice, t):
         """Reject recycled IDs in both image axes, while retaining car/truck relabels.
 
@@ -883,6 +895,7 @@ class ObstacleRanger(GroundContactRanger):
             ob.distance_m = ob.distance_forward_m = ob.distance_lateral_m = math.nan
             ob.distance_std_m = ob.distance_lower_m = ob.distance_upper_m = math.nan
             ob.distance_ground_m = ob.distance_depth_m = ob.distance_height_m = math.nan
+            ob.distance_ground_depth_relative_error = math.nan
             ob.distance_confidence, ob.distance_status = 0., "unavailable"
             ob.distance_source, ob.distance_estimated, ob.distance_origin = "unavailable", True, self.origin
             ob.distance_target = "ground_contact"
@@ -915,6 +928,8 @@ class ObstacleRanger(GroundContactRanger):
             for value, field in ((ground, "distance_ground_m"), (height, "distance_height_m"), (neural, "distance_depth_m")):
                 if value is not None:
                     setattr(ob, field, value.distance)
+            if registered_component(ob):
+                ob.distance_ground_depth_relative_error = self._ground_depth_relative_error(ground, neural)
             if consistent:
                 self._consistent(ob, obstacles, t, ground, neural, height, reason, bool(hidden),
                                  "bottom" if bottom_cropped else "side" if partial_near else "", current_ids)

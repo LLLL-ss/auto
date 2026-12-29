@@ -267,6 +267,7 @@ class Obstacle:
     distance_ground_m: float = math.nan        # 未融合的各方法观测，供对比/消融
     distance_depth_m: float = math.nan
     distance_height_m: float = math.nan
+    distance_ground_depth_relative_error: float = math.nan  # 当帧两种水平位置之差 / 相机到接地点的水平距离
     distance_target: str = "ground_contact"    # ground_contact | visible_surface
     distance_unadjusted_m: float = math.nan    # 人工参考比例调整前的模型/几何估算
     distance_scale: float = 1.0               # 人工设置的参考距离比例，不是实测标定

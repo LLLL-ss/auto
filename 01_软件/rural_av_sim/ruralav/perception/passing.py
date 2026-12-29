@@ -164,7 +164,7 @@ def _usable_height_observation(ob):
     compact = (ob.distance_status == 'low' and registered_component(ob)
                and ob.distance_source == 'ground_depth_fused' and ob.distance_target == 'ground_contact'
                and .5 <= ob.distance_ground_m <= 5. and .5 <= ob.distance_depth_m <= 5.
-               and abs(ob.distance_depth_m-ob.distance_ground_m) <= .25*ob.distance_ground_m
+               and 0. <= ob.distance_ground_depth_relative_error <= .25
                and 0. < ob.distance_observation_m < math.inf)
     return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
             and ob.detection_source == 'detector' and ob.observation_age_s == 0.
