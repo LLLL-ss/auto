@@ -40,6 +40,10 @@ class Unsafe(RuntimeError):
     """Messages contain only local constants, never page contents."""
 
 
+class LoginRequired(Unsafe):
+    """The dedicated browser has returned to the sign-in form."""
+
+
 def require(ok, msg):
     if not ok:
         raise Unsafe(msg)
@@ -149,6 +153,17 @@ class Portal:
         try:
             self.target().first.wait_for(state='visible', timeout=12000)
         except Exception:
+            # Diagnose the visible form only. A redirect or a slow response alone
+            # cannot tell us whether the session is still valid.
+            login_form = False
+            with suppress(Exception):
+                login_form = (not page_ok(self.page.url)
+                              and self.page.get_by_text(re.compile(r'登\s*录')).first.is_visible()
+                              and self.page.locator('input:visible').count() >= 1)
+            if login_form:
+                raise LoginRequired('专用 Edge 已返回登录页，无法确认云机状态。'
+                                    '若可能在计费，请先在平台核实并停止指定实例。'
+                                    '再运行云机管理选 1 登录，选 2 复查。') from None
             raise Unsafe('找不到目标行，请检查网络、登录状态和开发环境列表。') from None
         return self.inspect()
 
@@ -739,6 +754,7 @@ def watch(token):
     kernel.SetThreadExecutionState(0x80000001)  # inhibit idle sleep only while this thread lives
     try:
         first_pass = True
+        login_warned = False
         warn_at = time.monotonic()+30
         while True:
             with lock('state'):
@@ -782,13 +798,17 @@ def watch(token):
                 preflight(token)
                 continue
             if phase == 'stopping':
+                login_needed = False
                 try:
                     if stop_round(token):
                         return
                 except Exception as e:
+                    login_needed = isinstance(e, LoginRequired)
                     note('自动停止仍未确认。' + reason(e))
-                if time.monotonic() >= warn_at and stopping(token):
-                    alert(TARGET + ' 未确认已关机，可能还在计费！请立即检查平台。' + URL)
+                if (time.monotonic() >= warn_at or (login_needed and not login_warned)) and stopping(token):
+                    detail = '专用 Edge 已返回登录页，请立即在平台手动核实并停止指定实例。' if login_needed else '请立即检查平台。'
+                    alert(TARGET + ' 未确认已关机，可能还在计费！' + detail + URL)
+                    login_warned = login_warned or login_needed
                     warn_at = time.monotonic()+180
                 time.sleep(POLL)
             else:
