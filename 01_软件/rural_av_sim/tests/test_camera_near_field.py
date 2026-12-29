@@ -338,3 +338,36 @@ def test_detector_handoff_keeps_both_outlines_and_restarts_independent_votes(fau
             ob = replace(ob, **changes.get(fault, {}))
         assessor.update([ob], road, CAM, stamp)
         assert confirmed_low_profile(ob) == (fault == 'none' and i == 4)
+
+
+@pytest.mark.parametrize('fault', ['none', 'one_view', 'large_union', 'upper_row', 'depth', 'different', 'gap'])
+def test_short_confirmed_component_still_requires_conservative_height_and_depth(fault):
+    from ruralav.perception.passing import HazardAssessor, confirmed_low_profile
+    from ruralav.perception.ranging import ObstacleRanger
+
+    road = np.ones((480, 640), bool)
+    assessor, ranger = HazardAssessor({}, 640, 480), ObstacleRanger({}, CAM)
+    for i in range(3):
+        t = 1.+.18*i
+        ob = contact(score=0., classification_source='contrast', compact_ground_match=True,
+                     compact_multiview=True, box=(318., 356., 334., 363.))
+        if i == 2:
+            if fault == 'one_view':
+                ob.compact_multiview = False
+            elif fault == 'different':
+                ob.track_id = 13
+            elif fault == 'gap':
+                t += .4
+            elif fault == 'upper_row':
+                ob.box = (318., 331., 334., 338.)
+        ranger.update([ob], t, np.full(road.shape, 2.95, np.float32))
+        if i == 2 and fault == 'depth':
+            ob.distance_conflict = True
+        scene = [ob]
+        if i == 2 and fault == 'large_union':
+            scene.append(contact(73, cls='rock', box=(330., 327., 353., 363.)))
+        measured, _ = assessor._cluster(ob, scene)
+        if i < 2 or fault == 'none':
+            assert measured.box == (318., 355., 334., 364.)
+        assessor.update(scene, road, CAM, t)
+        assert confirmed_low_profile(ob) == (i == 2 and fault == 'none')

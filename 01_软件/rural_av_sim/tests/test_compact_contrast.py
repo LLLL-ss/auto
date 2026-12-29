@@ -6,6 +6,69 @@ from ruralav.types import Obstacle
 from test_hazard_detector import _detector
 
 
+@pytest.mark.parametrize("fault", ["none", "weak_overlap", "second", "old_class", "unmatched", "old_time", "miss"])
+def test_subpixel_prior_handoff_is_for_identity_only(fault):
+    from types import SimpleNamespace
+    from ruralav.perception.hazards import HazardDetector, _Track
+    from ruralav.perception.passing import same_outline
+
+    extent = (301.8, 322.69, 320.45, 332.25)
+    if fault == 'weak_overlap':
+        extent = (301.8, 323.4, 320.45, 332.25)
+    outline = (302., 322., 319., 330.)
+    assert not same_outline(outline, extent)
+    tr = _Track(78, (302., 323., 320., 333.), 'object', .3, 5)
+    tr.hits.extend((fault != 'miss', True))
+    tr.previous = extent, .1
+    component = SimpleNamespace(previous=((299., 319., 322., 333.), .2 if fault == 'old_time' else .1))
+    history = {tr: (extent, fault != 'old_class')}
+    if fault == 'second':
+        history[object()] = ((301., 321., 305., 331.), True)
+    result = HazardDetector._first_publication(tr, component, history, aligned=fault != 'unmatched')
+    assert bool(result) == (fault == 'none')
+    assert tr.previous == (extent, .1) and tr.tid == 78
+
+
+@pytest.mark.parametrize("case", ["clear", "miss", "mask", "late", "other_class", "shift", "gap", "reverse"])
+def test_continuous_outline_after_unique_network_handoff(case):
+    detector = _detector()
+    steps = [(313, 314, 14, 7), (316, 326, 17, 9), (319, 340, 21, 12),
+             (319, 343, 21, 12), (319, 343, 21, 12), (319, 343, 21, 12)]
+    for i, (x, y, w, h) in enumerate(steps):
+        img = np.full((480, 640, 3), 103, np.uint8)
+        mask = np.zeros(img.shape[:2], np.uint8)
+        detector.model.rows = []
+        if i == 3:
+            detector.model.rows = [[x, y, x+w, y+h, .8, 0 if case == "other_class" else 2]]
+        if i == 4 and case == "shift":
+            x += 8
+        if i == 4 and case == "mask":
+            mask[y, x] = 1
+        if not (i == 4 and case == "miss"):
+            img[y:y+h, x:x+w] = 232
+            top = y+h//2 if i == 4 and case == "reverse" else y
+            img[top:top+h//2, x:x+w] = (30, 51, 216)
+        stamp = .16*i + (.35 if i >= 4 and case == "late" else 0.)
+        if i == 4 and case == "gap":
+            stamp = .48
+        found = detector.detect(img, stamp, occlusion_mask=mask)
+        assert len(found) <= 1
+        if i == 2:
+            original, = found
+        elif i == 3:
+            hit, = found
+            assert hit.classification_source == 'detector'
+            assert (hit.track_id == original.track_id) == (case != 'other_class')
+        elif i >= 4 and case == "clear":
+            current, = found
+            assert current.track_id == original.track_id
+            assert current.classification_source == 'contrast' and current.score == 0.
+            assert current.box == (x, y, x+w, y+h)
+            assert current.observation_age_s == 0. and not current.low_profile_confirmed
+        elif i >= 4:
+            assert not any(item.track_id == original.track_id for item in found)
+
+
 @pytest.mark.parametrize('case', ['same', 'no_approach', 'missing', 'covered', 'late', 'changed', 'repeated'])
 def test_only_current_pixels_can_maintain_an_established_contact_during_braking(case):
     detector = _detector()

@@ -57,6 +57,7 @@ def _obstacle_evidence(out):
                  blocker=i == out.advisory.blocker_index, clear_kind=ob.clear_kind,
                  low_profile_confirmed=bool(ob.low_profile_confirmed), pass_side=ob.pass_side,
                  compact_ground_match=bool(ob.compact_ground_match),
+                 compact_multiview=bool(ob.compact_multiview),
                  compact_box=list(map(float, ob.compact_box)) if ob.compact_box is not None else None,
                  distance_status=ob.distance_status, distance_m=_finite_or_none(ob.distance_m),
                  distance_conflict=bool(ob.distance_conflict))
@@ -74,9 +75,12 @@ def trace_frame(frame, out, cfg):
     gap = stop.distance_m if stop is not None else math.nan
     decision = getattr(out.advisory, "decision", None)
     if decision is not None:
+        limit = getattr(decision, 'visible_braking_speed_mps', None)
         decision = dict(initial_state=decision.initial_state, initial_reason=decision.initial_reason,
                         constraints=list(decision.constraints), signal_pending=bool(decision.signal_pending),
                         waiting_for_green=bool(decision.waiting_for_green))
+        if limit is not None:
+            decision["visible_braking_speed_mps"] = _finite_or_none(limit)
     return dict(frame=frame, light=out.signal.state, raw_light=out.signal.raw_state, advice=out.advisory.state,
                 decision=decision, advice_reason=out.advisory.reason,
                 raw_speed_mps=_finite_or_none(out.prediction.raw_speed_mps),

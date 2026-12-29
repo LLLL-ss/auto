@@ -13,6 +13,65 @@ from test_camera_near_field import contact
 from test_surface_observation_flow import CAM, _asphalt
 
 
+@pytest.mark.parametrize('h, distance', [(6, .18), (7, .18), (10, .22)])
+@pytest.mark.parametrize('fault', ['none', 'duplicate', 'stopped', 'untextured', 'covered', 'changed',
+                                   'occupied', 'masked', 'turn', 'repeat_time', 'missing', 'delayed'])
+def test_two_measured_advances_are_required_for_short_or_late_contact(h, distance, fault):
+    from ruralav.perception.hazards import _contrast_boxes
+
+    evidence = SurfaceEvidence()
+    road = np.ones((480, 640), np.float32)
+    image = _asphalt()
+    y, x, w = 371, 332, 20 if h == 10 else 16
+    image[y:y+h, x+4:x+w-4] = 235
+    image[y+h//3:y+h-h//3, x:x+w] = 235
+    image[y:y+h//3, x+4:x+w-4] = (35, 65, 220)
+    warp = ego_ground_homography(CAM, 1., distance, 0.)
+    frames = [cv2.warpPerspective(image, np.linalg.inv(np.linalg.matrix_power(warp, j)), (640, 480))
+              for j in (2, 1, 0)]
+    motion = VisualMotion(valid=True, observation_dt_s=.2, yaw_rate_deg_s=0.)
+    speed = distance/.2
+    evidence.update(_asphalt(), road, [], CAM, 0., motion, speed, clear=True, low_height_m=.12)
+    late = h == 10
+    for i, frame in enumerate(frames):
+        box, = _contrast_boxes(frame)
+        ob = contact(score=.5 if late else 0., classification_source='detector' if late else 'contrast',
+                     box=box, compact_box=box if late else None)
+        scene = [] if late and i < 2 else [ob]
+        clear = True
+        t = .2*(i+1)
+        feedback = speed
+        current = motion
+        if i == 1:
+            if fault == 'stopped':
+                feedback = 0.
+            if fault == 'duplicate':
+                frame = frames[0]
+            if fault == 'untextured':
+                frame[:, 280:320] = 115
+            if fault == 'covered':
+                clear = False
+            if fault == 'changed':
+                frame[box[1]:box[3], box[0]:box[2]] = 240
+            if fault == 'occupied':
+                scene.append(replace(ob, track_id=72, cls='car'))
+            if fault == 'masked':
+                road[box[1], box[0]] = .05
+            if fault == 'turn':
+                current = replace(motion, yaw_rate_deg_s=18.)
+            if fault == 'repeat_time':
+                t = .2
+            if fault == 'missing':
+                frame = _asphalt()
+            if fault == 'delayed':
+                t += .45
+        evidence.update(frame, road, scene, CAM, t, current, feedback, clear=clear, low_height_m=.12)
+        road.fill(1.)
+        assert bool(ob.compact_multiview) == (i == 2 and fault == 'none')
+        assert bool(ob.compact_ground_match) == (i == 2 and fault == 'none')
+        assert not ob.low_profile_confirmed
+
+
 @pytest.mark.parametrize('case', ['valid', 'short', 'smaller', 'no_motion', 'gap', 'occluded', 'duplicate',
                                   'changed_id', 'drift', 'reset', 'lost_strip', 'masked', 'shadow', 'missing'])
 def test_short_rolling_outline_cannot_grant_clearance(case):

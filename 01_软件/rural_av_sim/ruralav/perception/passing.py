@@ -133,16 +133,30 @@ HAZARD_CLASSES = ("rock", "debris", "object")
 
 
 def same_outline(box, detector):
-    """A small component may lack a dim row included by the detector."""
+    """Associate two footprints. Never replace one measurement by the other."""
     x, y, r, b = box
     a, t, u, v = detector
+    if (not np.isfinite((*box, *detector)).all() or r-x < 14 or b-y < 7 or v-t < 8
+            or max(abs(a-x), abs(u-r)) > 2 or max(abs(t-y), abs(v-b)) > 3):
+        return False
     # For a ten-row contour a subpixel offset can exclude the centres
     # of either one or two rows. Require coverage on the sampled grid as
     # well as overlap of the original continuous measurements.
     left, top, right, bottom = map(round, detector)
-    return (r-x >= 14 and b-y >= 8 and box_iou(box, detector) >= .70
-            and max(abs(a-x), abs(u-r)) <= 2 and max(abs(t-y), abs(v-b)) <= 3
-            and (min(r, right)-max(x, left))*(min(b, bottom)-max(y, top)) >= .9*(r-x)*(b-y))
+    covered = (min(r, right)-max(x, left))*(min(b, bottom)-max(y, top))
+    overlap = box_iou(box, detector)
+    if overlap >= .70 and covered >= .9*(r-x)*(b-y):
+        return True
+    if (a <= x and r <= u and t <= y and b <= v and abs(a+u-x-r) <= 1.
+            and overlap >= .65 and box_iou(box, (left, top, right, bottom)) >= .70):
+        return True
+    # On an eight-row face even a single missing top row fails 90% coverage.
+    # Limit the sampling correction to a single row, for association only.
+    # The full union is retained in the height bound and the new detector
+    # must earn fresh votes from its own exposures.
+    return (a <= x and r <= u and abs(a+u-x-r) <= 1. and 0. < t-y <= 1.5
+            and 1. <= v-b <= 2.5 and overlap >= .60
+            and box_iou(box, (a, t-1., u, v-1.)) >= .70)
 
 
 def registered_component(ob):
@@ -151,9 +165,11 @@ def registered_component(ob):
             or ob.wiper_overlap != 0. or ob.wiper_contact_occluded):
         return False
     if ob.classification_source == 'contrast':
-        return ob.score == 0.
+        x, y, r, b = ob.box
+        return (ob.score == 0. and (b-y >= 8 or (ob.compact_multiview and b-y >= 6 and r-x >= 14)))
     return (ob.classification_source == 'detector' and .2 <= ob.score <= 1.
             and ob.compact_box is not None and np.isfinite(ob.box).all()
+            and (ob.compact_multiview or ob.compact_box[3]-ob.compact_box[1] >= 8)
             and same_outline(ob.compact_box, ob.box))
 
 
@@ -307,6 +323,12 @@ class HazardAssessor:
         # Measure the union even when the network trims the top of the
         # associated contour. Do not alter either original measurement.
         for member in members:
+            contour = member.box if member.classification_source == 'contrast' else member.compact_box
+            if registered_component(member) and contour is not None and contour[3]-contour[1] < 8:
+                # Include one pixel of quantisation uncertainty at both
+                # edges of a foreshortened contact in every clearance test.
+                box[1] = min(box[1], contour[1]-1.)
+                box[3] = max(box[3], contour[3]+1.)
             if member.compact_ground_match and member.compact_box is not None:
                 x, y, u, v = member.compact_box
                 box = [min(x, box[0]), min(y, box[1]), max(u, box[2]), max(v, box[3])]

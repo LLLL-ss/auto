@@ -305,7 +305,7 @@ class ObstacleRanger(GroundContactRanger):
         # A registered component supplies a full-width contact edge even
         # when its height alone is too small for a generic detector box.
         compact = (cam.calibrated and registered_component(ob)
-                   and y2-y1 >= 8 and x2-x1 >= self.min_box_h and not self._side_clipped(ob))
+                   and y2-y1 >= 6 and x2-x1 >= self.min_box_h and not self._side_clipped(ob))
         if y2 - y1 < self.min_box_h and not compact:
             return None, "目标过小，接地点不可靠"
         contact, reason = self._contact(ob, obstacles, cam)
@@ -373,7 +373,10 @@ class ObstacleRanger(GroundContactRanger):
         cropped = self._side_clipped(ob) or y2 >= cam.height - 3
         x1, x2 = np.clip([x1, x2], 0, cam.width)
         y1, y2 = np.clip([y1, y2], 0, cam.height)
-        if x2 - x1 < 5 or y2 - y1 < 8:
+        # Short contacts require a complete current contour registered on
+        # two separate moving baselines. Never enlarge the depth sample.
+        if x2 - x1 < 5 or (y2 - y1 < 8 and not (
+                cam.calibrated and y2-y1 >= 6 and x2-x1 >= 14 and registered_component(ob))):
             return None
         near_surface = (self.near_enabled and ob.cls in self.vehicle_classes and
                         y2 - y1 >= .20 * cam.height and y2 >= .70 * cam.height)

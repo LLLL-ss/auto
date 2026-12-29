@@ -7,6 +7,8 @@ import math
 import cv2
 import numpy as np
 
+from ..types import TrafficLamp
+
 
 def _housing(lamps, boxes, head, spacing):
     """One fresh detector footprint must contain both sockets of this head."""
@@ -17,6 +19,66 @@ def _housing(lamps, boxes, head, spacing):
                and 2 <= lamp.box[2]-lamp.box[0] <= 1.35*spacing
                and spacing+1 <= lamp.box[3]-lamp.box[1] <= 2.5*spacing]
     return choices[0] if len(choices) == 1 else None
+
+
+def reobserve_red_pair(image, faces, lamps, boxes):
+    """Recheck both upper apertures in place after one housing detection drops.
+
+    Only the caller's immediately preceding confirmed red is eligible. The
+    previous pixels identify the sockets, never the colour of this exposure.
+    Both faces must still show a red source and two dark, separated sockets.
+    """
+    if (len(faces) != 2 or image is None or image.ndim != 3 or image.shape[2] != 3
+            or image.dtype != np.uint8):
+        return ()
+    active = [lamp for lamp in lamps if lamp.relevant and lamp.color != 'off']
+    if (len(active) != 1 or active[0].color != 'yellow' or active[0].shape != 'unknown'
+            or active[0].box not in boxes or active[0].score < .2):
+        return ()
+    heads = tuple((x, y) for x, y, _ in faces)
+    spacing = len(faces[0][2])-2
+    if (spacing != 5 or abs(heads[0][1]-heads[1][1]) > .5
+            or abs(.2*(heads[1][0]-heads[0][0])-spacing) > .5):
+        return ()
+    missing = []
+    for cx, cy, old in faces:
+        x, y = int(cx), int(cy)
+        if (old.shape != (spacing+2, 4, 3) or cx-x not in (0., .5) or cy-y != .5
+                or x < 2 or x+2 > image.shape[1] or y < 1 or y+spacing >= len(image)):
+            return ()
+        lamp = _housing(lamps, boxes, (cx, cy), spacing)
+        if lamp is None:
+            if any(l.box[0] <= cx <= l.box[2] and l.box[1] <= cy <= l.box[3] for l in lamps):
+                return ()
+            missing.append((cx, cy))
+        elif lamp is not active[0]:
+            return ()
+        now = image[y-1:y+spacing+1, x-2:x+2]
+        # A sampled one-column centre can lie on the left of a two-pixel
+        # luminous disc. Use exactly the same two columns in both frames.
+        start = 1 if cx == x else 2
+        columns = slice(start, start+2)
+        steady_rim = cv2.absdiff(old, now)[2].max(axis=1) <= 16
+        for face in (old, now):
+            b, g, r = face.astype(np.int16).transpose(2, 0, 1)
+            red = (r >= 210) & (r-g >= 45) & (g < 205) & (b < 165)
+            rim = (r >= 155) & (r > g) & (g >= 115) & (g-b >= 55)
+            if (not red[1, columns].all() or r[1, columns].max() < 235 or red[1].sum() != 2
+                    or not rim[2:5:2, columns].all() or face[3:6:2, columns].max() >= 175
+                    or (g[2:] >= 230).any() or red[3:].any()
+                    or (red[2] & ~(steady_rim & rim[2] & (g[2] >= 150)
+                                   & (r[2]-g[2] < 65) & (b[2] < 60))).any()
+                    or ((g[2:] > r[2:]+10) & (g[2:] >= 160)).any()):
+                return ()
+    if len(missing) != 1:
+        return ()
+    cx, cy = missing[0]
+    # Zero confidence distinguishes the pixel observation from a detector hit.
+    lamps.append(TrafficLamp((cx-1.5, cy-1., cx+1.5, cy+spacing+1.), 0., 'red', 'round', True))
+    for lamp in (active[0], lamps[-1]):
+        lamp.color, lamp.shape, lamp.size_pair_px = 'red', 'round', heads
+        lamp.size_px = (heads[1][0]-heads[0][0])*.22/3.
+    return heads
 
 
 def _switched(before, now, columns, following):

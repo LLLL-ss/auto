@@ -39,7 +39,8 @@ from .perception.wiper import WiperOcclusion
 from .perception.traffic_light import TrafficLightRecognizer, split_lights
 from .perception.passing import confirmed_low_profile
 from .perception.passing import BypassFinder, HazardAssessor, HAZARD_CLASSES
-from .perception.surface_evidence import NearFieldGuard, SurfaceEvidence, rolling_patch_support, valid_cover_range
+from .perception.surface_evidence import (NearFieldGuard, SurfaceEvidence, rolling_patch_support,
+                                          valid_cover_range, visible_braking_speed)
 from .perception.occlusion_support import OcclusionSupport, mask_boxes, mark_obstacles, resized_mask
 from .planning.advisory import AdvisoryFSM
 from .planning.camera_decision import camera_decision
@@ -1546,7 +1547,11 @@ class Pipeline:
                 guidance = replace(guidance, restart_path_blocked=True, restart_path_verified=False)
         near_field = getattr(self, 'near_field', None)
         road_bottom = self.cfg.get('road', {}).get('roi_bottom_ratio', 1.)
+        braking_speed = None
         if near_field is not None:
+            if self.cfg.get('obstacles', {}).get('hazards', {}).get('enabled'):
+                braking_speed = visible_braking_speed(stop_cam, self.horizon_v, self.zone_mid, road_bottom,
+                                                      self.fsm.reaction, self.fsm.decel)
             approaching = near_field.easing_off(approaching, t, speed_mps)
             if near_field.update(obstacles, stop_cam, road_bottom, speed_mps, t,
                                  reaction=self.fsm.reaction, decel=self.fsm.decel,
@@ -1597,7 +1602,7 @@ class Pipeline:
             signal=signal, marked=marked, markings=markings, opening=opening, route_note=route_note,
             low_candidates=low_support | {id(ob) for ob in obstacles if id(ob) in paint_only and ob.in_corridor},
             prediction=prediction, surface_hold=surface_hold,
-            approved_covers=approved_covers, approaching=approaching)
+            approved_covers=approved_covers, approaching=approaching, braking_speed=braking_speed)
         wording = getattr(self, "turn_wording", None)
         if wording is not None and steering_wheel_turn is not None:
             grade = wording.update(steering_wheel_turn.angle_deg, t, steering_wheel_turn.valid)
@@ -1651,7 +1656,7 @@ class Pipeline:
     def _plan_camera_motion(self, road, guidance, primary_guidance, preview_guidance, motion, obstacles,
                             speed_mps, speed_source, speed_key, t, *, signal, marked,
                             markings, opening, route_note, low_candidates, prediction, surface_hold="",
-                            approved_covers=(), approaching=False):
+                            approved_covers=(), approaching=False, braking_speed=None):
         """One behavior/steering transition before display filters, for every input."""
         control_signal = signal
         if (marked is not None and marked.valid
@@ -1704,7 +1709,7 @@ class Pipeline:
                                                   note=f"疑似{opening}侧路口")
         adv = camera_decision(
             adv, guidance, steering_wheel_turn, opening=opening, route_note=route_note,
-            approaching=approaching,
+            approaching=approaching, visible_braking_speed_mps=braking_speed,
             occupied_near_path=any(ob.in_corridor and ob.zone in ('near', 'truncated')
                                    and ob.cls in HAZARD_CLASSES and id(ob) not in approved_covers
                                    and not confirmed_low_profile(ob) for ob in obstacles),

@@ -10,6 +10,27 @@ from ruralav.perception.lamp_surface import (adjacent_prints, possible_lens, unl
 from ruralav.types import Obstacle, TrafficLamp
 
 
+@pytest.mark.parametrize('fault', ['none', 'no_text', 'solid', 'covered', 'red', 'green', 'white',
+                                   'amber', 'dim_core', 'small'])
+def test_caption_is_not_a_license_to_erase_a_lamp(fault):
+    from ruralav.perception.lamp_surface import _printed_caption
+
+    hsv = np.full((48, 22, 3), (20, 167, 166), np.uint8)
+    if fault != 'solid':
+        hsv[3:10, 5:16] = (0, 0, 71)
+    if fault != 'no_text':
+        hsv[31:34, 4:18] = (19, 28, 205)
+    if fault == 'covered':
+        hsv[-15:] = (0, 0, 75)
+    if fault == 'small':
+        hsv = hsv[::2, ::2]
+    colours = dict(red=(0, 212, 214), green=(60, 140, 188), white=(0, 0, 246),
+                   amber=(20, 225, 250), dim_core=(21, 220, 202))
+    if fault in colours:
+        hsv[19, 10] = colours[fault]
+    assert _printed_caption(*cv2.split(hsv)) == (fault == 'none')
+
+
 def capped_pair():
     hsv = np.full((240, 320, 3), (0, 0, 96), np.uint8)
     hsv[95:98, 120:125] = (125, 62, 83)

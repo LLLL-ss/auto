@@ -89,3 +89,57 @@ def test_interrupted_vote_starts_over_and_reset_discards_reference():
         assert (signal.state == 'green') == (i == 3)
     reader.reset()
     assert reader._signal_reference is None
+
+
+@pytest.mark.parametrize('half', [False, True])
+@pytest.mark.parametrize('fault', ['none', 'blank', 'one_pixel', 'divider', 'green', 'middle', 'shift',
+                                   'missing', 'duplicate', 'arrow', 'other', 'stale', 'colour', 'dim'])
+def test_dropped_housing_needs_both_current_discs(half, fault):
+    from ruralav.perception.signal_reference import reobserve_red_pair
+    from ruralav.perception.traffic_light import _red_faces
+    from ruralav.types import TrafficLamp
+
+    frame = np.full((110, 160, 3), 50, np.uint8)
+    centres = tuple((x+.5*half, 42.5) for x in (54, 79))
+    for x, _ in centres:
+        left = int(x)-int(not half)
+        frame[42, left:left+2] = (90, 158, 246)
+        frame[43:46:2, left:left+2] = (24, 164, 201)
+    faces = _red_faces(frame, centres)
+    box = (52., 41., 56., 49.)
+    lamps = [TrafficLamp(box, .6, 'yellow', 'unknown', True)]
+    boxes = {box}
+    if fault == 'blank':
+        frame[42, 77:81] = 90
+    if fault == 'one_pixel':
+        frame[42, 79] = 90
+    if fault == 'divider':
+        frame[43, 79] = 40
+    if fault == 'green':
+        frame[46, 79] = (70, 230, 100)
+    if fault == 'middle':
+        frame[44, 79] = (27, 175, 245)
+    if fault == 'shift':
+        frame = np.roll(frame, 1, axis=1)
+    if fault == 'missing':
+        lamps.clear()
+    if fault == 'duplicate':
+        lamps.append(TrafficLamp(box, .6, 'yellow', 'unknown', True))
+    if fault == 'arrow':
+        lamps[0].shape = 'arrow_left'
+    if fault == 'other':
+        lamps.append(TrafficLamp((110., 41., 118., 54.), .7, 'red', 'round', True))
+    if fault == 'stale':
+        boxes.clear()
+    if fault == 'colour':
+        lamps[0].color = 'green'
+    if fault == 'dim':
+        frame[42, 52:56] = (50, 112, 213)
+    before = [vars(lamp).copy() for lamp in lamps]
+    result = reobserve_red_pair(frame, faces, lamps, boxes)
+    if fault == 'none':
+        assert result == centres and len(lamps) == 2
+        assert all(l.color == 'red' and l.shape == 'round' for l in lamps)
+        assert lamps[-1].score == 0.
+    else:
+        assert not result and before == [vars(lamp) for lamp in lamps]

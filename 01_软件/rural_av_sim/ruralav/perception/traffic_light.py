@@ -34,7 +34,7 @@ import numpy as np
 
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
-from .signal_reference import SignalPairReference
+from .signal_reference import SignalPairReference, reobserve_red_pair
 from .lamp_surface import (AmberPanel, _distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print,
@@ -4519,6 +4519,10 @@ class TrafficLightRecognizer:
                 and self.state == 'red' and continuous and previous[0] == previous_t
                 and img is not None and sorted(red_heads) == [(x, y) for x, y, _ in self.red_faces]):
             paired = _split_upper_pair(img, self.red_faces, lamps, lights)
+            if (not paired and not duplicate_frame and previous_t == self.seen_t
+                    and abs(yaw_rate_deg_s) <= self.turn_rate
+                    and 0. < t-previous_t <= .4 and all(_current_detection(ob) for ob in lights)):
+                paired = reobserve_red_pair(img, self.red_faces, lamps, current_boxes)
         if (not paired and not red_heads and self.compact_pair_recheck and self.green_reference
                 and not self.sim_red_pending and not any(l.relevant and l.color != 'off' for l in lamps)):
             paired = _simulator_heads(img, lamps, self.green_reference[1], red_only=True,

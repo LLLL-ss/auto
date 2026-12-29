@@ -280,6 +280,21 @@ class _Track:
             if dt <= 0.:
                 return False
             ratio = elapsed/dt
+            # A camera can deliver a short exposure interval followed by
+            # a much longer one during braking. Compare the direction of
+            # the two measured displacements independently of their rate.
+            # A large change in rate needs a fresh neural box, or two
+            # previously identical (pixel-quantised) component sizes.
+            if (padding and self.tid is not None and self.hits[-1] and not near_edge
+                    and not expanding and .075 <= dt and elapsed <= .35 and 1.8 < ratio <= 3.
+                    and w < nw and h < nh and old[3] < v and dy <= 1.5*h
+                    and (takeover or (old[2]-old[0] == w and old[3]-old[1] == h))):
+                prior_dx = .5*(x+u-old[0]-old[2])
+                advance = dy/(v-old[3])
+                if (prior_dx*dx > 0. and .65*ratio <= advance <= 1.5*ratio
+                        and abs(dx-ratio*prior_dx) <= 2.
+                        and cv2.matchTemplate(patch, self.patch, cv2.TM_CCOEFF_NORMED)[0, 0] >= .90):
+                    return True
         # A close approach over a longer interval can span several box
         # heights. The network must independently corroborate this jump.
         long_takeover = (expanding and takeover and self.previous is not None
@@ -807,8 +822,21 @@ class HazardDetector:
         (x, y, u, v), _ = component.previous
         box = (x+3, y+3, u-3, v-3)  # remove the texture alignment ring
         matches = [k for k, (last, _) in prior_network.items() if _iou(last, box) > 0.]
-        return (matches == [track] and prior_network[track][1]
-                and (_iou(track.previous[0], box) >= .75 or (aligned and same_outline(box, track.previous[0]))))
+        if matches != [track] or not prior_network[track][1]:
+            return False
+        prior = track.previous[0]
+        overlap = _iou(prior, box)
+        if overlap >= .75 or (aligned and same_outline(box, prior)):
+            return True
+        # FP16 and FP32 corners can straddle the same pixel centre. For
+        # identity only, compare the previous exposure on its sample grid.
+        # The present pair must agree without rounding. Keep both original
+        # measurements for the separate height and range checks.
+        a, top, r, end = prior
+        return (aligned and overlap >= .65 and a <= box[0] and r >= box[2]
+                and 0. < top-box[1] <= 1. and 1. <= end-box[3] <= 2.5
+                and max(box[0]-a, r-box[2]) <= 2. and abs(a+r-box[0]-box[2]) <= 2.
+                and same_outline(box, tuple(map(round, prior))))
 
     def _contrast_obstacles(self, img, t, others, occlusion_mask, out, prior_network):
         """Current compact components use the same three-view growth test as weak boxes."""
@@ -878,8 +906,15 @@ class HazardDetector:
                                       and self._first_publication(k, tr, prior_network, aligned=aligned)), None)
                         if fresh is not None:
                             fresh.tid = ob.track_id = tr.tid
-                # The detector now owns this footprint. Never revive its
-                # published ID if the network subsequently loses the object.
+                # Keep a continuously measured, independently confirmed
+                # contour alive during a unique handoff. A later neural
+                # miss can then publish its *current* pixels at score zero.
+                # A missing contour, conflicting class or ambiguous box
+                # breaks this link. Never publish two copies of an ID.
+                if not aligned or overlap[0].track_id != tr.tid:
+                    tr.tid = None
+                continue
+            if tr.tid is not None and any(ob.track_id == tr.tid for ob in out):
                 tr.tid = None
                 continue
             if tr.tid is None:

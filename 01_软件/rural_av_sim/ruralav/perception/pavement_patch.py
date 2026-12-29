@@ -112,6 +112,117 @@ def _predict(previous, transform, box, pad, offset):
     return cv2.warpPerspective(previous, local, (r-x+2*pad, b-y+2*pad))
 
 
+def _road_flow(image, previous, box, anchor, pad):
+    """Fit local road motion from independent texture on both sides of a contact.
+
+    Brake pitch and asynchronous speed samples can invalidate the translational
+    correction to the ground warp. Never optimise a warp on the object itself.
+    """
+    x, y, r, b = box
+    side, margin = max(3*(r-x), 32+pad+1), max(24, 8*pad)
+    left, top, right, bottom = x-side, y-margin, r+side, b+margin
+    if min(left, top) < 0 or right > image.shape[1] or bottom > image.shape[0]:
+        return None
+    here, prior = [cv2.cvtColor(frame[top:bottom, left:right], cv2.COLOR_BGR2GRAY)
+                   for frame in (image, previous)]
+    for sx, sy, sr, sb in _strips(box, pad):
+        # A single edge beside a blank patch can inflate whole-strip
+        # variance. Require texture away from that edge on both halves.
+        strip = here[sy-top:sb-top, sx-left:sr-left]
+        if strip.std() < 5. or any(part.std() < 3. for part in np.hsplit(strip, 2)):
+            return None
+    radius = 7
+    mask = np.full_like(here, 255)
+    mask[:, x-left-radius:r-left+radius] = 0
+    points = cv2.goodFeaturesToTrack(here, 120, .01, 4, mask=mask, blockSize=5)
+    if points is None or len(points) < 16:
+        return None
+    opts = dict(winSize=(13, 13), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, .03))
+    old, ok, error = cv2.calcOpticalFlowPyrLK(here, prior, points, None, **opts)
+    back, valid, _ = cv2.calcOpticalFlowPyrLK(prior, here, old, None, **opts)
+    stable = ((ok & valid).ravel().astype(bool) & (error.ravel() < 10.)
+              & (np.linalg.norm(back-points, axis=2).ravel() < .75))
+    dst = points[stable, 0] + np.float32([left, top])
+    src = old[stable, 0] + np.float32([left, top])
+    a, _, u, _ = anchor
+    outside = (((src[:, 0] < a-radius) & (dst[:, 0] < x))
+               | ((src[:, 0] > u+radius) & (dst[:, 0] > r)))
+    src, dst = src[outside], dst[outside]
+    if len(src) < 16:
+        return None
+    affine, inliers = cv2.estimateAffine2D(src, dst, ransacReprojThreshold=1., confidence=.995)
+    if affine is None or not np.isfinite(affine).all():
+        return None
+    keep = inliers.ravel() != 0
+    support = dst[keep]
+    if (len(support) < max(16, .65*len(src))
+            or min(np.count_nonzero(test) for test in
+                   (support[:, 0] < x, support[:, 0] > r, support[:, 1] < y, support[:, 1] > b)) < 4):
+        return None
+    residual = cv2.transform(src[keep, None], affine)[:, 0] - support
+    if (np.median(np.linalg.norm(residual, axis=1)) > .5
+            or not (.97 <= affine[0, 0] <= 1.25 and .96 <= affine[1, 1] <= 1.5)
+            or max(abs(affine[0, 1]), abs(affine[1, 0])) > .12):
+        return None
+    return np.vstack((affine, [0., 0., 1.]))
+
+
+def growth_observation(image, pavement, ob, obstacles):
+    """A complete small face and its observed surround, for motion tracking only."""
+    if (pavement is None or ob.classification_source != 'contrast' or not _observed(ob)):
+        return None
+    x, y, u, v = box = tuple(map(round, ob.box))
+    w, h = u-x, v-y
+    if not (4 <= h <= 12 and max(10, 1.5*h) <= w <= 3*h):
+        return None
+    pad = max(4, round(.007*image.shape[1]))
+    side, margin = max(3*w, 32+pad+1), max(24, 8*pad)
+    if not _paved(image, pavement, (x-side, y-margin, u+side, v+margin), ob, obstacles):
+        return None
+    chip = image[y-pad:v+pad, x-pad:u+pad]
+    white, colour, shadow = _parts(chip)
+    if shadow or white.sum() < .22*w*h or colour.sum() < max(4, .05*w*h):
+        return None
+    _, _, stats, _ = cv2.connectedComponentsWithStats((white | colour).astype(np.uint8))
+    if len(stats) != 2:
+        return None
+    a, b, width, height, area = stats[1]
+    if (not pad <= a <= pad+1 or not pad <= b <= pad+1
+            or not pad+w-1 <= a+width <= pad+w or not pad+h-1 <= b+height <= pad+h
+            or not .35 <= area/(w*h) <= .8):
+        return None
+    return box
+
+
+def advancing_outline(image, previous, box, prior, transform):
+    """Verify a distinct camera baseline with expansion and measured road parallax."""
+    x, y, u, v = box
+    a, t, r, b = prior
+    if (u-x <= r-a or v-y < b-t or y-b < 1 or v-b < 4
+            or np.shape(transform) != (3, 3) or not np.isfinite(transform).all()):
+        return False
+    pad = max(4, round(.007*image.shape[1]))
+    corners = np.float64(prior).reshape(2, 1, 2)
+    expected = cv2.perspectiveTransform(corners, transform).reshape(2, 2)
+    if expected[1, 1]-b < 4. or not np.isfinite(expected).all():
+        return False
+    # Use the motion model as an initialisation, never as the observed
+    # transform. Fit residual motion on the adjoining asphalt independently.
+    aligned = cv2.warpPerspective(previous, transform, image.shape[1::-1])
+    residual = _road_flow(image, aligned, box, expected.ravel(), pad)
+    if residual is None:
+        return False
+    measured = residual @ transform
+    projected = cv2.perspectiveTransform(corners, measured).reshape(2, 2)
+    if (np.max(np.abs(projected-expected)) > 3. or projected[1, 1]-b < 4.
+            or box_iou(projected.ravel(), box) < .75):
+        return False
+    predicted = _predict(previous, measured, box, pad, (0., 0.))
+    chip = image[y-pad:v+pad, x-pad:u+pad]
+    return bool(_matches(chip, predicted)
+                and cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .9)
+
+
 def _printed_patch(image, pavement, ob, obstacles, camera, low_height_m, box, pad, chip, mask, references):
     """Require a single complete low face on two independently observed baselines."""
     x, y, r, b = box
@@ -159,7 +270,7 @@ def _printed_patch(image, pavement, ob, obstacles, camera, low_height_m, box, pa
 
 
 def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *, anchor_box=None,
-                         reference_only=False):
+                         reference_only=False, multiple_views=False, require_advance=False, detector_box=None):
     """Validate a *measured* outline against motion of two separate road strips.
 
     The component has no neural confidence. This only qualifies its foot for
@@ -171,9 +282,10 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
     box = tuple(map(round, ob.box))
     x, y, u, v = box
     w, h = u-x, v-y
-    # A foreshortened contour can be tracked before it is tall enough
-    # to range. Only the motion-reference path accepts that extra row.
-    if not ((8 <= h <= 24 or (reference_only and h == 7)) and max(14, 1.5*h) <= w <= 3*h):
+    # A single short outline can only anchor future observations. Ranging
+    # below eight rows needs two independently registered advances.
+    resolved = multiple_views and anchor_box is not None and 6 <= h < 8
+    if not ((8 <= h <= 24 or (reference_only and h == 7) or resolved) and max(14, 1.5*h) <= w <= 3*h):
         return False
     pad = max(4, round(.007*image.shape[1]))
     strips = _strips(box, pad)
@@ -192,30 +304,75 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
     # colours can disagree by a pixel. Only retain an existing reference
     # in that case. Never use the smaller contour as a height measurement.
     fringe = int(reference_only and anchor_box is not None)
-    if (not pad-fringe <= a <= pad+1 or not pad-fringe <= b <= pad+1
-            or not pad+w-1 <= a+width <= pad+w+fringe
+    # A different colour threshold can add a column. Only a current,
+    # independently measured neural footprint already covering that
+    # column can support it. Both vertical limits stay unchanged.
+    horizontal = fringe
+    if (anchor_box is not None and detector_box is not None and multiple_views
+            and detector_box[0] <= x+a-pad and x+a-pad+width <= detector_box[2]):
+        horizontal = 1
+    if (not pad-horizontal <= a <= pad+1 or not pad-fringe <= b <= pad+1
+            or not pad+w-1 <= a+width <= pad+w+horizontal
             or not pad+h-1 <= b+height <= pad+h+fringe
             or not .35 <= area/(w*h) <= .8):
         return False
-    offset = _register(image, previous, transform, strips, pad)
-    if offset is None:
-        return False
-    predicted = _predict(previous, transform, box, pad, offset)
+    # Integer strip shifts cannot resolve one row of pitch on a six-row
+    # contact. The multi-view route requires a fresh subpixel fit instead.
     if anchor_box is None:
-        return max(map(abs, offset)) <= 2. and _matches(chip, predicted)
+        if require_advance or multiple_views:
+            return False
+        offset = _register(image, previous, transform, strips, pad)
+        return (offset is not None and max(map(abs, offset)) <= 2.
+                and _matches(chip, _predict(previous, transform, box, pad, offset)))
     # Brake pitch can move both road strips vertically together. Match
     # the SAME moving exposure on every stationary frame, with no search
     # over the object itself. No unbounded horizontal or vertical drift.
-    if abs(offset[0]) > pad//2 or abs(offset[1]) > 2*pad:
-        return False
     corners = np.float64(anchor_box).reshape(2, 1, 2)
-    projected = cv2.perspectiveTransform(corners, transform).reshape(2, 2) + offset
+    if np.shape(transform) != (3, 3) or not np.isfinite(transform).all():
+        return False
+    expected = cv2.perspectiveTransform(corners, transform).reshape(2, 2)
+    # Both the moving reference and a pre-publication pair need the
+    # wider support region above and below the measured box.
+    side, margin = max(3*w, 32+pad+1), max(24, 8*pad)
+    if not _paved(image, pavement, (x-side, y-margin, u+side, v+margin), ob, obstacles):
+        return False
+    flow = _road_flow(image, previous, box, anchor_box, pad)
+    if flow is None and abs(transform[2, 2]) > 1e-8 and np.max(np.abs(expected-corners[:, 0])) > 2*pad:
+        # For a longer baseline the raw displacement can exceed the
+        # flow window. Pre-align half the predicted travel, then let
+        # the *same* two road strips measure the residual on both axes.
+        halfway = .5*(np.eye(3)+transform/transform[2, 2])
+        prior = cv2.warpPerspective(previous, halfway, image.shape[1::-1])
+        origin = cv2.perspectiveTransform(corners, halfway).ravel()
+        correction = _road_flow(image, prior, box, origin, pad)
+        if correction is not None:
+            flow = correction @ halfway
+    if flow is None:
+        if multiple_views or require_advance:
+            return False
+        offset = _register(image, previous, transform, strips, pad)
+        if offset is None or abs(offset[0]) > pad//2 or abs(offset[1]) > 2*pad:
+            return False
+        flow = np.array([[1., 0., offset[0]], [0., 1., offset[1]], [0., 0., 1.]]) @ transform
+    projected = cv2.perspectiveTransform(corners, flow).reshape(2, 2)
+    # A delayed speed sample can describe travel already completed.
+    # Bound the projection by the segment from zero to reported travel,
+    # not an unconstrained offset around the fast end of that segment.
+    start = corners.reshape(2, 2)
+    travel = expected-start
+    if require_advance and (travel[1, 1] < 2. or projected[1, 1]-start[1, 1] < 2.
+                            or np.max(np.abs(expected-projected)) > 3.):
+        return False
+    fraction = np.clip(np.sum((projected-start)*travel)/max(1e-6, np.sum(travel**2)), 0., 1.)
+    dx, dy = np.max(np.abs(projected-start-fraction*travel), axis=0)
+    if dx > pad//2 or dy > 2*pad:
+        return False
+    predicted = _predict(previous, flow, box, pad, (0., 0.))
     overlap = box_iou(projected.ravel(), box)
     if overlap < .75 or not _matches(chip, predicted):
         return False
-    # A seven-row image is ineligible for ranging. Require stricter
-    # geometric overlap to retain it during braking. Full measurements
-    # must still meet the original texture criterion on every exposure.
+    # A seven-row reference alone cannot grant ranging. Full measurements
+    # still need the original texture criterion on every exposure.
     if reference_only and h == 7 and overlap >= .8:
         return True
     return cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .9

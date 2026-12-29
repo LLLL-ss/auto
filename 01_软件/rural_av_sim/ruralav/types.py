@@ -301,6 +301,7 @@ class Obstacle:
     edge_flank: bool = False                  # 实时视觉无标线确认时，贴近画面边缘且未覆盖中心的旁车候选
     low_profile_confirmed: bool = False  # 当前检测和连续有效观测均满足低矮物通行高度
     compact_ground_match: bool = False   # 当前完整轮廓与相邻路面的运动一致，不代表通过高度复核
+    compact_multiview: bool = False      # 同一轮廓在移动中有两次独立的路面配准
     compact_box: tuple | None = None    # 与本帧检测框唯一对应的双色轮廓，保留完整检测框测高
 
     @property
@@ -352,6 +353,7 @@ class CameraDecision:
     constraints: tuple[str, ...]
     signal_pending: bool
     waiting_for_green: bool
+    visible_braking_speed_mps: float | None = None
 
 
 @dataclass

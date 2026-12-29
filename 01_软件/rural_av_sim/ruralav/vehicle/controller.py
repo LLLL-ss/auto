@@ -42,7 +42,7 @@ class DriveTarget:
     steer_units: float | None = None    # 协议转向数值，左正右负，可为小数；None = 本帧没有可用转向，保持上一指令
     reason: str = ""
     valid_until: float | None = None
-    throttle_floor: int = 0             # 仿真按车速收油，数值越大驱动力越小
+    throttle_floor: int = 0             # 依据反馈限制驱动力，数值越大驱动力越小
 
 
 @dataclass
@@ -650,7 +650,7 @@ class VehicleController:
 
     def _throttle_step(self, mode: str, now: float) -> _Step | None:
         goal = self.throttle_for[mode]
-        if mode == "slow" and self._target.throttle_floor:
+        if self._target.throttle_floor:
             goal = max(goal, self._limit_throttle(self._target.throttle_floor))
         if mode == "cruise":
             self._slow_tapped = False

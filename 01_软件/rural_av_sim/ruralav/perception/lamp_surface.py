@@ -1986,6 +1986,36 @@ def _matching_amber_panel(image, lamp, lamps, *, min_gap=2):
     return False
 
 
+def _printed_caption(hue, sat, value):
+    """Separate broad pigment with a horizontal caption from an amber aperture.
+
+    A whole-box colour vote can include small saturated strokes. Require
+    extensive ink in all three thirds, a pale horizontal strip and dark
+    print. Preserve white, coloured and locally emissive sources.
+    """
+    h, w = value.shape
+    if w < 16 or not 1.8*w <= h <= 3.2*w:
+        return False
+    warm = (hue >= 4) & (hue <= 36) & (sat >= 70) & (value >= 140)
+    if (warm.mean() < .65 or min(third.mean() for third in np.array_split(warm, 3)) < .5
+            or (value < 100).mean() < .06 or (value[~warm] >= 230).any()
+            or ((sat >= 210) & (value >= 225)).any()
+            or ((sat >= 90) & (value >= 165) & ((hue < 4) | (hue > 40))).any()):
+        return False
+    # Keep even dim saturated sources when they differ from the local
+    # background. A coloured stroke alone is not an emission peak.
+    vivid = (sat >= 210) & (value >= 120)
+    median = cv2.medianBlur(value, 5)
+    sockets = np.s_[:, w//4:w-w//4]
+    if (value.astype(np.int16)-median)[sockets][vivid[sockets]].max(initial=0) >= 25:
+        return False
+    pale = (sat < 65) & (value >= 130) & (value < 230)
+    _, _, stats, _ = cv2.connectedComponentsWithStats(pale.astype(np.uint8))
+    return any(0 < x and x+width < w and h*.1 < y < h*.9 and width >= .45*w
+               and 2 <= height <= width/3 and area >= .6*width*height
+               for x, y, width, height, area in stats[1:])
+
+
 def is_amber_surface(image, box, *, fallback, score):
     """Colour support alone cannot resolve an aperture on a tall warm object."""
     hsv = _channels(image, box)
@@ -1993,6 +2023,9 @@ def is_amber_surface(image, box, *, fallback, score):
         return False
     hue, sat, value = hsv
     h, w = value.shape
+    if (fallback and abs(box[0]+box[2]-image.shape[1]) > .3*image.shape[1]
+            and _printed_caption(hue, sat, value)):
+        return True
     # The padded colour crop may include an illuminated sign beside an
     # otherwise dark opening. Check the original detector footprint. Even
     # one saturated warm sample, a bright core or a dim lens vetoes removal.

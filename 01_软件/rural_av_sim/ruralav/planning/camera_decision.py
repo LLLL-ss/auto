@@ -14,7 +14,8 @@ MAX_CAMERA_AGE_S = .6
 
 def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note='',
                     crosswalk=False, unverified_surface='', signal_pending=False,
-                    waiting_for_green=False, occupied_near_path=False, approaching=False) -> Advisory:
+                    waiting_for_green=False, occupied_near_path=False, approaching=False,
+                    visible_braking_speed_mps=None) -> Advisory:
     """Keep stronger stops and report all vetoes, even when they coincide."""
     constraints = []
     state, reason = advice.state, advice.reason
@@ -50,7 +51,7 @@ def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note=
     if crosswalk:
         require('crosswalk', 'SLOW', '前方斑马线，减速观察行人')
     decision = CameraDecision(advice.state, advice.reason, tuple(constraints),
-                              signal_pending, waiting_for_green)
+                              signal_pending, waiting_for_green, visible_braking_speed_mps)
     return replace(advice, state=state, reason=reason, crosswalk=crosswalk,
                    crosswalk_only=crosswalk_only, decision=decision)
 
