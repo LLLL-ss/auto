@@ -236,6 +236,46 @@ def _projected_face(image, previous, box, prior, pad, flow, *, expected=None):
             and _overlap(white | colour, old_white | old_colour) >= (.8 if quantized else .7))
 
 
+def registered_flanks(image, previous, warp, box, pad):
+    """Fit local residual motion using two pairs of textured road strips."""
+    y = box[1]
+    strips = [(a, y-(d-t)//2, u, y+(d-t)//2) for a, t, u, d in _strips(box, pad)]
+    above = [(a, t-3*pad, u, d-3*pad) for a, t, u, d in strips]
+    offsets = [_register(image, previous, warp, pair, pad) for pair in (strips, above)]
+    if None in offsets or np.max(np.ptp(offsets, axis=0)) > 1.:
+        return None
+    residual = np.eye(3)
+    residual[:2, 2] = np.mean(offsets, axis=0)
+    return residual
+
+
+def edge_component(image, previous, box, prior):
+    """Near the bonnet, match a published face on observed road above its foot."""
+    if previous is None or previous.shape != image.shape:
+        return False
+    x, y, r, b = box
+    a, t, u, v = prior
+    w, h = u-a, v-t
+    pad = max(4, round(.007*image.shape[1]))
+    if min(x, y, a, t, image.shape[1]-max(u, r), image.shape[0]-max(v, b)) < pad:
+        return False
+    if not (w >= 14 and 6 <= h <= 26 and w-1 <= r-x <= 1.25*w+1
+            and h-1 <= b-y <= 1.5*h+1 and -1 <= b-v <= h and abs(x+r-a-u) <= w):
+        return False
+    # Lateral magnification estimates the relative depth. A planar patch
+    # grows at its square in the direction of travel. Measure the residual
+    # on the flanks alone before testing the complete two-colour face.
+    sx = (r-x)/w
+    sy = sx*sx
+    warp = np.float64([[sx, 0., (x+r-sx*(a+u))/2],
+                       [0., sy, (y+b-sy*(t+v))/2], [0., 0., 1.]])
+    residual = registered_flanks(image, previous, warp, box, pad)
+    if residual is None:
+        return False
+    flow = residual @ warp
+    return _projected_face(image, previous, box, prior, pad, flow)
+
+
 def same_road_component(image, previous, box, prior):
     """Associate a published footprint, never a height or pavement vote.
 

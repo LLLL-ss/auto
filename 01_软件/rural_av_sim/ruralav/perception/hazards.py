@@ -21,7 +21,8 @@ import numpy as np
 from ..config import camera_vision_active, resolve_path
 from ..types import Obstacle
 from .occlusion_support import box_overlap
-from .pavement_patch import complete_contact_width, pavement_patch, same_road_component, same_stopped_patch
+from .pavement_patch import (complete_contact_width, edge_component, pavement_patch,
+                            same_road_component, same_stopped_patch)
 from .passing import consistent_outline, same_outline
 
 log = logging.getLogger(__name__)
@@ -944,6 +945,10 @@ class HazardDetector:
             matches = [tr for tr in prior if t-tr.last_t <= self.max_gap
                        and (tr.growing_texture(padded, patch, t, padding=3, takeover=takeover,
                                                near_edge=near_edge)
+                            or (near_edge and tr.tid is not None and tr.previous is not None
+                                and all(tr.hits) and 0. < t-tr.last_t <= .35
+                                and 0. < tr.last_t-tr.previous[1] <= .35
+                                and edge_component(img, previous, box, _outline(tr.box)))
                             or (not near_edge and tr.settled_texture(padded, patch, t, padding=3))
                             or (not near_edge and tr.tid is not None and tr.hits[-1]
                                 and 0. < t-tr.last_t <= .40

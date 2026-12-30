@@ -114,6 +114,29 @@ def trace_frame(frame, out, cfg):
                 refinement=bool(out.timing_ms["refinement_attempted"]))
 
 
+def _compare_limits(result, a, b, name, unit, value):
+    """Only quantify two actual measurements. A missing limit stays a difference."""
+    changed, deltas = [], []
+    for x, y in zip(a, b):
+        before, after = value(x), value(y)
+        if before != after:
+            changed.append(y["frame"])
+        if before is not None and after is not None:
+            deltas.append((abs(before-after), y["frame"]))
+    maximum, frame = max(deltas, key=lambda item: item[0], default=(None, None))
+    result[f"{name}_{unit}_differences"] = changed
+    result[f"common_{name}_samples"] = len(deltas)
+    result[f"max_{name}_delta_{unit}"] = maximum
+    result[f"max_{name}_delta_frame"] = frame if maximum else None
+
+
+def _low_contacts(row):
+    # Track labels vary between independent runs. Compare the number and
+    # path membership of confirmed contacts, preserving duplicate classes.
+    return sorted((item["cls"], item["corridor"], item["blocker"])
+                  for item in row["obstacle_evidence"] if item["low_profile_confirmed"])
+
+
 def compare(reference, current):
     if reference["manifest"] != current["manifest"] or reference["models"] != current["models"]:
         raise ValueError("Use matching images, speeds, timestamps and model weights")
@@ -134,6 +157,18 @@ def compare(reference, current):
             if any(key in row for row in chain(a, b)):
                 result.setdefault("unavailable_fields", []).append(key)
             continue
+        if key == "stop_distance_m":
+            _compare_limits(result, a, b, "stop_distance", "m", lambda row: row["stop_distance_m"])
+            continue
+        if key == "decision" and any("visible_braking_speed_mps" in (row[key] or {}) for row in chain(a, b)):
+            _compare_limits(result, a, b, "visible_braking_speed", "mps",
+                            lambda row: (row["decision"] or {}).get("visible_braking_speed_mps"))
+        if key == "obstacle_evidence" and all(
+                isinstance(row[key], list) and all(
+                    {"cls", "corridor", "blocker", "low_profile_confirmed"}.issubset(item) for item in row[key])
+                for row in chain(a, b)):
+            result["low_profile_differences"] = [y["frame"] for x, y in zip(a, b)
+                                                 if _low_contacts(x) != _low_contacts(y)]
         name = "control_angle" if key == "control_angle_deg" else key
         result[name + "_differences"] = [y["frame"] for x, y in zip(a, b) if x[key] != y[key]]
         if key == "control_angle_deg":

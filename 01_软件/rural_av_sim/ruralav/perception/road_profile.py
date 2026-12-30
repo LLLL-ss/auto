@@ -13,8 +13,8 @@ import cv2
 import numpy as np
 
 from .passing import HazardAssessor, _usable_height_observation, contact_key, object_size, registered_range
-from .pavement_patch import (_matches, _overlap, _parts, _paved, _predict, _register, _road_flow,
-                             _strips, same_road_component)
+from .pavement_patch import (_matches, _overlap, _parts, _paved, _predict, _road_flow,
+                             registered_flanks, same_road_component)
 from .road_loss import ego_ground_homography
 from .occlusion import box_iou
 
@@ -210,14 +210,9 @@ def _register_contact(cam, now, old, pad):
     if residual is None:
         # The bonnet may leave too few corners below the footprint. Two
         # shifted pairs of asphalt strips must agree away from the object.
-        y = now.outline[1]
-        strips = [(a, y-(d-t)//2, u, y+(d-t)//2) for a, t, u, d in _strips(now.outline, pad)]
-        above = [(a, t-3*pad, u, d-3*pad) for a, t, u, d in strips]
-        offsets = [_register(now.image, old.image, warp, pair, pad) for pair in (strips, above)]
-        if None in offsets or np.max(np.ptp(offsets, axis=0)) > 1.:
+        residual = registered_flanks(now.image, old.image, warp, now.outline, pad)
+        if residual is None:
             return None
-        residual = np.eye(3)
-        residual[:2, 2] = np.mean(offsets, axis=0)
     if np.max(np.abs(residual[:2, :2]-np.eye(2))) > .06:
         return None
     flow = residual @ warp
@@ -240,6 +235,15 @@ def _register_contact(cam, now, old, pad):
                 or not cv2.matchTemplate(*filtered, cv2.TM_CCOEFF_NORMED)[0, 0] >= .93):
             return None
     return _project_extent(cam, now, old, flow, (cam.width, cam.height))
+
+
+def _spaced_contacts(history, now):
+    """Retain the extremes and thin only redundant interior observations."""
+    history = tuple(k for k in history if k.depth <= 1.7*now.depth) + (now,)
+    if len(history) <= 12:
+        return history
+    i = min(range(1, len(history)-1), key=lambda j: history[j-1].depth-history[j+1].depth)
+    return history[:i]+history[i+1:]
 
 
 class ContactHistory:
@@ -332,10 +336,10 @@ class ContactHistory:
                         and b-old.outline[3] >= 12 and b-y >= 1.3*(old.outline[3]-old.outline[1])
                         and old.outline[2]-old.outline[0] < r-x and now.odometer-old.odometer > .25]
             if b-y >= 6 and r-x >= 14 and len(eligible) >= 2:
-                # A wider baseline reduces foreshortening. Prefer two views
-                # near a doubling of longitudinal resolution, independently
-                # of which ones suggest the lowest height.
-                eligible.sort(key=lambda old: abs((old.depth/now.depth)**2-2.))
+                # Prefer the widest observed baselines before measuring any
+                # heights. Close views conflate more of the object's length
+                # with its height. Keep both independent upper bounds.
+                eligible.sort(key=lambda old: -old.depth)
                 measurements = []
                 for old in eligible[:4]:
                     measurement = _register_contact(cam, now, old, pad)
@@ -353,6 +357,8 @@ class ContactHistory:
                         self.stopped[ob.track_id] = fixed.get(ob.track_id, now)
             if speed > .03 and (not history or (b-history[-1].outline[3] >= 3
                                                 and self.travel-history[-1].odometer >= .04)):
-                history = (*history[-11:], now)
+                # Keep distant anchors during a long deceleration. Counting
+                # frames alone favours nearly identical last-metre views.
+                history = _spaced_contacts(history, now)
             if history:
                 self.tracks[ob.track_id] = history

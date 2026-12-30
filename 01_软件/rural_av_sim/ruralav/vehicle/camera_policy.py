@@ -261,9 +261,9 @@ class CameraPolicy:
                 return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
             self._approach_signal = signal
             self.approach = min(bounds, key=lambda b: b.remaining_m)
-            cap = self.approach.throttle_limit_mps
-            coast_only = any(b.coast_only for b in bounds) or max(speeds) >= 3.6*cap
-            mode = 'coast' if coast_only or target.mode == 'coast' else 'slow'
+            # Rolling permission and the pedal command are separate. The
+            # deadline-bound command below applies both speed limits once.
+            mode = 'coast' if target.mode == 'coast' or any(b.coast_only for b in bounds) else 'slow'
             return self.limit_throttle(replace(target, mode=mode, reason=result.advisory.reason), max(speeds))
         if speed_kmh is None:
             # The on-frame reading can restrict propulsion without becoming
@@ -304,7 +304,7 @@ class CameraPolicy:
                                   **self._signal_limits)
             if bound is None:
                 return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
-            cap = 3.6*bound.throttle_limit_mps
+            cap = 3.6*min(bound.throttle_limit_mps, self.approach.throttle_limit_mps)
             if bound.coast_only or speed_kmh >= cap:
                 return replace(target, mode='coast')
             if cap < 5.5:
@@ -377,8 +377,8 @@ class CameraPolicy:
         current = (self.camera_control and fresh and not self._outage and not c.link_down
                    and math.isfinite(speed) and type(captured) in (float, int)
                    and 0. <= now - captured <= MAX_CAMERA_AGE_S)
-        verified = (current and captured > c.last_rolling_brake_at
-                    and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
+        post_brake = current and captured > c.last_rolling_brake_at
+        verified = (post_brake and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
                     and guide.restart_path_verified and not guide.restart_path_blocked
                     and not guide.pavement_unverified and guide.observation_age_s == 0.)
         ready = verified and c.motion in ('unknown', 'braked') and not c.stopping(now)
@@ -401,6 +401,11 @@ class CameraPolicy:
                          and getattr(result.advisory, 'blocker_index', None) is None)
         return dict(
             review_fresh=current,
+            # A road or obstacle veto can outlast an isolated lamp vote.
+            # Only register on a measured standstill over a verified print.
+            # Neither the vetoed frame nor the prior print grants a vote.
+            measured_stop=(post_brake and c.motion == 'braked' and not c.stopping(now)
+                           and 0. <= speed <= .03 * 3.6 and result.prediction.speed_source != 'live_operator'),
             stationary=(ready and speed < STOPPED_KMH) or candidate_at_rest,
             clear=ready,
             allow_amber=panel_at_rest or (target.mode in MOVING_MODES and target.valid_until is not None))

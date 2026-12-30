@@ -73,6 +73,25 @@ def test_comparison_identifies_opposite_controls_missing_angles_and_restart_veto
     assert result["pavement_unverified_differences"] == [2]
 
 
+def test_accelerator_comparison_separates_measured_limits_from_missing_values():
+    contact = dict(cls="object", blocker=False, corridor=True, low_profile_confirmed=True)
+    a = dict(stop_distance_m=4., decision=dict(visible_braking_speed_mps=.5), obstacle_evidence=[contact])
+    b = dict(stop_distance_m=3.875, decision=dict(visible_braking_speed_mps=.46875),
+             obstacle_evidence=[dict(contact, low_profile_confirmed=False)])
+    c = dict(stop_distance_m=None, decision=None, obstacle_evidence=[contact])
+    result = benchmark_pipeline.compare(_report(a, a, c), _report(b, c, c))
+    assert result["advice_differences"] == []
+    assert result["low_profile_differences"] == [0]
+    assert result["stop_distance_m_differences"] == result["visible_braking_speed_mps_differences"] == [0, 1]
+    assert result["common_stop_distance_samples"] == result["common_visible_braking_speed_samples"] == 1
+    assert result["max_stop_distance_delta_m"] == .125
+    assert result["max_visible_braking_speed_delta_mps"] == .03125
+    assert result["max_stop_distance_delta_frame"] == result["max_visible_braking_speed_delta_frame"] == 0
+    missing = benchmark_pipeline.compare(_report(a), _report(c))
+    assert missing["max_stop_distance_delta_m"] is missing["max_visible_braking_speed_delta_mps"] is None
+    assert missing["stop_distance_m_differences"] == [0]
+
+
 def test_legacy_references_cannot_report_unobserved_control_as_equal():
     legacy = _report({})
     new = _report(dict(control_angle_deg=None, restart_path_blocked=False))

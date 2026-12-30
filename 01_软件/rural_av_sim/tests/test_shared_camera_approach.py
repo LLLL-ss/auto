@@ -267,3 +267,41 @@ def test_only_fresh_multiview_contact_has_an_independent_bumper_limit(fault):
         assert cap+cap**2/5. == pytest.approx(math.sqrt((1.5*.55)**2-.5**2))
     else:
         assert cap == 0.
+
+
+@pytest.mark.parametrize('fault', ['none', 'left', 'right', 'larger', 'missing', 'replaced', 'truncated', 'shadow'])
+def test_near_edge_identity_requires_two_flanks_and_entire_face(fault):
+    from ruralav.perception.pavement_patch import edge_component
+
+    previous, _ = list(_approach_views())[-1]
+    box, = _contrast_boxes(previous, extend_near=True)
+    x, y, r, b = box
+    image, current = previous.copy(), box
+    if fault == 'left':
+        image[:, :x-5] = 120
+    if fault == 'right':
+        previous[:, r+5:] = 120
+    if fault == 'larger':
+        current = x-6, y-6, r+6, b
+    if fault == 'missing':
+        previous = None
+    if fault == 'replaced':
+        image[y:b, x:r] = (40, 220, 240)
+    if fault == 'truncated':
+        image, previous = image[:b+1], previous[:b+1]
+    if fault == 'shadow':
+        image[y-3:y, x:x+3] = 0
+    assert bool(edge_component(image, previous, current, box)) == (fault == 'none')
+
+
+def test_dense_braking_images_do_not_replace_independent_distant_contacts():
+    from ruralav.perception.road_profile import _Contact, _spaced_contacts
+
+    history = ()
+    for i, depth in enumerate([4.6, 3.3, 3.05, 2.6, *np.linspace(2.4, 2., 30)]):
+        now = _Contact(None, (), (), float(depth), float(i))
+        history = _spaced_contacts(history, now)
+        assert history[-1] is now and len(history) <= 12
+        assert all(k.depth <= 1.7*depth for k in history)
+    assert [k.depth for k in history[:3]] == [3.3, 3.05, 2.6]
+    assert all(a.odometer < b.odometer for a, b in zip(history, history[1:]))

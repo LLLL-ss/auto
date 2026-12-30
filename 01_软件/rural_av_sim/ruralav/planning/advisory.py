@@ -408,13 +408,40 @@ class SignalRestart:
     def __init__(self, release_frames):
         self.pending = False
         self.amber = AmberRecheck(release_frames)
+        self._surface = None
+
+    def _observe_surface(self, signal, stamp, current):
+        """Match a single unresolved colour to the preceding unlit footprint.
+
+        The reference expires on the very next exposure, including a miss.
+        It can identify a candidate for review but cannot count as clearance.
+        """
+        prior, self._surface = self._surface, None
+        if (not current or self.pending or not getattr(signal, 'enabled', False) or signal.turning
+                or signal.observation_age_s != 0. or signal.state != 'none' or signal.stop is not None
+                or signal.stop_measured or len(signal.lamps) != 1 or not signal.lamps[0].relevant):
+            return False
+        lamp = signal.lamps[0]
+        if signal.raw_state == 'none' and lamp.color == 'off' and lamp.surface_verified:
+            self._surface = (stamp, tuple(lamp.box))
+            return False
+        if (prior is None or not 0. < stamp-prior[0] <= .4 or signal.raw_state != 'yellow'
+                or not signal.unresolved_amber or lamp.shape != 'unknown' or lamp.color != 'yellow'
+                or not 0. < lamp.score < .35):
+            return False
+        x, y, r, b = lamp.box
+        return (r > x and lamp.size_px >= b-y > 0.
+                and all(abs(a-b) <= 2. for a, b in zip(lamp.box, prior[1])))
 
     def require_green(self):
+        self._surface = None
         self.pending = True
         self.amber.reset()
 
     def update(self, signal, stamp, *, stopped, fresh, can_release, stationary,
-               clear, allow_amber, after_non_signal_stop=False, review=True, review_fresh=True):
+               clear, allow_amber, after_non_signal_stop=False, review=True, review_fresh=True,
+               measured_stop=False):
+        on_surface = self._observe_surface(signal, stamp, fresh and review and review_fresh)
         prior = self.pending
         self.pending = pending_start_signal(
             signal, prior, stopped=stopped, can_release=fresh and can_release,
@@ -423,7 +450,8 @@ class SignalRestart:
         if not self.pending or not review:
             self.amber.reset()
         elif self.amber.observe(signal, stamp, first=not prior, fresh=fresh and review_fresh,
-                                stationary=stationary, clear=clear, allowed=allow_amber):
+                                 stationary=stationary or (measured_stop and on_surface),
+                                 clear=clear, allowed=allow_amber):
             self.pending = False
             self.amber.reset()
         return green_release

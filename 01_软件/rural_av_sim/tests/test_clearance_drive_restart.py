@@ -27,12 +27,12 @@ def stopped(request, tmp_path):
     c = link.controller
     c.motion, c.gear, c.throttle, c.steer = 'braked', 'D', 254, 0
 
-    def send(signal=None, *, kmh=0., fault='', advice=None):
+    def send(signal=None, *, kmh=0., fault='', advice=None, source='live_operator'):
         nonlocal now
         now += .125
         frame = fresh_camera_frame(int(now * 8), now, kmh=kmh)
         frame.lane_capture_time = now - {'stale': .7, 'repeat': .175}.get(fault, .05)
-        frame.prediction.speed_source = 'unavailable' if fault == 'speed' else 'live_operator'
+        frame.prediction.speed_source = 'unavailable' if fault == 'speed' else source
         frame.road.status = 'ok'
         frame.road_guidance = RoadGuidanceOutput(valid=True, vehicle_anchored=True,
                                                  restart_path_verified=fault != 'road')
@@ -321,3 +321,39 @@ def test_oversized_amber_recheck_never_clears_a_controlled_stop(stopped, case):
             break
         assert command is None
     assert link._start_signal_pending == (case != 'clear')
+
+
+@pytest.mark.parametrize('fault', ['none', 'sensor', 'moved', 'other', 'unknown', 'operator', 'speed',
+                                   'stale', 'repeat', 'red', 'line', 'lens', 'second', 'different', 'gap'])
+def test_stopped_surface_vote_during_road_veto_is_registration_only(stopped, fault):
+    link, send = stopped
+    source = 'live_operator' if fault == 'operator' else 'sensor' if fault == 'sensor' else 'measured'
+    off = TrafficLamp((229, 217, 234, 227), .25, 'off', relevant=True, surface_verified=fault != 'unknown')
+    if fault == 'other':
+        off.box = (246, 217, 251, 227)
+    assert send(TrafficSignal(lamps=[off]), source=source, fault='road', advice='WAIT') is None
+    if fault == 'gap':
+        assert send(fault='road', advice='WAIT') is None
+    lamp = TrafficLamp((230, 217, 234, 229), .21, 'yellow', 'unknown', True, 13.)
+    if fault == 'lens':
+        lamp.shape = 'round'
+    vote = TrafficSignal(raw_state='yellow', lamps=[lamp], unresolved_amber=True,
+                         stop_measured=fault == 'line')
+    if fault == 'different':
+        vote.lamps.append(TrafficLamp((260, 217, 264, 229), .26, 'yellow', 'unknown', True, 13.))
+    assert send(vote, source=source, kmh=.3 if fault == 'moved' else 0.,
+                fault=fault if fault in ('speed', 'stale', 'repeat') else 'road', advice='WAIT') is None
+    eligible = fault in ('none', 'sensor', 'red', 'second')
+    assert link._start_signal_pending and link.target.mode == 'hold'
+    assert link.camera_policy.amber_clear_frames == (0 if eligible else None)
+    for _ in range(11):
+        assert send(kmh=5., fault='road', advice='WAIT') is None
+    assert link.camera_policy.amber_clear_frames == (0 if eligible else None)
+    if fault in ('red', 'second'):
+        assert send(TrafficSignal(raw_state='red') if fault == 'red' else vote) is None
+    for _ in range(7):
+        assert send(kmh=5.) is None
+        assert link.target.mode == 'hold'
+    allowed = fault in ('none', 'sensor')
+    assert send(kmh=5.) is (protocol.START if allowed else None)
+    assert link._start_signal_pending != allowed
