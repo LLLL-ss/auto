@@ -121,8 +121,7 @@ class CameraPolicy:
         self._approach_signal = None
         self._crosswalk_only = False
         limit = getattr(getattr(result.advisory, 'decision', None), 'visible_braking_speed_mps', None)
-        self._visible_limit_kmh = (3.6*limit if speed_kmh is not None and limit is not None
-                                   and 0. < limit < math.inf else math.inf)
+        self._visible_limit_kmh = (3.6*limit if limit is not None and 0. <= limit < math.inf else math.inf)
         self._restart_blocked = bool(getattr(result.road_guidance, 'restart_path_blocked', False))
         self._unverified_rolling_frame = (speed_kmh is not None and recorded_speed_kmh(result) >= STOPPED_KMH
                                           and not getattr(result.road_guidance, 'restart_path_verified', False))
@@ -263,7 +262,9 @@ class CameraPolicy:
             mode = 'coast' if coast_only or target.mode == 'coast' else 'slow'
             return self.limit_throttle(replace(target, mode=mode, reason=result.advisory.reason), speed_kmh)
         if speed_kmh is None:
-            return target
+            # The on-frame reading can restrict propulsion without becoming
+            # an independent speed adapter or authorising a signal restart.
+            return self._limit_visible_drive(target, _start_speed_kmh(result))
         # A matched chassis speed can only limit the target. A zebra
         # alone can limit gas, but never substitutes for the stop-bar checks.
         zebra = target.mode == 'slow' and getattr(result.advisory, 'crosswalk', False)
@@ -271,19 +272,29 @@ class CameraPolicy:
         floor = 219 if zebra and not self._crosswalk_only else 0
         return self.limit_throttle(replace(target, reason=result.advisory.reason, throttle_floor=floor), speed_kmh)
 
+    def _limit_visible_drive(self, target, speed_kmh):
+        limit = self._visible_limit_kmh
+        if target.mode not in ('cruise', 'slow') or target.valid_until is None or not math.isfinite(limit):
+            return target
+        if not 0. <= speed_kmh < limit:
+            return replace(target, mode='coast', reason='按近处可见路面预留制动距离')
+        # Bound pedal travel from the first command after START. In a short
+        # span, waiting for half the limit can consume the entire budget
+        # before the next speed sample. Subsequent feedback only tightens it.
+        demand = self.controller.throttle_for[target.mode]
+        available = min(1., 2.*(1.-speed_kmh/limit), limit / (9. if target.mode == 'slow' else 12.))
+        if available < 1.:
+            floor = self.controller.released - int((self.controller.released-demand)*available)
+            if floor >= self.controller.released:
+                return replace(target, mode='coast', reason='可见距离不足以继续给油')
+            return replace(target, throttle_floor=max(target.throttle_floor, floor))
+        return target
+
     def limit_throttle(self, target, speed_kmh):
         """A speed update can reduce drive on this exposure, never restore it."""
+        target = self._limit_visible_drive(target, speed_kmh)
         if target.mode not in ('cruise', 'slow') or target.valid_until is None:
             return target
-        if speed_kmh >= self._visible_limit_kmh:
-            return replace(target, mode='coast', reason='按近处可见路面预留制动距离')
-        if speed_kmh > .5*self._visible_limit_kmh:
-            # Taper the available pedal travel before reaching the coast
-            # boundary. Repeated feedback can only tighten this exposure.
-            demand = self.controller.throttle_for[target.mode]
-            fraction = 2.*speed_kmh/self._visible_limit_kmh-1.
-            floor = round(demand+(self.controller.released-demand)*fraction)
-            target = replace(target, throttle_floor=max(target.throttle_floor, floor))
         if self._approach_signal is not None:
             return replace(target, mode='coast') if speed_kmh >= 5.5 else target
         if self._crosswalk_only and speed_kmh < 11.:

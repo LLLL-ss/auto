@@ -167,13 +167,78 @@ def _road_flow(image, previous, box, anchor, pad):
     return np.vstack((affine, [0., 0., 1.]))
 
 
+def _projected_face(image, previous, box, prior, pad, flow, *, expected=None):
+    """Check independent pavement flow against the *observed* full colour masks.
+
+    A pixel of sampling error can dominate the rectangle IoU on a four-row
+    face. For association only, also test the actual foreground pixels.
+    Ranging still uses compact_ground_match and its full-size requirements.
+    """
+    if flow is None:
+        return False
+    x, y, r, b = box
+    projected = cv2.perspectiveTransform(np.float64(prior).reshape(2, 1, 2), flow).ravel()
+    error = np.max(np.abs(projected-box))
+    if not np.isfinite(error):
+        return False
+    advancing = expected is not None
+    if advancing:
+        if np.max(np.abs(projected-expected.ravel())) > 3. or projected[3]-prior[3] < 4.:
+            return False
+    elif error > 1.5:
+        return False
+    overlap = box_iou(projected, box)
+    short = (b-y < 6 or prior[3]-prior[1] < 6)
+    quantized = overlap < (.75 if advancing else .70)
+    if quantized and not (short and error <= 1.25 and overlap >= .60):
+        return False
+    chip = image[y-pad:b+pad, x-pad:r+pad]
+    predicted = _predict(previous, flow, box, pad, (0., 0.))
+    if cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] < (.9 if advancing or quantized else .89):
+        return False
+    if advancing and not quantized:
+        return _matches(chip, predicted)
+    white, colour, shadow = _parts(chip)
+    old_white, old_colour, old_shadow = _parts(predicted)
+    if shadow or old_shadow:
+        return False
+    return (_overlap(white, old_white) >= (.70 if quantized else .55)
+            and _overlap(colour, old_colour) >= (.55 if quantized else .5)
+            and _overlap(white | colour, old_white | old_colour) >= (.8 if quantized else .7))
+
+
+def same_road_component(image, previous, box, prior):
+    """Associate a published footprint, never a height or pavement vote.
+
+    Quantisation can freeze either dimension or change it by one pixel.
+    Predict the entire outline from independent road correspondences, then
+    compare its current pixels including both colours. Never search on the
+    object or use the prediction in place of the measured contour.
+    """
+    if previous is None or previous.shape != image.shape:
+        return False
+    x, y, r, b = box
+    a, t, u, v = prior
+    w, h = u-a, v-t
+    if not (w >= 10 and 4 <= h <= 24 and w-1 <= r-x <= 1.25*w+1
+            and h-1 <= b-y <= 1.5*h+1 and -2 <= b-v <= 2*h
+            and abs(x+r-a-u) <= w):
+        return False
+    pad = max(4, round(.007*image.shape[1]))
+    flow = _road_flow(image, previous, box, prior, pad)
+    return _projected_face(image, previous, box, prior, pad, flow)
+
+
 def growth_observation(image, pavement, ob, obstacles):
     """A complete small face and its observed surround, for motion tracking only."""
     if (pavement is None or ob.classification_source != 'contrast' or not _observed(ob)):
         return None
     x, y, u, v = box = tuple(map(round, ob.box))
     w, h = u-x, v-y
-    if not (4 <= h <= 12 and max(10, 1.5*h) <= w <= 3*h):
+    # Only short, non-ranging observations can have a one-row fringe.
+    # Current ranging always needs its own strict measurement.
+    fringe = int(h < 6)
+    if not (4 <= h <= 12 and max(10, 1.5*h) <= w <= 3*(h+fringe)):
         return None
     pad = max(4, round(.007*image.shape[1]))
     side, margin = max(3*w, 32+pad+1), max(24, 8*pad)
@@ -187,8 +252,8 @@ def growth_observation(image, pavement, ob, obstacles):
     if len(stats) != 2:
         return None
     a, b, width, height, area = stats[1]
-    if (not pad <= a <= pad+1 or not pad <= b <= pad+1
-            or not pad+w-1 <= a+width <= pad+w or not pad+h-1 <= b+height <= pad+h
+    if (not pad <= a <= pad+1 or not pad-fringe <= b <= pad+1
+            or not pad+w-1 <= a+width <= pad+w or not pad+h-1 <= b+height <= pad+h+fringe
             or not .35 <= area/(w*h) <= .8):
         return None
     return box
@@ -198,7 +263,7 @@ def advancing_outline(image, previous, box, prior, transform):
     """Verify a distinct camera baseline with expansion and measured road parallax."""
     x, y, u, v = box
     a, t, r, b = prior
-    if (u-x <= r-a or v-y < b-t or y-b < 1 or v-b < 4
+    if (u-x < r-a or v-y < b-t or v-b < 4
             or np.shape(transform) != (3, 3) or not np.isfinite(transform).all()):
         return False
     pad = max(4, round(.007*image.shape[1]))
@@ -206,21 +271,18 @@ def advancing_outline(image, previous, box, prior, transform):
     expected = cv2.perspectiveTransform(corners, transform).reshape(2, 2)
     if expected[1, 1]-b < 4. or not np.isfinite(expected).all():
         return False
-    # Use the motion model as an initialisation, never as the observed
-    # transform. Fit residual motion on the adjoining asphalt independently.
+    # A short interval can leave the width unchanged. Resolve the
+    # displacement on independent pavement and check net growth in the
+    # caller. A stationary or duplicated exposure has no such baseline.
+    flow = _road_flow(image, previous, box, prior, pad)
+    if _projected_face(image, previous, box, prior, pad, flow, expected=expected):
+        return True
+    # A large displacement can exceed the optical flow search window.
+    # Use odometry only to initialise the independent road registration.
     aligned = cv2.warpPerspective(previous, transform, image.shape[1::-1])
     residual = _road_flow(image, aligned, box, expected.ravel(), pad)
-    if residual is None:
-        return False
-    measured = residual @ transform
-    projected = cv2.perspectiveTransform(corners, measured).reshape(2, 2)
-    if (np.max(np.abs(projected-expected)) > 3. or projected[1, 1]-b < 4.
-            or box_iou(projected.ravel(), box) < .75):
-        return False
-    predicted = _predict(previous, measured, box, pad, (0., 0.))
-    chip = image[y-pad:v+pad, x-pad:u+pad]
-    return bool(_matches(chip, predicted)
-                and cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .9)
+    return residual is not None and _projected_face(
+        image, previous, box, prior, pad, residual @ transform, expected=expected)
 
 
 def _printed_patch(image, pavement, ob, obstacles, camera, low_height_m, box, pad, chip, mask, references):
@@ -269,8 +331,37 @@ def _printed_patch(image, pavement, ob, obstacles, camera, low_height_m, box, pa
     return True
 
 
+def full_colour_width(image, ob):
+    """Cover the complete connected face when the two segmentations differ at a column.
+
+    This is a second measurement of a known contour, never a new proposal.
+    Do not adjust either vertical edge, fill a gap between blobs or invent a
+    missing row. The caller still needs a fresh independent road fit.
+    """
+    if ob.classification_source != 'contrast' or not _observed(ob):
+        return ob.box
+    x, y, r, b = box = tuple(map(round, ob.box))
+    pad = max(4, round(.007*image.shape[1]))
+    if (box != tuple(ob.box) or not 6 <= b-y <= 24 or not 14 <= r-x <= 3*(b-y)
+            or min(x, y, image.shape[1]-r, image.shape[0]-b) < pad):
+        return ob.box
+    white, colour, shadow = _parts(image[y-pad:b+pad, x-pad:r+pad])
+    if shadow or not white.any() or not colour.any():
+        return ob.box
+    n, _, stats, _ = cv2.connectedComponentsWithStats((white | colour).astype(np.uint8))
+    if n != 2:
+        return ob.box
+    left, top, width, height, _ = map(int, stats[1])
+    right = left+width
+    if (top < pad or top+height > pad+b-y or abs(left-pad) > 1
+            or abs(right-pad-(r-x)) > 1):
+        return ob.box
+    return min(x, x+left-pad), y, max(r, x+right-pad), b
+
+
 def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *, anchor_box=None,
-                         reference_only=False, multiple_views=False, require_advance=False, detector_box=None):
+                         reference_only=False, multiple_views=False, require_advance=False, detector_box=None,
+                         require_flow=False):
     """Validate a *measured* outline against motion of two separate road strips.
 
     The component has no neural confidence. This only qualifies its foot for
@@ -285,7 +376,9 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
     # A single short outline can only anchor future observations. Ranging
     # below eight rows needs two independently registered advances.
     resolved = multiple_views and anchor_box is not None and 6 <= h < 8
-    if not ((8 <= h <= 24 or (reference_only and h == 7) or resolved) and max(14, 1.5*h) <= w <= 3*h):
+    continuing = multiple_views and anchor_box is not None and reference_only and 4 <= h <= 7
+    if not ((8 <= h <= 24 or (reference_only and h == 7) or resolved or continuing)
+            and max(10 if continuing else 14, 1.5*h) <= w <= 3*h):
         return False
     pad = max(4, round(.007*image.shape[1]))
     strips = _strips(box, pad)
@@ -319,7 +412,7 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
     # Integer strip shifts cannot resolve one row of pitch on a six-row
     # contact. The multi-view route requires a fresh subpixel fit instead.
     if anchor_box is None:
-        if require_advance or multiple_views:
+        if require_advance or multiple_views or require_flow:
             return False
         offset = _register(image, previous, transform, strips, pad)
         return (offset is not None and max(map(abs, offset)) <= 2.
@@ -348,7 +441,7 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
         if correction is not None:
             flow = correction @ halfway
     if flow is None:
-        if multiple_views or require_advance:
+        if multiple_views or require_advance or require_flow:
             return False
         offset = _register(image, previous, transform, strips, pad)
         if offset is None or abs(offset[0]) > pad//2 or abs(offset[1]) > 2*pad:

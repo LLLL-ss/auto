@@ -144,3 +144,50 @@ def test_fixed_template_requires_current_detection_and_new_full_surface_pixels(i
     if issue == 'blank':
         now[:] = 135
     assert bool(panel.check(now, [], detected, 2)) == (issue == 'none')
+
+
+@pytest.mark.parametrize('fault', ['none', 'green', 'red', 'yellow', 'white', 'dim_peak',
+                                   'duplicate', 'not_verified', 'lit_peer', 'outside', 'strong'])
+def test_both_vertical_prints_must_be_current_and_unlit(fault):
+    from ruralav.perception.lamp_surface import paired_surface_vote
+    hsv = np.full((74, 90, 3), (0, 0, 95), np.uint8)
+    hsv[18:36, 21:25] = (8, 118, 178)
+    hsv[18:36, 25:29] = (20, 123, 181)
+    hsv[18:36, 32:40] = (20, 123, 160)
+    first = TrafficLamp((21, 18, 29, 36), .28, 'red', 'digits', True, 21.)
+    other = TrafficLamp((32, 18, 40, 36), .25, 'off', 'unknown', True, 0., surface_verified=True)
+    if fault == 'not_verified':
+        other = replace(other, surface_verified=False)
+    if fault == 'lit_peer':
+        other = replace(other, color='green')
+    if fault == 'strong':
+        first = replace(first, score=.8)
+    if fault == 'outside':
+        other = replace(other, box=(46, 18, 54, 36))
+    pixels = dict(green=(65, 177, 155), red=(0, 222, 192), yellow=(22, 160, 240),
+                  white=(0, 0, 252), dim_peak=(21, 125, 208))
+    if fault in pixels:
+        hsv[27, 34] = pixels[fault]
+    lamps = [first, other] + ([other] if fault == 'duplicate' else [])
+    assert bool(paired_surface_vote(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), first, lamps, 2)) == (fault == 'none')
+
+
+@pytest.mark.parametrize('fault', ['none', 'green', 'red', 'yellow', 'white', 'core', 'shadow',
+                                   'unverified', 'duplicate', 'lit_peer', 'strong'])
+def test_margin_must_be_a_continuous_strip_without_lens(fault):
+    from ruralav.perception.lamp_surface import margin_amber_strip
+    image, lamp, _ = capped_pair()
+    image[98, 121:124] = image[99, 121:124]
+    peer = TrafficLamp((125, 95, 129, 107), .19, 'off', 'unknown', True, 0., surface_verified=True)
+    if fault == 'unverified':
+        peer = replace(peer, surface_verified=False)
+    if fault == 'lit_peer':
+        peer = replace(peer, color='red')
+    if fault == 'strong':
+        lamp = replace(lamp, score=.43)
+    pixels = dict(green=(60, 196, 57), red=(7, 11, 204), yellow=(2, 203, 234), white=(226,)*3,
+                  core=(0, 115, 160), shadow=(10,)*3)
+    if fault in pixels:
+        image[101, 125] = pixels[fault]
+    lamps = [lamp, peer] + ([peer] if fault == 'duplicate' else [])
+    assert bool(margin_amber_strip(image, lamp, lamps, 2)) == (fault == 'none')

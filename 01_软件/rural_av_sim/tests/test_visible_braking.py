@@ -58,3 +58,57 @@ def test_speed_feedback_only_tightens_the_current_target(mode):
     assert coast.mode == 'coast' and coast.valid_until == target.valid_until
     assert coast.steer_units == target.steer_units
     assert policy.limit_throttle(coast, 1.) is coast
+
+
+@pytest.mark.parametrize('low', [False, True])
+@pytest.mark.parametrize('speed', [0., .2, 1.6])
+def test_visibility_limited_by_nearest_current_foot_even_on_restart(speed, low):
+    from ruralav.perception.surface_evidence import NearFieldGuard
+    from test_camera_near_field import contact
+
+    guard = NearFieldGuard()
+    options = dict(reaction=1., decel=2.5)
+    ob = contact(box=(300., 351., 322., 360.), clear_kind='low', low_profile_confirmed=low)
+    ahead = contact(77, box=(310., 307., 328., 315.))
+    other = replace(ob, track_id=78, in_corridor=False, box=(55., 387., 71., 398.))
+    depths, _ = CAM.image_to_ground([320., 320.], [360., 419.])
+    stopped = guard.update([ahead, ob, other], CAM, .875, speed, .2, **options)
+    limit = guard.contact_limit_mps
+    assert limit + limit**2/5. == pytest.approx(depths[0]-depths[1])
+    assert stopped == (not low and speed >= limit)
+    guard.update([ob], CAM, .875, 0., .4, covers={id(ob)}, **options)
+    assert guard.contact_limit_mps is None
+    guard.update([replace(ob, box=(300., 401., 322., 419.))], CAM, .875, 0., .6, **options)
+    assert guard.contact_limit_mps == 0.
+    guard.reset()
+    assert guard.contact_limit_mps is None
+
+
+@pytest.mark.parametrize('adapter', [False, True])
+@pytest.mark.parametrize('speed, limit', [(0., .8), (.4, .8), (.7, .8), (1., .8), (0., 0.), (0., .0001)])
+def test_near_contact_limits_first_pedal_command_with_or_without_adapter(adapter, speed, limit):
+    from ruralav.vehicle.camera_policy import CameraFeedback
+    from ruralav.vehicle.controller import DriveTarget
+
+    cfg = load_config()
+    c = VehicleController(cfg['vehicle'])
+    c.engage(10.)
+    c.motion, c.gear, c.steer, c.throttle = 'rolling', 'D', 0, 200
+    policy = CameraPolicy(cfg, c, True)
+    frame = _unconfirmed_frame(cfg, 'pending')
+    frame.obstacles = []
+    frame.road_guidance = replace(frame.road_guidance, restart_path_verified=True, restart_path_blocked=False)
+    frame.prediction = replace(frame.prediction, raw_speed_mps=speed)
+    frame.advisory = camera_decision(Advisory('SLOW'), frame.road_guidance, frame.steering_wheel_turn,
+                                     visible_braking_speed_mps=limit)
+    feedback = CameraFeedback(speed*3.6, 'sensor', 11.35, observed_at=11.) if adapter else None
+    action = policy.evaluate(frame, DriveTarget('slow', 0, 'test'), 11.05,
+                             fresh=True, outage=False, feedback=feedback)
+    if speed >= limit or limit < .001:
+        assert action.mode == 'coast'
+    else:
+        assert action.mode == 'slow' and 200 < action.throttle_floor < c.released
+    c.set_target(action, 11.05)
+    command = c.poll(11.07)
+    assert command.kind == 'throttle' and command.value > 200
+    assert command.value == (c.released if action.mode == 'coast' else action.throttle_floor)

@@ -371,3 +371,35 @@ def test_short_confirmed_component_still_requires_conservative_height_and_depth(
             assert measured.box == (318., 355., 334., 364.)
         assessor.update(scene, road, CAM, t)
         assert confirmed_low_profile(ob) == (i == 2 and fault == 'none')
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+@pytest.mark.parametrize('touching', ['first', 'second', 'third'])
+def test_cluster_uses_contour_before_growing_transitive_hazards(touching, reverse):
+    from ruralav.perception.passing import HazardAssessor
+
+    items = [contact(41, box=(300., 351., 320., 360.), compact_box=(300., 351., 322., 360.)),
+             contact(42, box=(324., 351., 340., 360.), compact_box=(322., 351., 340., 360.)),
+             contact(43, box=(340., 319., 350., 357.))]
+    separate = contact(44, box=(354., 340., 370., 350.))
+    ob = items[['first', 'second', 'third'].index(touching)]
+    original = tuple(ob.box)
+    scene = [*items, separate]
+    whole, rest = HazardAssessor._cluster(ob, scene[::-1] if reverse else scene)
+    assert whole.box == (300., 319., 350., 360.) and rest == [separate]
+    assert tuple(ob.box) == original
+
+
+def test_duplicate_id_breaks_clearance_streak_even_with_identical_boxes():
+    from ruralav.perception.passing import HazardAssessor
+
+    assessor = HazardAssessor({}, 640, 480)
+    road = np.ones((480, 640), bool)
+    for i in range(6):
+        ob = contact(box=(309., 358., 327., 367.))
+        items = [ob, replace(ob)] if i == 2 else [ob]
+        assert bool(assessor.current_low_support(items, CAM, i*.15)) == (i == 5)
+        assessor.update(items, road, CAM, i*.15)
+        assert all(bool(item.low_profile_confirmed) == (i == 5) for item in items)
+        if i == 2:
+            assert all(item.clear_kind == 'pending' for item in items)

@@ -142,7 +142,9 @@ def same_outline(box, detector):
     # For a ten-row contour a subpixel offset can exclude the centres
     # of either one or two rows. Require coverage on the sampled grid as
     # well as overlap of the original continuous measurements.
-    left, top, right, bottom = map(round, detector)
+    # Pixel i has its centre at i+.5. Count centres in [start, end)
+    # independently of parity. Retain subpixel extents for height and braking.
+    left, top, right, bottom = (math.ceil(edge-.5) for edge in detector)
     covered = (min(r, right)-max(x, left))*(min(b, bottom)-max(y, top))
     overlap = box_iou(box, detector)
     if overlap >= .70 and covered >= .9*(r-x)*(b-y):
@@ -157,6 +159,13 @@ def same_outline(box, detector):
     return (a <= x and r <= u and abs(a+u-x-r) <= 1. and 0. < t-y <= 1.5
             and 1. <= v-b <= 2.5 and overlap >= .60
             and box_iou(box, (a, t-1., u, v-1.)) >= .70)
+
+
+def consistent_outline(box, detector):
+    """Only for retaining a known identity, never for validating a contact."""
+    return bool(np.isfinite((*box, *detector)).all()
+                and max(abs(i-j) for i, j in zip(box, detector)) <= 2.5
+                and box_iou(box, detector) >= .60)
 
 
 def registered_component(ob):
@@ -184,6 +193,7 @@ def _usable_height_observation(ob):
                and 0. < ob.distance_observation_m < math.inf)
     return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
             and ob.detection_source == 'detector' and ob.observation_age_s == 0.
+            and (ob.compact_box is None or same_outline(ob.compact_box, ob.box))
             and ob.distance_valid and (ob.distance_status in ('estimated', 'measured') or compact)
             and math.isfinite(ob.distance_forward_m) and ob.distance_forward_m > 0.
             and not ob.distance_borrowed and not ob.distance_conflict and not ob.distance_limited
@@ -276,7 +286,8 @@ class HazardAssessor:
             return set()
         supported = set()
         for ob in obstacles:
-            if not _usable_height_observation(ob) or ob.distance_forward_m > self.within:
+            if (not _usable_height_observation(ob) or ob.distance_forward_m > self.within
+                    or sum(item.track_id == ob.track_id for item in obstacles) != 1):
                 continue
             source = (ob.cls, ob.classification_source)
             last, label, count = self.low_streaks.get(ob.track_id, (t, None, 0))
@@ -306,35 +317,36 @@ class HazardAssessor:
         return supported
 
     @staticmethod
-    def _cluster(ob: Obstacle, obstacles: list[Obstacle]):
-        """(the object with the union box of the hazard boxes touching it, the other obstacles)."""
-        box, members, grown = list(ob.box), [ob], True
-        while grown:
-            grown = False
-            for other in obstacles:
-                if any(other is member for member in members) or other.cls not in HAZARD_CLASSES or not all(math.isfinite(v) for v in other.box):
-                    continue
-                x1, y1, x2, y2 = other.box
-                if x1 <= box[2] and x2 >= box[0] and y1 <= box[3] and y2 >= box[1]:
-                    box = [min(box[0], x1), min(box[1], y1), max(box[2], x2), max(box[3], y2)]
-                    members.append(other)
-                    grown = True
-        whole = ob if len(members) == 1 else replace(ob, box=tuple(box))
-        # Measure the union even when the network trims the top of the
-        # associated contour. Do not alter either original measurement.
-        for member in members:
-            contour = member.box if member.classification_source == 'contrast' else member.compact_box
-            if registered_component(member) and contour is not None and contour[3]-contour[1] < 8:
-                # Include one pixel of quantisation uncertainty at both
-                # edges of a foreshortened contact in every clearance test.
-                box[1] = min(box[1], contour[1]-1.)
-                box[3] = max(box[3], contour[3]+1.)
-            if member.compact_ground_match and member.compact_box is not None:
-                x, y, u, v = member.compact_box
-                box = [min(x, box[0]), min(y, box[1]), max(u, box[2]), max(v, box[3])]
-        if tuple(box) != tuple(whole.box):
-            whole = replace(whole, box=tuple(box))
-        return whole, [other for other in obstacles if not any(other is member for member in members)]
+    def footprint(ob):
+        """Include both observed extents before testing for touching neighbours."""
+        x, y, u, v = ob.box
+        contour = ob.box if ob.classification_source == 'contrast' else ob.compact_box
+        if contour is not None and np.isfinite(contour).all():
+            a, b, c, d = contour
+            # One pixel of quantisation uncertainty at either end of a short face.
+            margin = float(d-b < 8 and registered_component(ob))
+            return min(x, a), min(y, b-margin), max(u, c), max(v, d+margin)
+        return tuple(ob.box)
+
+    @classmethod
+    def _cluster(cls, ob: Obstacle, obstacles: list[Obstacle]):
+        """Grow a union to closure. A contour can connect two disjoint neural boxes."""
+        box = cls.footprint(ob)
+        if not np.isfinite(box).all():
+            return ob, [other for other in obstacles if other is not ob]
+        members = {id(ob)}
+        candidates = [(id(other), cls.footprint(other)) for other in obstacles
+                      if other is not ob and other.cls in HAZARD_CLASSES and np.isfinite(other.box).all()]
+        while True:
+            before = len(members)
+            for key, (x, y, u, v) in candidates:
+                if key not in members and x <= box[2] and u >= box[0] and y <= box[3] and v >= box[1]:
+                    box = min(box[0], x), min(box[1], y), max(box[2], u), max(box[3], v)
+                    members.add(key)
+            if before == len(members):
+                break
+        whole = ob if len(members) == 1 and box == tuple(ob.box) else replace(ob, box=box)
+        return whole, [other for other in obstacles if id(other) not in members]
 
     def update(self, obstacles: list[Obstacle], road: np.ndarray | None, cam, t: float, offset_m: float = 0.,
                scale: float = 1.) -> list[BypassSpace]:
@@ -351,6 +363,10 @@ class HazardAssessor:
         for ob in obstacles:
             if ob.cls not in HAZARD_CLASSES or ob.track_id is None or not ob.distance_valid \
                     or not 0 < ob.distance_forward_m <= self.within:
+                continue
+            # An ambiguous ID cannot provide two measurements on one exposure.
+            if sum(item.track_id == ob.track_id for item in obstacles) != 1:
+                ob.clear_kind, ob.pass_side, ob.pass_width_m = 'pending', '', math.nan
                 continue
             # One boulder or one heap often gets several overlapping boxes: they are one thing to pass.
             whole, rest = self._cluster(ob, obstacles)

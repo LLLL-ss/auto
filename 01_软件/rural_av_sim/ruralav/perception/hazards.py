@@ -21,8 +21,8 @@ import numpy as np
 from ..config import camera_vision_active, resolve_path
 from ..types import Obstacle
 from .occlusion_support import box_overlap
-from .pavement_patch import pavement_patch, same_stopped_patch
-from .passing import same_outline
+from .pavement_patch import pavement_patch, same_road_component, same_stopped_patch
+from .passing import consistent_outline, same_outline
 
 log = logging.getLogger(__name__)
 
@@ -802,6 +802,7 @@ class HazardDetector:
         self.tracks: list[_Track] = []
         self.pending_small = []
         self.contrast_tracks = []
+        self.contrast_image = None
         self.next_id = ID_BASE
         self.last_t = None
 
@@ -809,10 +810,11 @@ class HazardDetector:
         self.tracks = []
         self.pending_small = []
         self.contrast_tracks = []
+        self.contrast_image = None
         self.last_t = None
 
     @staticmethod
-    def _first_publication(track, component, prior_network, *, aligned=False):
+    def _first_publication(track, component, prior_network, *, aligned=False, images=None):
         """A provisional detector track must agree on the preceding exposure too."""
         if track not in prior_network:
             return len(track.hits) == 1
@@ -828,6 +830,15 @@ class HazardDetector:
         overlap = _iou(prior, box)
         if overlap >= .75 or (aligned and same_outline(box, prior)):
             return True
+        # If the neural crop was offset on the preceding exposure, require
+        # two independent observations: this exposure's strict overlap and
+        # road-registered continuity of both colours between the two frames.
+        # The prior rectangle is never a height or range measurement here.
+        if (aligned and images is not None and 0. < track.last_t-track.previous[1] <= .35
+                and consistent_outline(box, prior)):
+            left, top, right, bottom = component.box
+            if same_road_component(*images, (left+3, top+3, right-3, bottom-3), box):
+                return True
         # FP16 and FP32 corners can straddle the same pixel centre. For
         # identity only, compare the previous exposure on its sample grid.
         # The present pair must agree without rounding. Keep both original
@@ -841,6 +852,7 @@ class HazardDetector:
     def _contrast_obstacles(self, img, t, others, occlusion_mask, out, prior_network):
         """Current compact components use the same three-view growth test as weak boxes."""
         prior, self.contrast_tracks = getattr(self, "contrast_tracks", ()), []
+        previous, self.contrast_image = getattr(self, 'contrast_image', None), None
         if (not 3 <= self.confirm <= self.window
                 or not any(self.names[c] == "object" for c in self.class_ids)):
             return
@@ -863,7 +875,11 @@ class HazardDetector:
             matches = [tr for tr in prior if t-tr.last_t <= self.max_gap
                        and (tr.growing_texture(padded, patch, t, padding=3, takeover=takeover,
                                                near_edge=near_edge)
-                            or (not near_edge and tr.settled_texture(padded, patch, t, padding=3)))]
+                            or (not near_edge and tr.settled_texture(padded, patch, t, padding=3))
+                            or (not near_edge and tr.tid is not None and tr.hits[-1]
+                                and 0. < t-tr.last_t <= .35 and same_road_component(
+                                    img, previous, box,
+                                    (tr.box[0]+3, tr.box[1]+3, tr.box[2]-3, tr.box[3]-3))))]
             candidates.append((box, padded, patch, matches, near_edge))
             if len(candidates) > 12:
                 return  # cluttered road markings
@@ -883,11 +899,17 @@ class HazardDetector:
             # Keep the two measured footprints separately. A current
             # contour can recheck an established moving reference after
             # handoff, but it can never shrink the neural box or add hits.
-            aligned = (len(overlap) == 1 and overlap[0].cls == 'object'
+            unique = (len(overlap) == 1 and overlap[0].cls == 'object'
                        and overlap[0].classification_source == 'detector'
-                       and same_outline(box, overlap[0].box)
                        and sum(_iou(c[0], overlap[0].box) > 0. for c in candidates) == 1)
-            if aligned:
+            aligned = unique and same_outline(box, overlap[0].box)
+            # A one-pixel disagreement on a known track can retain the
+            # current outline for image registration only. Do not transfer
+            # an identity, publish a second object or qualify its range.
+            retained = (unique and not aligned and tr.tid is not None and tr.tid == overlap[0].track_id
+                        and 0. < t-tr.previous[1] <= .35
+                        and consistent_outline(box, overlap[0].box))
+            if aligned or retained:
                 overlap[0].compact_box = box
             if len(tr.hits) < self.confirm:
                 continue
@@ -903,7 +925,8 @@ class HazardDetector:
                         fresh = next((k for k in self.tracks if k.tid == ob.track_id
                                       and k.last_t == t and k.shown
                                       and (_iou(box, ob.box) >= .75 or k in prior_network)
-                                      and self._first_publication(k, tr, prior_network, aligned=aligned)), None)
+                                      and self._first_publication(k, tr, prior_network, aligned=aligned,
+                                                                  images=(img, previous))), None)
                         if fresh is not None:
                             fresh.tid = ob.track_id = tr.tid
                 # Keep a continuously measured, independently confirmed
@@ -911,7 +934,7 @@ class HazardDetector:
                 # miss can then publish its *current* pixels at score zero.
                 # A missing contour, conflicting class or ambiguous box
                 # breaks this link. Never publish two copies of an ID.
-                if not aligned or overlap[0].track_id != tr.tid:
+                if not (aligned or retained) or overlap[0].track_id != tr.tid:
                     tr.tid = None
                 continue
             if tr.tid is not None and any(ob.track_id == tr.tid for ob in out):
@@ -924,6 +947,8 @@ class HazardDetector:
             # probability. Retain a distinct provenance for review.
             out.append(Obstacle(track_id=tr.tid, cls="object", score=0., box=box,
                                 classification_source="contrast"))
+        if any(tr.tid is not None for tr in self.contrast_tracks):
+            self.contrast_image = img.copy()
 
     def approaching_candidates(self, t):
         """Two current growth samples for easing off, never a published obstacle.

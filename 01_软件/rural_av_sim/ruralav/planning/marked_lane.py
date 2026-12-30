@@ -851,6 +851,90 @@ class MarkedLane:
                     clear &= ~self.separated_band[patch]
                 anchor_mask[patch] |= clear
 
+    def distant_queue_flanks(self, image, road, obstacles, t):
+        """Separate queue labels across a visible solid divider, never occupancy.
+
+        At long range the depth model can compress a car in the opposite
+        lane into the queue. Follow actual paint from the measured straight
+        lane all the way up to the vehicle. No extrapolated lane fit can
+        establish separation and no part of the car can supply the paint.
+        """
+        lane, cam = self.lane, self.camera
+        if (not self.locked or not self.straight_entry or self.boundary_hold or self.crossing
+                or not self.times or self.times[-1] != t or self.band is None
+                or image is None or road is None or not cam.calibrated
+                or image.shape[:2] != (cam.height, cam.width)
+                or lane is None or not lane.valid or lane.reason != "tracking"
+                or not (lane.residual_m < .04 and lane.extent_m >= 9.5)
+                or min(lane.left_rows, lane.right_rows) < 8
+                or not np.max(np.abs(lane.center(self.stations))) < .25):
+            return set()
+        outside = set()
+        for ob in obstacles:
+            if (ob.cls != 'car' or ob.in_corridor or ob.zone != 'far' or not ob.distance_valid
+                    or ob.track_id is None or sum(o.track_id == ob.track_id for o in obstacles) != 1
+                    or ob.detection_source != 'detector' or ob.classification_source != 'detector'
+                    or ob.observation_age_s != 0. or ob.wiper_overlap or ob.wiper_contact_occluded
+                    or ob.distance_conflict or ob.distance_borrowed or not .6 <= ob.score <= 1.
+                    or ob.distance_source == 'track_predicted' or not 4. < ob.distance_forward_m < math.inf
+                    or not math.isfinite(ob.distance_lateral_m)):
+                continue
+            boxes = [ob.box] if ob.detector_box is None else [ob.box, ob.detector_box]
+            if not all(1. < a < u < cam.width-2 and 1. < y < v < cam.height-2
+                       and u-a >= v-y >= 8. for a, y, u, v in boxes):
+                continue
+            left, right = min(box[0] for box in boxes), max(box[2] for box in boxes)
+            side = -1 if right < cam.cx else 1 if left > cam.cx else 0
+            continuous = lane.left_continuous_m if side < 0 else lane.right_continuous_m
+            if not side or continuous < 7. or not -side*ob.distance_lateral_m > 0.:
+                continue
+            foot = math.ceil(max(box[3] for box in boxes))
+            if self._observed_queue_divider(image, road, side, right if side < 0 else left, foot):
+                outside.add(id(ob))
+        return outside
+
+    def _observed_queue_divider(self, image, road, side, inner, foot):
+        cam = self.camera
+        _, end = cam.ground_to_image([self.stations[-1]], [0.])
+        if not foot+6 < end[0] < cam.height-1:
+            return False
+        rows = np.arange(foot, int(end[0])+1)
+        depth, _ = cam.image_to_ground(np.full_like(rows, cam.cx, dtype=float), rows)
+        if not np.all(np.isfinite(depth) & (depth > 0.)) or not 10. <= depth[0] <= 25.:
+            return False
+        # Sample a narrow strip around the last observed straight heading.
+        # The projection is only a search region. Every row must contain
+        # paint, brighter than the visible lane surface on the same row.
+        # Oversample the nearest row so projection cannot skip a column
+        # and jump between the two edges of a double line.
+        offsets = np.linspace(1.48, 2.02, 1+math.ceil(2.*.54*cam.fx/depth[-1]))
+        centre = self.lane.center(self.stations[-1])
+        forward = np.broadcast_to(depth[:, None], (len(rows), len(offsets)))
+        lateral = np.broadcast_to(-centre-side*offsets, forward.shape)
+        u, _ = cam.ground_to_image(forward.ravel(), lateral.ravel())
+        if not np.isfinite(u).all():
+            return False
+        cols = np.rint(u.reshape(forward.shape)).astype(int)
+        asphalt = cols[:, :1]-side*np.arange(2, 6)
+        sample = np.hstack((asphalt, cols))
+        if (sample.min() < 0 or sample.max() >= cam.width or not np.all(
+                road[rows[:, None]*road.shape[0]//cam.height, sample*road.shape[1]//cam.width] >= .90)):
+            return False
+        pixels = image[rows[:, None], sample]
+        hue, sat, value = cv2.split(cv2.cvtColor(pixels, cv2.COLOR_BGR2HSV))
+        contrast = value[:, 4:] >= np.median(value[:, :4], axis=1, keepdims=True)+20.
+        paint = (contrast & (hue[:, 4:] >= 14) & (hue[:, 4:] <= 40)
+                 & (sat[:, 4:] >= 35) & (value[:, 4:] >= 140))
+        # Repeated samples of one bright pixel do not establish a stripe.
+        adjacent = paint[:, 1:] & paint[:, :-1] & (np.abs(np.diff(cols)) == 1)
+        if not adjacent.any(axis=1).all():
+            return False
+        # A smoothed box can lag a cut-in. Both full boxes and a spare
+        # pixel must remain outside the measured stripe at the contact.
+        edge = np.min(np.where(adjacent, side*cols[:, 1:], np.inf), axis=1)
+        return bool(np.max(np.abs(np.diff(edge))) <= 3.
+                    and np.all(side*inner > edge[:2]+1.))
+
     def queue_flanks(self, image, road, obstacles):
         """Local paint evidence for stop placement when the full road band is blocked."""
         lane = self.lane

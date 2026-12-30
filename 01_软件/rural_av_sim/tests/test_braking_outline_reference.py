@@ -161,3 +161,106 @@ def test_brake_fringe_preserves_only_the_reference(fault):
     step(image, stamp+.15, [now], 0.)
     assert bool(now.compact_ground_match) == (fault == 'none')
     assert not now.low_profile_confirmed and now.score == 0.
+
+
+@pytest.mark.parametrize('fault', ['none', 'flow', 'restart_flow', 'misaligned', 'interrupted'])
+def test_accelerating_outline_cannot_fall_back_to_unanchored_registration(monkeypatch, fault):
+    from ruralav.perception import pavement_patch as patch
+
+    evidence = SurfaceEvidence()
+    image = _asphalt()
+    image[358:367, 313:323] = 235
+    image[361:364, 309:327] = 235
+    image[358:361, 313:321] = (40, 88, 197)
+    road = np.ones((480, 640), np.float32)
+    motion = VisualMotion(valid=True, observation_dt_s=.1, yaw_rate_deg_s=0.)
+    whole = contact(score=0., classification_source='contrast', box=(309., 358., 327., 367.))
+
+    def step(frame, stamp, items, speed):
+        evidence.update(frame, road, items, CAM, stamp, motion, speed, clear=True, low_height_m=.12)
+
+    warp = ego_ground_homography(CAM, 1., .10, 0.)
+    step(cv2.warpPerspective(image, np.linalg.inv(warp), (640, 480)), 0., [], 1.)
+    step(image, .1, [whole], 1.)
+    assert whole.compact_ground_match
+    stamp = .2
+    if fault == 'restart_flow':
+        step(image, stamp, [whole], 0.)
+        assert whole.compact_ground_match
+        stamp += .1
+    if fault in ('restart_flow', 'flow'):
+        monkeypatch.setattr(patch, '_road_flow', lambda *args: None)
+        # The integer match alone would accept a pitch-compensated crop.
+        monkeypatch.setattr(patch, '_register', lambda *args: (0., 0.))
+    target = replace(whole)
+    if fault == 'misaligned':
+        target = replace(target, classification_source='detector', score=.4,
+                         compact_box=whole.box, box=(309., 356., 327., 365.))
+    warp = ego_ground_homography(CAM, 1., .12, 0.)
+    if fault in ('none', 'misaligned'):
+        # Supply the exact measured road transform to isolate the caller's
+        # routing of a successful flow vs the integer-only bootstrap.
+        monkeypatch.setattr(patch, '_road_flow', lambda *args: warp)
+    now = cv2.warpPerspective(image, warp, (640, 480))
+    # Measure the actual rasterised extent including the resampled edge.
+    white, colour, _ = patch._parts(now[350:384, 294:340])
+    a, b, w, h = cv2.boundingRect((white | colour).astype(np.uint8))
+    target.box = (294+a, 350+b, 294+a+w, 350+b+h)
+    if target.compact_box:
+        target.compact_box = target.box
+        target.box = (294+a, 348+b, 294+a+w, 348+b+h)
+    if fault == 'interrupted':
+        motion = replace(motion, valid=False)
+    step(now, stamp, [target], 1.2)
+    assert bool(target.compact_ground_match) == (fault == 'none')
+    assert not target.low_profile_confirmed
+    if fault in ('flow', 'restart_flow', 'interrupted'):
+        assert target.track_id not in evidence.compact
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('fault', ['none', 'detached', 'vertical', 'too_wide', 'masked',
+                                   'shadow', 'no_flow', 'no_history', 'occupied', 'wiper'])
+def test_restart_measures_both_colour_extents_and_rechecks_the_road(monkeypatch, side, fault):
+    from ruralav.perception import pavement_patch as patch
+    from ruralav.perception.passing import HazardAssessor
+    from ruralav.perception.surface_evidence import _MovingOutline
+
+    image = _asphalt()
+    image[350:357, 313:321] = 235
+    image[352:355, 309:325] = 235
+    image[350:352, 313:321] = (40, 88, 197)
+    road = np.ones(image.shape[:2], np.float32)
+    full = (309, 350, 325, 357)
+    box = (310, 350, 325, 357) if side < 0 else (309, 350, 324, 357)
+    ob = contact(score=0., classification_source='contrast', box=box)
+    motion = VisualMotion(valid=True, observation_dt_s=.15, yaw_rate_deg_s=0.)
+    evidence = SurfaceEvidence()
+    evidence.update(image, road, [], CAM, .1, motion, 0., clear=True, low_height_m=.12)
+    if fault != 'no_history':
+        evidence.compact[ob.track_id] = _MovingOutline(
+            image.copy(), full, 1., np.eye(3), multiple_views=True, stopped_box=full)
+    scene = [ob]
+    if fault == 'detached':
+        image[352, 307 if side < 0 else 326] = 235
+    if fault == 'vertical':
+        image[357, 316] = 235
+    if fault == 'too_wide':
+        image[352:355, 308 if side < 0 else 325] = 235
+    if fault == 'masked':
+        road[351, 309 if side < 0 else 324] = 0.
+    if fault == 'shadow':
+        image[352:355, 314:317] = 0
+    if fault == 'no_flow':
+        monkeypatch.setattr(patch, '_road_flow', lambda *args: None)
+    if fault == 'occupied':
+        scene.append(replace(ob, track_id=87, cls='person', box=(308, 349, 310, 358)))
+    if fault == 'wiper':
+        ob.wiper_overlap = .01
+    evidence.update(image, road, scene, CAM, .25, motion, .17, clear=True, low_height_m=.12)
+    assert bool(ob.compact_ground_match) == (fault == 'none')
+    if fault == 'none':
+        assert ob.box == full
+        assert HazardAssessor.footprint(ob) == (309, 349, 325, 358)
+        assert evidence.compact[ob.track_id].box == full
+    assert not ob.low_profile_confirmed and ob.score == 0.

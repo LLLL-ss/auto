@@ -1828,6 +1828,121 @@ def _paired_stripes(image, box, hue, sat, val, *, neighbours=()):
     return False
 
 
+def _panel_without_lens(image, box, pad):
+    """A single saturated, coloured or white aperture invalidates either panel."""
+    x, y, u, v = map(round, box)
+    roi = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if roi is None or pad < 1:
+        return False
+    hue, sat, val = roi
+    face = tuple(channel[pad:-pad, pad:-pad] for channel in roi)
+    if (val.max() >= 240 or sat.max() >= 210 or val[pad+1:-pad-1, pad+1:-pad-1].max() >= 230
+            or ((val >= 230) & (sat >= 55)).any()
+            or ((sat >= 90) & (val >= 95) & ((hue < 4) | (hue > 32))).any()
+            or ((sat >= 165) & (val >= 210)).any()
+            or _has_lens(*face) or _dim_aperture(*face)):
+        return False
+    # Compare against the surrounding pigment, including the upper
+    # and lower sockets. A local peak vetoes a full-height ink vote.
+    # Measure neighbours outside the classifier crop too. Replicating
+    # its border can make the middle of a stroke look like a point source.
+    ext = pad+2
+    surround = _channels(image, (x-ext, y-ext, u+ext, v+ext))
+    if surround is None:
+        return False
+    levels = surround[2]
+    background = cv2.medianBlur(levels, 5)
+    rim = np.ones((3, 3), np.uint8)
+    rim[1, 1] = 0
+    neighbour = cv2.dilate(levels, rim)
+    peak = (cv2.subtract(levels, background) >= 45) & (cv2.subtract(levels, neighbour) >= 12)
+    return not ((val >= 195) & peak[2:-2, 2:-2]).any()
+
+
+def paired_surface_vote(image, lamp, lamps, pad):
+    """Require two separate current faces before rejecting a full-height colour vote."""
+    if (lamp.color != 'red' or lamp.shape not in ('arrow', 'arrow_left', 'arrow_right', 'digits')
+            or not lamp.relevant or not 0. < lamp.score < .4):
+        return False
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if not (5 <= w <= 10 and 2*w <= h <= 4*w and lamp.size_px >= h+pad):
+        return False
+    adjacent = []
+    for peer in lamps:
+        if peer is lamp or not peer.relevant:
+            continue
+        a, b, r, d = map(round, peer.box)
+        if 1 <= max(a-u, x-r) <= w and abs(b-y) <= .12*h and abs(d-v) <= .12*h:
+            adjacent.append(peer)
+    if (len(adjacent) != 1 or not adjacent[0].surface_verified
+            or not _matching_amber_panel(image, lamp, adjacent, min_gap=1)
+            or not _panel_without_lens(image, lamp.box, pad)
+            or not _panel_without_lens(image, adjacent[0].box, pad)):
+        return False
+    hue, sat, val = _channels(image, lamp.box)
+    if not _mixed_print(hue, sat, val) or val[1:-1, 1:-1].min() < 115 or np.median(val) < 170:
+        return False
+    ink = ((hue >= 4) & (hue <= 24) & (sat >= 45) & (val >= 110))[1:-1, 1:-1]
+    return bool(ink.mean() >= .82 and ink.any(axis=1).all()
+                and all(part.mean() >= .7 for part in np.array_split(ink, 3)))
+
+
+def margin_amber_strip(image, lamp, lamps, pad):
+    """Check ownership of a tall amber vote that only lights up in the margin."""
+    x, y, u, v = map(round, lamp.box)
+    w, h = u-x, v-y
+    if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+            or not 0. < lamp.score < .3 or not 3 <= w <= 5 or not max(9, 1.75*w) <= h <= 4*w
+            or lamp.size_px < h or pad < 2 or len(lamps) not in (1, 2)):
+        return False
+    peer = next((l for l in lamps if l is not lamp), None)
+    if peer is not None and (not peer.surface_verified or peer.color != 'off'
+                             or not peer.relevant or not 0. < peer.score < .35):
+        return False
+    # Inspect both original edges, including the top just outside the box.
+    # A local coloured peak, saturated pixel or white core must survive.
+    roi = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+    if roi is None:
+        return False
+    hue, sat, val = roi
+    if (val.max() >= 220 or sat.max() >= 200 or val.min() < 50
+            or ((sat >= 90) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
+        return False
+    face = np.s_[pad:-pad, pad:-pad]
+    if val[face].max() >= 175 or sat[face].max() >= 180:
+        return False
+    warm = (hue >= 5) & (hue <= 35) & (sat >= 70) & (val >= 65)
+    ink = warm[face]
+    cap = (hue[:pad+2, pad:-pad] >= 95) & (hue[:pad+2, pad:-pad] <= 160) & (sat[:pad+2, pad:-pad] >= 35)
+    if (not cap.any() or not (ink.sum(axis=0) >= .7*h).any()
+            or ink.any(axis=1).mean() < .7 or ink[h//3:h-h//3].sum(axis=1).min() < 2):
+        return False
+    # The brighter pigment must continue above and below the central
+    # aperture, on the same side as the independently observed panel.
+    hot = warm & (val >= 175)
+    for side, start in ((1, u), (-1, x-4)):
+        margin = hot[pad:-pad, -pad:] if side == 1 else hot[pad:-pad, :pad]
+        if margin.sum() < 3 or (hot[:, :-pad] if side == 1 else hot[:, pad:]).any():
+            continue
+        if peer is not None:
+            a, t, r, b = map(round, peer.box)
+            if abs(a-start) > 1 or abs(r-start-4) > 1 or abs(t-y) > 1 or abs(b-v) > 1:
+                continue
+        other = _channels(image, (start, y, start+4, v))
+        if other is None:
+            continue
+        nh, ns, nv = other
+        pigment = (nh >= 10) & (nh <= 32) & (ns >= 95) & (nv >= 125)
+        if (ns.max() < 200 and nv.max() < 220 and nv.min() >= 65
+                and not ((ns >= 90) & (nv >= 100) & ((nh < 5) | (nh > 36))).any()
+                and (pigment & (nv >= 175)).all(axis=0).any()
+                and (pigment.sum(axis=1) >= 2).mean() >= .8
+                and np.median(nv[pigment]) >= np.median(val[face])+40):
+            return True
+    return False
+
+
 def _narrow_strip_pair(image, box, lamps):
     """Recheck a clipped edge only when both dim surfaces are present."""
     x, y, u, v = box

@@ -37,13 +37,13 @@ from .autoware_color import AutowareHSVClassifier
 from .signal_reference import SignalPairReference, reobserve_red_pair
 from .lamp_surface import (AmberPanel, _distinct_amber_lens, _small_amber_print, _yellow_housing, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
-                           adjacent_ink_strips, bordered_amber_graphic, extended_amber_print,
+                           adjacent_ink_strips, bordered_amber_graphic, extended_amber_print, margin_amber_strip,
                            narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade, striped_pair,
                            check_amber_aperture, diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            red_facade_end, repeated_margin_print, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
                            unresolved_amber_border, weak_facade_neighbour, unlit_capped_print,
-                           adjacent_prints, possible_lens)
+                           adjacent_prints, paired_surface_vote, possible_lens)
 
 LIGHT_CLASS = "traffic light"
 _LAMP_PAD = 2
@@ -4412,7 +4412,7 @@ class TrafficLightRecognizer:
                 color, shape, size = "off", "unknown", 0.
             u, bottom = (ob.box[0]+ob.box[2])/2, ob.box[3]
             # A housing cut by the image border shows part of its lamps: neither colour set nor shape is reliable.
-            cut = ob.box[1] <= 1 or ob.box[0] <= 1 or ob.box[2] >= self.W-2
+            cut = self._cut_housing(ob.box)
             if ob.box[1] < 2 and ob.box[3]-ob.box[1] < ob.box[2]-ob.box[0]:
                 # Partial horizontal sliver left as the head passes overhead.
                 cut = True
@@ -4601,7 +4601,12 @@ class TrafficLightRecognizer:
                 and all(entry[1] == 'none' for entry in self.history)
                 and all(l.color != 'green' for l in lamps)
                 and sum(tuple(ob.box) == lit[0].box for ob in lights) == 1
-                and ((not weak_red and lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
+                and ((not weak_red and all(_current_detection(ob) for ob in lights)
+                      and len(lamps) == len(current_boxes)
+                      and (paired_surface_vote(img, lit[0], lamps, _LAMP_PAD)
+                           or (current_amber and margin_amber_strip(img, lit[0], lamps, _LAMP_PAD)))
+                      and self._unlit_margin_neighbours(img, lights, lamps))
+                     or (not weak_red and lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
                      or (current_amber and all(_current_detection(ob) for ob in lights)
                          and ((not weak_red and repeated_margin_print(img, lit[0], _LAMP_PAD, lights))
                               or (not weak_red and adjacent_prints(img, lit[0], _LAMP_PAD, lights))
@@ -5061,6 +5066,24 @@ class TrafficLightRecognizer:
         for known in self.red_lamps:
             while known["votes"] and t-known["votes"][0][0] > window:
                 known["votes"].popleft()
+
+    def _cut_housing(self, box):
+        return box[1] <= 1 or box[0] <= 1 or box[2] >= self.W-2
+
+    def _unlit_margin_neighbours(self, image, detections, lamps):
+        """Review subthreshold proposals overlapping the two surfaces as well."""
+        for ob in detections:
+            if any(tuple(ob.box) == lamp.box for lamp in lamps):
+                continue
+            color, shape, size = classify_lamp(image, ob.box, self.options, ob.score)
+            if color in ('red', 'green'):
+                return False
+            if color == 'off' or self._cut_housing(ob.box) or not possible_lens(image, ob.box, _LAMP_PAD):
+                continue
+            if not (color == 'yellow' and is_amber_surface(
+                    image, ob.box, fallback=size == 0. and shape == 'unknown', score=ob.score)):
+                return False
+        return True
 
     # ------------------------------------------------------------------ stop position
     def _distant_side_car(self, ob, cam, offset_m):

@@ -1463,6 +1463,14 @@ class Pipeline:
                 if outside_lane:
                     stop_options["outside_lane"] = outside_lane
                 if marked.valid:
+                    if (not blocked and not signal.turning and not wiper.active and occlusion is None
+                            and signal.state == signal.raw_state and signal.observation_age_s == 0.
+                            and hasattr(markings, "distant_queue_flanks")):
+                        # Placement only. Leave the occupied corridor, obstacle
+                        # flags, emergency brake and steering checks untouched.
+                        separated = markings.distant_queue_flanks(img, lane_pixels, obstacles, t)
+                        if separated:
+                            stop_options["outside_lane"] = set(outside_lane or ()) | separated
                     if markings.approach.current is not None:
                         stop_options["visual_stop"] = markings.approach.current
                         stop_options["visual_camera"] = markings.camera
@@ -1549,9 +1557,6 @@ class Pipeline:
         road_bottom = self.cfg.get('road', {}).get('roi_bottom_ratio', 1.)
         braking_speed = None
         if near_field is not None:
-            if self.cfg.get('obstacles', {}).get('hazards', {}).get('enabled'):
-                braking_speed = visible_braking_speed(stop_cam, self.horizon_v, self.zone_mid, road_bottom,
-                                                      self.fsm.reaction, self.fsm.decel)
             approaching = near_field.easing_off(approaching, t, speed_mps)
             if near_field.update(obstacles, stop_cam, road_bottom, speed_mps, t,
                                  reaction=self.fsm.reaction, decel=self.fsm.decel,
@@ -1559,6 +1564,11 @@ class Pipeline:
                 surface_hold = surface_hold or ('近处障碍物进入视野盲区，停车等待复核或人工接管'
                                                 if near_field.hidden else '前方障碍物未确认可通行，停车等待复核')
                 guidance = replace(guidance, restart_path_blocked=True, restart_path_verified=False)
+            if self.cfg.get('obstacles', {}).get('hazards', {}).get('enabled'):
+                road_limit = visible_braking_speed(stop_cam, self.horizon_v, self.zone_mid, road_bottom,
+                                                   self.fsm.reaction, self.fsm.decel)
+                braking_speed = min((v for v in (road_limit, near_field.contact_limit_mps) if v is not None),
+                                    default=None)
         opening = ""
         route_note = guidance.reason if branch is not None and guidance.valid else ''
         if getattr(self, "side_opening", None):

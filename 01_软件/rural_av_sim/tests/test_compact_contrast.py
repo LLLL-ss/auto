@@ -563,3 +563,47 @@ def test_one_column_growth_can_only_maintain_a_confirmed_track(case):
         assert current.track_id == initial.track_id and current.box == (312, 330, 324, 335)
     else:
         assert not trace[3]
+
+
+@pytest.mark.parametrize('dx,dy', [(0, 0), (0, 1), (1, 0), (1, 1)])
+def test_subpixel_contact_alignment_is_translation_invariant(dx, dy):
+    from ruralav.perception.passing import HazardAssessor, same_outline
+    box = (300+dx, 350+dy, 318+dx, 358+dy)
+    neural = (300.5+dx, 350.5+dy, 318.5+dx, 359.5+dy)
+    assert same_outline(box, neural)
+    assert not same_outline(box, (neural[0], 351.51+dy, neural[2], neural[3]))
+    ob = Obstacle(9, 'object', .4, neural, compact_box=box)
+    assert HazardAssessor.footprint(ob) == (box[0], box[1], neural[2], neural[3])
+
+
+@pytest.mark.parametrize('fault', ['none', 'weak_overlap', 'second', 'old_class', 'bad_stamp',
+                                   'missing', 'changed', 'wrong_time', 'unmatched'])
+def test_offset_prior_association_requires_a_unique_road_match(fault):
+    from types import SimpleNamespace
+    from ruralav.perception.hazards import HazardDetector, _Track
+    from ruralav.perception.passing import same_outline
+    from test_surface_observation_flow import _asphalt
+
+    extent = (309.75, 359., 328., 368.) if fault != 'weak_overlap' else (312., 360., 331., 369.)
+    box = (309, 358, 327, 366)
+    assert not same_outline(box, extent)
+    tr = _Track(71, (309., 358., 327., 367.), 'object', .3 if fault != 'bad_stamp' else .7, 5)
+    tr.hits.extend((True, True))
+    tr.previous = extent, .1
+    rect = (306, 355, 330, 369)
+    component = SimpleNamespace(previous=(rect, .15 if fault == 'wrong_time' else .1), box=rect)
+    prior = {tr: (extent, fault != 'old_class')}
+    if fault == 'second':
+        prior[object()] = (extent, True)
+    image = _asphalt()
+    image[358:366, 313:323] = 235
+    image[361:364, 309:327] = 235
+    image[358:361, 313:321] = (40, 88, 197)
+    now = image.copy()
+    if fault == 'changed':
+        now[358:361, 313:321] = 235
+    images = None if fault == 'missing' else (now, image)
+    result = HazardDetector._first_publication(tr, component, prior,
+                                               aligned=fault != 'unmatched', images=images)
+    assert bool(result) == (fault == 'none')
+    assert tr.previous == (extent, .1) and tr.tid == 71

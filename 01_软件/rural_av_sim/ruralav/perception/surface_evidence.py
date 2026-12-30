@@ -8,8 +8,9 @@ import cv2
 import numpy as np
 
 from .hazards import _contrast_boxes, pavement_cover, same_stopped_cover
-from .passing import HAZARD_CLASSES, confirmed_low_profile, object_size, same_outline
-from .pavement_patch import (advancing_outline, compact_ground_match, growth_observation,
+from .passing import (HAZARD_CLASSES, HazardAssessor, confirmed_low_profile, consistent_outline,
+                      object_size, same_outline)
+from .pavement_patch import (advancing_outline, compact_ground_match, full_colour_width, growth_observation,
                              pavement_patch, same_stopped_patch)
 from .road_loss import ego_ground_homography
 
@@ -31,7 +32,13 @@ def visible_braking_speed(camera, horizon, zone_mid, bottom, reaction, decel):
     depths, _ = camera.image_to_ground([camera.cx]*2, [far, near])
     if not 0. < depths[1] < depths[0] < math.inf:
         return None
-    span = float(depths[0]-depths[1])
+    return _braking_speed(float(depths[0]-depths[1]), reaction, decel)
+
+
+def _braking_speed(span, reaction, decel):
+    """Inverse of v*reaction + v²/(2*decel), including the zero-distance limit."""
+    if span <= 0.:
+        return 0.
     return 2.*span/(math.sqrt(reaction**2+2.*span/decel)+reaction)
 
 
@@ -150,6 +157,7 @@ class NearFieldGuard:
         self.contacts = {}
         self.hidden = set()
         self.braking = set()
+        self.contact_limit_mps = None
         self.approach_at = None
         self.stamp = None
         self.speed = math.nan
@@ -166,29 +174,32 @@ class NearFieldGuard:
         return previous is not None and t-previous <= .4 and 0. < speed < math.inf
 
     def _record_braking(self, obstacles, camera, bottom, speed, reaction, decel, covers):
-        """Brake before losing sight of an unresolved, published obstacle.
+        """Share the current contact budget between propulsion and the brake latch.
 
-        Measure both ends on the same road plane. This is the available
-        travel before the camera loses the contact, not its bumper range.
-        A tentative detector vote cannot enter this test or clear a stop.
+        A low-profile vote removes the stop requirement, but the next frame
+        can still invalidate it. Allow only measured progress up to the
+        visible edge. A zero budget can never initiate a new start.
         """
+        self.contact_limit_mps = None
         if (camera is None or not camera.calibrated or not 0. < bottom <= 1.
-                or not 0. < speed < math.inf or not 0. < decel < math.inf
-                or not 0. <= reaction < math.inf):
+                or not 0. < decel < math.inf or not 0. <= reaction < math.inf):
             return
-        stopping = speed*reaction + speed**2/(2.*decel)
         limit = camera.height*bottom-1.
         for ob in obstacles:
             if (ob.cls not in HAZARD_CLASSES or not ob.in_corridor or ob.zone not in ('mid', 'near', 'truncated')
                     or ob.track_id is None or ob.detection_source != 'detector' or ob.observation_age_s != 0.
-                    or confirmed_low_profile(ob) or id(ob) in covers):
+                    or id(ob) in covers):
                 continue
-            left, _, right, foot = ob.box
-            if foot >= limit:
-                self.braking.add(ob.track_id)
-                continue
-            depth, _ = camera.image_to_ground([left, right]*2, [foot, foot, limit, limit])
-            if np.isfinite(depth).all() and min(depth[:2]-depth[2:]) <= stopping:
+            left, _, right, foot = HazardAssessor.footprint(ob)
+            span = 0.
+            if foot < limit:
+                depth, _ = camera.image_to_ground([left, right]*2, [foot, foot, limit, limit])
+                if np.isfinite(depth).all():
+                    span = float(min(depth[:2]-depth[2:]))
+            cap = _braking_speed(span, reaction, decel)
+            if self.contact_limit_mps is None or cap < self.contact_limit_mps:
+                self.contact_limit_mps = cap
+            if 0. < speed < math.inf and speed >= cap and not confirmed_low_profile(ob):
                 self.braking.add(ob.track_id)
 
     def _can_see(self, box, camera, bottom, speed, t):
@@ -234,7 +245,7 @@ class NearFieldGuard:
                     self.hidden.discard(key)
                     self.braking.discard(key)
                 elif key in self.braking or (ob.in_corridor and ob.zone in ('near', 'truncated')):
-                    current[key] = tuple(ob.box)
+                    current[key] = HazardAssessor.footprint(ob)
         if fresh:
             self.contacts, self.stamp, self.speed = current, t, speed
         return bool(self.hidden or self.braking)
@@ -348,11 +359,12 @@ class SurfaceEvidence:
             if rolling and speed > .8 and not multiple:
                 box = growth_observation(image, pavement, ob, obstacles)
                 if box is not None:
-                    last, count = growth.get(ob.track_id, (None, 0))
-                    advancing = last is not None and advancing_outline(image, previous, box, last, transform)
-                    count = count+1 if advancing else 0
-                    self.growing[ob.track_id] = box, count
-                    if count >= 2:
+                    chain = growth.get(ob.track_id, ())
+                    if chain and not advancing_outline(image, previous, box, chain[-1], transform):
+                        chain = ()
+                    self.growing[ob.track_id] = (*chain[-1:], box)
+                    if (len(chain) == 2 and box[2]-box[0] > chain[0][2]-chain[0][0]
+                            and box[3]-box[1] > chain[0][3]-chain[0][1]):
                         # A short face needs two independently registered
                         # advances before it can supply a ground contact.
                         self.compact[ob.track_id] = _MovingOutline(self.previous, box, speed, multiple_views=True)
@@ -361,10 +373,23 @@ class SurfaceEvidence:
                         continue
             if anchor is None and speed <= .8 and ob.classification_source == 'contrast':
                 continue
+            # Use the same complete measured width for registration, ranging,
+            # clustering, pavement masking and braking. A second segmentation
+            # can widen a known face, never shrink it or qualify a new track.
+            widened = False
+            if multiple and ob.classification_source == 'contrast':
+                measured = full_colour_width(image, ob)
+                widened = tuple(measured) != tuple(ob.box)
+                if widened:
+                    ob.box = measured
             outline, scene = ob, obstacles
+            aligned = True
             if ob.classification_source != 'contrast':
                 if (ob.classification_source != 'detector' or not .1 <= ob.score <= 1.
-                        or ob.compact_box is None or not same_outline(ob.compact_box, ob.box)):
+                        or ob.compact_box is None):
+                    continue
+                aligned = same_outline(ob.compact_box, ob.box)
+                if not aligned and (anchor is None or not consistent_outline(ob.compact_box, ob.box)):
                     continue
                 outline = replace(ob, box=ob.compact_box, classification_source='contrast', score=0.)
                 scene = [outline if other is ob else other for other in obstacles]
@@ -378,7 +403,8 @@ class SurfaceEvidence:
             # Do not lose the last usable road registration when a short
             # footprint straddles the transition to standstill. A reference
             # on its own cannot qualify a contact or vote for clearance.
-            short = outline.box[3]-outline.box[1] < 8 and not multiple
+            height = outline.box[3]-outline.box[1]
+            short = height < 8 and (not multiple or height < 6 or outline.box[2]-outline.box[0] < 14)
             detector_box = ob.box if ob is not outline else None
             retained = False
             if speed <= .03:
@@ -394,40 +420,48 @@ class SurfaceEvidence:
                     anchor = replace(anchor, stopped_warp=warp)
                 matched = compact_ground_match(image, anchor.image, pavement, outline, scene,
                                                anchor.stopped_warp, anchor_box=anchor.box,
-                                               reference_only=short, multiple_views=multiple, detector_box=detector_box)
+                                               reference_only=short, multiple_views=multiple, detector_box=detector_box,
+                                               require_flow=not aligned or widened)
                 if not matched and not short and ob.classification_source == 'contrast':
                     retained = compact_ground_match(image, anchor.image, pavement, outline, scene,
                                                     anchor.stopped_warp, anchor_box=anchor.box,
-                                                    reference_only=True)
+                                                    reference_only=True, multiple_views=multiple)
                 anchor = replace(anchor, stopped_box=tuple(outline.box) if matched else None)
             elif rolling:
                 # On resuming, verify the first moving exposure against
                 # the last visible footprint. Do not reuse a stationary
                 # warp as a model for travel after a stop.
                 matched = False
-                if anchor is not None and anchor.stopped_box is not None:
-                    matched = compact_ground_match(image, previous, pavement, outline, scene, transform,
-                                                   anchor_box=anchor.stopped_box, reference_only=short,
-                                                   multiple_views=multiple, detector_box=detector_box)
-                if (anchor is not None and anchor.image is previous
-                        and anchor.stopped_warp is None and (multiple or speed <= anchor.speed)):
+                need_flow = (widened or not aligned or (anchor is not None and
+                             (anchor.stopped_warp is not None or speed > anchor.speed)))
+                prior_box = None
+                if anchor is not None:
+                    if anchor.stopped_warp is not None:
+                        prior_box = anchor.stopped_box
+                    elif anchor.image is previous:
+                        prior_box = anchor.box
+                if prior_box is not None:
                     # Consecutive frames may share a feedback sample while
                     # braking. Check the measured previous outline, even on
                     # handoff. A partial fringe can only retain the reference.
                     matched = compact_ground_match(image, previous, pavement, outline, scene, transform,
-                                                   anchor_box=anchor.box, reference_only=short, multiple_views=multiple,
-                                                   detector_box=detector_box)
+                                                   anchor_box=prior_box, reference_only=short, multiple_views=multiple,
+                                                   detector_box=detector_box,
+                                                   require_flow=need_flow)
                     if not matched and not short and ob.classification_source == 'contrast':
                         retained = compact_ground_match(image, previous, pavement, outline, scene, transform,
-                                                        anchor_box=anchor.box, reference_only=True)
-                if not matched and not multiple:
+                                                        anchor_box=prior_box, reference_only=True,
+                                                        multiple_views=multiple, require_flow=need_flow)
+                # A failed independent flow check must not fall through to
+                # the unanchored, integer-registration bootstrap path.
+                if not matched and not multiple and not need_flow:
                     matched = compact_ground_match(image, previous, pavement, outline, scene, transform,
                                                    reference_only=short)
                 anchor = _MovingOutline(self.previous, tuple(outline.box), speed, multiple_views=multiple)
             else:
                 continue
             if matched or retained:
-                usable = ob.classification_source == 'contrast' or ob.score >= .2
+                usable = aligned and (ob.classification_source == 'contrast' or ob.score >= .2)
                 ob.compact_ground_match = bool(matched and not short and usable)
                 ob.compact_multiview = bool(multiple and matched and usable)
                 self.compact[ob.track_id] = anchor
