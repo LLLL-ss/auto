@@ -243,13 +243,17 @@ def test_weak_unlit_match_cannot_renew_reference_or_suppress_another_colour():
 
 @pytest.mark.parametrize('fault', ['none', 'green', 'red', 'yellow', 'white', 'dim_peak',
                                    'duplicate', 'not_verified', 'lit_peer', 'outside', 'strong'])
-def test_both_vertical_prints_must_be_current_and_unlit(fault):
+@pytest.mark.parametrize('shape', ['digits', 'unknown'])
+def test_both_vertical_prints_must_be_current_and_unlit(fault, shape):
     from ruralav.perception.lamp_surface import paired_surface_vote
     hsv = np.full((74, 90, 3), (0, 0, 95), np.uint8)
     hsv[18:36, 21:25] = (8, 118, 178)
     hsv[18:36, 25:29] = (20, 123, 181)
     hsv[18:36, 32:40] = (20, 123, 160)
     first = TrafficLamp((21, 18, 29, 36), .28, 'red', 'digits', True, 21.)
+    if shape == 'unknown':
+        first = replace(first, box=(21, 16, 29, 36), score=.22, shape=shape, size_px=24.)
+        hsv[16:18, 21:29] = hsv[18:20, 21:29]
     other = TrafficLamp((32, 18, 40, 36), .25, 'off', 'unknown', True, 0., surface_verified=True)
     if fault == 'not_verified':
         other = replace(other, surface_verified=False)
@@ -264,7 +268,10 @@ def test_both_vertical_prints_must_be_current_and_unlit(fault):
     if fault in pixels:
         hsv[27, 34] = pixels[fault]
     lamps = [first, other] + ([other] if fault == 'duplicate' else [])
-    assert bool(paired_surface_vote(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), first, lamps, 2)) == (fault == 'none')
+    # A full-height but unresolved red silhouette must survive even if
+    # the other detector sees an unlit print and its pixels are stable.
+    verified = paired_surface_vote(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), first, lamps, 2)
+    assert bool(verified) == (fault == 'none' and shape == 'digits')
 
 
 @pytest.mark.parametrize('fault', ['none', 'green', 'red', 'yellow', 'white', 'core', 'shadow',

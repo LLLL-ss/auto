@@ -39,7 +39,12 @@ class VisualStop(StopTarget):
                 if other.distance_m < self.distance_m:
                     # Keep the queue label and gap, but a near bar still
                     # requires braking even at a very low rolling speed.
-                    return replace(other, stop_bar_m=self.distance_m) if self.distance_m <= 2.65 else other
+                    if self.distance_m <= 2.65 and self.distance_m < other.stop_bar_m:
+                        return replace(other, stop_bar_m=self.distance_m)
+                    return other
+                if other.stop_bar_m < self.distance_m:
+                    return VisualStop('none', previous_bar_m=other.stop_bar_m,
+                                      note='近端停止线与队列位置不一致，停车复核')
                 if self.approach and other.observation_age_s != 0.:
                     return replace(self, approach=False)
                 return self

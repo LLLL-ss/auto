@@ -385,6 +385,107 @@ def test_proposal_includes_only_the_attached_side_column(side, fault):
     assert list(_contrast_boxes(image)) == [expected]
 
 
+@pytest.mark.parametrize('fault', ['none', 'short', 'stale', 'masked', 'other_track', 'duplicate',
+                                   'no_flow', 'occluded', 'handoff', 'neighbour', 'missing', 'bad_colour',
+                                   'no_advance', 'gap', 'turn', 'reset', 'repeated', 'shrink', 'stopped'])
+def test_quantised_motion_needs_a_new_measured_contact_before_ranging(fault):
+    from ruralav.perception.passing import registered_component
+
+    evidence = SurfaceEvidence()
+    motion = VisualMotion(valid=True, observation_dt_s=.15, yaw_rate_deg_s=0.)
+    road = np.ones((480, 640), np.float32)
+    asphalt = _asphalt()
+    evidence.update(asphalt, road, [], CAM, 0., motion, 1.5, clear=True, low_height_m=.12)
+
+    def draw(width, bottom):
+        frame = asphalt.copy()
+        x = 322 + width
+        frame[bottom-5:bottom, x+4:x+width-4] = 235
+        frame[bottom-4:bottom-2, x:x+width] = 235
+        frame[bottom-5:bottom-3, x+4:x+width-4] = (40, 88, 197)
+        ob = contact(score=0., classification_source='contrast', box=(x, bottom-5, x+width, bottom))
+        return frame, ob
+
+    for i, (w, b) in enumerate(((12, 329), (13, 334), (14, 340))):
+        if i:
+            warp = ego_ground_homography(CAM, 1., .23, 0.)
+            asphalt = cv2.warpPerspective(asphalt, warp, (640, 480))
+        frame, ob = draw(w, b)
+        speed = 0. if i == 1 and fault == 'no_advance' else .23/.15
+        evidence.update(frame, road, [ob], CAM, .15*(i+1), motion, speed, clear=True, low_height_m=.12)
+        assert not registered_component(ob) and not ob.compact_multiview and not evidence.compact
+        assert not ob.low_profile_confirmed
+    assert bool(evidence.unresolved) == (fault != 'no_advance')
+    if fault == 'reset':
+        evidence.reset()
+    frame, ob = draw(14, 340)
+    if fault != 'short':
+        frame[340, 341:345] = 235
+        ob.box = (336, 335, 350, 341)
+    if fault == 'stale':
+        ob.observation_age_s = .1
+    if fault == 'masked':
+        road[337, 342] = 0.
+    if fault == 'no_flow':
+        frame[:, :332] = 120
+    if fault == 'bad_colour':
+        frame[335:337, 340:346] = 235
+    if fault == 'turn':
+        motion = replace(motion, yaw_rate_deg_s=9.)
+    if fault == 'other_track':
+        ob.track_id += 1
+    if fault == 'handoff':
+        ob = replace(ob, score=.5, classification_source='detector', compact_box=ob.box)
+    if fault == 'shrink':
+        ob.box = (336, 335, 349, 341)
+    scene = [] if fault == 'missing' else [ob]
+    if fault == 'duplicate':
+        scene.append(replace(ob))
+    if fault == 'neighbour':
+        scene.append(replace(ob, track_id=73, cls='person', box=(351, 328, 365, 345)))
+    stamp = {'gap': .86, 'repeated': .15*3}.get(fault, .60)
+    evidence.update(frame, road, scene, CAM, stamp, motion, 0. if fault == 'stopped' else .7,
+                    clear=fault != 'occluded', low_height_m=.12)
+    assert not evidence.unresolved and not ob.low_profile_confirmed
+    assert bool(registered_component(ob)) == (fault == 'none')
+    assert bool(evidence.compact) == (fault == 'none')
+    if fault != 'none':
+        road.fill(1.)
+        current = contact(score=0., classification_source='contrast', box=(336, 335, 350, 341))
+        evidence.update(frame, road, [current], CAM, stamp+.15, motion, 0., clear=True, low_height_m=.12)
+        assert not registered_component(current) and not evidence.compact
+
+
+@pytest.mark.parametrize('fault', ['none', 'range', 'single', 'detector', 'shadow', 'colour',
+                                   'shift', 'too_short', 'occluded', 'no_road', 'no_flow'])
+def test_resolving_edge_only_keeps_the_motion_reference(monkeypatch, fault):
+    from ruralav.perception import pavement_patch
+
+    previous = _asphalt()
+    previous[358:364, 309:325] = 235
+    previous[358:360, 313:321] = (40, 88, 197)
+    image = previous.copy()
+    image[357, 316:318] = image[364, 316:318] = 235
+    if fault == 'colour':
+        image[358:360, 313:321] = 235
+    if fault == 'shadow':
+        image[354:357, 314:320] = 24
+    road = np.ones((480, 640), np.float32)
+    if fault == 'no_road':
+        road[362, 322] = 0.
+    ob = contact(score=0., classification_source='contrast', box=(309, 357, 325, 365),
+                 wiper_contact_occluded=fault == 'occluded')
+    flow = np.eye(3)
+    flow[0, 2] = 1.05 if fault == 'shift' else .3
+    monkeypatch.setattr(pavement_patch, '_road_flow', lambda *a: None if fault == 'no_flow' else flow)
+    match = compact_ground_match(image, previous, road, ob, [ob], np.eye(3),
+                                   anchor_box=(309, 359 if fault == 'too_short' else 358, 325, 364),
+                                   multiple_views=fault != 'single', reference_only=fault != 'range',
+                                   detector_box=ob.box if fault == 'detector' else None, require_flow=True)
+    assert bool(match) == (fault == 'none')
+    assert not ob.compact_ground_match and not ob.low_profile_confirmed
+
+
 def _approach_views():
     from ruralav.types import Obstacle
 

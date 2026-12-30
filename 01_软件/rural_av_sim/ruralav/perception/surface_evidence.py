@@ -329,6 +329,7 @@ class SurfaceEvidence:
         self.compact = {}
         self.reacquiring = {}
         self.growing = {}
+        self.unresolved = {}
         self.views = ()
         self.profiles = RoadProfiles()
 
@@ -351,6 +352,7 @@ class SurfaceEvidence:
         prior_compact, self.compact = self.compact, {}
         pending, self.reacquiring = self.reacquiring, {}
         growth, self.growing = self.growing, {}
+        unresolved, self.unresolved = self.unresolved, {}
         views, self.views = self.views, ()
         for ob in obstacles:
             ob.compact_ground_match = False
@@ -418,6 +420,23 @@ class SurfaceEvidence:
                     ob.compact_multiview = ob.compact_ground_match = True
                 continue
             multiple = anchor is not None and anchor.multiple_views
+            if anchor is None and ob.track_id in unresolved:
+                # Two independent advances, but the vertical extent was
+                # quantised. Only the very next exposure may complete it.
+                # Never use this history to range an unresolved silhouette,
+                # bridge a detector handoff or seed a stationary search.
+                reference = unresolved[ob.track_id]
+                if (reference.image is previous and transform is not None
+                        and ob.classification_source == 'contrast' and ob.score == 0.
+                        and ob.box[3]-ob.box[1] >= 6
+                        and ob.box[2]-ob.box[0] >= reference.box[2]-reference.box[0]
+                        and growth_observation(image, pavement, ob, obstacles) is not None
+                        and compact_ground_match(image, previous, pavement, ob, obstacles, transform,
+                                                 anchor_box=reference.box, multiple_views=True, require_flow=True)):
+                    self.compact[ob.track_id] = _MovingOutline(self.previous, tuple(ob.box), speed,
+                                                               multiple_views=True)
+                    ob.compact_multiview = ob.compact_ground_match = True
+                    continue
             if rolling and speed > .8 and not multiple:
                 box = growth_observation(image, pavement, ob, obstacles)
                 if box is not None:
@@ -425,8 +444,12 @@ class SurfaceEvidence:
                     if chain and not advancing_outline(image, previous, box, chain[-1], transform):
                         chain = ()
                     self.growing[ob.track_id] = (*chain[-1:], box)
-                    if ((len(chain) == 2 and box[2]-box[0] > chain[0][2]-chain[0][0]
-                         and box[3]-box[1] > chain[0][3]-chain[0][1])
+                    expanded = len(chain) == 2 and box[2]-box[0] > chain[0][2]-chain[0][0]
+                    if (expanded and anchor is None and box[2]-box[0] >= 14
+                            and box[3]-box[1] == chain[0][3]-chain[0][1] == 5):
+                        self.unresolved[ob.track_id] = _MovingOutline(self.previous, box, speed)
+                        continue
+                    if ((expanded and box[3]-box[1] > chain[0][3]-chain[0][1])
                             or (anchor is None and not chain and self.views
                                 and _late_contact(views, image, pavement, ob, obstacles, transform))):
                         # A short face needs two independently registered

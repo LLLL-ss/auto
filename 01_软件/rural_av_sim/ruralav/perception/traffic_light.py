@@ -5401,20 +5401,28 @@ class TrafficLightRecognizer:
             and marking.segment_px is None and not (marking is supplied and supplied_metric)
             and math.isfinite(marking.distance_m)
             and 0. <= lead[0]-marking.distance_m <= queue_extension)
+        # Compare *stopping positions* in the bumper frame. A vehicle just
+        # beyond a measured bar can still require stopping before the bar.
+        # Do not turn an unconfirmed stripe into rolling queue permission.
+        measured_boundary = bool(marking is not None and not marking.reached and fresh
+                                 and math.isfinite(marking.distance_m) and marking.distance_m > 0.
+                                 and ((marking is supplied and supplied_metric and marking.kind == 'stop_line')
+                                      or (marking is found and (measured_line or measured_crossing))))
+        distance = max(0., lead[0]-gap) if lead is not None else math.inf
         if lead is not None and (marking is None or (not marking.reached and (
-                lead[0] <= marking.distance_m + min(lead_margin, gap) or overlaps_estimated_crossing))):
-            distance = max(0., lead[0]-gap) if lead[0] > 0 else 0.
+                lead[0] <= marking.distance_m + min(lead_margin, gap) or overlaps_estimated_crossing
+                or (measured_boundary and distance < marking.distance_m)))):
             name = f"#{lead[1].track_id}" if lead[1].track_id is not None else ""
             band = _band(cam, distance/max(scale, 1e-6)+offset_m, o, self.W, self.H) if cam is not None else None
             signal.stop = StopTarget("lead_vehicle", distance, note=(
                 f"前车{name}约 {lead[0]:.1f} m，留 {gap:g} m 间距" if lead[0] > 0 else f"前车{name}贴近车头"),
-                band_px=band, observation_age_s=lead_age)
+                band_px=band, observation_age_s=lead_age,
+                stop_bar_m=(marking.distance_m if marking is not None and marking.kind in ('stop_line', 'crosswalk')
+                            and (marking.kind == 'stop_line' or marking.segment_px is not None)
+                            and math.isfinite(marking.distance_m) else math.inf))
         elif marking is not None:
             signal.stop = marking
-            signal.stop_measured = bool(fresh and not marking.reached
-                                        and math.isfinite(marking.distance_m) and marking.distance_m > 0.
-                                        and ((marking is supplied and supplied_metric and marking.kind == "stop_line")
-                                             or (marking is found and (measured_line or measured_crossing))))
+            signal.stop_measured = measured_boundary
         else:
             signal.stop = StopTarget("none", math.nan, note="未识别到停止线或人行横道")
         if visual_stop is not None:

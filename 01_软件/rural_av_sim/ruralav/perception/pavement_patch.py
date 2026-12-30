@@ -488,7 +488,21 @@ def compact_ground_match(image, previous, pavement, ob, obstacles, transform, *,
         return False
     predicted = _predict(previous, flow, box, pad, (0., 0.))
     overlap = box_iou(projected.ravel(), box)
-    if overlap < .75 or not _matches(chip, predicted):
+    if overlap < .75:
+        # A resolving silhouette can grow by one row at each end, while
+        # every edge still agrees with the measured road flow. Retain the
+        # association only. Ranging must independently match a later view.
+        if not (reference_only and multiple_views and detector_box is None
+                and not require_advance and .70 <= overlap and 6 <= h <= 9
+                and 6 <= anchor_box[3]-anchor_box[1] <= 9
+                and np.max(np.abs(projected.ravel()-box)) <= 1.):
+            return False
+        old_white, old_colour, old_shadow = _parts(predicted)
+        return bool(not old_shadow and _overlap(white, old_white) >= .80
+                    and _overlap(colour, old_colour) >= .70
+                    and _overlap(white | colour, old_white | old_colour) >= .85
+                    and cv2.matchTemplate(predicted, chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .95)
+    if not _matches(chip, predicted):
         return False
     # A seven-row reference alone cannot grant ranging. Full measurements
     # still need the original texture criterion on every exposure.

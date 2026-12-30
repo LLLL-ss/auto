@@ -1124,6 +1124,49 @@ class MarkedLane:
                 return a, b
         return (a+cut, b) if side > 0 else (a, b-cut)
 
+    def _resolved_dash(self, image, lane, stations):
+        """Measure a narrow white stripe on independent sensor rows between grid samples."""
+        if (lane.left_continuous_m < 7. or self.crosswalk or self.boundary_hold
+                or not self.detector.accepts(image)):
+            return False
+        cam = self.camera
+        extent = stations + np.array([-.25, .25])
+        u, v = cam.ground_to_image(extent, -lane.center(extent)-1.75)
+        if (not np.isfinite([u, v]).all() or not 0 < v[1] < v[0] < cam.height-1
+                or v[0]-v[1] < 3.):
+            return False
+        rows = np.arange(math.ceil(v[1]), math.floor(v[0])+1)
+        x, _ = cam.image_to_ground(np.interp(rows, v[::-1], u[::-1]), rows)
+        # Project both flanks. Count each source pixel once, including on
+        # cameras where multiple nearby ground cells map to the same column.
+        offsets = np.array([-.30, 0., .30])
+        cols, _ = cam.ground_to_image(np.repeat(x, 3), (-lane.center(x)[:, None]-1.75-offsets).ravel())
+        if (not np.isfinite(cols).all() or cols.min() < 1 or cols.max() >= cam.width-1
+                or not np.all(np.diff(x) < 0.)):
+            return False
+        edges = np.rint(cols.reshape(-1, 3)).astype(int)
+        if np.diff(edges).min() < 5:
+            return False
+        left, centre, right = edges.T
+        delta = np.arange(-np.max(centre-left), np.max(right-centre)+1)
+        sample = centre[:, None]+delta
+        if sample.min() < 0 or sample.max() >= cam.width:
+            return False
+        pixels = image[rows[:, None], sample].astype(np.int16)
+        brightness = pixels.min(axis=2)
+        flank = np.maximum(image[rows, left].min(axis=1), image[rows, right].min(axis=1))
+        paint = ((brightness >= np.maximum(125, flank.astype(int)+20)[:, None])
+                 & (np.ptp(pixels, axis=2) <= 25))
+        count = paint.sum(axis=1)
+        span = np.ptp(edges, axis=1)
+        lo = paint.argmax(axis=1)
+        hi = len(delta)-1-paint[:, ::-1].argmax(axis=1)
+        good = ((count >= 2) & (count == hi-lo+1) & (count <= .4*span)
+                & (np.abs(delta[lo]+delta[hi]) <= .3*span))
+        starts, ends = np.flatnonzero(np.diff(good, prepend=False, append=False)).reshape(-1, 2).T
+        return bool(np.any((ends-starts >= 4) & (x[starts]-x[ends-1] >= .40)
+                           & (x[starts] >= stations[1]) & (x[ends-1] <= stations[0])))
+
     def _split_dash(self, image, lane, *, samples=None):
         # The near fit ends at 10 m. On a straight the next white dash
         # can fall just beyond it. Require a second, independently visible
@@ -1141,8 +1184,11 @@ class MarkedLane:
         matches = (np.abs(lateral-lane.center(x)-1.75) <= .12) & (strength >= 20.)
         close = np.unique(rows[matches & (x >= 5.) & (x <= 10.)])
         far = np.unique(rows[matches & (x > 10.)])
-        return bool(len(close) == 2 and close[1]-close[0] == 1 and len(far) >= 2
-                    and np.any(np.diff(far) == 1))
+        if len(close) != 2 or close[1]-close[0] != 1:
+            return False
+        if len(far) >= 2 and np.any(np.diff(far) == 1):
+            return True
+        return self._resolved_dash(image, lane, self.detector.forward[close])
 
     def _faint_stripes(self, image, lane, *, samples=None):
         # A lightly shaded divider can fall below the strong-contrast
