@@ -13,10 +13,104 @@ from test_camera_near_field import contact
 from test_surface_observation_flow import CAM, _asphalt
 
 
-@pytest.mark.parametrize('h, distance', [(6, .18), (7, .18), (10, .22)])
+@pytest.mark.parametrize('fault', ['none', 'same_time', 'moving', 'masked', 'duplicate', 'stale', 'changed',
+                                   'no_stop', 'wrong_id', 'no_motion_baseline', 'no_road'])
+def test_fast_exposure_only_maintains_a_measured_stopped_reference(fault):
+    from ruralav.perception.surface_evidence import _MovingOutline
+
+    frame = _asphalt()
+    frame[358:364, 313:321] = 235
+    frame[360:362, 309:325] = 235
+    frame[358:360, 313:321] = (40, 88, 197)
+    road = np.ones((480, 640), np.float32)
+    ob = contact(score=0., classification_source='contrast', box=(309, 358, 325, 364))
+    key = ob.track_id
+    evidence = SurfaceEvidence()
+    evidence.previous, evidence.previous_t = frame.copy(), .2
+    anchor = _MovingOutline(frame.copy(), ob.box, 1., stopped_box=ob.box,
+                            stopped_warp=None if fault == 'no_stop' else np.eye(3),
+                            multiple_views=fault != 'no_motion_baseline')
+    evidence.compact[key] = anchor
+    early = replace(ob, track_id=72 if fault == 'wrong_id' else key,
+                    observation_age_s=.1 if fault == 'stale' else 0.)
+    now = frame.copy()
+    if fault == 'changed':
+        now[358:360, 313:321] = 240
+    if fault == 'no_road':
+        road[361, 315] = 0.
+    scene = [early, replace(early)] if fault == 'duplicate' else [early]
+    t = .2 if fault == 'same_time' else .248
+    evidence.update(now, road, scene, CAM, t, VisualMotion(), .05 if fault == 'moving' else 0.,
+                    clear=fault != 'masked', low_height_m=.12)
+    assert not early.compact_multiview and not early.compact_ground_match
+    assert bool(evidence.compact) == (fault == 'none')
+    if fault == 'none':
+        assert evidence.compact[key].image is anchor.image
+    road.fill(1.)
+    evidence.update(frame, road, [ob], CAM, t+.15, VisualMotion(), 0., clear=True, low_height_m=.12)
+    assert bool(ob.compact_ground_match) == (fault == 'none')
+    assert not ob.low_profile_confirmed
+
+
+@pytest.mark.parametrize('fault', ['none', 'old', 'moving', 'no_history', 'twice', 'missing', 'masked',
+                                   'duplicate', 'occluded', 'changed', 'texture', 'drift', 'turn',
+                                   'no_motion', 'reordered', 'reset', 'changed_id', 'rolling_again'])
+def test_expired_motion_cannot_vote_or_recreate_a_lost_contact(fault):
+    from ruralav.perception.surface_evidence import _MovingOutline
+
+    road = np.ones((480, 640), np.float32)
+    image = _asphalt()
+    image[358:364, 313:321] = 235
+    image[360:362, 309:325] = 235
+    image[358:360, 313:321] = (40, 88, 197)
+    original = contact(score=0., classification_source='contrast', box=(309, 358, 325, 364))
+    key = original.track_id
+    evidence = SurfaceEvidence()
+    evidence.previous = image.copy()
+    evidence.previous_t = .2
+    evidence.compact[key] = _MovingOutline(evidence.previous, original.box, 1., multiple_views=fault != 'no_history')
+
+    gap = .41 if fault == 'old' else .37
+    stamp = .2 + gap
+    delayed = image.copy()
+    if fault == 'masked':
+        road[360, 311] = 0.
+    if fault == 'changed':
+        delayed[358:360, 313:321] = 245
+    if fault == 'texture':
+        delayed[:, :309] = 120
+    late = replace(original)
+    if fault == 'drift':
+        late.box = (312, 358, 328, 364)
+        delayed = np.roll(delayed, 3, axis=1)
+    scene = [] if fault == 'missing' else [late]
+    if fault == 'duplicate':
+        scene.append(replace(late))
+    assert evidence.update(delayed, road, scene, CAM, stamp, VisualMotion(), .2 if fault == 'moving' else 0.,
+                           clear=fault != 'occluded', low_height_m=.12) == ({}, {})
+    assert not late.compact_ground_match and not late.compact_multiview and not late.low_profile_confirmed
+    assert not evidence.compact and not evidence.baseline and not evidence.growing
+    if fault == 'reset':
+        evidence.reset()
+    road.fill(1.)
+    motion = VisualMotion(valid=fault != 'no_motion', observation_dt_s=.15,
+                          yaw_rate_deg_s=12. if fault == 'turn' else 0.)
+    current = replace(original, track_id=987 if fault == 'changed_id' else key)
+    dt = {'reordered': -.05, 'twice': .37}.get(fault, .15)
+    evidence.update(image, road, [current], CAM, stamp+dt, motion, .2 if fault == 'rolling_again' else 0.,
+                    clear=True, low_height_m=.12)
+    assert not evidence.reacquiring
+    assert bool(current.compact_ground_match) == (fault == 'none')
+    assert bool(current.compact_multiview) == (fault == 'none')
+    assert not current.low_profile_confirmed and current.score == 0.
+
+
+@pytest.mark.parametrize('h, distance, source', [
+    (6, .18, 'contrast'), (7, .18, 'contrast'), (10, .22, 'detector'),
+    (6, .18, 'late_contrast'), (7, .18, 'late_contrast')])
 @pytest.mark.parametrize('fault', ['none', 'duplicate', 'stopped', 'untextured', 'covered', 'changed',
                                    'occupied', 'masked', 'turn', 'repeat_time', 'missing', 'delayed'])
-def test_two_measured_advances_are_required_for_short_or_late_contact(h, distance, fault):
+def test_two_measured_advances_are_required_for_short_or_late_contact(h, distance, source, fault):
     from ruralav.perception.hazards import _contrast_boxes
 
     evidence = SurfaceEvidence()
@@ -32,12 +126,12 @@ def test_two_measured_advances_are_required_for_short_or_late_contact(h, distanc
     motion = VisualMotion(valid=True, observation_dt_s=.2, yaw_rate_deg_s=0.)
     speed = distance/.2
     evidence.update(_asphalt(), road, [], CAM, 0., motion, speed, clear=True, low_height_m=.12)
-    late = h == 10
+    network = source == 'detector'
     for i, frame in enumerate(frames):
         box, = _contrast_boxes(frame)
-        ob = contact(score=.5 if late else 0., classification_source='detector' if late else 'contrast',
-                     box=box, compact_box=box if late else None)
-        scene = [] if late and i < 2 else [ob]
+        ob = contact(score=.5 if network else 0., classification_source='detector' if network else 'contrast',
+                     box=box, compact_box=box if network else None)
+        scene = [] if source != 'contrast' and i < 2 else [ob]
         clear = True
         t = .2*(i+1)
         feedback = speed
@@ -264,3 +358,105 @@ def test_restart_measures_both_colour_extents_and_rechecks_the_road(monkeypatch,
         assert HazardAssessor.footprint(ob) == (309, 349, 325, 358)
         assert evidence.compact[ob.track_id].box == full
     assert not ob.low_profile_confirmed and ob.score == 0.
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('fault', ['none', 'vertical', 'shadow', 'detached', 'wide'])
+def test_proposal_includes_only_the_attached_side_column(side, fault):
+    from ruralav.perception.hazards import _contrast_boxes
+
+    image = _asphalt()
+    image[350:358, 313:321] = 235
+    image[352:356, 309:325] = 235
+    image[350:352, 313:321] = (35, 65, 220)
+    col = 308 if side < 0 else 325
+    image[353, col] = 176
+    if fault == 'vertical':
+        image[349, 316] = 176
+    if fault == 'shadow':
+        image[350:352, 310:312] = 15
+    if fault == 'detached':
+        image[353, col+2*side] = 176
+    if fault == 'wide':
+        image[353, col+side] = 176
+    expected = (309, 350, 325, 358)
+    if fault == 'none':
+        expected = (min(col, 309), 350, max(col+1, 325), 358)
+    assert list(_contrast_boxes(image)) == [expected]
+
+
+def _approach_views():
+    from ruralav.types import Obstacle
+
+    image = _asphalt()
+    image[384:398, 312:326] = 235
+    image[389:393, 307:331] = 235
+    image[384:389, 312:326] = (35, 65, 220)
+    chip = image[370:409, 300:340]
+    chip[:] = cv2.GaussianBlur(chip, (5, 5), .78)
+    corners = np.float64([[[307, 384]], [[331, 398]]])
+    for d in (.8, .69, .54, .41, .28, .14, .07, 0.):
+        warp = np.linalg.inv(ego_ground_homography(CAM, 1., d, 0.))
+        box = tuple(np.rint(cv2.perspectiveTransform(corners, warp).ravel()).astype(int))
+        ob = Obstacle(41, 'object', .4, box if d else (307., 383.75, 331., 398.), zone='near',
+                      distance_m=1.5+d, distance_forward_m=1.5+d, distance_source='ground_depth_fused',
+                      distance_target='ground_contact', distance_status='estimated', distance_ground_m=1.5+d,
+                      distance_depth_m=1.5+d, distance_ground_depth_relative_error=0., distance_observation_m=1.5+d,
+                      compact_multiview=True, compact_ground_match=True, compact_box=box)
+        yield cv2.warpPerspective(image, warp, (640, 480)), ob
+
+
+@pytest.mark.parametrize('fault', ['none', 'occluded', 'duplicate', 'neighbour', 'gap', 'repeat', 'conflict',
+                                   'limited', 'lost', 'shrink', 'different_id', 'no_depth', 'changed', 'new_camera'])
+def test_road_profile_retains_full_extent_and_requires_current_independent_views(fault):
+    from ruralav.perception.road_profile import RoadProfiles
+    from ruralav.perception.passing import HazardAssessor, object_size
+
+    profiles = RoadProfiles()
+    for i, (image, ob) in enumerate(_approach_views()):
+        sizes = profiles.measure(image, [ob], CAM, .8, .2*(i+1), .2*i, .875)
+        if i < 3:
+            assert not sizes
+    assert object_size(CAM, ob.box, (640, 480))[1] > .12
+    assert .11 < next(iter(sizes.values()))[1] < .12
+    scene = [ob]
+    clean, original = image.copy(), replace(ob)
+    t = 1.8
+    camera = CAM
+    if fault == 'occluded':
+        ob.wiper_overlap = .1
+    if fault == 'duplicate':
+        scene.append(replace(ob))
+    if fault == 'neighbour':
+        scene.append(replace(ob, track_id=64, cls='person', box=(334, 380, 345, 411)))
+    if fault == 'gap':
+        t = 2.1
+    if fault == 'repeat':
+        t = 1.6
+    if fault == 'conflict':
+        ob.distance_conflict = True
+    if fault == 'limited':
+        ob.distance_limited = True
+    if fault == 'lost':
+        scene.clear()
+    if fault == 'shrink':
+        ob.box = (310, 387, 329, 396)
+    if fault == 'different_id':
+        ob.track_id += 1
+    if fault == 'no_depth':
+        ob.distance_depth_m = np.nan
+    if fault == 'changed':
+        image[384:398, 307:331] = 0
+    if fault == 'new_camera':
+        camera = replace(CAM, pitch=.01)
+    current = profiles.measure(image, scene, camera, 0., t, 1.6, .875)
+    assert bool(current) == (fault == 'none')
+    if not current:
+        assert not profiles.measure(clean, [original], CAM, 0., t+.2, t, .875)
+    if current:
+        assessor = HazardAssessor({}, 640, 480)
+        assert assessor._measure(ob, ob, [], scene, CAM, current)[1] < .12
+        ob.classification_source = 'contrast'
+        ob.score = 0.
+        assert assessor._measure(ob, ob, [], scene, CAM, current)[1] > .12
+        assert not assessor.current_low_support(scene, CAM, t, profiles=current)

@@ -1191,6 +1191,8 @@ class Pipeline:
             self.extractor.reset()
             self.road_failures = 0
         range_elapsed = None
+        profile_options = {}
+        road_bottom = self.cfg.get('road', {}).get('roi_bottom_ratio', 1.)
         low_support = set()
         paint_only = set()
         moving_patches = set()
@@ -1202,10 +1204,13 @@ class Pipeline:
             height = getattr(self.ranger, 'height_m', None)
             early_cam = replace(self.visible_verge.cam, height_m=height) if height else None
             if early_cam is not None and not wiper.active and occlusion is None and isinstance(assessor, HazardAssessor):
+                if isinstance(surface, SurfaceEvidence):
+                    profile_options['profiles'] = surface.profiles.measure(
+                        surface.previous, obstacles, early_cam, speed_mps, t, previous_frame_t, road_bottom)
                 stopped = (0. <= speed_mps <= .03 and signal is not None and signal.state == signal.raw_state == 'none'
                            and not signal.unresolved_amber and not signal.distant_stop_candidate)
                 low_support = assessor.current_low_support(
-                    obstacles, early_cam, t, paint_only=paint_only if stopped else None)
+                    obstacles, early_cam, t, paint_only=paint_only if stopped else None, **profile_options)
                 moving_patches = rolling_patch_support(obstacles, patches, early_cam, assessor, speed_mps)
         # Preserve the objects and their ranges. These IDs affect pavement
         # holes only, and are separately checked before releasing the brakes.
@@ -1515,7 +1520,8 @@ class Pipeline:
             if finder is not None and finder.enabled:
                 bypass = finder.update(obstacles, free_road, stop_cam, t, offset_m=range_offset, scale=range_scale)
             if assessor is not None and assessor.enabled:
-                spaces = assessor.update(obstacles, free_road, stop_cam, t, offset_m=range_offset, scale=range_scale)
+                spaces = assessor.update(obstacles, free_road, stop_cam, t, offset_m=range_offset, scale=range_scale,
+                                         **profile_options)
                 lids = set()
                 for ob in obstacles:
                     if id(ob) in covers and ob.clear_kind and valid_cover_range(ob):
@@ -1554,7 +1560,6 @@ class Pipeline:
                     predicted_corridor, planned_guidance, guidance)):
                 guidance = replace(guidance, restart_path_blocked=True, restart_path_verified=False)
         near_field = getattr(self, 'near_field', None)
-        road_bottom = self.cfg.get('road', {}).get('roi_bottom_ratio', 1.)
         braking_speed = None
         if near_field is not None:
             approaching = near_field.easing_off(approaching, t, speed_mps)

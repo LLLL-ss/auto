@@ -81,6 +81,68 @@ def reobserve_red_pair(image, faces, lamps, boxes):
     return heads
 
 
+def compact_socket_change(image, faces, positions, lamps, boxes):
+    """Measure a complete change of both two-column lamps at fixed image coordinates.
+
+    Chroma subsampling can mix a yellow divider into the lower lens. Use
+    the other apertures as controls for the change in each column. A
+    detector must still observe a housing, and both faces must be present
+    in the image even when only one has a detector box.
+    """
+    if (len(faces) != 2 or not positions or image is None or image.dtype != np.uint8
+            or image.ndim != 3 or image.shape[2] != 3 or not boxes):
+        return False
+    heads = [(x, y) for x, y, _ in faces]
+    (left, top), (right, other) = heads
+    if (heads != sorted(positions) or top != other or top % 1 != .5
+            or not 4. <= .2*(right-left) <= 5. or left % 1 != .5 or right % 1 != .5):
+        return False
+    found = [_housing(lamps, boxes, head, 5) for head in heads]
+    observed = [lamp for lamp in found if lamp is not None]
+    if (not observed or len(observed) != len(lamps) or len(boxes) != len(observed)
+            or any(lamp.color != 'yellow' or lamp.shape != 'unknown' for lamp in observed)):
+        return False
+    for cx, cy, reference in faces:
+        x, y = int(cx), int(cy)
+        if (reference.shape != (7, 4, 3) or x < 2 or y < 1
+                or x+2 >= image.shape[1] or y+5 >= image.shape[0]):
+            return False
+        old = reference.astype(np.int16)
+        now = image[y-1:y+6, x-2:x+2].astype(np.int16)
+        delta = now-old
+        # The rim next to a lit socket can change brightness. The middle
+        # socket, divider below it and background must remain stationary.
+        if (np.abs(delta[:, :2]).max() > 32 or np.abs(delta[3:5]).max() > 32
+                or np.abs(delta[0]).max() > 32 or (delta[2, 2:, 1:] > 25).any()):
+            return False
+        for face in (old, now):
+            b, g, r = face[:, 2:].transpose(2, 0, 1)
+            paint = (r > g) & (g >= 115) & (g-b >= 55)
+            if (not paint[[2, 4]].all() or face[3, 2:].max() >= 175
+                    or (g[:5] >= 225).any() or (r[2:5]-g[2:5] >= 65).any()):
+                return False
+        # Verify extinction in both sampled columns and reject additional
+        # stop-colour cores, including immediately outside the saved crop.
+        b, g, r = old[1, 2:].T
+        if (r.min() < 225 or (r-g).min() < 45 or b.max() >= 165
+                or now[1, 2:].max() >= 170 or delta[1, 2:, 2].max() > -70
+                or old[5, 2:].max() >= 175):
+            return False
+        b, g, r = image[y-1:y+6, x-2:x+3].astype(np.int16).transpose(2, 0, 1)
+        if (((r >= 210) & (r-g >= 55) & (b < 165)).any()
+                or (g[:5] >= 225).any() or (g[5:, [0, 1, 4]] >= 225).any()):
+            return False
+        # A central green-dominant core and a synchronous response in
+        # the second column and on the lower edge are all necessary.
+        if (g[5, 3] < 230 or g[5, 3]-r[5, 3] < 8 or g[5, 3]-b[5, 3] < 60
+                or b[5, 3] < 95 or delta[5, 3, 1] < 95 or delta[5, 3, 0] < 55
+                or delta[5, 3, 1]-delta[5, 3, 2] < 15
+                or g[5, 2] < 180 or delta[5, 2, 1] < 35
+                or delta[6, 2:, 1].min() < 25 or g[6, 2] < 205):
+            return False
+    return True
+
+
 def _switched(before, now, columns, following):
     """Require extinction, two unchanged dividers and a new lower light, per head."""
     if now.shape != before.shape or len(now) < 8:

@@ -1045,16 +1045,125 @@ def _full_height_graphic(hue, sat, val):
     return bool(max(levels)-min(levels) <= 16 and min(levels) >= 165)
 
 
+class PrintReference:
+    """Recheck an oversized arrow against a fresh, independently unlit face.
+
+    The detector can include a dark hem on one exposure. The background
+    estimate then drops even though the middle of the print did not light
+    up. Never move the reference to a frame classified using the reference.
+    """
+    def __init__(self, box, chip, stamp, verified):
+        self.box = box
+        self.chip = chip.copy()
+        self.stamp = stamp
+        self.verified = verified
+
+    @staticmethod
+    def _crop(image, lamp, pad):
+        if (image is None or not lamp.relevant or not 0. < lamp.score < .55 or pad < 1
+                or not np.isfinite(lamp.box).all()):
+            return None
+        return PrintReference.face_crop(image, lamp.box, pad)
+
+    @staticmethod
+    def face_crop(image, bounds, pad):
+        x, y, r, b = box = tuple(map(round, bounds))
+        w, h = r-x, b-y
+        if not (8 <= w <= 24 and 1.75*w <= h <= 3*w and abs(x+r-image.shape[1]) > .12*image.shape[1]
+                and min(x, y, image.shape[1]-r, len(image)-b) >= pad):
+            return None
+        chip = image[y-pad:b+pad, x-pad:r+pad]
+        hue, sat, value = cv2.split(cv2.cvtColor(chip, cv2.COLOR_BGR2HSV))
+        if (value.max() >= 235 or ((value >= 215) & (sat < 65)).any()
+                or ((sat >= 95) & (value >= 155) & ((hue < 5) | (hue > 36))).any()
+                or ((sat >= 225) & (value >= 155)).any()):
+            return None
+        face = tuple(a[pad:-pad, pad:-pad] for a in (hue, sat, value))
+        if not _diffuse_amber_panel(*face) or _dim_aperture(*face):
+            return None
+        mid = np.s_[h//3:h-h//3, 1:-1]
+        h0, s0, v0 = face
+        if (v0[mid].max() >= 225 or ((s0[mid] >= 220) & (v0[mid] >= 120)).any()
+                or ((s0[mid] >= 100) & (v0[mid] >= 130) & ((h0[mid] < 5) | (h0[mid] > 36))).any()):
+            return None
+        return box, chip, face
+
+    def _same_face(self, box, chip):
+        x, y, r, b = box
+        a, top, c, end = self.box
+        if (a, top, c) != (x, y, r) or not end <= b <= end+1:
+            return False
+        current = chip[:len(self.chip)]
+        return bool(current.shape == self.chip.shape and np.max(cv2.absdiff(current, self.chip)) <= 20
+                    and cv2.matchTemplate(current, self.chip, cv2.TM_CCOEFF_NORMED)[0, 0] >= .99)
+
+    @classmethod
+    def refresh_unlit(cls, image, lamp, t, pad, prior):
+        """Keep the strongest independent view. A weak match never resets its clock."""
+        if lamp.color != 'off' or not np.isfinite(t):
+            return None
+        crop = cls._crop(image, lamp, pad)
+        if crop is None:
+            return None
+        box, chip, face = crop
+        graphic = _full_height_graphic(*face)
+        if (prior is not None and prior.verified and 0. < t-prior.stamp <= .75
+                and prior._same_face(box, chip)):
+            if not lamp.surface_verified:
+                return prior
+            # Both the current classifier and the original template agree.
+            # Keep the fixed pixels if the graphic test is inconclusive.
+            if not graphic:
+                return cls(prior.box, prior.chip, t, True)
+        return cls(box, chip, t, lamp.surface_verified) if graphic else None
+
+    def matches(self, image, lamp, t, pad, neighbour):
+        if (lamp.color != 'yellow' or lamp.shape != 'arrow' or not 0. < t-self.stamp <= .75
+                or lamp.size_px < round(lamp.box[3])-round(lamp.box[1])+2*pad):
+            return False
+        crop = self._crop(image, lamp, pad)
+        if crop is None:
+            return False
+        box, chip, face = crop
+        if max(abs(a-b) for a, b in zip(box, self.box)) > 1:
+            return False
+        x, y, r, b = box
+        if neighbour is not None:
+            a, top, c, end = neighbour
+            if (not 0. <= max(x-c, a-r) <= (r-x)/2 or abs(top-y) > pad or abs(end-b) > pad
+                    or possible_lens(image, neighbour, pad)):
+                return False
+        if self.verified and lamp.score < .4 and neighbour is None:
+            # Compare the full padded crop, including a possible extra row.
+            # Reject even a small new highlight. Do not shift to improve fit.
+            return self._same_face(box, chip)
+        # In motion require two complete independent surface measurements,
+        # a second unlit detection and stable colour in all three slots.
+        if (box != self.box or neighbour is None or t-self.stamp > .35
+                or not _full_height_graphic(*face)):
+            return False
+        before, now = (a[pad:-pad, pad:-pad] for a in (self.chip, chip))
+        if not cv2.matchTemplate(now, before, cv2.TM_CCOEFF_NORMED)[0, 0] >= .85:
+            return False
+        thirds = [np.array_split(a[:, 2:-2], 3) for a in (before, now)]
+        for old, new in zip(*thirds):
+            if np.max(np.abs(new.mean(axis=(0, 1))-old.mean(axis=(0, 1)))) > 15.:
+                return False
+        return True
+
+
 class AmberPanel:
     """Re-inspect a single oversized amber contour against a fixed crop.
 
     The first observation is still a stop vote. Do not follow a moving
     template, count a missing box as evidence or estimate any lamp phase.
     """
-    def __init__(self, image, box, stamp):
+    def __init__(self, image, box, stamp, pad):
         self.stamp, self.box = stamp, tuple(map(round, box))
         x, y, u, v = self.box
         self.template = image[y:v, x:u].copy()
+        self.original = image[y-pad:v+pad, x-pad:u+pad].copy()
+        self.graphic_seen = False
 
     @classmethod
     def capture(cls, image, lamp, stamp, pad):
@@ -1069,7 +1178,29 @@ class AmberPanel:
         if (face[2].max() >= 235 or not _diffuse_amber_panel(*face)
                 or np.std(face[2]) < 25.):
             return None
-        return cls(image, lamp.box, stamp)
+        return cls(image, lamp.box, stamp, pad)
+
+    def _fixed_graphic(self, image, detected, lamp, pad):
+        # Re-measure the whole detector crop and the original padded area.
+        # Rounding the lower hem by one row must not hide a new light.
+        x, y, u, v = self.box
+        a, top, r, b = map(round, detected.box)
+        if (a, top, r) != (x, y, u) or abs(v-b) > 1:
+            return False
+        current = image[y-pad:v+pad, x-pad:u+pad]
+        if (current.shape != self.original.shape or cv2.absdiff(current, self.original).max() > 20
+                or not cv2.matchTemplate(current, self.original, cv2.TM_CCOEFF_NORMED)[0, 0] >= .99):
+            return False
+        crop = PrintReference.face_crop(image, detected.box, pad)
+        if crop is None:
+            return False
+        hue, sat, value = crop[2]
+        if ((sat >= 230) & (value >= 120))[:, 1:-1].any():
+            return False
+        if _full_height_graphic(hue, sat, value):
+            self.graphic_seen = True
+            return True
+        return bool(self.graphic_seen and lamp is not None and lamp.color == 'off' and lamp.surface_verified)
 
     def check(self, image, lamps, detections, pad):
         """Return None to abandon the review, False to restart its streak."""
@@ -1080,7 +1211,7 @@ class AmberPanel:
         # Even below the colour-vote threshold there must be a current
         # detection of the same panel. Never coast on the template alone.
         detected = detections[0]
-        if (not .10 <= detected.score < .35
+        if (not .10 <= detected.score < .35 or not np.isfinite(detected.box).all()
                 or any(abs(a-b) > pad for a, b in zip(self.box, detected.box))):
             return None
         if lamps:
@@ -1099,9 +1230,11 @@ class AmberPanel:
         if (value.max() >= 235 or ((value >= 215) & (sat < 65)).any()
                 or ((value >= 180) & (sat >= 100) & ((hue < 5) | (hue > 36))).any()):
             return None
-        if (peak < .92 or ((value >= 120) & (sat >= 230)).any()
+        if (peak < .92
                 or ((value >= 155) & (sat >= 100) & ((hue < 5) | (hue > 36))).any()):
             return False
+        if ((value >= 120) & (sat >= 230)).any():
+            return self._fixed_graphic(image, detected, lamps[0] if lamps else None, pad)
         return bool(_full_height_graphic(*(a[pad:-pad, pad:-pad] for a in hsv)))
 
 
@@ -2099,6 +2232,84 @@ def _matching_amber_panel(image, lamp, lamps, *, min_gap=2):
                 and _diffuse_amber_panel(*neighbour)):
             return True
     return False
+
+
+def paired_caption(image, lamp, lamps, pad):
+    """Verify a cropped, full-height colour vote against a second printed face.
+
+    A caption has a pale band between two dark strokes. Require that whole
+    pattern at a different height on the adjacent panel, independently in
+    brightness and saturation. Matching the colour of the backing is not
+    enough. Reject a point source anywhere in the classifier footprint.
+    """
+    if (image is None or pad < 1 or len(lamps) != 2 or lamp.color != 'yellow'
+            or lamp.shape not in ('arrow', 'arrow_left', 'arrow_right')
+            or not lamp.relevant or not 0. < lamp.score < .30):
+        return False
+    peer = lamps[1] if lamp is lamps[0] else lamps[0]
+    if (not any(l is lamp for l in lamps) or peer is lamp or not peer.relevant
+            or peer.color != 'off' or peer.shape != 'unknown' or not lamp.score < peer.score < .6):
+        return False
+    x, y, r, b = map(round, lamp.box)
+    a, top, u, end = map(round, peer.box)
+    w, h = r-x, b-y
+    if not (9 <= w <= 16 and 1.5*w <= h <= 2.25*w and lamp.size_px >= h+2*pad
+            and abs(x+r-image.shape[1]) > .30*image.shape[1]
+            and w <= u-a <= 1.3*w and 1.4*h <= end-top <= 2*h
+            and abs(top-y) <= 1 and .3*w <= max(a-r, x-u) <= w
+            and min(x, a, top, y, image.shape[1]-u, image.shape[1]-r, len(image)-end) >= pad):
+        return False
+    # Outside the detector rectangle a pale wall may be brighter than
+    # the sign. A white spot there must belong to an extended background.
+    # Measure the complete neighbourhood even at corners of the classifier
+    # crop. Do not pad with replicated pixels or count the point itself as
+    # independent support. At an image edge we lack that evidence.
+    margin = pad + 1
+    surround = _channels(image, (x-margin, y-margin, r+margin, b+margin))
+    if surround is None:
+        return False
+    hue, sat, val = (c[1:-1, 1:-1] for c in surround)
+    bright = (surround[1] < 65) & (surround[2] >= 195)
+    support = cv2.boxFilter(bright.astype(np.uint8), -1, (3, 3), normalize=False,
+                            borderType=cv2.BORDER_CONSTANT)[1:-1, 1:-1]
+    if (val.max() >= 240 or ((val >= 210) & (sat >= 65)).any()
+            or ((val >= 215) & (support < 3)).any() or ((val >= 115) & (sat >= 220)).any()
+            or ((val >= 125) & (sat >= 80) & ((hue < 4) | (hue > 40))).any()):
+        return False
+    face = tuple(c[pad:-pad, pad:-pad] for c in (hue, sat, val))
+    other = _channels(image, peer.box)
+    for channels in (face, other):
+        hh, ss, vv = channels
+        # A weak intensity peak can lie on a broad saturated stroke. Require
+        # neighbours with the same chroma, never just similarly bright ones.
+        peak = vv.astype(np.int16) - cv2.medianBlur(vv, 5)
+        pigment = (ss >= 175) & (hh >= 8) & (hh <= 32) & (vv >= 120)
+        ink = cv2.boxFilter(pigment.astype(np.uint8), -1, (3, 3), normalize=False,
+                            borderType=cv2.BORDER_CONSTANT)
+        ring = np.ones((3, 3), np.uint8)
+        ring[1, 1] = 0
+        isolated = vv.astype(np.int16) - cv2.dilate(vv, ring) >= 15
+        possible_point = (ss >= 100) & (vv >= 120) & (peak >= 20) & isolated
+        if (_has_lens(*channels) or _dim_aperture(*channels) or vv.max() >= 235
+                or vv[:, 1:-1].max() >= 210 or ((ss >= 70) & (vv >= 210)).any()
+                or ((ss >= 100) & (vv >= 120) & (peak >= 40)).any()
+                or (possible_point & ((ink < 4) | ~pigment)).any()
+                or ((ss >= 190) & (vv >= 180)).any()
+                or ((ss >= 80) & (vv >= 160) & ((hh < 4) | (hh > 40))).any()
+                or ((ss >= 75) & (vv >= 105) & ((hh <= 40) | (hh >= 170))).mean() < .5):
+            return False
+    _, saturation, value = face
+    band = (saturation < 80) & (value >= 125)
+    centre = np.s_[h//6:2*h//3, 1:-1]
+    dark = (value[centre] < 100).sum(axis=1)
+    pale = band[centre].sum(axis=1)
+    if not any(pale[i] >= .6*(w-2) and dark[:i].max() >= 3 and dark[i+1:].max() >= 3
+               for i in range(2, len(pale)-2)):
+        return False
+    matches = [cv2.matchTemplate(sample, template[centre], cv2.TM_CCOEFF_NORMED)
+               for sample, template in zip(other[1:], face[1:])]
+    _, peak, _, (col, row) = cv2.minMaxLoc(np.minimum(*matches))
+    return bool(peak >= .65 and row >= h//6+w*.7 and 0 < col <= (u-a)-(w-2))
 
 
 def _printed_caption(hue, sat, value):

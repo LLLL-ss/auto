@@ -182,15 +182,19 @@ def registered_component(ob):
             and same_outline(ob.compact_box, ob.box))
 
 
+def registered_range(ob):
+    """The same unscaled contact must be measured by both range sources."""
+    return (registered_component(ob) and ob.distance_source == 'ground_depth_fused'
+            and ob.distance_target == 'ground_contact'
+            and .5 <= ob.distance_ground_m <= 5. and .5 <= ob.distance_depth_m <= 5.
+            and 0. <= ob.distance_ground_depth_relative_error <= .25
+            and 0. < ob.distance_observation_m < math.inf)
+
+
 def _usable_height_observation(ob):
     # Contrast components intentionally keep score zero and a low display
-    # confidence. Qualify height only with current road registration AND
-    # independent agreeing unscaled ground/depth readings on the same foot.
-    compact = (ob.distance_status == 'low' and registered_component(ob)
-               and ob.distance_source == 'ground_depth_fused' and ob.distance_target == 'ground_contact'
-               and .5 <= ob.distance_ground_m <= 5. and .5 <= ob.distance_depth_m <= 5.
-               and 0. <= ob.distance_ground_depth_relative_error <= .25
-               and 0. < ob.distance_observation_m < math.inf)
+    # confidence. Only independent measurements can qualify their height.
+    compact = ob.distance_status == 'low' and registered_range(ob)
     return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
             and ob.detection_source == 'detector' and ob.observation_age_s == 0.
             and (ob.compact_box is None or same_outline(ob.compact_box, ob.box))
@@ -280,7 +284,19 @@ class HazardAssessor:
                 candidates.add(id(ob))
         return candidates
 
-    def current_low_support(self, obstacles, cam, t, *, paint_only=None):
+    def _measure(self, ob, whole, rest, obstacles, cam, profiles):
+        """Both pavement fitting and the final vote consume the same current geometry."""
+        width, height = object_size(cam, whole.box, self.size)
+        if (not profiles or len(rest) != len(obstacles)-1 or not registered_range(ob)
+                or not _usable_height_observation(ob) or tuple(whole.box) != self.footprint(ob)):
+            return width, height
+        key = (id(ob), ob.track_id, ob.classification_source, tuple(whole.box))
+        profile = profiles.get(key)
+        if profile is None:
+            return width, height
+        return max(width, profile[0]), min(height, profile[1])
+
+    def current_low_support(self, obstacles, cam, t, *, paint_only=None, profiles=None):
         """Read clearance votes without advancing them. Separate tentative paint observations."""
         if not self.enabled or cam is None or not cam.calibrated or not math.isfinite(t):
             return set()
@@ -295,11 +311,11 @@ class HazardAssessor:
                      and count+1 >= max(2, self.min_obs))
             if not ready and paint_only is None:
                 continue
-            whole, _ = self._cluster(ob, obstacles)
+            whole, rest = self._cluster(ob, obstacles)
             left, top, right, bottom = whole.box
             if not (0. < left < right < self.size[0]-1 and 0. < top < bottom < self.size[1]-3):
                 continue
-            width, height = object_size(cam, whole.box, self.size)
+            width, height = self._measure(ob, whole, rest, obstacles, cam, profiles)
             if not (0. < width <= self.small_w and 0. < height <= self.low):
                 continue
             if not ready:
@@ -349,7 +365,7 @@ class HazardAssessor:
         return whole, [other for other in obstacles if id(other) not in members]
 
     def update(self, obstacles: list[Obstacle], road: np.ndarray | None, cam, t: float, offset_m: float = 0.,
-               scale: float = 1.) -> list[BypassSpace]:
+               scale: float = 1., *, profiles=None) -> list[BypassSpace]:
         """Sets clear_kind, the size and (when passable on a side) pass_side / pass_width_m; returns the side spaces."""
         spaces = []
         self.low_tracks.clear()
@@ -370,7 +386,7 @@ class HazardAssessor:
                 continue
             # One boulder or one heap often gets several overlapping boxes: they are one thing to pass.
             whole, rest = self._cluster(ob, obstacles)
-            width, height = object_size(cam, whole.box, self.size)
+            width, height = self._measure(ob, whole, rest, obstacles, cam, profiles)
             if not math.isfinite(width):
                 continue
             low, free, bands, notes = height <= self.low, {}, {}, []

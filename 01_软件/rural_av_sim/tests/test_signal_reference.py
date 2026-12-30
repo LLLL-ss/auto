@@ -143,3 +143,61 @@ def test_dropped_housing_needs_both_current_discs(half, fault):
         assert lamps[-1].score == 0.
     else:
         assert not result and before == [vars(lamp) for lamp in lamps]
+
+
+@pytest.mark.parametrize("shift", [-12, 0, 15])
+@pytest.mark.parametrize("fault", ["none", "red", "middle", "rim", "single", "occluded", "move", "flat",
+                                   "other", "missing", "stale", "off", "weak", "edge", "yellow", "glare"])
+def test_two_column_change_needs_independent_switches_in_the_same_apertures(shift, fault):
+    from ruralav.perception.signal_reference import compact_socket_change
+    from ruralav.perception.traffic_light import _red_faces
+    from ruralav.types import TrafficLamp
+
+    image = np.full((160, 220, 3), 70, np.uint8)
+    heads = [(x+shift+.5, 52.5) for x in (81, 105)]
+    for x, _ in heads:
+        a = int(x)
+        image[52, a:a+2] = (85, 160, 245)
+        image[53:56:2, a:a+2] = (28, 155, 192)
+        image[56:58, a:a+2] = (27, 115, 135)
+    old = _red_faces(image, heads)
+    for x, _ in heads:
+        a = int(x)
+        image[52, a:a+2] = (60, 100, 118)
+        image[56, a:a+2] = [(43, 195, 191), (137, 241, 213)]
+        image[57, a:a+2] = [(46, 221, 227), (100, 178, 180)]
+    a = int(heads[1][0])
+    box = (80.+shift, 51., 84.+shift, 59.)
+    lamps = [TrafficLamp(box, .3, 'yellow', 'unknown', True)]
+    boxes = {box}
+    if fault == "red":
+        image[52, a] = (59, 155, 240)
+    if fault == "middle":
+        image[54, a+1] = (58, 227, 244)
+    if fault == "rim":
+        image[55, a:a+2] = 115
+    if fault == "single":
+        image[56, a] = (27, 115, 135)
+    if fault == "occluded":
+        image[51:58, a-1:a+2] = 85
+    if fault == "move":
+        image = np.roll(image, 1, axis=0)
+    if fault == "flat":
+        image[51:58, a-2:a] += 55
+    if fault == "other":
+        lamps.append(TrafficLamp((96., 50., 99., 58.), .6, 'red', 'round', True))
+    if fault == "missing":
+        lamps.clear()
+    if fault == "stale":
+        boxes.clear()
+    if fault == "off":
+        image[56:, a:a+2] = 80
+    if fault == "weak":
+        image[56, a+1] = (120, 185, 140)
+    if fault == "edge":
+        image[52, a+2] = (80, 75, 250)
+    if fault == "yellow":
+        image[56, a+1] = (105, 235, 247)
+    if fault == "glare":
+        image[57, a:a+2] = (27, 115, 135)
+    assert compact_socket_change(image, old, heads, lamps, boxes) == (fault == "none")

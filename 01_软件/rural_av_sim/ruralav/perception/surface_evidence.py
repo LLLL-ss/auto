@@ -11,8 +11,9 @@ from .hazards import _contrast_boxes, pavement_cover, same_stopped_cover
 from .passing import (HAZARD_CLASSES, HazardAssessor, confirmed_low_profile, consistent_outline,
                       object_size, same_outline)
 from .pavement_patch import (advancing_outline, compact_ground_match, full_colour_width, growth_observation,
-                             pavement_patch, same_stopped_patch)
+                             pavement_patch, same_road_component, same_stopped_patch)
 from .road_loss import ego_ground_homography
+from .road_profile import RoadProfiles
 
 
 def visible_braking_speed(camera, horizon, zone_mid, bottom, reaction, decel):
@@ -302,6 +303,12 @@ def _late_contact(views, image, pavement, outline, scene, transform):
         return False
     # Both exposures independently need road texture, a matching two-tone
     # face and actual displacement compatible with the measured ego motion.
+    if min(heights) < 8:
+        # Short outlines require the same two measurable advances as
+        # continuously published components. No size vote is copied.
+        return (heights[-1] >= 6 and widths[-1] >= 14
+                and advancing_outline(second.image, first.image, b, a, second.warp)
+                and advancing_outline(image, second.image, c, b, transform))
     return (compact_ground_match(second.image, first.image, second.paved, middle, second.occupied,
                                  second.warp, anchor_box=a, require_advance=True)
             and compact_ground_match(image, second.image, pavement, outline, scene, transform,
@@ -320,11 +327,29 @@ class SurfaceEvidence:
         self.baseline = ()
         self.stationary = {}
         self.compact = {}
+        self.reacquiring = {}
         self.growing = {}
         self.views = ()
+        self.profiles = RoadProfiles()
+
+    @staticmethod
+    def _stopped_contact(image, pavement, ob, obstacles, anchor):
+        """Require a full new observation registered to the original moving view.
+
+        No speed integration across a gap. The identity matrix gives zero
+        predicted travel, so only independently measured local flow can
+        account for the residual brake pitch. Reject a displaced footprint.
+        """
+        if (ob.classification_source != 'contrast' or not anchor.multiple_views
+                or growth_observation(image, pavement, ob, obstacles) is None
+                or max(abs(i-j) for i, j in zip(ob.box, anchor.box)) > 2):
+            return False
+        return compact_ground_match(image, anchor.image, pavement, ob, obstacles, np.eye(3),
+                                    anchor_box=anchor.box, multiple_views=True, require_flow=True)
 
     def update(self, image, pavement, obstacles, camera, t, motion, speed, *, clear, low_height_m):
         prior_compact, self.compact = self.compact, {}
+        pending, self.reacquiring = self.reacquiring, {}
         growth, self.growing = self.growing, {}
         views, self.views = self.views, ()
         for ob in obstacles:
@@ -338,6 +363,18 @@ class SurfaceEvidence:
         # recycle camera buffers as soon as the analysis result is delivered.
         self.previous, self.previous_t = image.copy(), t
         self.baseline, self.stationary = (), {}
+        if (previous is not None and .35 < t-previous_t <= .40 and 0. <= speed <= .03
+                and not motion.valid):
+            # The motion estimator expired. Keep the brake applied, discard
+            # all ranging votes and require another *timely* stopped view.
+            # A missing detector exposure or stale rolling reference is final.
+            for ob in obstacles:
+                anchor = prior_compact.get(ob.track_id)
+                if (anchor is not None and anchor.image is previous and anchor.stopped_warp is None
+                        and .03 < anchor.speed <= 3. and sum(o.track_id == ob.track_id for o in obstacles) == 1
+                        and self._stopped_contact(image, pavement, ob, obstacles, anchor)):
+                    self.reacquiring[ob.track_id] = replace(anchor, stopped_box=tuple(ob.box))
+            return {}, {}
         if previous is None or not 0. < t-previous_t <= .35:
             return {}, {}
         dt = t-previous_t
@@ -351,10 +388,35 @@ class SurfaceEvidence:
         # Only motion can establish the correspondence. At rest a fresh
         # match of this same track can maintain it but cannot create it.
         for ob in obstacles:
-            if (ob.cls != 'object' or ob.track_id is None or not .05 <= dt <= .35
+            if (ob.cls != 'object' or ob.track_id is None
                     or not 0. <= speed <= 3. or sum(o.track_id == ob.track_id for o in obstacles) != 1):
                 continue
             anchor = prior_compact.get(ob.track_id)
+            if dt < .05:
+                # Too close in time for an independent height vote. Do not
+                # discard a fixed stationary reference solely because the
+                # camera delivered an extra exposure. Recheck the original
+                # moving view with road flow and both colours. No vote,
+                # motion estimate, range or new reference on this frame.
+                if (anchor is not None and anchor.stopped_warp is not None and anchor.stopped_box is not None
+                        and speed <= .03 and anchor.multiple_views and ob.classification_source == 'contrast'
+                        and same_road_component(image, previous, ob.box, anchor.stopped_box)
+                        and compact_ground_match(image, anchor.image, pavement, ob, obstacles,
+                                                 anchor.stopped_warp, anchor_box=anchor.box,
+                                                 multiple_views=True, require_flow=True)):
+                    self.compact[ob.track_id] = replace(anchor, stopped_box=tuple(ob.box))
+                continue
+            if ob.track_id in pending:
+                # Check both the original moving view and the preceding
+                # stopped view. The intervening exposure supplied no vote.
+                attempt = pending[ob.track_id]
+                if (speed <= .03 and motion.valid and abs(motion.observation_dt_s-dt) <= .01
+                        and abs(motion.yaw_rate_deg_s) < 6.
+                        and self._stopped_contact(image, pavement, ob, obstacles, attempt)
+                        and same_road_component(image, previous, ob.box, attempt.stopped_box)):
+                    self.compact[ob.track_id] = replace(attempt, stopped_warp=np.eye(3), stopped_box=tuple(ob.box))
+                    ob.compact_multiview = ob.compact_ground_match = True
+                continue
             multiple = anchor is not None and anchor.multiple_views
             if rolling and speed > .8 and not multiple:
                 box = growth_observation(image, pavement, ob, obstacles)
@@ -363,8 +425,10 @@ class SurfaceEvidence:
                     if chain and not advancing_outline(image, previous, box, chain[-1], transform):
                         chain = ()
                     self.growing[ob.track_id] = (*chain[-1:], box)
-                    if (len(chain) == 2 and box[2]-box[0] > chain[0][2]-chain[0][0]
-                            and box[3]-box[1] > chain[0][3]-chain[0][1]):
+                    if ((len(chain) == 2 and box[2]-box[0] > chain[0][2]-chain[0][0]
+                         and box[3]-box[1] > chain[0][3]-chain[0][1])
+                            or (anchor is None and not chain and self.views
+                                and _late_contact(views, image, pavement, ob, obstacles, transform))):
                         # A short face needs two independently registered
                         # advances before it can supply a ground contact.
                         self.compact[ob.track_id] = _MovingOutline(self.previous, box, speed, multiple_views=True)

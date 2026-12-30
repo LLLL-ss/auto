@@ -48,6 +48,32 @@ def _overlap(a, b):
     return np.count_nonzero(a & b)/max(1, np.count_nonzero(a | b))
 
 
+def complete_contact_width(image, box):
+    """Include an attached lateral fringe before tracking, ranging or voting.
+
+    Both masks must measure one compact contact with identical vertical
+    extent. A missing row, shadow or disconnected fleck cannot enlarge
+    an unresolved contact into a usable measurement.
+    """
+    x, y, r, b = box
+    w, h = r-x, b-y
+    pad = max(4, round(.007*image.shape[1]))
+    if not (8 <= h <= 24 and max(14, 1.5*h) <= w < 3*h
+            and min(x, y, image.shape[1]-r, image.shape[0]-b) >= pad):
+        return box
+    white, colour, shadow = _parts(image[y-pad:b+pad, x-pad:r+pad])
+    if shadow or white.sum() < .22*w*h or colour.sum() < .05*w*h:
+        return box
+    n, _, stats, _ = cv2.connectedComponentsWithStats((white | colour).astype(np.uint8))
+    if n != 2:
+        return box
+    left, top, width, height, area = map(int, stats[1])
+    if (top != pad or height != h or left not in (pad-1, pad)
+            or width != w+1 or not .35 <= area/(width*h) <= .8):
+        return box
+    return x+left-pad, y, x+left-pad+width, b
+
+
 def _matches(chip, predicted, *, stopped=False):
     white, colour, shadow = _parts(chip)
     old_white, old_colour, old_shadow = _parts(predicted)

@@ -10,6 +10,52 @@ from ruralav.perception.lamp_surface import (adjacent_prints, possible_lens, unl
 from ruralav.types import Obstacle, TrafficLamp
 
 
+@pytest.mark.parametrize('fault', ['none', 'reverse', 'same_level', 'missing', 'clipped', 'extra', 'strong',
+                                   'lit', 'red', 'green', 'white', 'corner', 'edge', 'dim', 'saturated',
+                                   'round', 'partial', 'uniform', 'texture', 'peer_lens'])
+def test_repeated_caption_needs_independent_unlit_pixels_on_both_faces(fault):
+    from ruralav.perception.lamp_surface import paired_caption
+
+    hsv = np.full((80, 180, 3), (0, 0, 90), np.uint8)
+    face = hsv[24:42, 38:49]
+    face[:] = (20, 125, 156)
+    face[4:6, 3:8] = face[10:12, 3:8] = (15, 110, 70)
+    face[7:9, 2:9] = (15, 15, 150)
+    peer = hsv[24:54, 20:32]
+    peer[:] = (11, 160, 148)
+    start = 3 if fault == 'same_level' else 14
+    peer[start:start+9, 2:11] = face[3:12, 1:10]
+    # An extended wall ends in a single pixel in the padded colour crop.
+    hsv[21:23, 50:53] = (0, 0, 222)
+    if fault == 'corner':
+        hsv[21, 50:53] = hsv[22, 51:53] = (0, 0, 95)
+    if fault == 'edge':
+        hsv[29, 36] = (0, 0, 224)
+    if fault == 'peer_lens':
+        peer[7, 6] = (28, 230, 208)
+    if fault == 'texture':
+        peer[:, :, 1] = 145
+    if fault == 'uniform':
+        peer[:] = (18, 115, 159)
+    pixel = dict(red=(0, 155, 175), green=(53, 155, 153), white=(0, 0, 248),
+                 dim=(22, 160, 182), saturated=(29, 242, 143))
+    if fault in pixel:
+        face[13, 5] = pixel[fault]
+    signal = TrafficLamp((38, 24, 49, 42), .4 if fault == 'strong' else .23, 'yellow',
+                         'round' if fault == 'round' else 'arrow', True, 18. if fault == 'partial' else 22.)
+    other = TrafficLamp((20, 24, 32, 54), .43, 'green' if fault == 'lit' else 'off', 'unknown', True, 0.)
+    lamps = [signal, other]
+    if fault == 'reverse':
+        lamps.reverse()
+    if fault == 'extra':
+        lamps.append(other)
+    if fault == 'missing':
+        lamps.pop()
+    if fault == 'clipped':
+        hsv = hsv[:, :51]
+    assert paired_caption(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), signal, lamps, 2) == (fault in ('none', 'reverse'))
+
+
 @pytest.mark.parametrize('fault', ['none', 'no_text', 'solid', 'covered', 'red', 'green', 'white',
                                    'amber', 'dim_core', 'small'])
 def test_caption_is_not_a_license_to_erase_a_lamp(fault):
@@ -144,6 +190,55 @@ def test_fixed_template_requires_current_detection_and_new_full_surface_pixels(i
     if issue == 'blank':
         now[:] = 135
     assert bool(panel.check(now, [], detected, 2)) == (issue == 'none')
+
+
+def _edge_print():
+    hsv = np.full((96, 160, 3), (0, 0, 90), np.uint8)
+    hsv[26:47, 98:108] = (20, 136, 184)
+    hsv[26:47, 99] = (20, 136, 60)
+    hsv[28:37, 98] = (18, 245, 130)
+    lamp = TrafficLamp((98, 26, 108, 47), .25, 'yellow', 'arrow', True, 25.)
+    return cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), lamp
+
+
+@pytest.mark.parametrize('fault', ['none', 'green', 'red', 'amber', 'white', 'dim', 'margin', 'missing',
+                                   'duplicate', 'occluded', 'shifted', 'strong', 'new_colour'])
+def test_fixed_edge_pigment_never_masks_new_light_or_missing_crop(fault):
+    from ruralav.perception.lamp_surface import AmberPanel
+    frame, lamp = _edge_print()
+    panel = AmberPanel.capture(frame, lamp, 1., 2)
+    assert panel is not None
+    off = replace(lamp, color='off', surface_verified=True, shape='unknown', size_px=0.)
+    assert panel.check(frame, [off], [off], 2)
+    pixels = {'green': (30, 235, 50), 'red': (30, 30, 220), 'amber': (5, 150, 219),
+              'white': (230, 230, 230), 'dim': (7, 97, 126), 'occluded': (45, 45, 45)}
+    if fault in pixels:
+        frame[37, 103] = pixels[fault]
+    if fault == 'margin':
+        frame[34, 109] = (10, 15, 220)
+    if fault == 'strong':
+        off = replace(off, score=.76)
+    if fault == 'shifted':
+        off = replace(off, box=(99, 26, 109, 47))
+    if fault == 'new_colour':
+        off = replace(off, color='red')
+    detections = [off] * {'missing': 0, 'duplicate': 2}.get(fault, 1)
+    assert bool(panel.check(frame, [off], detections, 2)) == (fault == 'none')
+
+
+def test_weak_unlit_match_cannot_renew_reference_or_suppress_another_colour():
+    from ruralav.perception.lamp_surface import PrintReference
+    frame, lamp = _edge_print()
+    off = replace(lamp, color='off', surface_verified=True)
+    ref = PrintReference.refresh_unlit(frame, off, .5, 2, None)
+    assert ref is not None and ref.verified
+    assert PrintReference.refresh_unlit(frame, replace(off, surface_verified=False), 1., 2, ref) is ref
+    assert ref.matches(frame, lamp, 1.1, 2, None)
+    assert not ref.matches(frame, lamp, 1.3, 2, None)
+    for colour in ('red', 'green'):
+        assert not ref.matches(frame, replace(lamp, color=colour), 1.1, 2, None)
+    frame[34, 106] = (0, 130, 230)
+    assert not ref.matches(frame, lamp, 1.1, 2, None)
 
 
 @pytest.mark.parametrize('fault', ['none', 'green', 'red', 'yellow', 'white', 'dim_peak',

@@ -21,7 +21,7 @@ import numpy as np
 from ..config import camera_vision_active, resolve_path
 from ..types import Obstacle
 from .occlusion_support import box_overlap
-from .pavement_patch import pavement_patch, same_road_component, same_stopped_patch
+from .pavement_patch import complete_contact_width, pavement_patch, same_road_component, same_stopped_patch
 from .passing import consistent_outline, same_outline
 
 log = logging.getLogger(__name__)
@@ -112,7 +112,7 @@ def _contrast_boxes(image, *, extend_near=False):
                 or np.mean(mask[ring][outside] > 0) > .03
                 or np.median(value[ring][outside]) > 168):
             continue
-        yield tuple(map(int, (x+left, y+top, u+left, v+top)))
+        yield complete_contact_width(image, (x+left, y+top, u+left, v+top))
 
 
 def _aligned_component(previous, current, minimum):
@@ -238,6 +238,26 @@ class _Track:
         scale = (t-self.last_t)/(self.last_t-stamp)
         predicted = tuple(cur+scale*(cur-prev) for cur, prev in zip(self.box, old))
         return .6 <= scale <= 1.6 and _iou(predicted, box) >= .45
+
+    def registered_growth(self, image, previous, box, t, max_gap):
+        """Associate only an expanding, unpublished three-view component."""
+        if (self.tid is not None or self.previous is None or len(self.hits) < 2
+                or not all(self.hits) or not .05 <= t-self.last_t <= min(.35, max_gap)):
+            return False
+        prior, before = self.previous
+        if not .05 <= self.last_t-before <= min(.35, max_gap):
+            return False
+        a, top, r, b = self.box
+        old = a+3, top+3, r-3, b-3
+        x, y, u, v = box
+        width, height = prior[2]-prior[0]-6, prior[3]-prior[1]-6
+        if (not 10 <= width <= r-a-6 <= u-x <= 2*width
+                or not 4 <= height <= b-top-6 <= v-y <= 2*height
+                or u-x < width+2 or v-y <= height
+                or min(v-old[3], b-prior[3]) < 3 or v-prior[3]+3 < 7
+                or abs(x+u-a-r) > width):
+            return False
+        return same_road_component(image, previous, box, old)
 
     def settled_texture(self, box, patch, t, *, padding):
         """Retain an already published component as its approach comes to rest.
@@ -877,9 +897,25 @@ class HazardDetector:
                                                near_edge=near_edge)
                             or (not near_edge and tr.settled_texture(padded, patch, t, padding=3))
                             or (not near_edge and tr.tid is not None and tr.hits[-1]
-                                and 0. < t-tr.last_t <= .35 and same_road_component(
+                                and 0. < t-tr.last_t <= .40
+                                # Between the motion and track deadlines only
+                                # re-identify a nearly stationary full face.
+                                # Never start a track, bridge a missing frame
+                                # or chain late observations in this branch.
+                                and (t-tr.last_t <= .35 or (
+                                    tr.previous is not None and 0. < tr.last_t-tr.previous[1] <= .35
+                                    and v-y >= 6 and u-x >= 14 and _iou(tr.box, padded) >= .80
+                                    and max(abs(i-j) for i, j in zip(tr.box, padded)) <= 2))
+                                and same_road_component(
                                     img, previous, box,
                                     (tr.box[0]+3, tr.box[1]+3, tr.box[2]-3, tr.box[3]-3))))]
+            # A short sampling interval can suppress one row of expansion.
+            # For a tentative track require actual growth over three
+            # exposures, a downward step on both intervals and independent
+            # measurements of the adjacent pavement. Keep the usual
+            # uniqueness, clutter and publication checks below.
+            if not matches and not near_edge and previous is not None:
+                matches = [tr for tr in prior if tr.registered_growth(img, previous, box, t, self.max_gap)]
             candidates.append((box, padded, patch, matches, near_edge))
             if len(candidates) > 12:
                 return  # cluttered road markings
@@ -947,7 +983,7 @@ class HazardDetector:
             # probability. Retain a distinct provenance for review.
             out.append(Obstacle(track_id=tr.tid, cls="object", score=0., box=box,
                                 classification_source="contrast"))
-        if any(tr.tid is not None for tr in self.contrast_tracks):
+        if any(tr.tid is not None or tr.previous is not None for tr in self.contrast_tracks):
             self.contrast_image = img.copy()
 
     def approaching_candidates(self, t):
