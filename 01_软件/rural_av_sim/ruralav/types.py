@@ -304,6 +304,10 @@ class Obstacle:
     compact_multiview: bool = False      # 同一轮廓在移动中有两次独立的路面配准
     compact_box: tuple | None = None    # 与本帧检测框唯一对应的双色轮廓，保留完整检测框测高
 
+    # Current full extents reprojected into two independently registered road views.
+    road_profile_m: tuple | None = None
+    road_profile_key: tuple | None = None  # 同帧编号、实测外框及轮廓，禁止变化后沿用测量
+
     @property
     def distance_caveat(self) -> str:
         """Diagnostic detail for tooltips and export, not part of the visible distance line."""

@@ -115,6 +115,12 @@ def _contrast_boxes(image, *, extend_near=False):
         yield complete_contact_width(image, (x+left, y+top, u+left, v+top))
 
 
+def _outline(padded):
+    """Strip only the three-pixel appearance ring from a component track."""
+    x, y, r, b = padded
+    return x+3, y+3, r-3, b-3
+
+
 def _aligned_component(previous, current, minimum):
     """Require inverse offsets for the same one-pixel registration in both directions."""
     if min(previous.std(), current.std()) < 24.:
@@ -134,13 +140,14 @@ def _aligned_component(previous, current, minimum):
 
 
 class _Track:
-    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown", "previous", "patch", "turn_pending")
+    __slots__ = ("tid", "box", "cls", "hits", "last_t", "shown", "previous", "patch", "turn_pending", "paired_outline")
 
     def __init__(self, tid, box, cls, t, window):
         self.tid, self.box, self.cls, self.last_t, self.shown = tid, box, cls, t, False
         self.hits = deque([True], maxlen=window)
         self.previous = self.patch = None
         self.turn_pending = False
+        self.paired_outline = None
 
     def texture_matches(self, img, box, *, strict=False):
         """Validate a current measurement using only pixels inside the two boxes."""
@@ -837,27 +844,64 @@ class HazardDetector:
     def _first_publication(track, component, prior_network, *, aligned=False, images=None):
         """A provisional detector track must agree on the preceding exposure too."""
         if track not in prior_network:
-            return len(track.hits) == 1
-        if (track.previous is None or component.previous is None or not all(track.hits)
-                or track.previous[1] != component.previous[1]):
+            if len(track.hits) != 1:
+                return False
+            current = _outline(component.box)
+            if _iou(current, track.box) >= .75:
+                return True
+            # A single strong neural observation may include more ground
+            # below the face. Require continuity on both road flanks before
+            # transferring an ID. The new detector retains its full extent.
+            if not aligned or component.previous is None or images is None:
+                return False
+            padded, stamp = component.previous
+            prior = _outline(padded)
+            return (0. < track.last_t-stamp <= .35 and all(component.hits)
+                    and not any(_iou(last, prior) > 0. for last, _ in prior_network.values())
+                    and same_road_component(*images, current, prior))
+        if component.previous is None:
             return False
-        (x, y, u, v), _ = component.previous
-        box = (x+3, y+3, u-3, v-3)  # remove the texture alignment ring
+        padded, when = component.previous
+        box = _outline(padded)
         matches = [k for k, (last, _) in prior_network.items() if _iou(last, box) > 0.]
         if matches != [track] or not prior_network[track][1]:
             return False
+        if track.previous is None:
+            # A neural miss can bridge one frame only when the independent
+            # contour was published on every exposure and never changed ID.
+            if track.paired_outline is None or images is None or not aligned or not all(component.hits):
+                return False
+            tid, stamp = track.paired_outline
+            return (tid == component.tid and stamp < when < track.last_t <= stamp+.4
+                    and tuple(track.hits)[-3:] == (True, False, True)
+                    and same_road_component(*images, _outline(component.box), box))
+        if track.previous[1] != when:
+            return False
         prior = track.previous[0]
         overlap = _iou(prior, box)
+        if not all(track.hits):
+            # A provisional detector may have missed an earlier view. Only
+            # the uninterrupted, published component can supply identity.
+            # Both latest neural observations must agree independently.
+            if (not aligned or images is None or overlap < .75 or not all(component.hits)
+                    or len(track.hits) < 2 or not all(tuple(track.hits)[-2:])
+                    or not 0. < track.last_t-track.previous[1] <= .35):
+                return False
+            return same_road_component(*images, _outline(component.box), box)
         if overlap >= .75 or (aligned and same_outline(box, prior)):
             return True
         # If the neural crop was offset on the preceding exposure, require
         # two independent observations: this exposure's strict overlap and
         # road-registered continuity of both colours between the two frames.
         # The prior rectangle is never a height or range measurement here.
+        # Allow depth-axis expansion on the provisional rectangle only.
+        # Its whole width and far edge must agree with the earlier contour,
+        # and the present detection must now be tightly aligned.
+        overhang = (overlap >= .65 and all(abs(box[i]-prior[i]) <= 1. for i in (0, 1, 2))
+                    and 0. < prior[3]-box[3] <= min(4., .4*(box[3]-box[1])))
         if (aligned and images is not None and 0. < track.last_t-track.previous[1] <= .35
-                and consistent_outline(box, prior)):
-            left, top, right, bottom = component.box
-            if same_road_component(*images, (left+3, top+3, right-3, bottom-3), box):
+                and (consistent_outline(box, prior) or overhang)):
+            if same_road_component(*images, _outline(component.box), box):
                 return True
         # FP16 and FP32 corners can straddle the same pixel centre. For
         # identity only, compare the previous exposure on its sample grid.
@@ -877,6 +921,11 @@ class HazardDetector:
                 or not any(self.names[c] == "object" for c in self.class_ids)):
             return
         candidates = []
+        # Keep the last unambiguous pairing for a provisional neural track.
+        # A new hit supersedes it. A missed contour cannot reproduce its ID.
+        for k in self.tracks:
+            if k.last_t == t and not k.shown:
+                k.paired_outline = None
         extend = any(k.tid is not None and 0. < t-k.last_t <= self.max_gap for k in prior)
         for box in _contrast_boxes(img, extend_near=extend):
             if (box_overlap(occlusion_mask, np.asarray(box)) > 0.
@@ -906,9 +955,7 @@ class HazardDetector:
                                     tr.previous is not None and 0. < tr.last_t-tr.previous[1] <= .35
                                     and v-y >= 6 and u-x >= 14 and _iou(tr.box, padded) >= .80
                                     and max(abs(i-j) for i, j in zip(tr.box, padded)) <= 2))
-                                and same_road_component(
-                                    img, previous, box,
-                                    (tr.box[0]+3, tr.box[1]+3, tr.box[2]-3, tr.box[3]-3))))]
+                                and same_road_component(img, previous, box, _outline(tr.box))))]
             # A short sampling interval can suppress one row of expansion.
             # For a tentative track require actual growth over three
             # exposures, a downward step on both intervals and independent
@@ -960,7 +1007,6 @@ class HazardDetector:
                             and sum(_iou(c[0], ob.box) > 0. for c in candidates) == 1):
                         fresh = next((k for k in self.tracks if k.tid == ob.track_id
                                       and k.last_t == t and k.shown
-                                      and (_iou(box, ob.box) >= .75 or k in prior_network)
                                       and self._first_publication(k, tr, prior_network, aligned=aligned,
                                                                   images=(img, previous))), None)
                         if fresh is not None:
@@ -979,6 +1025,15 @@ class HazardDetector:
             if tr.tid is None:
                 tr.tid = self.next_id
                 self.next_id += 1
+            provisional = [k for k in self.tracks if k.last_t == t and not k.shown
+                           and _iou(k.box, box) > 0.]
+            if len(provisional) == 1:
+                k, = provisional
+                if (k.cls == 'object' and consistent_outline(box, k.box) and _iou(k.box, box) >= .70
+                        and sum(_iou(c[0], k.box) > 0. for c in candidates) == 1
+                        and tr.previous is not None and 0. < t-tr.previous[1] <= .35
+                        and same_road_component(img, previous, box, _outline(tr.previous[0]))):
+                    k.paired_outline = (tr.tid, t)
             # This is a corroborated visual component, with no YOLO
             # probability. Retain a distinct provenance for review.
             out.append(Obstacle(track_id=tr.tid, cls="object", score=0., box=box,

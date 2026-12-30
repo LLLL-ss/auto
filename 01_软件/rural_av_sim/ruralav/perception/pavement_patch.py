@@ -138,7 +138,7 @@ def _predict(previous, transform, box, pad, offset):
     return cv2.warpPerspective(previous, local, (r-x+2*pad, b-y+2*pad))
 
 
-def _road_flow(image, previous, box, anchor, pad):
+def _road_flow(image, previous, box, anchor, pad, *, prealigned=False):
     """Fit local road motion from independent texture on both sides of a contact.
 
     Brake pitch and asynchronous speed samples can invalidate the translational
@@ -146,7 +146,10 @@ def _road_flow(image, previous, box, anchor, pad):
     """
     x, y, r, b = box
     side, margin = max(3*(r-x), 32+pad+1), max(24, 8*pad)
-    left, top, right, bottom = x-side, y-margin, r+side, b+margin
+    # After an explicit plane warp residual flow is local. Keep unrelated
+    # structure below the road out of the coarse pyramid levels.
+    bottom = b + (min(margin, 5*pad) if prealigned else margin)
+    left, top, right = x-side, y-margin, r+side
     if min(left, top) < 0 or right > image.shape[1] or bottom > image.shape[0]:
         return None
     here, prior = [cv2.cvtColor(frame[top:bottom, left:right], cv2.COLOR_BGR2GRAY)
@@ -163,7 +166,7 @@ def _road_flow(image, previous, box, anchor, pad):
     points = cv2.goodFeaturesToTrack(here, 120, .01, 4, mask=mask, blockSize=5)
     if points is None or len(points) < 16:
         return None
-    opts = dict(winSize=(13, 13), maxLevel=3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, .03))
+    opts = dict(winSize=(13, 13), maxLevel=1 if prealigned else 3, criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, .03))
     old, ok, error = cv2.calcOpticalFlowPyrLK(here, prior, points, None, **opts)
     back, valid, _ = cv2.calcOpticalFlowPyrLK(prior, here, old, None, **opts)
     stable = ((ok & valid).ravel().astype(bool) & (error.ravel() < 10.)
@@ -247,12 +250,30 @@ def same_road_component(image, previous, box, prior):
     a, t, u, v = prior
     w, h = u-a, v-t
     if not (w >= 10 and 4 <= h <= 24 and w-1 <= r-x <= 1.25*w+1
-            and h-1 <= b-y <= 1.5*h+1 and -2 <= b-v <= 2*h
+            and h-1 <= b-y <= 1.5*h+1 and -2 <= b-v <= 3*h
             and abs(x+r-a-u) <= w):
         return False
     pad = max(4, round(.007*image.shape[1]))
-    flow = _road_flow(image, previous, box, prior, pad)
-    return _projected_face(image, previous, box, prior, pad, flow)
+    if b-v <= 2*h:
+        flow = _road_flow(image, previous, box, prior, pad)
+        if _projected_face(image, previous, box, prior, pad, flow):
+            return True
+    if b-v <= pad or r-x <= w or b-y <= h:
+        return False
+    # Initialise isotropic zoom using the wider (less quantised) axis.
+    # If that produces no road fit, combine the two independent scale
+    # estimates on a plane. A valid fit with a disagreeing face is final.
+    lateral = (r-x)/w
+    for scale in (lateral, .5*(lateral + np.sqrt((b-y)/h))):
+        shift = np.float64([[scale, 0, (x+r-scale*(a+u))/2],
+                            [0, scale, (y+b-scale*(t+v))/2], [0, 0, 1]])
+        aligned = cv2.warpPerspective(previous, shift, image.shape[1::-1])
+        origin = cv2.perspectiveTransform(np.float64(prior).reshape(2, 1, 2), shift).ravel()
+        fitted = _road_flow(image, aligned, box, origin, pad)
+        if fitted is not None:
+            return (1.02 < fitted[0, 0]*scale <= 1.25 and fitted[0, 0]+.04 < fitted[1, 1] <= 1.5/scale
+                    and _projected_face(image, previous, box, prior, pad, fitted @ shift))
+    return False
 
 
 def growth_observation(image, pavement, ob, obstacles):

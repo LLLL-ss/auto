@@ -4493,7 +4493,12 @@ class TrafficLightRecognizer:
                      or (not self.single_red_votes and not self.stop_votes
                          and (_paired_lower_flecks(img, visible[0])
                               or pale_overhead_reflector(img, visible[0])
-                              or adjacent_ink_strips(img, visible[0], lamps)
+                              or adjacent_ink_strips(
+                                  img, visible[0], lamps,
+                                  current_pair=(current_amber and not weak_red
+                                                and len(lamps) == len(current_boxes)
+                                                and sum(l.relevant for l in lamps) == 2
+                                                and all(row[1] == 'none' for row in self.history)))
                               or narrow_cool_print(img, visible[0])
                               or bordered_amber_graphic(img, visible[0])
                               or extended_amber_print(img, visible[0], _LAMP_PAD)

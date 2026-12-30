@@ -39,6 +39,12 @@ class VisualStop(StopTarget):
                 if other.distance_m < self.distance_m:
                     # Keep the queue label and gap, but a near bar still
                     # requires braking even at a very low rolling speed.
+                    if math.isfinite(self.coast_range_m):
+                        # Selecting a shorter vehicle gap cannot restore power
+                        # during a coast-only observation of the stop bar.
+                        queue = other if isinstance(other, VisualStop) else VisualStop(**vars(other))
+                        return replace(queue, coast_range_m=self.coast_range_m,
+                                       stop_bar_m=min(other.stop_bar_m, self.distance_m))
                     if self.distance_m <= 2.65 and self.distance_m < other.stop_bar_m:
                         return replace(other, stop_bar_m=self.distance_m)
                     return other

@@ -12,8 +12,11 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .passing import HazardAssessor, _usable_height_observation, object_size, registered_range
-from .pavement_patch import _matches, _predict, _road_flow
+from .passing import HazardAssessor, _usable_height_observation, contact_key, object_size, registered_range
+from .pavement_patch import (_matches, _overlap, _parts, _paved, _predict, _register, _road_flow,
+                             _strips, same_road_component)
+from .road_loss import ego_ground_homography
+from .occlusion import box_iou
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,10 @@ class _View:
     ground: float
 
 
+def camera_geometry(cam):
+    return (cam.width, cam.height, cam.fx, cam.fy, cam.cx, cam.cy, cam.pitch, cam.yaw, cam.height_m)
+
+
 def _corners(box):
     x, y, u, v = box
     return np.float64([(x, y), (u, y), (u, v), (x, v)]).reshape(4, 1, 2)
@@ -32,6 +39,14 @@ def _corners(box):
 
 def _bounds(points):
     return np.r_[points.min(axis=0), points.max(axis=0)]
+
+
+def _project_extent(cam, now, old, flow, size):
+    # Include every corner of both exposures and half a pixel on each edge.
+    # The foreground mask can never crop a taller detector rectangle.
+    back = cv2.perspectiveTransform(_corners(now.extent), np.linalg.inv(flow))
+    extent = _bounds(np.vstack((back, _corners(old.extent)))[:, 0]) + [-.5, -.5, .5, .5]
+    return object_size(cam, extent, size)
 
 
 def _profile(now, views, cam, size, pad):
@@ -60,11 +75,7 @@ def _profile(now, views, cam, size, pad):
         if (not _matches(chip, predicted)
                 or not cv2.matchTemplate(chip, predicted, cv2.TM_CCOEFF_NORMED)[0, 0] >= .90):
             return None
-        # Include ALL corners, both detectors, both exposures and half a
-        # sample on each edge. Never crop a taller box to the colour mask.
-        back = cv2.perspectiveTransform(_corners(now.extent), np.linalg.inv(flow))
-        extent = _bounds(np.vstack((back, _corners(old.extent)))[:, 0]) + [-.5, -.5, .5, .5]
-        width, height = object_size(cam, extent, size)
+        width, height = _project_extent(cam, now, old, flow, size)
         if not (0. < width < np.inf and 0. < height < np.inf):
             return None
         widths.append(width)
@@ -85,7 +96,7 @@ class RoadProfiles:
 
     def measure(self, image, obstacles, cam, speed, t, previous_t, bottom):
         prior, self.moving = self.moving, {}
-        geometry = (cam.width, cam.height, cam.fx, cam.fy, cam.cx, cam.cy, cam.pitch, cam.yaw, cam.height_m)
+        geometry = camera_geometry(cam)
         if self.stamp != previous_t or geometry != self.geometry:
             prior = {}
         self.stamp, self.geometry = t, geometry
@@ -130,3 +141,218 @@ class RoadProfiles:
             elif views:
                 self.moving[ob.track_id] = history
         return results
+
+
+@dataclass(frozen=True)
+class _Contact:
+    image: np.ndarray
+    outline: tuple
+    extent: tuple
+    depth: float
+    odometer: float
+
+
+def _face(image, pavement, obstacles, ob, outlines, pad):
+    """One fully visible, isolated component. Never crop a network extent."""
+    if (ob.cls != 'object' or ob.original_cls not in ('', 'object') or ob.track_id is None
+            or ob.detection_source != 'detector' or ob.observation_age_s != 0.
+            or ob.wiper_overlap or ob.wiper_contact_occluded
+            or sum(o.track_id == ob.track_id for o in obstacles) != 1
+            or not np.isfinite(ob.box).all()):
+        return None
+    if ob.classification_source == 'contrast' and ob.score == 0.:
+        box = tuple(map(round, ob.box))
+    elif ob.classification_source == 'detector' and .1 <= ob.score <= 1.:
+        matches = [b for b in outlines if box_iou(b, ob.box) > 0.]
+        if len(matches) != 1:
+            return None
+        box, = matches
+        if (ob.compact_box is not None and tuple(ob.compact_box) != box
+                or box_iou(box, ob.box) < .60 or max(abs(a-b) for a, b in zip(box, ob.box)) > 3.):
+            return None
+    else:
+        return None
+    x, y, r, b = box
+    width, height = r-x, b-y
+    if not (4 <= height <= 26 and 10 <= width <= 3.5*height and width >= height):
+        return None
+    side, margin = max(3*width, 32+pad+1), max(24, 8*pad)
+    if not _paved(image, pavement, (x-side, y-margin, r+side, b+margin), ob, obstacles):
+        return None
+    white, colour, shadow = _parts(image[y-pad:b+pad, x-pad:r+pad])
+    if shadow or white.sum() < .22*width*height or colour.sum() < max(4, .05*width*height):
+        return None
+    n, _, stats, _ = cv2.connectedComponentsWithStats((white | colour).astype(np.uint8))
+    if n != 2:
+        return None
+    u, v, w, h, area = map(int, stats[1])
+    bounds = x-pad+u, y-pad+v, x-pad+u+w, y-pad+v+h
+    if max(abs(a-b) for a, b in zip(box, bounds)) > 1 or not .35 <= area/(width*height) <= .80:
+        return None
+    full = _bounds(np.vstack([_corners(k) for k in (box, bounds, ob.box)])[:, 0])
+    return box, tuple(full)
+
+
+def _register_contact(cam, now, old, pad):
+    """Use the contact to initialise LK, and surrounding road texture to measure motion."""
+    advance = old.depth-now.depth
+    travel = now.odometer-old.odometer
+    if not .25 < travel < 2.5 or abs(advance-travel) > .20+.25*travel:
+        return None
+    warp = ego_ground_homography(cam, 1., advance, 0.)
+    if warp is None:
+        return None
+    expected = _bounds(cv2.perspectiveTransform(_corners(old.outline), warp)[:, 0])
+    if np.max(np.abs(expected-now.outline)) > 5.:
+        return None
+    aligned = cv2.warpPerspective(old.image, warp, now.image.shape[1::-1])
+    residual = _road_flow(now.image, aligned, now.outline, expected, pad, prealigned=True)
+    if residual is None:
+        # The bonnet may leave too few corners below the footprint. Two
+        # shifted pairs of asphalt strips must agree away from the object.
+        y = now.outline[1]
+        strips = [(a, y-(d-t)//2, u, y+(d-t)//2) for a, t, u, d in _strips(now.outline, pad)]
+        above = [(a, t-3*pad, u, d-3*pad) for a, t, u, d in strips]
+        offsets = [_register(now.image, old.image, warp, pair, pad) for pair in (strips, above)]
+        if None in offsets or np.max(np.ptp(offsets, axis=0)) > 1.:
+            return None
+        residual = np.eye(3)
+        residual[:2, 2] = np.mean(offsets, axis=0)
+    if np.max(np.abs(residual[:2, :2]-np.eye(2))) > .06:
+        return None
+    flow = residual @ warp
+    outline = _bounds(cv2.perspectiveTransform(_corners(old.outline), flow)[:, 0])
+    if np.max(np.abs(outline-now.outline)) > 1.8:
+        return None
+    x, y, r, b = now.outline
+    chip = now.image[y-pad:b+pad, x-pad:r+pad]
+    predicted = _predict(old.image, flow, now.outline, pad, (0., 0.))
+    if not _matches(chip, predicted):
+        return None
+    if cv2.matchTemplate(chip, predicted, cv2.TM_CCOEFF_NORMED)[0, 0] < .90:
+        # Sampling a narrow colour boundary at two scales changes raw
+        # pixel values. Require both masks plus agreement at a common blur.
+        white, colour, _ = _parts(chip)
+        a, c, _ = _parts(predicted)
+        filtered = [cv2.GaussianBlur(im, (3, 3), .8) for im in (chip, predicted)]
+        if (_overlap(white, a) < .65 or _overlap(colour, c) < .60
+                or _overlap(white | colour, a | c) < .80
+                or not cv2.matchTemplate(*filtered, cv2.TM_CCOEFF_NORMED)[0, 0] >= .93):
+            return None
+    return _project_extent(cam, now, old, flow, (cam.width, cam.height))
+
+
+class ContactHistory:
+    """Keep spatially distinct exposures independent of detector label changes.
+
+    Each result compares the present foreground to two different views.
+    Ranging and clearance still vote on each exposure, including at rest.
+    Missing or ambiguous observations drop the corresponding history.
+    """
+
+    def __init__(self):
+        self.tracks = {}
+        self.stopped = {}
+        self.late = False
+        self.geometry = self.stamp = None
+        self.travel = self.speed = 0.
+
+    def add_approach(self, cam, ob, views, pair, step):
+        """Keep up to two raw proposals for fresh registration to a later observation."""
+        saved = self.tracks.get(ob.track_id, ())
+        if len(saved) != 1 or len(views) != 2 or saved[0].outline != tuple(ob.box):
+            return
+        current = saved[0]
+        pad = max(4, round(.007*cam.width))
+        earlier = []
+        for view, prior in zip(reversed(views), reversed(pair)):
+            if view.geometry != self.geometry:
+                return
+            face = _face(view.image, view.paved, [*view.occupied, prior], prior, (), pad)
+            if face is None:
+                return
+            box, extent = face
+            depth, _ = cam.image_to_ground([.5*(box[0]+box[2])], [box[3]])
+            if (not current.depth < depth[0] <= 6. or current.outline[3]-box[3] < 3
+                    or not .04 <= step <= 1.05):
+                return
+            current = _Contact(view.image, box, extent, float(depth[0]), current.odometer-step)
+            earlier.append(current)
+            step = view.step
+        self.tracks[ob.track_id] = (*reversed(earlier), *saved)
+
+    def observe(self, image, pavement, obstacles, cam, t, motion, speed, outlines):
+        prior, self.tracks = self.tracks, {}
+        geometry = camera_geometry(cam)
+        dt = t-self.stamp if self.stamp is not None else 0.
+        fixed, self.stopped = self.stopped, {}
+        timely = (.05 <= dt <= .35 and motion.valid and abs(motion.observation_dt_s-dt) <= .01
+                  and abs(motion.yaw_rate_deg_s) < 6.)
+        # A short interval or one expired motion estimate can only preserve
+        # a stationary image reference. Never advance a vote or integrate
+        # stationary flow. Re-register the original moving views next time.
+        checking = (0. <= speed <= .03 and 0. <= self.speed <= .03 and not self.late
+                    and (0. < dt < .05 or (.35 < dt <= .40 and not motion.valid)))
+        if self.geometry != geometry or not (timely or checking):
+            prior = {}
+        self.late = dt > .35
+        self.geometry, self.stamp = geometry, t
+        self.travel = self.travel+.5*(self.speed+speed)*dt if prior and 0. <= speed <= 3. else 0.
+        self.speed = speed
+        if (pavement is None or not 0. <= speed <= 3. or cam.H is not None or cam.dist is not None
+                or image.shape[:2] != (cam.height, cam.width)):
+            return
+        pad = max(4, round(.007*cam.width))
+        for ob in obstacles:
+            face = _face(image, pavement, obstacles, ob, outlines, pad)
+            if face is None:
+                continue
+            box, extent = face
+            x, y, r, b = box
+            depth, _ = cam.image_to_ground([(x+r)*.5], [b])
+            if not 1.5 <= depth[0] <= 6.:
+                continue
+            now = _Contact(image, box, extent, float(depth[0]), self.travel)
+            history = prior.get(ob.track_id, ())
+            if not timely:
+                anchor = fixed.get(ob.track_id)
+                if (history and checking and anchor is not None
+                        and max(abs(a-b) for a, b in zip(now.extent, anchor.extent)) <= 1.
+                        and same_road_component(image, anchor.image, box, anchor.outline)):
+                    self.stopped[ob.track_id] = anchor
+                    self.tracks[ob.track_id] = history
+                elif speed > .03:
+                    self.tracks[ob.track_id] = (now,)
+                continue
+            if history:
+                prev = history[-1].outline
+                if abs(x+r-prev[0]-prev[2]) > r-x or not -3 <= b-prev[3] <= 3*(b-y):
+                    history = ()
+            eligible = [old for old in history if 1.15 <= old.depth/now.depth <= 1.65
+                        and b-old.outline[3] >= 12 and b-y >= 1.3*(old.outline[3]-old.outline[1])
+                        and old.outline[2]-old.outline[0] < r-x and now.odometer-old.odometer > .25]
+            if b-y >= 6 and r-x >= 14 and len(eligible) >= 2:
+                # A wider baseline reduces foreshortening. Prefer two views
+                # near a doubling of longitudinal resolution, independently
+                # of which ones suggest the lowest height.
+                eligible.sort(key=lambda old: abs((old.depth/now.depth)**2-2.))
+                measurements = []
+                for old in eligible[:4]:
+                    measurement = _register_contact(cam, now, old, pad)
+                    if measurement is not None:
+                        measurements.append(measurement)
+                    if len(measurements) == 2:
+                        break
+                if len(measurements) == 2 and all(min(m) > 0. and np.isfinite(m).all() for m in measurements):
+                    ob.road_profile_m = tuple(map(float, np.max(measurements, axis=0)))
+                    ob.compact_ground_match = ob.compact_multiview = True
+                    if ob.classification_source == 'detector':
+                        ob.compact_box = box
+                    ob.road_profile_key = contact_key(ob)
+                    if speed <= .03:
+                        self.stopped[ob.track_id] = fixed.get(ob.track_id, now)
+            if speed > .03 and (not history or (b-history[-1].outline[3] >= 3
+                                                and self.travel-history[-1].odometer >= .04)):
+                history = (*history[-11:], now)
+            if history:
+                self.tracks[ob.track_id] = history

@@ -36,7 +36,7 @@ FILES = (
         "selfcalib/egomotion", "selfcalib/tracks",
         "geometry/__init__", "geometry/camera", "geometry/calibration", "geometry/horizon", "geometry/poly")),
     *(f"ruralav/planning/{name}.py" for name in (
-        "advisory", "anchored_guidance", "camera_decision", "corridor_steering", "geometric_reasoning", "guidance_selection",
+        "advisory", "anchored_guidance", "braking", "camera_decision", "corridor_steering", "geometric_reasoning", "guidance_selection",
         "local_cruise", "marked_lane", "observation", "paired_support", "prediction", "reference_filter",
         "road_guidance", "road_preview", "roaming", "steering_wheel", "steering", "verge_confidence", "visual_stop")),
     *(f"ruralav/perception/{name}.py" for name in (

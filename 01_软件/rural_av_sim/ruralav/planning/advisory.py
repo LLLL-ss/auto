@@ -49,6 +49,7 @@ from typing import NamedTuple
 
 from ..perception.occlusion import box_iou
 from ..types import Advisory, Obstacle, RoadGeometry
+from .braking import MAX_CAMERA_AGE_S, braking_speed
 from .visual_stop import APPROACH_LIMIT_MPS, VisualStop
 
 # PASS ranks above LOST: standing behind a vehicle hides the road, which is expected and not the thing to report.
@@ -93,8 +94,21 @@ def stop_place_text(stop) -> str:
     return text
 
 
-def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, decel, signal_near):
-    """Check this exposure's stopping margin, also used when fresher speed feedback arrives."""
+class StopApproach(NamedTuple):
+    remaining_m: float
+    throttle_limit_mps: float
+    coast_only: bool
+
+
+def stop_approach(signal, speed_mps, *, verified_path, moving, reaction, decel, signal_near):
+    """Resolve one bumper-relative stop bound for the planner and every speed sample.
+
+    A return value permits an existing rolling approach only. The independent
+    visibility limit, path, restart interlock and other blockers still apply.
+    """
+    if not (0. <= reaction < math.inf and 0. < decel < math.inf
+            and 0. <= moving < math.inf and 0. <= signal_near < math.inf):
+        return None
     stop = getattr(signal, 'stop', None)
     tracked = isinstance(stop, VisualStop)
     # A queue target is the safe gap behind a visible vehicle. It needs a
@@ -126,57 +140,70 @@ def can_approach_stop(signal, speed_mps, *, verified_path, moving, reaction, dec
     if (not verified_path or not rolling_floor < speed_mps < APPROACH_LIMIT_MPS
             or stop is None or stop.reached or not signal.enabled or signal.turning
             or signal.state not in ('red', 'yellow')):
-        return False
-    margin = speed_mps*reaction + speed_mps*speed_mps/(2.*decel) + 1.5
+        return None
+    # The braking boundary is a hard veto. Taper power earlier so rolling
+    # down to a line does not alternate between full demand and a hard stop.
+    brake = speed_mps*reaction + speed_mps*speed_mps/(2.*decel)
+    coast = tracked and math.isfinite(stop.coast_range_m)
+
+    def bound(distance, *, bar=math.inf, floor=0.):
+        if not (math.isfinite(distance) and distance > max(floor, brake+1.5)
+                and bar > max(2.65, brake+1.5)):
+            return None
+        # Budget another camera interval for propulsion only. The original
+        # stop margin above always applies, including to new chassis data.
+        span = min(distance, bar)-1.5
+        cap = min(5.5/3.6, braking_speed(span, reaction+MAX_CAMERA_AGE_S, decel))
+        return StopApproach(min(distance, bar), cap, coast)
+
     if stop.kind == 'lead_vehicle':
-        if getattr(stop, 'stop_bar_m', math.inf) <= max(2.65, margin):
-            return False
-        fresh_signal = signal.raw_state == signal.state and signal.observation_age_s == 0.
-        held_signal = (signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4)
-        queue_age = getattr(stop, 'observation_age_s', math.inf)
-        if not (fresh_signal or held_signal) or not 0. <= queue_age <= 1.5:
-            return False
-        # A brief lamp miss may bridge a camera exposure only while the same
-        # queue target is still recent. Subtract the possible travel during
-        # that gap so a cached range cannot authorize driving past the car.
-        distance = stop.distance_m - max(speed_mps, 0.) * max(queue_age, signal.observation_age_s)
-        return math.isfinite(distance) and distance > margin
-    if tracked and math.isfinite(stop.coast_range_m):
+        fresh = signal.raw_state == signal.state and signal.observation_age_s == 0.
+        missed = signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4
+        age = getattr(stop, 'observation_age_s', math.inf)
+        if not (fresh or missed) or not 0. <= age <= 1.5:
+            return None
+        # The queue gap already excludes the requested vehicle stand-off.
+        distance = stop.distance_m - speed_mps*max(age, signal.observation_age_s)
+        return bound(distance, bar=getattr(stop, 'stop_bar_m', math.inf))
+    if coast:
+        if not stop.approach:
+            return None
+        yellow = (signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
+                  and 0. <= signal.observation_age_s <= 1.)
+        current_red = signal.state == signal.raw_state == 'red' and signal.observation_age_s == 0.
         if stop.kind == 'stop_line':
-            # Only a newly measured bar in front of a repeated crossing.
-            # The actuator sees the finite coast range and cuts throttle.
-            return (stop.approach and signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
-                    and 0. <= signal.observation_age_s <= 1. and stop.segment_px is not None
-                    and stop.distance_m == stop.coast_range_m and stop.distance_m > max(8., margin))
-        if stop.kind == 'crosswalk':
-            yellow = (signal.state == 'yellow' and signal.raw_state in ('yellow', 'red')
-                      and 0. <= signal.observation_age_s <= 1.)
-            current_red = (signal.state == signal.raw_state == 'red' and signal.observation_age_s == 0.
-                           and math.isfinite(stop.row_v) and stop.coast_range_m <= stop.distance_m-3.6)
-            return (stop.approach and (yellow or current_red) and math.isfinite(stop.distance_m)
-                    and stop.distance_m > 15. and max(margin, 11.) < stop.coast_range_m < stop.distance_m)
-        current_red = (signal.raw_state == 'red' and signal.observation_age_s == 0.
-                       and math.isfinite(signal.light_distance_m) and signal.light_distance_m >= stop.coast_range_m)
-        return (stop.kind == 'none' and stop.approach and signal.state == 'red'
-                and (current_red or (signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4)
-                     or (stop.side_arrow_only and signal.raw_state == 'yellow'
-                         and 0. < signal.observation_age_s <= .4))
-                and margin < 8. and stop.coast_range_m > max(signal_near, margin))
+            if yellow and stop.segment_px is not None and stop.distance_m == stop.coast_range_m:
+                return bound(stop.coast_range_m, floor=8.)
+        elif stop.kind == 'crosswalk':
+            red = current_red and math.isfinite(stop.row_v) and stop.coast_range_m <= stop.distance_m-3.6
+            if (yellow or red) and max(15., stop.coast_range_m) < stop.distance_m < math.inf:
+                return bound(stop.coast_range_m, floor=11.)
+        elif stop.kind == 'none' and signal.state == 'red' and brake+1.5 < 8.:
+            if ((current_red and stop.coast_range_m <= signal.light_distance_m < math.inf)
+                    or (signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4)
+                    or (stop.side_arrow_only and signal.raw_state == 'yellow'
+                        and 0. < signal.observation_age_s <= .4)):
+                return bound(stop.coast_range_m, floor=signal_near)
+        return None
     if signal.raw_state != signal.state or signal.observation_age_s != 0.:
-        return False
+        return None
     if stop.kind == 'stop_line':
-        return ((stop.approach if tracked else signal.stop_measured)
-                and math.isfinite(stop.distance_m) and stop.distance_m > max(2.65, margin))
-    if stop.kind == 'crosswalk':
+        if (stop.approach if tracked else signal.stop_measured):
+            return bound(stop.distance_m, floor=2.65)
+    elif stop.kind == 'crosswalk':
         if tracked:
-            return stop.approach and math.isfinite(stop.distance_m) and stop.distance_m > max(11., margin+3.6)
-        return (signal.stop_measured and stop.segment_px is not None and math.isfinite(stop.row_v)
-                and math.isfinite(stop.distance_m) and stop.distance_m > max(2.65, margin))
-    # Only a currently observed distant lamp pair may bridge a subpixel bar.
-    # A distance carried over by _light_distance is not a new measurement.
-    light = signal.light_distance_m
-    return (tracked and stop.approach and stop.kind == 'none'
-            and math.isfinite(light) and light > max(signal_near, margin))
+            if stop.approach and stop.distance_m > 11.:
+                return bound(stop.distance_m-3.6)
+        elif signal.stop_measured and stop.segment_px is not None and math.isfinite(stop.row_v):
+            return bound(stop.distance_m, floor=2.65)
+    elif tracked and stop.approach and stop.kind == 'none':
+        # The lamp pair can bound a distant approach, never locate the bar.
+        return bound(signal.light_distance_m, floor=signal_near)
+    return None
+
+
+def can_approach_stop(signal, speed_mps, **limits):
+    return stop_approach(signal, speed_mps, **limits) is not None
 
 
 def weak_unconfirmed_yellow(signal) -> bool:
@@ -627,7 +654,15 @@ class AdvisoryFSM:
             side = 1 if a.lateral > 0 else -1
             if not (a.reliable and b.reliable and a.lateral*side > b.lateral*side > c.lateral*side > 0.
                     and abs(a.lateral) > self.vehicle_half
-                    and c.forward <= a.forward and c.forward <= self.stop_d + speed*self.reaction):
+                    and c.forward <= a.forward):
+                continue
+            # A crossing car can close longitudinally faster than the ego
+            # vehicle. Extend the reaction distance only on three independent
+            # ranges with monotonic closure and inward motion on both edges.
+            closing = speed
+            if c.reliable and a.forward > b.forward > c.forward and t-a.t >= .2:
+                closing = max(speed, (a.forward-c.forward)/(t-a.t))
+            if c.forward > self.stop_d + closing*self.reaction:
                 continue
             shift = (a.lateral-c.lateral)*side
             if (shift <= self.ahead_drift or (abs(c.lateral)-self.vehicle_half)*(t-a.t) > shift*self.reaction

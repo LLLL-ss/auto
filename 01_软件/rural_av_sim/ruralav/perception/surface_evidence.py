@@ -7,13 +7,14 @@ from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 
+from ..planning.braking import braking_speed as _braking_speed
 from .hazards import _contrast_boxes, pavement_cover, same_stopped_cover
 from .passing import (HAZARD_CLASSES, HazardAssessor, confirmed_low_profile, consistent_outline,
-                      object_size, same_outline)
+                      object_size, profiled_component, registered_range, same_outline)
 from .pavement_patch import (advancing_outline, compact_ground_match, full_colour_width, growth_observation,
                              pavement_patch, same_road_component, same_stopped_patch)
 from .road_loss import ego_ground_homography
-from .road_profile import RoadProfiles
+from .road_profile import ContactHistory, RoadProfiles, camera_geometry
 
 
 def visible_braking_speed(camera, horizon, zone_mid, bottom, reaction, decel):
@@ -34,13 +35,6 @@ def visible_braking_speed(camera, horizon, zone_mid, bottom, reaction, decel):
     if not 0. < depths[1] < depths[0] < math.inf:
         return None
     return _braking_speed(float(depths[0]-depths[1]), reaction, decel)
-
-
-def _braking_speed(span, reaction, decel):
-    """Inverse of v*reaction + v²/(2*decel), including the zero-distance limit."""
-    if span <= 0.:
-        return 0.
-    return 2.*span/(math.sqrt(reaction**2+2.*span/decel)+reaction)
 
 
 @dataclass(frozen=True)
@@ -174,12 +168,13 @@ class NearFieldGuard:
         self.approach_at = None
         return previous is not None and t-previous <= .4 and 0. < speed < math.inf
 
-    def _record_braking(self, obstacles, camera, bottom, speed, reaction, decel, covers):
+    def _record_braking(self, obstacles, camera, bottom, speed, reaction, decel, covers, *, current):
         """Share the current contact budget between propulsion and the brake latch.
 
-        A low-profile vote removes the stop requirement, but the next frame
-        can still invalidate it. Allow only measured progress up to the
-        visible edge. A zero budget can never initiate a new start.
+        An ordinary contact must be stoppable before the last visible road
+        row. For a positively remeasured low surface, bound progress by the
+        nearer of the current contact and fused bumper distances instead.
+        Loss of a measurement immediately restores the visible-edge bound.
         """
         self.contact_limit_mps = None
         if (camera is None or not camera.calibrated or not 0. < bottom <= 1.
@@ -197,6 +192,17 @@ class NearFieldGuard:
                 depth, _ = camera.image_to_ground([left, right]*2, [foot, foot, limit, limit])
                 if np.isfinite(depth).all():
                     span = float(min(depth[:2]-depth[2:]))
+            if (current and confirmed_low_profile(ob) and profiled_component(ob)
+                    and registered_range(ob) and 0. < ob.distance_scale < math.inf
+                    and sum(o.track_id == ob.track_id for o in obstacles) == 1):
+                # The ROI ends before the image does. Ground and depth
+                # distances are unscaled bumper ranges. Include the lateral
+                # offset so a flank cannot lengthen the available span.
+                lateral = abs(ob.distance_lateral_m)
+                distance = min(ob.distance_ground_m, ob.distance_depth_m) * min(1., ob.distance_scale)
+                if 0. <= lateral < distance and foot < camera.height-3:
+                    forward = math.sqrt(distance**2-lateral**2)
+                    span = max(span, min(ob.distance_forward_m, forward))
             cap = _braking_speed(span, reaction, decel)
             if self.contact_limit_mps is None or cap < self.contact_limit_mps:
                 self.contact_limit_mps = cap
@@ -226,14 +232,15 @@ class NearFieldGuard:
                reaction=math.nan, decel=math.nan):
         # Slowing shrinks the stopping distance and stops image growth. Neither
         # event is a clearance measurement, even if the contact was mid-zone.
-        self._record_braking(obstacles, camera, bottom, speed, reaction, decel, covers)
+        fresh = math.isfinite(t) and (self.stamp is None or t > self.stamp)
+        self._record_braking(obstacles, camera, bottom, speed, reaction, decel, covers,
+                             current=clear and fresh and self.stamp is not None and t-self.stamp <= .35)
         observed = {}
         for ob in obstacles:
             if (ob.cls not in HAZARD_CLASSES or ob.track_id is None or ob.detection_source != 'detector'
                     or ob.observation_age_s != 0. or ob.wiper_contact_occluded or ob.wiper_overlap != 0.):
                 continue
             observed.setdefault(ob.track_id, []).append(ob)
-        fresh = math.isfinite(t) and (self.stamp is None or t > self.stamp)
         current = {}
         for key, box in self.contacts.items():
             hits = observed.get(key, ())
@@ -268,6 +275,8 @@ class _RoadView:
     paved: np.ndarray
     occupied: tuple
     warp: np.ndarray
+    geometry: tuple
+    step: float
 
     def contact_before(self, outline):
         """Find one unassigned component in the preceding exposure."""
@@ -283,36 +292,52 @@ class _RoadView:
         return prior
 
 
-def _late_contact(views, image, pavement, outline, scene, transform):
-    """Recheck pre-publication pixels, without adding detector or clearance votes."""
+def _approach_pair(views, image, pavement, outline, scene):
+    """Collect unassigned proposals for later registration, without assigning a vote."""
     if len(views) != 2 or growth_observation(image, pavement, outline, scene) is None:
-        return False
+        return ()
     first, second = views
     middle = second.contact_before(outline)
     if middle is None:
-        return False
+        return ()
     start = first.contact_before(middle)
     if start is None:
-        return False
+        # One complete view can only anchor a later two-baseline fit.
+        # It cannot qualify a range or supply the missing detector vote.
+        x, y, r, b = middle.box
+        left, top, right, bottom = outline.box
+        if (r-x < right-left and b-y < bottom-top and bottom-b >= 4
+                and same_road_component(image, second.image, outline.box, middle.box)):
+            return (middle,)
+        return ()
     a, b, c = start.box, middle.box, outline.box
     widths = [box[2]-box[0] for box in (a, b, c)]
     heights = [box[3]-box[1] for box in (a, b, c)]
     if (widths != sorted(widths) or heights != sorted(heights)
             or widths[-1] <= widths[0] or heights[-1] <= heights[0]
             or min(b[3]-a[3], c[3]-b[3]) < 3 or c[3]-a[3] < 7):
+        return ()
+    return start, middle
+
+
+def _verified_pair(views, pair, image, pavement, outline, scene, transform):
+    """Only two independent road matches can qualify a newly published contact."""
+    if not pair or len(pair) != 2:
         return False
-    # Both exposures independently need road texture, a matching two-tone
-    # face and actual displacement compatible with the measured ego motion.
-    if min(heights) < 8:
+    first, second = views
+    start, middle = pair
+    a, b, c = start.box, middle.box, outline.box
+    if min(box[3]-box[1] for box in (a, b, c)) < 8:
         # Short outlines require the same two measurable advances as
         # continuously published components. No size vote is copied.
-        return (heights[-1] >= 6 and widths[-1] >= 14
-                and advancing_outline(second.image, first.image, b, a, second.warp)
-                and advancing_outline(image, second.image, c, b, transform))
-    return (compact_ground_match(second.image, first.image, second.paved, middle, second.occupied,
-                                 second.warp, anchor_box=a, require_advance=True)
-            and compact_ground_match(image, second.image, pavement, outline, scene, transform,
-                                     anchor_box=b, require_advance=True))
+        valid = (advancing_outline(second.image, first.image, b, a, second.warp)
+                 and advancing_outline(image, second.image, c, b, transform))
+    else:
+        valid = (compact_ground_match(second.image, first.image, second.paved, middle, second.occupied,
+                                      second.warp, anchor_box=a, require_advance=True)
+                 and compact_ground_match(image, second.image, pavement, outline, scene, transform,
+                                          anchor_box=b, require_advance=True))
+    return valid
 
 
 class SurfaceEvidence:
@@ -332,6 +357,7 @@ class SurfaceEvidence:
         self.unresolved = {}
         self.views = ()
         self.profiles = RoadProfiles()
+        self.contact_history = ContactHistory()
 
     @staticmethod
     def _stopped_contact(image, pavement, ob, obstacles, anchor):
@@ -357,6 +383,7 @@ class SurfaceEvidence:
         for ob in obstacles:
             ob.compact_ground_match = False
             ob.compact_multiview = False
+            ob.road_profile_m = ob.road_profile_key = None
         if not clear or not camera.calibrated or not math.isfinite(t):
             self.reset()
             return {}, {}
@@ -365,6 +392,12 @@ class SurfaceEvidence:
         # recycle camera buffers as soon as the analysis result is delivered.
         self.previous, self.previous_t = image.copy(), t
         self.baseline, self.stationary = (), {}
+        if any(ob.cls == 'object' for ob in obstacles):
+            outlines = (tuple(_contrast_boxes(image, extend_near=True)) if any(
+                ob.cls == 'object' and ob.classification_source == 'detector' for ob in obstacles) else ())
+            self.contact_history.observe(self.previous, pavement, obstacles, camera, t, motion, speed, outlines)
+        else:
+            self.contact_history = ContactHistory()
         if (previous is not None and .35 < t-previous_t <= .40 and 0. <= speed <= .03
                 and not motion.valid):
             # The motion estimator expired. Keep the brake applied, discard
@@ -386,12 +419,18 @@ class SurfaceEvidence:
         transform = (ego_ground_homography(camera, 1., speed*dt, math.radians(motion.yaw_rate_deg_s)*dt)
                      if rolling else None)
         if rolling and speed > .4 and transform is not None and pavement is not None:
-            self.views = (*views[-1:], _RoadView(self.previous, pavement >= .95, tuple(obstacles), transform))
+            view = _RoadView(self.previous, pavement >= .95, tuple(obstacles), transform,
+                             camera_geometry(camera), speed*dt)
+            self.views = (*views[-1:], view)
         # Only motion can establish the correspondence. At rest a fresh
         # match of this same track can maintain it but cannot create it.
         for ob in obstacles:
             if (ob.cls != 'object' or ob.track_id is None
                     or not 0. <= speed <= 3. or sum(o.track_id == ob.track_id for o in obstacles) != 1):
+                continue
+            if ob.road_profile_m is not None:
+                self.compact[ob.track_id] = _MovingOutline(self.previous, ob.compact_box or tuple(ob.box), speed,
+                                                           multiple_views=True)
                 continue
             anchor = prior_compact.get(ob.track_id)
             if dt < .05:
@@ -449,9 +488,13 @@ class SurfaceEvidence:
                             and box[3]-box[1] == chain[0][3]-chain[0][1] == 5):
                         self.unresolved[ob.track_id] = _MovingOutline(self.previous, box, speed)
                         continue
-                    if ((expanded and box[3]-box[1] > chain[0][3]-chain[0][1])
-                            or (anchor is None and not chain and self.views
-                                and _late_contact(views, image, pavement, ob, obstacles, transform))):
+                    pair = (anchor is None and not chain and self.views
+                            and _approach_pair(views, image, pavement, ob, obstacles))
+                    if pair:
+                        self.contact_history.add_approach(camera, ob, views, pair, speed*dt)
+                    resolved = box[3]-box[1] >= 6 and box[2]-box[0] >= 14
+                    verified = resolved and _verified_pair(views, pair, image, pavement, ob, obstacles, transform)
+                    if (expanded and box[3]-box[1] > chain[0][3]-chain[0][1]) or verified:
                         # A short face needs two independently registered
                         # advances before it can supply a ground contact.
                         self.compact[ob.track_id] = _MovingOutline(self.previous, box, speed, multiple_views=True)
@@ -481,8 +524,10 @@ class SurfaceEvidence:
                 outline = replace(ob, box=ob.compact_box, classification_source='contrast', score=0.)
                 scene = [outline if other is ob else other for other in obstacles]
                 if anchor is None:
-                    if (self.views and ob.score >= .2 and _late_contact(
-                            views, image, pavement, outline, scene, transform)):
+                    pair = self.views and _approach_pair(views, image, pavement, outline, scene)
+                    if (pair and ob.score >= .2 and outline.box[3]-outline.box[1] >= 6
+                            and outline.box[2]-outline.box[0] >= 14 and _verified_pair(
+                                views, pair, image, pavement, outline, scene, transform)):
                         self.compact[ob.track_id] = _MovingOutline(self.previous, tuple(outline.box), speed,
                                                                    multiple_views=True)
                         ob.compact_multiview = ob.compact_ground_match = True

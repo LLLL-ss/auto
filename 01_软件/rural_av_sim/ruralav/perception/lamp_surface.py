@@ -2076,7 +2076,36 @@ def margin_amber_strip(image, lamp, lamps, pad):
     return False
 
 
-def _narrow_strip_pair(image, box, lamps):
+def _continuous_pigment(image, face, neighbour):
+    """Check the warmer member of a verified print pair, in either order."""
+    if not neighbour.surface_verified:
+        return False
+    warm, cool = _channels(image, face), _channels(image, neighbour.box)
+    if warm is None or cool is None:
+        return False
+    for hsv in (warm, cool):
+        hue, sat, val = hsv
+        if (_has_lens(*hsv) or _dim_aperture(*hsv) or val.max() >= 225 or sat.max() >= 200
+                or ((sat >= 95) & (val >= 100) & ((hue < 5) | (hue > 36))).any()):
+            return False
+    hue, sat, val = cool
+    cap = (95 <= hue) & (hue <= 165) & (sat >= 30)
+    if not cap[:2, 1:-1].all() or not _small_print(*cool):
+        return False
+    hue, sat, val = warm
+    ink = (7 <= hue) & (hue <= 32) & (sat >= 65) & (val >= 135)
+    # Quantised borders can add one row at each end. The same two
+    # columns must run through the entire interior. Include both borders
+    # in the aperture veto above, and test each column for a local peak.
+    third = len(val)//3
+    core = val[:, 1:-1]
+    return bool(core.shape[1] >= 2 and ink[1:-1, 1:-1].all()
+                and np.median(core) > np.median(cool[2][:, 1:-1])+45
+                and (core[third:-third].max(axis=0) <= np.maximum(
+                    core[:third].max(axis=0), core[-third:].max(axis=0))).all())
+
+
+def _narrow_strip_pair(image, box, lamps, *, current_pair):
     """Recheck a clipped edge only when both dim surfaces are present."""
     x, y, u, v = box
     for other in lamps:
@@ -2085,6 +2114,9 @@ def _narrow_strip_pair(image, box, lamps):
                 or not 0. < other.score < .35 or max(x-c, a-u) != 4-(u-x)
                 or c-a != 4 or abs(y-b) > 1 or abs(v-d) > 1):
             continue
+        if current_pair and x > 0 and u < image.shape[1] and y > 0 and v < len(image) and (
+                _continuous_pigment(image, box, other)):
+            return True
         # Recover missing margins only. Neither face can lose a column
         # to the seam or have its colour sampled from the other one.
         left = a-5 if a >= u else c
@@ -2109,7 +2141,7 @@ def _narrow_strip_pair(image, box, lamps):
     return False
 
 
-def adjacent_ink_strips(image, lamp, lamps):
+def adjacent_ink_strips(image, lamp, lamps, *, current_pair=False):
     """Check a full-height colour vote on two very small, adjoining vertical prints."""
     if (lamp.color != "yellow" or lamp.shape != "unknown" or not 0. < lamp.score < .4
             or not lamp.relevant):
@@ -2122,7 +2154,7 @@ def adjacent_ink_strips(image, lamp, lamps):
     if (3 <= w <= 4 and 10 <= h <= 13 and lamp.size_px >= h-2 and lamp.score < .33
             and abs(x+u-image.shape[1]) > .24*image.shape[1]
             and not any(other is not lamp and other.relevant and other.color != 'off' for other in lamps)
-            and _narrow_strip_pair(image, (x, y, u, v), lamps)):
+            and _narrow_strip_pair(image, (x, y, u, v), lamps, current_pair=current_pair)):
         return True
     if not (4 <= w <= 6 and max(10, 2*w) <= h <= 3*w and lamp.size_px >= min(h, span)
             and abs(x+u-image.shape[1]) > .24*image.shape[1]):

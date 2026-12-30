@@ -168,6 +168,25 @@ def consistent_outline(box, detector):
                 and box_iou(box, detector) >= .60)
 
 
+def contact_key(ob):
+    return (ob.track_id, ob.classification_source, tuple(ob.box),
+            None if ob.compact_box is None else tuple(ob.compact_box))
+
+
+def profiled_component(ob):
+    """Independent current outline and full outer box verified on two road planes."""
+    if (ob.road_profile_m is None or not ob.compact_multiview or not ob.compact_ground_match
+            or ob.cls != 'object' or ob.original_cls not in ('', 'object')
+            or ob.road_profile_key != contact_key(ob)
+            or not all(0. < v < math.inf for v in ob.road_profile_m)):
+        return False
+    if ob.classification_source == 'contrast':
+        return ob.score == 0.
+    return (ob.classification_source == 'detector' and .1 <= ob.score <= 1.
+            and ob.compact_box is not None and box_iou(ob.compact_box, ob.box) >= .6
+            and max(abs(a-b) for a, b in zip(ob.compact_box, ob.box)) <= 3.)
+
+
 def registered_component(ob):
     if (not ob.compact_ground_match or ob.cls != 'object' or ob.original_cls not in ('', 'object')
             or ob.track_id is None or ob.detection_source != 'detector' or ob.observation_age_s != 0.
@@ -176,6 +195,8 @@ def registered_component(ob):
     if ob.classification_source == 'contrast':
         x, y, r, b = ob.box
         return (ob.score == 0. and (b-y >= 8 or (ob.compact_multiview and b-y >= 6 and r-x >= 14)))
+    if profiled_component(ob):
+        return True
     return (ob.classification_source == 'detector' and .2 <= ob.score <= 1.
             and ob.compact_box is not None and np.isfinite(ob.box).all()
             and (ob.compact_multiview or ob.compact_box[3]-ob.compact_box[1] >= 8)
@@ -197,7 +218,7 @@ def _usable_height_observation(ob):
     compact = ob.distance_status == 'low' and registered_range(ob)
     return (ob.cls in HAZARD_CLASSES and ob.track_id is not None and ob.zone != 'truncated'
             and ob.detection_source == 'detector' and ob.observation_age_s == 0.
-            and (ob.compact_box is None or same_outline(ob.compact_box, ob.box))
+            and (ob.compact_box is None or same_outline(ob.compact_box, ob.box) or profiled_component(ob))
             and ob.distance_valid and (ob.distance_status in ('estimated', 'measured') or compact)
             and math.isfinite(ob.distance_forward_m) and ob.distance_forward_m > 0.
             and not ob.distance_borrowed and not ob.distance_conflict and not ob.distance_limited
@@ -287,14 +308,26 @@ class HazardAssessor:
     def _measure(self, ob, whole, rest, obstacles, cam, profiles):
         """Both pavement fitting and the final vote consume the same current geometry."""
         width, height = object_size(cam, whole.box, self.size)
-        if (not profiles or len(rest) != len(obstacles)-1 or not registered_range(ob)
+        if (len(rest) != len(obstacles)-1 or not registered_range(ob)
                 or not _usable_height_observation(ob) or tuple(whole.box) != self.footprint(ob)):
             return width, height
         key = (id(ob), ob.track_id, ob.classification_source, tuple(whole.box))
-        profile = profiles.get(key)
+        profile = (profiles or {}).get(key)
+        if profiled_component(ob):
+            profile = (ob.road_profile_m if profile is None else
+                       tuple(max(a, b) for a, b in zip(ob.road_profile_m, profile)))
         if profile is None:
             return width, height
         return max(width, profile[0]), min(height, profile[1])
+
+    @staticmethod
+    def _measurement_source(ob):
+        # The same full-envelope measurement can survive a raw classifier
+        # handoff. It must earn its own votes from current, independent ranges.
+        measured = profiled_component(ob) or (ob.classification_source == 'contrast' and ob.compact_multiview)
+        if measured and registered_range(ob) and _usable_height_observation(ob):
+            return ob.cls, 'road_profile'
+        return ob.cls, ob.classification_source
 
     def current_low_support(self, obstacles, cam, t, *, paint_only=None, profiles=None):
         """Read clearance votes without advancing them. Separate tentative paint observations."""
@@ -305,7 +338,7 @@ class HazardAssessor:
             if (not _usable_height_observation(ob) or ob.distance_forward_m > self.within
                     or sum(item.track_id == ob.track_id for item in obstacles) != 1):
                 continue
-            source = (ob.cls, ob.classification_source)
+            source = self._measurement_source(ob)
             last, label, count = self.low_streaks.get(ob.track_id, (t, None, 0))
             ready = (label == source and 0. < t-last <= min(.35, self.window)
                      and count+1 >= max(2, self.min_obs))
@@ -398,7 +431,7 @@ class HazardAssessor:
                         notes.append(f"{'左' if sign > 0 else '右'}侧：{reason}")
                     else:
                         free[name], bands[name] = w, band
-            source = (ob.cls, ob.classification_source)
+            source = self._measurement_source(ob)
             history = self.tracks.setdefault(ob.track_id, deque())
             # A handoff keeps the identity for display and tracking. A
             # different box estimator needs its own size and clearance votes.
@@ -436,8 +469,8 @@ class HazardAssessor:
                 ob.clear_kind = "low"
                 # The median alone can lag a rising obstacle. Require consecutive,
                 # distinct detector exposures, including the one driving this decision.
-                ob.low_profile_confirmed = (usable_low and
-                                            self.low_streaks[ob.track_id][2] >= max(2, self.min_obs))
+                ob.low_profile_confirmed = bool(usable_low and
+                                                self.low_streaks[ob.track_id][2] >= max(2, self.min_obs))
                 if ob.low_profile_confirmed:
                     self.low_tracks[ob.track_id] = (t, source, tuple(whole.box))
             elif way:

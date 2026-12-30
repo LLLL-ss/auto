@@ -6,10 +6,7 @@ from dataclasses import replace
 
 from ..types import Advisory, CameraDecision
 from .advisory import SEVERITY
-
-# Exposure through analysis, queueing and the age of any reused guidance.
-# Shared with the offline timing report. Only the live policy authorizes motion.
-MAX_CAMERA_AGE_S = .6
+from .braking import MAX_CAMERA_AGE_S
 
 
 def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note='',

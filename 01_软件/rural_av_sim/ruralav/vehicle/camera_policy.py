@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from ..planning.advisory import SignalRestart, can_approach_stop
+from ..planning.advisory import SignalRestart, can_approach_stop, stop_approach
 from ..planning.camera_decision import MAX_CAMERA_AGE_S
 from .controller import DriveTarget, VehicleController
 from .mapping import MOVING_MODES, STOPPED_KMH, recorded_speed_kmh
@@ -56,6 +56,7 @@ class CameraPolicy:
         self._crosswalk_only = False
         self._visible_limit_kmh = math.inf
         self._approach_signal = None
+        self.approach = None
         self._awaiting_green_start = False
         self._restart = SignalRestart(int(cfg.get('advisory', {}).get('release_frames', 8)))
         self._latest_exposure = -math.inf
@@ -81,7 +82,7 @@ class CameraPolicy:
             self._obstacle_stop = True
         if self._approach_signal is not None:
             self._restart.require_green()
-            self._approach_signal = None
+            self._approach_signal = self.approach = None
 
     def superseded_cruise(self, result, target, current, now):
         """Ignore an older all-clear without refreshing the newer caution's deadline."""
@@ -117,6 +118,7 @@ class CameraPolicy:
             else:
                 target = replace(target, valid_until=min(target.valid_until, feedback.valid_until))
                 speed_kmh, feedback_source = feedback.speed_kmh, feedback.source
+        self.approach = None
         was_approaching = self._approach_signal is not None
         self._approach_signal = None
         self._crosswalk_only = False
@@ -253,14 +255,16 @@ class CameraPolicy:
                         and guide.polygon_ground is not None and not guide.pavement_unverified
                         and guide.observation_age_s == 0.)
             speeds = (recorded_speed_kmh(result), speed_kmh)
-            if (self.controller.motion != 'rolling'
-                    or not all(can_approach_stop(signal, speed/3.6, verified_path=verified, **self._signal_limits)
-                               for speed in speeds)):
+            bounds = [stop_approach(signal, speed/3.6, verified_path=verified, **self._signal_limits)
+                      for speed in speeds]
+            if self.controller.motion != 'rolling' or None in bounds:
                 return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
             self._approach_signal = signal
-            coast_only = math.isfinite(getattr(stop, 'coast_range_m', math.nan))
+            self.approach = min(bounds, key=lambda b: b.remaining_m)
+            cap = self.approach.throttle_limit_mps
+            coast_only = any(b.coast_only for b in bounds) or max(speeds) >= 3.6*cap
             mode = 'coast' if coast_only or target.mode == 'coast' else 'slow'
-            return self.limit_throttle(replace(target, mode=mode, reason=result.advisory.reason), speed_kmh)
+            return self.limit_throttle(replace(target, mode=mode, reason=result.advisory.reason), max(speeds))
         if speed_kmh is None:
             # The on-frame reading can restrict propulsion without becoming
             # an independent speed adapter or authorising a signal restart.
@@ -296,7 +300,23 @@ class CameraPolicy:
         if target.mode not in ('cruise', 'slow') or target.valid_until is None:
             return target
         if self._approach_signal is not None:
-            return replace(target, mode='coast') if speed_kmh >= 5.5 else target
+            bound = stop_approach(self._approach_signal, speed_kmh/3.6, verified_path=True,
+                                  **self._signal_limits)
+            if bound is None:
+                return DriveTarget('hold', None, '红黄灯前缓行条件不足，停车等待')
+            cap = 3.6*bound.throttle_limit_mps
+            if bound.coast_only or speed_kmh >= cap:
+                return replace(target, mode='coast')
+            if cap < 5.5:
+                # Fade the pedal as the remaining distance becomes binding.
+                # Preserve any stricter near-field or earlier chassis limit.
+                release = self.controller.released
+                demand = self.controller.throttle_for[target.mode]
+                floor = release - int((release-demand)*min(1., 2.*(1.-speed_kmh/cap)))
+                if floor >= release:
+                    return replace(target, mode='coast')
+                return replace(target, throttle_floor=max(target.throttle_floor, floor))
+            return target
         if self._crosswalk_only and speed_kmh < 11.:
             floor = round(max(204., min(233., 219. + 3.*(speed_kmh-7.))))
             return replace(target, throttle_floor=max(target.throttle_floor, floor))
