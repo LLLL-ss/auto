@@ -302,6 +302,120 @@ def test_dense_braking_images_do_not_replace_independent_distant_contacts():
         now = _Contact(None, (), (), float(depth), float(i))
         history = _spaced_contacts(history, now)
         assert history[-1] is now and len(history) <= 12
-        assert all(k.depth <= 1.7*depth for k in history)
+        assert all(k.depth <= 2.*depth for k in history)
     assert [k.depth for k in history[:3]] == [3.3, 3.05, 2.6]
     assert all(a.odometer < b.odometer for a, b in zip(history, history[1:]))
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('fault', ['none', 'inside', 'lost', 'second', 'wiper', 'blocked', 'new_id', 'changed',
+                                   'other', 'late', 'repeat', 'changed_after', 'truncated', 'duplicate'])
+def test_passing_flank_interrupts_votes_without_hiding_a_current_contact(side, fault):
+    surface = SurfaceEvidence()
+    assessor = HazardAssessor({}, CAM.width, CAM.height)
+    pavement = np.ones((480, 640), np.float32)
+    motion = VisualMotion(valid=True, yaw_rate_deg_s=0., observation_dt_s=.2)
+
+    def step(frame, scene, t, speed):
+        surface.update(frame, pavement, scene, CAM, t, motion, speed, clear=True, low_height_m=.12)
+        for item in scene:
+            if item.cls == 'object':
+                item.distance_status = 'low'
+        assessor.update(scene, pavement, CAM, t)
+
+    for i, (image, ob) in enumerate(_approach_views()):
+        outline, = _contrast_boxes(image, extend_near=True)
+        ob = replace(ob, box=outline, score=0., classification_source='contrast', compact_box=None)
+        step(image, [ob], i*.2, .6)
+    step(image, [ob], 1.6, 0.)
+    assert ob.road_profile_m and confirmed_low_profile(ob)
+    x, y, r, b = outline
+    edge = (r if side > 0 else x)+side*(15 if fault == 'inside' else 3*(r-x)-2)
+    left, right = sorted((edge, edge+side*70))
+    passing = Obstacle(100, 'person' if fault == 'other' else 'car', .95, (left, y-60, right, y+1))
+    frame = image.copy()
+    if fault == 'blocked':
+        pavement[y, r+8] = 0.
+    if fault == 'changed':
+        frame[y:b, x:r] = 80
+    target = replace(ob, track_id=94 if fault == 'new_id' else ob.track_id,
+                     wiper_contact_occluded=fault == 'wiper')
+    scene = [passing] if fault == 'lost' else [target, passing]
+    if fault == 'duplicate':
+        scene.append(replace(target))
+    step(frame, scene, 1.8, 0.)
+    if fault != 'lost':
+        assert target.road_profile_m is None and not confirmed_low_profile(target)
+    pavement.fill(1.)
+    if fault == 'changed_after':
+        image[y:b, x:r] = 100
+    if fault == 'truncated':
+        ob.box = (x, y, r, CAM.height-1)
+    t = {'late': 2.3, 'repeat': 1.8}.get(fault, 2.)
+    step(image, [ob, passing] if fault == 'second' else [ob], t, 0.)
+    assert not confirmed_low_profile(ob)
+    for j in (1, 2, 3):
+        step(image, [ob], t+.2*j, 0.)
+        assert bool(ob.road_profile_m) == (fault == 'none')
+        assert confirmed_low_profile(ob) == (fault == 'none' and j >= 2)
+
+
+@pytest.mark.parametrize('fault', ['none', 'shift', 'scale', 'singular', 'invalid', 'now', 'old', 'middle'])
+def test_closed_camera_cycle_encloses_three_full_detections(fault):
+    from ruralav.perception.road_profile import _Contact, _triangle_extent
+
+    def sample(name):
+        outline = (308, 353, 332, 361)
+        extent = (308, 344, 332, 361) if name == fault else outline
+        return _Contact(None, outline, extent, 3., 0.)
+
+    direct, first, second = (np.eye(3) for _ in range(3))
+    if fault == 'shift':
+        first[0, 2] = .76
+    if fault == 'scale':
+        second[1, 1] = 1.12
+        second[1, 2] = -.12*361
+    if fault == 'singular':
+        first[0] = direct[0] = 0.
+    if fault == 'invalid':
+        direct[1, 2] = math.nan
+    result = _triangle_extent(CAM, sample('now'), sample('middle'), sample('old'), direct, first, second)
+    if fault in ('shift', 'scale', 'singular', 'invalid'):
+        assert result is None
+    else:
+        assert (result[1] <= .12) == (fault == 'none')
+
+
+@pytest.mark.parametrize('fault', ['none', 'missing', 'no_direct', 'single', 'no_parallax', 'invalid_step',
+                                   'cycle_error', 'tall', 'beyond', 'tiny'])
+def test_wide_registration_needs_the_direct_anchor_and_both_measured_steps(monkeypatch, fault):
+    import ruralav.perception.road_profile as rp
+
+    def view(bottom, height, depth, odo):
+        box = (310, bottom-height, 330, bottom)
+        return rp._Contact(None, box, box, depth, odo)
+
+    old = view(345, 5 if fault == 'tiny' else 7, 4.1 if fault == 'beyond' else 3.5, 0.)
+    middle = view(375, 11, 2.7, .1 if fault == 'no_parallax' else .8)
+    near = view(410, 17, 2., 1.5)
+    if fault == 'tall':
+        middle = replace(middle, extent=(310, 338, 330, 375))
+
+    def register(cam, to, origin, pad):
+        if fault == 'no_direct' and to is near and origin is old:
+            return None
+        if fault == 'single' and origin is middle:
+            return None
+        if fault == 'invalid_step' and to is middle:
+            return None
+        scale = (to.outline[3]-to.outline[1])/(origin.outline[3]-origin.outline[1])
+        return np.float64([[1., 0., float(fault == 'cycle_error' and to is middle)],
+                           [0., scale, to.outline[3]-scale*origin.outline[3]], [0., 0., 1.]])
+
+    monkeypatch.setattr(rp, '_contact_flow', register)
+    history = [old] if fault == 'missing' else [old, middle]
+    result = rp._contact_size(CAM, near, [middle], history, 4)
+    if fault in ('none', 'tall'):
+        assert (result[1] <= .12) == (fault == 'none')
+    else:
+        assert result is None

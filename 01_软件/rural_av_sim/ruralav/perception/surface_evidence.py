@@ -428,6 +428,10 @@ class SurfaceEvidence:
             if (ob.cls != 'object' or ob.track_id is None
                     or not 0. <= speed <= 3. or sum(o.track_id == ob.track_id for o in obstacles) != 1):
                 continue
+            if ob.track_id in self.contact_history.recheck:
+                # Identity only. Do not switch to another estimator on an
+                # exposure whose full registration region was occupied.
+                continue
             if ob.road_profile_m is not None:
                 self.compact[ob.track_id] = _MovingOutline(self.previous, ob.compact_box or tuple(ob.box), speed,
                                                            multiple_views=True)

@@ -788,8 +788,16 @@ class VehicleAnchoredGuidance:
             if centre is None:
                 continue
             raw = centre
-            centre, smoothed = self._smooth(centre, t_s)
-            if mode == "source":
+            # A low-speed return to measured paint already required several
+            # current observations. A different guide's centre and tail may
+            # describe another lane. Rebuild from the new source before
+            # checking the full body, road mask and target on this exposure.
+            reacquired = (mode == "source" and guidance.source == "painted_lane"
+                          and 0. <= speed_mps <= self.restart_speed and self.last is not None
+                          and self.last["source"] != guidance.source
+                          and not guidance.pavement_unverified and guidance.observation_age_s == 0.)
+            centre, smoothed = (centre, False) if reacquired else self._smooth(centre, t_s)
+            if mode == "source" and not reacquired:
                 centre = self._extend(centre, t_s, speed_mps, float(start[0])+limit)
                 if guidance.source == "painted_lane" and centre[-1, 0] > guidance.target_x_m:
                     centre = self._smooth_join(centre)

@@ -138,3 +138,30 @@ def test_multiple_obstacles_choose_nearest_station_independently_of_detector_ord
             assert anchor._blocked(left*scale, right*scale, CAM, scale) == 1
     anchor.boxes = []
     assert anchor._blocked(left, right, CAM, 1.) == len(left)
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+@pytest.mark.parametrize('fault', ['none', 'mask', 'body', 'old', 'unverified', 'target', 'partial'])
+def test_paint_reacquisition_uses_its_own_geometry_and_current_vetoes(side, fault):
+    anchor = VehicleAnchoredGuidance({}, [CAM], vehicle=VEH)
+    mask = np.ones((240, 320), np.uint8)
+    x = np.arange(2.25, 14.01, .25)
+    road = RoadGuidanceOutput(valid=True, source='visible_road_guidance', target_x_m=10.,
+                              target_y_m=side*1.2, center_ground=np.column_stack((x, x*0.+side*1.2)))
+    prior = anchor.update(road, None, 1., mask, .2)
+    assert prior.valid and prior.center_ground[-1, 0] > 10.
+    x = x[x <= 7.]
+    paint = replace(road, source='painted_lane', target_x_m=7., target_y_m=.8 if fault == 'target' else 0.,
+                    observation_age_s=.1 if fault == 'old' else 0., partially_visible=fault == 'partial',
+                    pavement_unverified=fault == 'unverified', center_ground=np.column_stack((x, x*0.)))
+    if fault == 'mask':
+        mask[180, 160] = 0
+    boxes = [(303., 377., 336., 395.)] if fault == 'body' else []
+    result = anchor.update(paint, None, 1.16, mask, .2, boxes=boxes)
+    assert bool(result.valid and result.restart_path_verified) == (fault == 'none')
+    if fault == 'none':
+        assert np.allclose(result.center_ground[:, 1], 0.)
+        assert result.center_ground[-1, 0] <= 7.
+        assert not result.temporally_smoothed
+        next_paint = anchor.update(paint, None, 1.32, mask, .2)
+        assert next_paint.temporally_smoothed and next_paint.restart_path_verified

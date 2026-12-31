@@ -152,7 +152,7 @@ class _Contact:
     odometer: float
 
 
-def _face(image, pavement, obstacles, ob, outlines, pad):
+def _face(image, pavement, obstacles, ob, outlines, pad, *, identity_only=False):
     """One fully visible, isolated component. Never crop a network extent."""
     if (ob.cls != 'object' or ob.original_cls not in ('', 'object') or ob.track_id is None
             or ob.detection_source != 'detector' or ob.observation_age_s != 0.
@@ -177,6 +177,18 @@ def _face(image, pavement, obstacles, ob, outlines, pad):
     if not (4 <= height <= 26 and 10 <= width <= 3.5*height and width >= height):
         return None
     side, margin = max(3*width, 32+pad+1), max(24, 8*pad)
+    if identity_only:
+        # Keep both road strips and their search margins around the full
+        # face. A passing vehicle can touch the wider LK search rectangle
+        # without covering either strip. No height can use this smaller ROI.
+        inner = max(32, 2*width) + 2*(pad+1)
+        if inner >= side or not any(other is not ob and other.cls == 'car'
+                                    and other.detection_source == 'detector' and not other.observation_age_s
+                                    and other.box[0] < r+side and other.box[2] > x-side
+                                    and other.box[1] < b+margin and other.box[3] > y-margin
+                                    for other in obstacles):
+            return None
+        side = inner
     if not _paved(image, pavement, (x-side, y-margin, r+side, b+margin), ob, obstacles):
         return None
     white, colour, shadow = _parts(image[y-pad:b+pad, x-pad:r+pad])
@@ -193,7 +205,7 @@ def _face(image, pavement, obstacles, ob, outlines, pad):
     return box, tuple(full)
 
 
-def _register_contact(cam, now, old, pad):
+def _contact_flow(cam, now, old, pad):
     """Use the contact to initialise LK, and surrounding road texture to measure motion."""
     advance = old.depth-now.depth
     travel = now.odometer-old.odometer
@@ -234,12 +246,78 @@ def _register_contact(cam, now, old, pad):
                 or _overlap(white | colour, a | c) < .80
                 or not cv2.matchTemplate(*filtered, cv2.TM_CCOEFF_NORMED)[0, 0] >= .93):
             return None
-    return _project_extent(cam, now, old, flow, (cam.width, cam.height))
+    return flow
+
+
+def _triangle_extent(cam, now, middle, old, direct, first, second):
+    """Require subpixel cycle agreement and enclose every observed corner."""
+    composed = second @ first
+    if not np.isfinite([first, second, direct, composed]).all():
+        return None
+    corners = _corners(old.extent)
+    error = (cv2.perspectiveTransform(corners, direct)
+             - cv2.perspectiveTransform(corners, composed))
+    if not np.max(np.abs(error)) <= .75:
+        return None
+    points = [corners]
+    for item, transform in ((now, direct), (now, composed), (middle, first)):
+        try:
+            inverse = np.linalg.inv(transform)
+        except np.linalg.LinAlgError:
+            return None
+        points.append(cv2.perspectiveTransform(_corners(item.extent), inverse))
+    extent = _bounds(np.vstack(points)[:, 0]) + [-.5, -.5, .5, .5]
+    return object_size(cam, extent, (cam.width, cam.height))
+
+
+def _wide_contact(cam, now, old, history, pad):
+    """Verify a wider baseline by registering all three pairs independently."""
+    middle = [k for k in history if old.odometer+.25 < k.odometer < now.odometer-.25
+              and 1.15 <= old.depth/k.depth <= 1.65 and 1.15 <= k.depth/now.depth <= 1.65
+              and old.outline[3]+12 <= k.outline[3] <= now.outline[3]-12]
+    if not middle:
+        return None
+    direct = _contact_flow(cam, now, old, pad)
+    if direct is None:
+        return None
+    # Choose the intermediate view by baseline, never by estimated height.
+    mid = min(middle, key=lambda k: abs(old.depth/k.depth-k.depth/now.depth))
+    first = _contact_flow(cam, mid, old, pad)
+    second = _contact_flow(cam, now, mid, pad) if first is not None else None
+    if second is None:
+        return None
+    return _triangle_extent(cam, now, mid, old, direct, first, second)
+
+
+def _contact_size(cam, now, eligible, history, pad):
+    # A direct observation within the original scale range is mandatory.
+    # An older view can replace the second one only after a closed cycle.
+    size = cam.width, cam.height
+    observations = []
+    wider = [k for k in history if 1.65 < k.depth/now.depth <= 2.
+             and k.outline[3]-k.outline[1] >= 6 and k.outline[2]-k.outline[0] >= 14
+             and now.outline[3]-now.outline[1] >= 2*(k.outline[3]-k.outline[1])]
+    if wider:
+        old = min(wider, key=lambda k: k.depth)
+        wide = _wide_contact(cam, now, old, history, pad)
+        if wide is not None:
+            observations.append(wide)
+    # Stop searching as soon as two geometrically valid views have been
+    # measured. No height threshold participates in view selection.
+    for old in eligible[:6]:
+        flow = _contact_flow(cam, now, old, pad)
+        if flow is not None:
+            observations.append(_project_extent(cam, now, old, flow, size))
+        if len(observations) == 2:
+            break
+    if len(observations) == 2 and all(min(m) > 0. and np.isfinite(m).all() for m in observations):
+        return tuple(map(float, np.max(observations, axis=0)))
+    return None
 
 
 def _spaced_contacts(history, now):
     """Retain the extremes and thin only redundant interior observations."""
-    history = tuple(k for k in history if k.depth <= 1.7*now.depth) + (now,)
+    history = tuple(k for k in history if k.depth <= 2.*now.depth) + (now,)
     if len(history) <= 12:
         return history
     i = min(range(1, len(history)-1), key=lambda j: history[j-1].depth-history[j+1].depth)
@@ -257,6 +335,7 @@ class ContactHistory:
     def __init__(self):
         self.tracks = {}
         self.stopped = {}
+        self.recheck = {}
         self.late = False
         self.geometry = self.stamp = None
         self.travel = self.speed = 0.
@@ -290,6 +369,7 @@ class ContactHistory:
         geometry = camera_geometry(cam)
         dt = t-self.stamp if self.stamp is not None else 0.
         fixed, self.stopped = self.stopped, {}
+        recheck, self.recheck = self.recheck, {}
         timely = (.05 <= dt <= .35 and motion.valid and abs(motion.observation_dt_s-dt) <= .01
                   and abs(motion.yaw_rate_deg_s) < 6.)
         # A short interval or one expired motion estimate can only preserve
@@ -308,16 +388,28 @@ class ContactHistory:
             return
         pad = max(4, round(.007*cam.width))
         for ob in obstacles:
+            history = prior.get(ob.track_id, ())
+            pending = recheck.get(ob.track_id)
             face = _face(image, pavement, obstacles, ob, outlines, pad)
             if face is None:
+                # Keep only the original views through one interrupted
+                # registration. A second interruption, loss of the face,
+                # or any change in identity discards the history.
+                if timely and pending is None and len(history) >= 2:
+                    visible = _face(image, pavement, obstacles, ob, outlines, pad, identity_only=True)
+                    last = fixed.get(ob.track_id, history[-1])
+                    if visible and same_road_component(image, last.image, visible[0], last.outline):
+                        self.recheck[ob.track_id] = image, visible[0]
+                        self.tracks[ob.track_id] = history
                 continue
             box, extent = face
+            if pending is not None and (not timely or not same_road_component(image, pending[0], box, pending[1])):
+                history = ()
             x, y, r, b = box
             depth, _ = cam.image_to_ground([(x+r)*.5], [b])
             if not 1.5 <= depth[0] <= 6.:
                 continue
             now = _Contact(image, box, extent, float(depth[0]), self.travel)
-            history = prior.get(ob.track_id, ())
             if not timely:
                 anchor = fixed.get(ob.track_id)
                 if (history and checking and anchor is not None
@@ -340,15 +432,9 @@ class ContactHistory:
                 # heights. Close views conflate more of the object's length
                 # with its height. Keep both independent upper bounds.
                 eligible.sort(key=lambda old: -old.depth)
-                measurements = []
-                for old in eligible[:4]:
-                    measurement = _register_contact(cam, now, old, pad)
-                    if measurement is not None:
-                        measurements.append(measurement)
-                    if len(measurements) == 2:
-                        break
-                if len(measurements) == 2 and all(min(m) > 0. and np.isfinite(m).all() for m in measurements):
-                    ob.road_profile_m = tuple(map(float, np.max(measurements, axis=0)))
+                measurement = _contact_size(cam, now, eligible, history, pad)
+                if measurement is not None:
+                    ob.road_profile_m = measurement
                     ob.compact_ground_match = ob.compact_multiview = True
                     if ob.classification_source == 'detector':
                         ob.compact_box = box
