@@ -186,6 +186,50 @@ def _divided_surface(hue, sat, value, w):
     return False
 
 
+def _registered_artwork(previous, current, w):
+    """Resolve a dim strip beside a brighter panel using both raw exposures.
+
+    Detector rounding may include an extra row at the top or a second
+    neutral column. Test the entire envelope for apertures before measuring
+    the vertical extent of the two bright ink columns.
+    """
+    if not 4 <= w <= 5:
+        return False
+    h = current[0].shape[0]
+    if not 11 <= h <= 16:
+        return False
+    for hue, sat, value in (previous, current):
+        if value.max() >= 230 or ((value >= 215) & (sat < 65)).any() or ((sat >= 210) & (value >= 85)).any():
+            return False
+    for gap in (1, 2):
+        common = None
+        # Keep one full observation of the neighbouring panel in both
+        # frames. The extra divider column must be neutral in both.
+        for hue, sat, value in (previous, current):
+            if (np.median(sat[:, :gap]) >= 55
+                    or np.median(value[:, :gap], axis=0).min() < 100):
+                break
+            hs, ss, vs = (a[:, gap:gap+4] for a in (hue, sat, value))
+            if _dim_aperture(hs, ss, vs) or _has_lens(hs, ss, vs) or not _small_print(hs, ss, vs):
+                break
+            ink = (hs >= 7) & (hs <= 35) & (ss >= 50) & (vs >= 120)
+            stroke = ink.sum(axis=0) >= .8*h
+            common = stroke if common is None else common & stroke
+            if (np.median(vs) < 165 or not (common[1:] & common[:-1]).any()
+                    or not ink[1:-1].any(axis=1).all() or ink.mean() < .55):
+                break
+        else:
+            # A dark edge can be displaced into the red hue range by
+            # chroma subsampling. It must be in shadow on both exposures.
+            for hue, sat, value in (previous, current):
+                other = (sat >= 95) & (value >= 85) & ((hue < 4) | (hue > 36))
+                if other.any() and (not ((hue[other] >= 160) | (hue[other] <= 3)).all() or (sat[other] >= 120).any()
+                        or any((a[2][other] >= 105).any() for a in (previous, current))):
+                    return False
+            return True
+    return False
+
+
 def stable_graphic(previous, image, lamp, pad):
     """Check the same divided surface in two raw exposures, without using prior labels."""
     if (previous is None or image is None or previous.shape != image.shape
@@ -218,6 +262,14 @@ def stable_graphic(previous, image, lamp, pad):
         side = _channels(image, (lo, y, hi, b))
         if side is not None and _divided_surface(*(a[:, ::sign] for a in side), w):
             return True
+        if side is not None and w <= 5 and lamp.color == 'yellow' and lamp.shape == 'unknown':
+            lo, hi = sorted((edge, edge+sign*6))
+            side = _channels(image, (lo, y, hi, b))
+            prev = _channels(previous, (lo, y, hi, b))
+            if side is None or prev is None:
+                continue
+            if _registered_artwork(tuple(a[:, ::sign] for a in prev), tuple(a[:, ::sign] for a in side), w):
+                return True
     return False
 
 
@@ -1366,6 +1418,57 @@ class FixedPrint:
             return False
         delta = np.abs(h.astype(int)-old_h)
         return not (vivid & ((old_s < 220) | (old_v < 90) | (np.minimum(delta, 180-delta) > 8))).any()
+
+
+class GraphicTrack:
+    """Two directly classified surfaces can corroborate one ambiguous exposure.
+
+    Follow only a rigid detector crop. Never feed a decision made with
+    historical evidence back into the sequence as an independent sample.
+    """
+    def __init__(self, box, face, count):
+        self.box, self.face, self.count = box, face.copy(), count
+
+    @classmethod
+    def observe(cls, image, lamp, pad, previous, direct):
+        if (lamp.color != 'yellow' or lamp.shape not in ('arrow', 'arrow_left', 'arrow_right')
+                or not lamp.relevant or not 0. < lamp.score < .5 or pad < 1):
+            return None, False
+        x, y, u, v = box = tuple(map(round, lamp.box))
+        w, h = u-x, v-y
+        if not (8 <= w <= 12 and max(18, 1.75*w) <= h <= 3*w and lamp.size_px >= h+pad
+                and min(x, y, image.shape[1]-u, len(image)-v) >= pad):
+            return None, False
+        face = image[y:v, x:u]
+        padded = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+        hue, sat, value = padded
+        if (value.max() >= 235 or ((value >= 210) & (sat < 65)).any()
+                or ((sat >= 95) & (value >= 140) & ((hue < 5) | (hue > 36))).any()
+                or ((sat >= 225) & (value >= 155)).any()):
+            return None, False
+        matched = (previous is not None and previous.face.shape == face.shape
+                   and max(abs(a-b) for a, b in zip(previous.box, box)) <= 1
+                   and cv2.matchTemplate(previous.face, face, cv2.TM_CCOEFF_NORMED)[0, 0] >= .82)
+        if direct:
+            return cls(box, face, 2 if matched else 1), False
+        if (not matched or previous.count < 2 or lamp.shape != 'arrow' or lamp.score >= .35
+                or lamp.size_px < h+2*pad or not _continuous_amber_ink(*padded, pad, paired=True)):
+            return None, False
+        # Require a vertical stroke on the rim. A single saturated point
+        # anywhere in the crop, including the margin, is not a seam.
+        rows, cols = np.nonzero((sat >= 225) & (value >= 120))
+        if (len(rows) < 2 or cols[0] not in (pad, w+pad-1) or not (cols == cols[0]).all()
+                or rows[0] < pad or rows[-1] >= pad+h or not (np.diff(rows) == 1).all()
+                or not ((hue[rows, cols] >= 10) & (hue[rows, cols] <= 32)).all()):
+            return None, False
+        # A change of colour or a new luminous aperture overrides the
+        # continuous strokes. Measure both channels over the entire face.
+        change = face.astype(np.int16)-previous.face
+        bright = face[..., 2] >= 165
+        if (not bright.any() or change[bright, 1:].max() > 30
+                or (change[..., 2]-change[..., 1])[bright].max() > 30):
+            return None, False
+        return None, True
 
 
 class AmberPanel:

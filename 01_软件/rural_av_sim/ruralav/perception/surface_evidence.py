@@ -159,10 +159,14 @@ class PassageLimit:
         back = rear_axle if rear_axle is not None and 0. < rear_axle < math.inf else math.inf
         # Never credit travel before the latest footprint measurement.
         if self.span_s:
-            self.view = None
-            self.span_s = self.span_m = 0.
+            self.interrupt()
         self.remaining_m = max(self.remaining_m, float(max(far))+back)
         self.limit_mps = min(self.limit_mps, limit)
+
+    def interrupt(self):
+        """Discard travel evidence without changing the speed cap or remaining clearance."""
+        self.view = self.geometry = None
+        self.span_s = self.span_m = 0.
 
     def advance(self, cam, motion, dt, previous, speed, key, view):
         old_view, self.view = self.view, view
@@ -300,6 +304,8 @@ class NearFieldGuard:
                     if clear and self.passage.remaining_m else None)
             self.passage.advance(camera, motion if clear else None, t-self.stamp if self.stamp is not None else 0.,
                                  self.speed, speed, speed_key, view)
+        else:
+            self.passage.interrupt()
         self._record_braking(obstacles, camera, bottom, speed, reaction, decel, covers,
                              current=clear and fresh and self.stamp is not None and t-self.stamp <= .35)
         if self.passage.remaining_m:

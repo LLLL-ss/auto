@@ -276,6 +276,36 @@ def edge_component(image, previous, box, prior):
     return _projected_face(image, previous, box, prior, pad, flow)
 
 
+def _refine_short_footprint(image, previous, box, prior, pad, flow):
+    """Refine registration from the road alone when growth rounds to the same row count.
+
+    The first warp predicts the road before looking at the contact. Fit
+    the residual on independent road texture, without searching the face
+    for a better match. Neither fit measures obstacle height or clearance.
+    """
+    x, y, r, b = box
+    a, t, u, v = prior
+    if (flow is None or not (4 <= v-t == b-y <= 5 and 10 <= u-a < r-x
+                            and pad < b-v <= 2*(v-t) and 1.02 < flow[0, 0] <= 1.25
+                            and flow[0, 0]+.04 < flow[1, 1] <= 1.5)):
+        return None
+    corners = np.float64([[a, t], [u, t], [a, v], [u, v]]).reshape(-1, 1, 2)
+    predicted = cv2.perspectiveTransform(corners, flow)
+    anchor = predicted[[0, 3]].ravel()
+    if not np.max(np.abs(anchor-box)) <= 1.5:
+        return None
+    aligned = cv2.warpPerspective(previous, flow, image.shape[1::-1])
+    residual = _road_flow(image, aligned, box, anchor, pad, prealigned=True)
+    if residual is None or not np.max(np.abs(residual[:2, :2]-np.eye(2))) < .03:
+        return None
+    corrected = residual @ flow
+    if (not 1.02 < corrected[0, 0] <= 1.25 or not corrected[0, 0]+.04 < corrected[1, 1] <= 1.5
+            or max(abs(corrected[0, 1]), abs(corrected[1, 0])) > .12
+            or not np.max(np.abs(cv2.perspectiveTransform(corners, corrected)-predicted)) <= .5):
+        return None
+    return corrected
+
+
 def same_road_component(image, previous, box, prior):
     """Associate a published footprint, never a height or pavement vote.
 
@@ -296,6 +326,9 @@ def same_road_component(image, previous, box, prior):
     pad = max(4, round(.007*image.shape[1]))
     if b-v <= 2*h:
         flow = _road_flow(image, previous, box, prior, pad)
+        refined = _refine_short_footprint(image, previous, box, prior, pad, flow)
+        if refined is not None:
+            flow = refined
         if _projected_face(image, previous, box, prior, pad, flow):
             return True
     if b-v <= pad or r-x <= w or b-y <= h:

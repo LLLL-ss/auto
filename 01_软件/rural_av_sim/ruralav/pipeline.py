@@ -827,6 +827,28 @@ class Pipeline:
         from .legacy_lane_replay import lane_frame
         return lane_frame(self, *args, **kwargs)
 
+    def _reset_discontinuity(self):
+        """A gap breaks visual evidence. Preserve active live prohibitions only."""
+        if not getattr(self.speed, 'live', False):
+            self.reset()
+            return
+        guard = getattr(self, 'near_field', None)
+        if guard is not None:
+            lost = guard.hidden.union(guard.contacts, guard.braking)
+            passage = guard.passage
+            passage.interrupt()
+        fsm = getattr(self, 'fsm', None)
+        waiting = bool(getattr(fsm, 'waiting_for_green', False) or getattr(fsm, 'start_signal_pending', False))
+        self.reset()
+        if guard is not None:
+            guard.passage = passage
+            guard.hidden.update(lost)
+        if waiting:
+            # The first image after a gap may already be missing the lamp.
+            # Invalidate all cached votes and require a new green sequence.
+            self.fsm.waiting_for_green = True
+            self.fsm.restart.require_green()
+
     def process(self, idx: int, t: float, img: np.ndarray, lookahead=None) -> FrameResult:
         """Process one frame. `lookahead` = (idx+1, time, image) of the next frame, if the
         caller has already decoded it: its image-only work then runs on another
@@ -836,16 +858,7 @@ class Pipeline:
         if self.last_idx is not None and idx != self.last_idx + 1:
             # Seeking in a recording begins a new replay. A dropped live
             # frame must not clear a hazard under the bumper with the tracker.
-            guard = getattr(self, 'near_field', None)
-            lost = (guard.hidden.union(guard.contacts, guard.braking) if guard is not None
-                    and getattr(self.speed, 'live', False) else set())
-            passage = guard.passage if guard is not None and getattr(self.speed, 'live', False) else None
-            self.reset()
-            if passage is not None:
-                passage.view = None
-                guard.passage = passage
-            if lost:
-                guard.hidden.update(lost)
+            self._reset_discontinuity()
         # Freeze one observation before starting inference. Every consumer
         # sees the same speed and key even if a new reading arrives mid-frame.
         speed_mps, speed_source, speed_key = self.speed.sample_at(t)
