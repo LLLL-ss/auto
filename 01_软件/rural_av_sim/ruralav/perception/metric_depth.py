@@ -212,7 +212,14 @@ class MetricDepth:
         padded = cv2.copyMakeBorder(resized, top, ph - top, left, pw - left,
                                     cv2.BORDER_CONSTANT, value=[103.53, 116.28, 123.675])
         rgb_chw = np.stack(cv2.split(padded)[::-1])
-        tensor = torch.from_numpy(rgb_chw).to(self.device, dtype=torch.float32)
+        # Do not wait for an earlier segmentation job just to upload this
+        # frame. Preserve the established transfer path on CPU and Ascend.
+        source = torch.from_numpy(rgb_chw)
+        if self.device.startswith("cuda"):
+            source = source.pin_memory()
+            tensor = source.to(self.device, dtype=torch.float32, non_blocking=True)
+        else:
+            tensor = source.to(self.device, dtype=torch.float32)
         tensor = ((tensor - self.mean) / self.std)[None]
         autocast = torch.autocast("cuda", dtype=torch.float16, cache_enabled=False) if self.amp else nullcontext()
         with torch.inference_mode(), autocast:

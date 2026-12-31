@@ -45,6 +45,23 @@ def _read_maps(*maps):
     return tuple(None if value is None else next(parts).view(value.shape).numpy() for value in maps)
 
 
+class _PendingMaps:
+    """An owned host copy and a fence immediately after this exposure's maps."""
+    def __init__(self, road, sidewalk):
+        self.host = []
+        for tensor in (road, sidewalk):
+            if tensor is None:
+                self.host.append(None)
+            else:
+                buf = torch.empty_like(tensor, device='cpu', pin_memory=True)
+                self.host.append(buf.copy_(tensor, non_blocking=True))
+        self.ready = torch.cuda.current_stream(road.device).record_event()
+
+    def read(self):
+        self.ready.synchronize()
+        return tuple(None if value is None else value.numpy() for value in self.host)
+
+
 class RoadSegmenter(ABC):
     name = "base"
 
@@ -136,18 +153,23 @@ class SegFormerRoad(RoadSegmenter):
     def submit(self, img_bgr: np.ndarray):
         """Enqueue this frame on the GPU and return without waiting for it.
 
-        The same arithmetic as predict() + surface_context(); only the
-        read-back is deferred to collect(), so CPU work can run meanwhile. The
+        Same arithmetic as predict() + surface_context(). Queue the CUDA
+        readback before later depth work, waiting only at collect(). The
         handle owns its tensors: a later frame cannot overwrite them. The lock
         covers the shared fixed-shape input/output buffers of the graph.
         """
         with self._submit_lock:
             probabilities = self._probabilities(img_bgr)
         road = self._work_tensor(_class_sum(probabilities, self.idx))
-        return road, self._surface_tensor(probabilities)
+        sidewalk = self._surface_tensor(probabilities)
+        if road.device.type == "cuda":
+            return _PendingMaps(road, sidewalk)
+        return road, sidewalk
 
     @staticmethod
     def collect(handle):
+        if isinstance(handle, _PendingMaps):
+            return handle.read()
         return _read_maps(*handle)
 
     def _person_tensor(self, p):

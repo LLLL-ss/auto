@@ -1,6 +1,9 @@
 """Compare road candidates using current image evidence, not confidence alone."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+import cv2
 import numpy as np
 
 
@@ -58,6 +61,51 @@ def same_clipped_view(review, t, pavement):
     # A local interruption (e.g. a narrow transverse gap) can be tiny in area.
     return bool(delta.mean() <= .015 and delta.mean(axis=1).max() <= .15
                 and delta.mean(axis=0).max() <= .12)
+
+
+@dataclass
+class ClippedReview:
+    """One actual unsuccessful geometry trial, never refreshed by a skip."""
+    timestamp: float
+    pavement: np.ndarray
+    straight: bool
+    sample: tuple | None = None
+    near: np.ndarray | None = None
+
+    @staticmethod
+    def stationary_sample(speed, source, key):
+        if 0. <= speed <= .03 and key is not None and np.isfinite(key):
+            return source, key
+        return None
+
+    @staticmethod
+    def near_field(image):
+        return image[image.shape[0]*5//8:]
+
+    @classmethod
+    def record(cls, t, pavement, straight, sample, image):
+        near = cls.near_field(image).copy() if sample is not None else None
+        return cls(t, pavement, straight, sample, near)
+
+    def redundant(self, t, pavement, straight, sample, image):
+        if not same_clipped_view((self.timestamp, self.pavement), t, pavement):
+            return False
+        if straight and self.straight:
+            return True
+        # An unavailable flow pair is not evidence of stillness. Require two
+        # independently measured stops and compare the raw near field as well
+        # as the full semantic mask. No displacement or yaw is inferred here.
+        if (sample is None or self.sample is None or sample[0] != self.sample[0]
+                or sample[1] <= self.sample[1] or self.near is None):
+            return False
+        current = self.near_field(image)
+        if current.shape != self.near.shape or min(current.shape[:2]) < 8:
+            return False
+        delta = cv2.absdiff(current, self.near)
+        if max(cv2.mean(delta)) > 5.:
+            return False
+        # Sliding windows catch small objects straddling tile boundaries.
+        return bool(cv2.blur(delta, (8, 8)).max() <= 18)
 
 
 def needs_refinement(road, threshold=.65):

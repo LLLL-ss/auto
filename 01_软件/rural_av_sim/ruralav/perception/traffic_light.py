@@ -35,7 +35,7 @@ import numpy as np
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .signal_reference import SignalPairReference, compact_socket_change, reobserve_red_pair
-from .lamp_surface import (AmberPanel, PrintReference, _distinct_amber_lens, _small_amber_print, _yellow_housing,
+from .lamp_surface import (AmberPanel, FixedPrint, PrintReference, _distinct_amber_lens, _small_amber_print, _yellow_housing,
                            paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print, margin_amber_strip,
@@ -4292,6 +4292,7 @@ class TrafficLightRecognizer:
         self._signal_reference = None
         self._amber_panel = None
         self._print_reference = None
+        self._fixed_print = None
         self.green_reference = None
         self._lower_pair_guard = ()
         self.pair_votes = deque(maxlen=max(1, self.confirm))
@@ -4333,6 +4334,7 @@ class TrafficLightRecognizer:
                fx: float = math.nan) -> TrafficSignal:
         if not self.enabled:
             return TrafficSignal(enabled=False)
+        fixed, self._fixed_print = self._fixed_print, None
         previous_t = self.last_t
         if ((self.sim_red_pending or self.stop_heads is not None or self._lower_pair_guard)
                 and (not math.isfinite(t) or (previous_t is not None and t <= previous_t))):
@@ -4475,6 +4477,16 @@ class TrafficLightRecognizer:
         current_amber = current_single and bool(visible) and not conflicting_colour and visible[0].color == 'yellow'
         isolated_amber = (current_amber and (len(lights) == 1 or neighbour is not None)
                           and all(entry[1] == 'none' for entry in self.history))
+        clear_history = (uncommitted and not conflicting_colour and not weak_red
+                         and not self.stop_votes and not self.single_red_votes
+                         and all(row[1] == 'none' for row in self.history))
+        if clear_history and not lamps and all(_current_detection(ob) for ob in lights):
+            self._fixed_print = FixedPrint.observe(img, lights, t, _LAMP_PAD, fixed if continuous else None)
+        elif (clear_history and isolated_amber and continuous and fixed is not None
+              and len(lights) == len(lamps) == 1 and fixed.matches(img, visible[0], t, _LAMP_PAD)):
+            visible[0].color, visible[0].shape, visible[0].size_px = 'off', 'unknown', 0.
+            visible = []
+            current_amber = isolated_amber = False
         # A countdown alone casts no phase vote. Only allow a review of
         # the dimmer panel if both boxes are independently observed now.
         current_pair = (current_amber and len(lights) == len(lamps) == len(current_boxes) == 2

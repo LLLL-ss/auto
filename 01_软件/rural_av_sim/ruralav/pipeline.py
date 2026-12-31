@@ -21,8 +21,8 @@ from .perception.ranging import ObstacleRanger
 from .perception.metric_depth import build_metric_depth
 from .perception.road_extract import RoadExtractor
 from .perception.segmentation import build_segmenter, build_refiner, build_turn_specialist
-from .perception.quality import (clipped_near_rows, clipped_pavement, needs_refinement, prefer_refinement,
-                                 refinement_can_win, same_clipped_view)
+from .perception.quality import (ClippedReview, clipped_near_rows, clipped_pavement, needs_refinement,
+                                 prefer_refinement, refinement_can_win)
 from .perception.motion import VisualMotionTracker, use_motion_direction
 from .perception.surface import PavedSurfaceRecovery
 from .perception.shadow import ShadowPavementReview
@@ -945,9 +945,9 @@ class Pipeline:
         # if road quality requires it. Join the tracker even on failure.
         pending_review = None
         last_trial = getattr(self, '_clipped_review', None)
-        due = (last_trial is not None and t - last_trial[0] > .6
-               and getattr(self, 'device', None) == 'cuda')
-        if ((getattr(self, "_expect_refinement", False) or due) and self.refiner is not None
+        # Expiry alone does not request another trial. The current fit may
+        # have recovered, and a speculative GPU submission cannot be undone.
+        if (getattr(self, "_expect_refinement", False) and self.refiner is not None
                 and self._refined_frame is None and not wiper.active):
             try:
                 pending_review = self.refiner.submit(img)
@@ -1017,11 +1017,9 @@ class Pipeline:
             self.person_review.update([], None, (self.W, self.H), t)
         mark_obstacles(obstacles, occlusion)
         tm["person_review"] = (time.perf_counter() - review_start) * 1e3
-        # Detector membership is final. Overlap depth with CPU road fitting
-        # unless a scheduled segmentation readback would queue behind it.
-        defer_depth = pending_review is not None
-        if not defer_depth:
-            depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
+        # Membership is final. The CUDA review has already enqueued its own
+        # readback fence, so depth cannot delay collection of the road maps.
+        depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
         selfcal_height = (self.selfcal or {}).get("cam_height_m", math.nan)
         # A passing flank can leave the image faster than the tracker
         # contracts. Keep its ID, but use this exposure for the footprint,
@@ -1081,17 +1079,21 @@ class Pipeline:
         # upgrade the current fit, or suppress shadow / loss / lane reviews.
         request = self.refiner is not None and needs_refinement(road, self.refine_conf)
         clipped = None
+        straight = motion.valid and abs(motion.yaw_rate_deg_s) < 2.
+        stopped_sample = ClippedReview.stationary_sample(speed_mps, speed_source, speed_key)
         if (request and road.status == 'low' and road.confidence >= .35
                 and road.conf_parts.get('coverage', 0.) >= .95
                 and clipped_near_rows(scan)
                 and not wiper.active and occlusion is None and not near_request
-                and motion.valid and abs(motion.yaw_rate_deg_s) < 2.
+                and (straight or (not motion.valid and stopped_sample is not None))
+                and not getattr(signal, 'turning', False)
                 and 0. <= speed_mps <= 4. and not any(o.box[3] >= .67*self.H for o in obstacles)
                 and self._refined_frame is None):
             clipped = clipped_pavement(scan)
         # Centerline fits omit full-width rows, so the fit residuals here
         # describe distant edges. Test current near pavement directly.
-        repeated = same_clipped_view(last_trial, t, clipped)
+        repeated = last_trial is not None and last_trial.redundant(
+            t, clipped, straight, stopped_sample, img)
         if not repeated:
             self._clipped_review = None
         tm['refinement_redundant'] = int(repeated)
@@ -1099,9 +1101,6 @@ class Pipeline:
             refined = True
             refine_start = time.perf_counter()
             refine_prob = protect(self._refiner_predict(img, pending_review))
-            if defer_depth:
-                depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
-                defer_depth = False
             if recovery is not None:
                 context = self._refiner_surface()
                 if context is not None:
@@ -1120,7 +1119,7 @@ class Pipeline:
                     scan, road, prob, adopted = trial_scan, trial_road, refine_prob, True
             elif (clipped is not None and clipped_near_rows(trial_scan)
                   and clipped_pavement(trial_scan) is not None):
-                self._clipped_review = (t, clipped)
+                self._clipped_review = ClippedReview.record(t, clipped, straight, stopped_sample, img)
             refine_ms = (time.perf_counter() - refine_start) * 1e3
         self._expect_refinement = (refined and self._clipped_review is None
                                    and getattr(self, "device", None) == "cuda")
@@ -1156,8 +1155,6 @@ class Pipeline:
         tm['turn_specialist_attempted']=int(turn_attempted)
         tm['turn_specialist_adopted']=int(turn_adopted)
         tm['turn_specialist_ms']=turn_ms
-        if defer_depth:
-            depth_pending, range_submit_ms = self._submit_depth(img, obstacles)
         tm["ranging_submit"] = range_submit_ms
         tm['near_pavement_recovered_fraction']=0.
         if turn_prob is not None and recovery is not None and recovery.near_enabled:

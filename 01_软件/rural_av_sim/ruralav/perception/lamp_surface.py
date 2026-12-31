@@ -1190,6 +1190,102 @@ class PrintReference:
         return True
 
 
+class FixedPrint:
+    """Check detector rounding against a stationary, independently observed print.
+
+    A dark extra hem can lower the lens background estimate. Keep the first
+    footprint fixed. Only real detections confirm it, never an empty frame.
+    Recheck the pixels between detections, without propagating any phase.
+    """
+    def __init__(self, image, box, t, pad):
+        self.box, self.stamp, self.count = box, t, 1
+        x, y, u, v = box
+        self.sample = image[y-pad-1:v+pad+1, x-pad-1:u+pad+1].copy()
+
+    @staticmethod
+    def _graphic(image, box, pad):
+        crop = PrintReference.face_crop(image, box, pad)
+        return (crop is not None and _full_height_graphic(*crop[2])
+                and not _has_lens(*crop[2]) and not _dim_aperture(*crop[2]))
+
+    @classmethod
+    def observe(cls, image, detections, t, pad, previous):
+        if image is None or pad < 1 or not np.isfinite(t) or len(detections) > 2:
+            return None
+        weak = sorted(detections, key=lambda ob: -ob.score)
+        if any(not .1 <= ob.score < .2 or not np.isfinite(ob.box).all() for ob in weak):
+            return None
+        if len(weak) == 2 and possible_lens(image, weak[1].box, pad):
+            return None
+        box = tuple(map(round, weak[0].box)) if weak else None
+        if previous is not None and 0. < t-previous.stamp <= 2.:
+            if box is None or max(abs(a-b) for a, b in zip(previous.box, box)) <= 1:
+                if not previous._stable(image, pad):
+                    return None
+                if box == previous.box and cls._graphic(image, box, pad):
+                    # Only an independent new detection and full measurement
+                    # at exactly the same coordinates may refresh the clock.
+                    current = cls(image, box, t, pad)
+                    current.count = previous.count + 1
+                    return current
+                return previous
+        if box is not None:
+            x, y, u, v = box
+            if (min(x, y, image.shape[1]-u, len(image)-v) > pad
+                    and cls._graphic(image, box, pad)):
+                return cls(image, box, t, pad)
+        return None
+
+    def _stable(self, image, pad):
+        x, y, u, v = self.box
+        if min(x, y, image.shape[1]-u, len(image)-v) <= pad:
+            return False
+        sample = image[y-pad-1:v+pad+1, x-pad-1:u+pad+1]
+        if (sample.shape != self.sample.shape
+                or not cv2.matchTemplate(sample, self.sample, cv2.TM_CCOEFF_NORMED)[0, 0] >= .85):
+            return False
+        hue, sat, value = cv2.split(cv2.cvtColor(sample, cv2.COLOR_BGR2HSV))
+        return bool(value.max() < 235 and not ((value >= 215) & (sat < 65)).any()
+                    and not ((value >= 145) & (sat >= 95)
+                             & ((hue < 5) | (hue > 36) | (sat >= 220))).any())
+
+    def matches(self, image, lamp, t, pad):
+        if (self.count < 2 or not 0. < t-self.stamp <= 2. or not lamp.relevant
+                or lamp.color != 'yellow' or lamp.shape != 'arrow' or not .2 <= lamp.score < .3):
+            return False
+        x, y, u, v = box = tuple(map(round, lamp.box))
+        # Only a one-pixel outward rounding is eligible. Never search for
+        # a smaller crop to fit the graphic or discard a shifted light.
+        a, top, r, bottom = self.box
+        growth = (a-x, top-y, u-r, v-bottom)
+        if (max(growth) != 1 or min(growth) < 0 or sum(growth) > 2
+                or lamp.size_px < v-y+2*pad or not self._stable(image, pad)
+                or not self._graphic(image, self.box, pad)):
+            return False
+        hue, sat, value = _channels(image, box)
+        if _dim_aperture(hue, sat, value) or not _diffuse_amber_panel(hue, sat, value):
+            return False
+        # Keep a new bright or chromatic point anywhere in the padded
+        # classifier footprint. Compare with the same local neighbourhood
+        # of the original exposure, including the newly enclosed margins.
+        dr, dc = 1-top+y, 1-a+x
+        rect = np.s_[dr:dr+v-y+2*pad, dc:dc+u-x+2*pad]
+        current = image[y-pad:v+pad, x-pad:u+pad]
+        ceiling = cv2.dilate(self.sample, np.ones((3, 3), np.uint8))[rect]
+        h, s, val = cv2.split(cv2.cvtColor(current, cv2.COLOR_BGR2HSV))
+        change = cv2.subtract(current, ceiling).max(axis=2)
+        if (change[pad:-pad, pad:-pad].max() > 15 or ((change > 15) & (val >= 140) & (s >= 95)).any()):
+            return False
+        # Dark saturated trim is allowed only if it was already present
+        # at this exact pixel. Reject new dim red/green/amber cores.
+        old_h, old_s, old_v = cv2.split(cv2.cvtColor(self.sample[rect], cv2.COLOR_BGR2HSV))
+        vivid = (val >= 120) & (s >= 215)
+        if vivid[pad:-pad, pad:-pad][:, 2:-2].any():
+            return False
+        delta = np.abs(h.astype(int)-old_h)
+        return not (vivid & ((old_s < 220) | (old_v < 90) | (np.minimum(delta, 180-delta) > 8))).any()
+
+
 class AmberPanel:
     """Re-inspect a single oversized amber contour against a fixed crop.
 

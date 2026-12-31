@@ -191,3 +191,23 @@ def test_refiner_enqueues_single_channels_without_a_host_index_transfer(monkeypa
     np.testing.assert_array_equal(road, expected[0])
     np.testing.assert_array_equal(sidewalk, expected[1])
     assert not np.array_equal(model.collect(second)[0], road)
+
+
+@pytest.mark.parametrize("sidewalk", [True, False])
+def test_cuda_review_readback_is_owned_by_the_submitting_exposure(sidewalk):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    from ruralav.perception.segmentation import SegFormerRoad, _PendingMaps
+    with torch.cuda.stream(torch.cuda.Stream()):
+        scratch = torch.zeros((32, 48), device="cuda")
+        first = _PendingMaps(scratch, scratch + .25 if sidewalk else None)
+        scratch.fill_(1.)
+        second = _PendingMaps(scratch, scratch + .5 if sidewalk else None)
+        scratch.fill_(2.)
+    for ticket, value, curb in ((second, 1., 1.5), (first, 0., .25)):
+        road, other = SegFormerRoad.collect(ticket)
+        np.testing.assert_array_equal(road, value)
+        if sidewalk:
+            np.testing.assert_array_equal(other, curb)
+        else:
+            assert other is None

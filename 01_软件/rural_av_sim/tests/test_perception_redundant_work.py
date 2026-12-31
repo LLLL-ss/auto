@@ -233,3 +233,30 @@ def test_unchanged_local_window_and_weights_do_not_repeat_fits(monkeypatch):
     assert got.confidence == expected.confidence
     assert len(calls) < 1 + 4 * tracker.deg
     assert not any(a == b and np.array_equal(wa, wb) for (a, wa), (b, wb) in zip(calls, calls[1:]))
+
+
+@pytest.mark.parametrize('case', ['still', 'moving', 'no_key', 'same_key', 'rewind', 'source',
+                                  'changed', 'missing', 'old', 'mask', 'global', 'far_edge', 'shape'])
+def test_stopped_review_requires_measured_rest_and_raw_near_field(case):
+    from ruralav.perception.quality import ClippedReview
+
+    image = np.full((240, 320, 3), 110, np.uint8)
+    pavement = np.ones((120, 160), bool)
+    reference = ClippedReview.record(1., pavement.copy(), False, ('sensor', 7), image)
+    key = {'no_key': None, 'same_key': 7, 'rewind': 5}.get(case, 9)
+    sample = ClippedReview.stationary_sample(.2 if case == 'moving' else 0.,
+                                             'other' if case == 'source' else 'sensor', key)
+    if case == 'changed':
+        image[188:192, 14:18, 0] = 0
+    if case == 'far_edge':
+        image[-4:, -4:] = 0
+    if case == 'global':
+        image += 6
+    if case == 'mask':
+        pavement[15, 50:100] = False
+    if case == 'shape':
+        image = image[:, :-1]
+    if case == 'missing':
+        pavement = None
+    assert reference.redundant(1.61 if case == 'old' else 1.5, pavement, False, sample, image) == (case == 'still')
+    assert not reference.redundant(1.7, pavement, False, sample, image)
