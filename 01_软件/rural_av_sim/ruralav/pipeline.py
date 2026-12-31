@@ -456,7 +456,7 @@ class Pipeline:
         self.last_idx: int | None = None
         self.previous_road_prob = None
         self.surface_evidence = SurfaceEvidence()
-        self.near_field = NearFieldGuard()
+        self.near_field = NearFieldGuard((self.vehicle or {}).get('rear_axle_to_camera_m'))
         self.road_failures = 0
         c = self.cfg["camera"]
         self.dyn = bool(c.get("dynamic_horizon", True)) and not self.cam.calibrated   # 标定后以实测俯仰为准
@@ -839,7 +839,11 @@ class Pipeline:
             guard = getattr(self, 'near_field', None)
             lost = (guard.hidden.union(guard.contacts, guard.braking) if guard is not None
                     and getattr(self.speed, 'live', False) else set())
+            passage = guard.passage if guard is not None and getattr(self.speed, 'live', False) else None
             self.reset()
+            if passage is not None:
+                passage.view = None
+                guard.passage = passage
             if lost:
                 guard.hidden.update(lost)
         # Freeze one observation before starting inference. Every consumer
@@ -1564,6 +1568,7 @@ class Pipeline:
         if near_field is not None:
             approaching = near_field.easing_off(approaching, t, speed_mps)
             if near_field.update(obstacles, stop_cam, road_bottom, speed_mps, t,
+                                 motion=motion, speed_key=speed_key, image=img, pavement=primary_paved,
                                  reaction=self.fsm.reaction, decel=self.fsm.decel,
                                  covers=approved_covers, clear=not wiper.active and occlusion is None):
                 surface_hold = surface_hold or ('近处障碍物进入视野盲区，停车等待复核或人工接管'

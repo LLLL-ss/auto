@@ -14,6 +14,7 @@ from .passing import (HAZARD_CLASSES, HazardAssessor, confirmed_low_profile, con
 from .pavement_patch import (advancing_outline, compact_ground_match, full_colour_width, growth_observation,
                              pavement_patch, same_road_component, same_stopped_patch)
 from .road_loss import ego_ground_homography
+from .road_motion import passage_advance, passage_view
 from .road_profile import ContactHistory, RoadProfiles, camera_geometry
 
 
@@ -137,6 +138,47 @@ def moving_patches_outside_path(pending, obstacles, t, markings, marked, predict
     return True
 
 
+@dataclass
+class PassageLimit:
+    """Only restrict propulsion while a measured low contact passes under the car."""
+
+    remaining_m: float = 0.
+    limit_mps: float = math.inf
+    speed_key: object = None
+    view: tuple | None = None
+    geometry: tuple | None = None
+
+    def retain(self, camera, footprint, rear_axle, limit):
+        left, top, right, _ = footprint
+        far, _ = camera.image_to_ground([left, right], [top-1.]*2)
+        if not (np.isfinite(far).all() and min(far) > 0. and 0. < limit < math.inf):
+            return
+        # A missing rear offset cannot certify clearance of the rear wheels.
+        back = rear_axle if rear_axle is not None and 0. < rear_axle < math.inf else math.inf
+        self.remaining_m = max(self.remaining_m, float(max(far))+back)
+        self.limit_mps = min(self.limit_mps, limit)
+
+    def advance(self, cam, motion, dt, previous, speed, key, view):
+        old_view, self.view = self.view, view
+        old_geometry, self.geometry = self.geometry, camera_geometry(cam) if view is not None else None
+        old_key = self.speed_key
+        if key is None or old_key is None or key > old_key:
+            self.speed_key = key
+        if (not self.remaining_m or cam is None or not cam.calibrated or not 0. < dt <= .35
+                or self.geometry != old_geometry
+                or not (0. < previous <= 3. and 0. < speed <= 3.) or not getattr(motion, 'valid', False)
+                or not abs(motion.observation_dt_s-dt) <= .01 or not abs(motion.yaw_rate_deg_s) < 6.):
+            return
+        if key is not None and (old_key is None or not key > old_key):
+            return
+        # A speed sample alone cannot distinguish idling, reverse travel or
+        # a held dial setting. Credit only travel observed on the road.
+        step = min(min(previous, speed)*dt, passage_advance(old_view, view, cam))
+        self.remaining_m = max(0., self.remaining_m-step)
+        if not self.remaining_m:
+            self.limit_mps = math.inf
+
+
 class NearFieldGuard:
     """A lost near contact may be below the visible road after braking.
 
@@ -145,10 +187,12 @@ class NearFieldGuard:
     separate from the detector and the short-lived pavement fit history.
     """
 
-    def __init__(self):
+    def __init__(self, rear_axle=None):
+        self.rear_axle = rear_axle
         self.reset()
 
     def reset(self):
+        self.passage = PassageLimit()
         self.contacts = {}
         self.hidden = set()
         self.braking = set()
@@ -202,6 +246,9 @@ class NearFieldGuard:
                 distance = min(ob.distance_ground_m, ob.distance_depth_m) * min(1., ob.distance_scale)
                 if 0. <= lateral < distance and foot < camera.height-3:
                     forward = math.sqrt(distance**2-lateral**2)
+                    if span <= forward:
+                        self.passage.retain(camera, HazardAssessor.footprint(ob), self.rear_axle,
+                                            _braking_speed(min(ob.distance_forward_m, forward), reaction, decel))
                     span = max(span, min(ob.distance_forward_m, forward))
             cap = _braking_speed(span, reaction, decel)
             if self.contact_limit_mps is None or cap < self.contact_limit_mps:
@@ -229,12 +276,20 @@ class NearFieldGuard:
         return bool(np.all((u > 0.) & (u < camera.width-1) & (v > 0.) & (v < limit)))
 
     def update(self, obstacles, camera, bottom, speed, t, *, covers=(), clear=True,
-               reaction=math.nan, decel=math.nan):
+               reaction=math.nan, decel=math.nan, motion=None, speed_key=None, image=None, pavement=None):
         # Slowing shrinks the stopping distance and stops image growth. Neither
         # event is a clearance measurement, even if the contact was mid-zone.
         fresh = math.isfinite(t) and (self.stamp is None or t > self.stamp)
+        if fresh:
+            view = (passage_view(image, pavement, obstacles, camera, bottom)
+                    if clear and self.passage.remaining_m else None)
+            self.passage.advance(camera, motion if clear else None, t-self.stamp if self.stamp is not None else 0.,
+                                 self.speed, speed, speed_key, view)
         self._record_braking(obstacles, camera, bottom, speed, reaction, decel, covers,
                              current=clear and fresh and self.stamp is not None and t-self.stamp <= .35)
+        if self.passage.remaining_m:
+            self.contact_limit_mps = min(self.passage.limit_mps, self.contact_limit_mps
+                                         if self.contact_limit_mps is not None else math.inf)
         observed = {}
         for ob in obstacles:
             if (ob.cls not in HAZARD_CLASSES or ob.track_id is None or ob.detection_source != 'detector'
@@ -355,7 +410,7 @@ class SurfaceEvidence:
         self.reacquiring = {}
         self.growing = {}
         self.unresolved = {}
-        self.views = ()
+        self.views = self.road_history = ()
         self.profiles = RoadProfiles()
         self.contact_history = ContactHistory()
 
@@ -380,6 +435,7 @@ class SurfaceEvidence:
         growth, self.growing = self.growing, {}
         unresolved, self.unresolved = self.unresolved, {}
         views, self.views = self.views, ()
+        road_history, self.road_history = self.road_history, ()
         for ob in obstacles:
             ob.compact_ground_match = False
             ob.compact_multiview = False
@@ -422,6 +478,9 @@ class SurfaceEvidence:
             view = _RoadView(self.previous, pavement >= .95, tuple(obstacles), transform,
                              camera_geometry(camera), speed*dt)
             self.views = (*views[-1:], view)
+            self.road_history = (*road_history[-4:], view)
+            for ob in obstacles:
+                self.contact_history.unassigned_views(camera, ob, road_history, speed*dt)
         # Only motion can establish the correspondence. At rest a fresh
         # match of this same track can maintain it but cannot create it.
         for ob in obstacles:

@@ -150,6 +150,128 @@ class _Contact:
     extent: tuple
     depth: float
     odometer: float
+    luminance: bool = False
+
+
+def _segment(chip):
+    """Measure the whole local foreground independently of its hue."""
+    gray = cv2.cvtColor(chip, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_OTSU)
+    on = mask != 0
+    if (not on.any() or on.all() or gray[on].mean()-gray[~on].mean() < 60.
+            or gray[~on].std() > 16. or _parts(chip)[2]):
+        return None
+    # Join a one-pixel sampling gap only to test connectivity. Include
+    # even isolated edge pixels in the actual measured bounding rectangle.
+    joined = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    if cv2.connectedComponents(joined)[0] != 2:
+        return None
+    return on
+
+
+def _bright_outline(image, pavement, obstacles, ob, search, pad):
+    x, y, r, b = search
+    if min(x, y, image.shape[1]-r, image.shape[0]-b) < pad or r <= x or b <= y:
+        return None
+    mask = _segment(image[y-pad:b+pad, x-pad:r+pad])
+    if mask is None:
+        return None
+    a, v, width, height = cv2.boundingRect(mask.astype(np.uint8))
+    if (min(a, v, mask.shape[1]-a-width, mask.shape[0]-v-height) < pad-1
+            or not (4 <= height <= 26 and max(10, height) <= width <= 3.5*height)
+            or not .35 <= mask.sum()/(width*height) <= .8):
+        return None
+    left, top = x-pad+a, y-pad+v
+    right, bottom = left+width, top+height
+    side, margin = max(3*width, 32+pad+1), max(24, 8*pad)
+    if _paved(image, pavement, (left-side, top-margin, right+side, bottom+margin), ob, obstacles):
+        return left, top, right, bottom
+    return None
+
+
+def _detector_face(image, pavement, obstacles, ob, outlines, pad):
+    # Never recover a rejected classification, conflicting colour contour,
+    # covered patch or incomplete detection with this second measurement.
+    if (ob.cls != 'object' or ob.original_cls not in ('', 'object') or ob.track_id is None
+            or ob.detection_source != 'detector' or ob.observation_age_s != 0.
+            or ob.wiper_overlap or ob.wiper_contact_occluded or ob.compact_box is not None
+            or sum(o.track_id == ob.track_id for o in obstacles) != 1
+            or ob.classification_source != 'detector' or not .25 <= ob.score <= 1.
+            or not np.isfinite(ob.box).all() or any(box_iou(b, ob.box) > 0. for b in outlines)):
+        return None
+    x, y, r, b = map(round, ob.box)
+    if not (6 <= b-y <= 26 and 14 <= r-x <= 3.5*(b-y)):
+        return None
+    box = _bright_outline(image, pavement, obstacles, ob, (x, y, r, b), pad)
+    if (not box or box_iou(box, ob.box) < .65
+            or max(abs(a-b) for a, b in zip(box, ob.box)) > 2.):
+        return None
+    full = _bounds(np.vstack([_corners(box), _corners(ob.box)])[:, 0])
+    return box, tuple(full)
+
+
+def _asphalt_registration(now, old, warp, pad):
+    """Masked ECC on both asphalt flanks. The contact never contributes to the fit."""
+    x, y, r, b = now.outline
+    side, margin = max(3*(r-x), 32+pad+1), max(24, 8*pad)
+    origin = np.eye(3)
+    origin[:2, 2] = x-side, y-margin
+    patch = now.image[y-margin:b+margin, x-side:r+side]
+    here = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+    local = np.linalg.inv(origin) @ warp
+    aligned = cv2.warpPerspective(old.image, local, here.shape[::-1])
+    prior = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+    mask = np.full_like(here, 255)
+    mask[:, side-pad-2:side+r-x+pad+2] = 0
+    try:
+        score, affine = cv2.findTransformECC(
+            here, prior, np.eye(2, 3, dtype=np.float32), cv2.MOTION_AFFINE,
+            (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 40, .0001), mask, 3)
+    except cv2.error:
+        return None
+    if not score >= .75 or not np.isfinite(affine).all():
+        return None
+    residual = cv2.invertAffineTransform(affine)
+    if np.max(np.abs(residual[:, :2]-np.eye(2))) > .06:
+        return None
+    check = cv2.warpAffine(prior, affine, here.shape[::-1], flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+    for cols in (slice(pad, side-pad-2), slice(side+r-x+pad+2, -pad)):
+        a, c = (img[pad:-pad, cols] for img in (here, check))
+        if (min(a.std(), c.std()) < 3. or min(a.min(), c.min()) == 0
+                or not cv2.matchTemplate(a, c, cv2.TM_CCOEFF_NORMED)[0, 0] >= .5):
+            return None
+    return origin @ np.vstack([residual, [0., 0., 1.]]) @ local
+
+
+def _luminance_flow(cam, now, old, advance, pad):
+    # The observed bearing change is only an initial guess for a turn.
+    x, y, r, b = now.outline
+    left, _, right, _ = old.outline
+    yaw = (np.arctan2(.5*(x+r)-cam.cx, cam.fx)
+           - np.arctan2(.5*(left+right)-cam.cx, cam.fx)*old.depth/now.depth)
+    if abs(yaw) > .10:
+        return None
+    warp = ego_ground_homography(cam, 1., advance, yaw)
+    if warp is None:
+        return None
+    expected = _bounds(cv2.perspectiveTransform(_corners(old.outline), warp)[:, 0])
+    delta = now.outline-expected
+    if not np.max(np.abs(delta)) <= 5.:
+        return None
+    warp[:2] += np.outer(.5*(delta[:2]+delta[2:]), warp[2])
+    flow = _asphalt_registration(now, old, warp, pad)
+    if flow is None:
+        return None
+    outline = _bounds(cv2.perspectiveTransform(_corners(old.outline), flow)[:, 0])
+    if not np.max(np.abs(outline-now.outline)) <= 1.8:
+        return None
+    chip = now.image[y-pad:b+pad, x-pad:r+pad]
+    predicted = _predict(old.image, flow, now.outline, pad, (0., 0.))
+    a, c = _segment(chip), _segment(predicted)
+    if (a is not None and c is not None and _overlap(a, c) >= .8
+            and cv2.matchTemplate(chip, predicted, cv2.TM_CCOEFF_NORMED)[0, 0] >= .93):
+        return flow
+    return None
 
 
 def _face(image, pavement, obstacles, ob, outlines, pad, *, identity_only=False):
@@ -211,6 +333,10 @@ def _contact_flow(cam, now, old, pad):
     travel = now.odometer-old.odometer
     if not .25 < travel < 2.5 or abs(advance-travel) > .20+.25*travel:
         return None
+    if old.luminance != now.luminance:
+        return None
+    if now.luminance:
+        return _luminance_flow(cam, now, old, advance, pad)
     warp = ego_ground_homography(cam, 1., advance, 0.)
     if warp is None:
         return None
@@ -340,6 +466,32 @@ class ContactHistory:
         self.geometry = self.stamp = None
         self.travel = self.speed = 0.
 
+    def unassigned_views(self, cam, ob, views, step):
+        """Before publication, retain only isolated pavement observations, never votes."""
+        current = self.tracks.get(ob.track_id, ())
+        if len(current) != 1 or not current[0].luminance:
+            return
+        last, = current
+        pad = max(4, round(.007*cam.width))
+        earlier = []
+        for view in reversed(views):
+            if view.geometry != self.geometry or not .04 <= step <= 1.05:
+                break
+            x, y, r, b = last.outline
+            search = x-(r-x)//2, y-2*(b-y), r+(r-x)//2, b
+            box = _bright_outline(view.image, view.paved, view.occupied, None, search, pad)
+            if box is None or not (3 <= b-box[3] <= 2*(b-y) and box[2]-box[0] <= r-x
+                                   and box[3]-box[1] <= b-y and box[0] < r and box[2] > x):
+                break
+            depth = float(cam.image_to_ground([.5*(box[0]+box[2])], [box[3]])[0][0])
+            if not last.depth < depth <= 6. or abs(depth-last.depth-step) > .2+.25*step:
+                break
+            last = _Contact(view.image, box, box, depth, last.odometer-step, True)
+            earlier.append(last)
+            step = view.step
+        if len(earlier) >= 2:
+            self.tracks[ob.track_id] = (*reversed(earlier), *current)
+
     def add_approach(self, cam, ob, views, pair, step):
         """Keep up to two raw proposals for fresh registration to a later observation."""
         saved = self.tracks.get(ob.track_id, ())
@@ -391,6 +543,9 @@ class ContactHistory:
             history = prior.get(ob.track_id, ())
             pending = recheck.get(ob.track_id)
             face = _face(image, pavement, obstacles, ob, outlines, pad)
+            luminance = face is None
+            if luminance:
+                face = _detector_face(image, pavement, obstacles, ob, outlines, pad)
             if face is None:
                 # Keep only the original views through one interrupted
                 # registration. A second interruption, loss of the face,
@@ -409,7 +564,9 @@ class ContactHistory:
             depth, _ = cam.image_to_ground([(x+r)*.5], [b])
             if not 1.5 <= depth[0] <= 6.:
                 continue
-            now = _Contact(image, box, extent, float(depth[0]), self.travel)
+            now = _Contact(image, box, extent, float(depth[0]), self.travel, luminance)
+            if history and history[-1].luminance != luminance:
+                history = ()
             if not timely:
                 anchor = fixed.get(ob.track_id)
                 if (history and checking and anchor is not None

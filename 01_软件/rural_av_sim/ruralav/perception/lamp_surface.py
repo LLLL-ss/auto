@@ -15,7 +15,7 @@ def _channels(image, box):
 def pale_overhead_reflector(image, lamp):
     """Distinguish a pale luminaire and its sloping support from a horizontal signal."""
     if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
-            or not 0. < lamp.score < .35):
+            or not 0. < lamp.score < .5):
         return False
     x, y, u, v = map(round, lamp.box)
     w, h = u-x, v-y
@@ -25,9 +25,19 @@ def pale_overhead_reflector(image, lamp):
     _, sat, val = _channels(image, (x-2, y-2, u+2, v+2))
     # Inspect the whole colour classifier crop including its margin.
     # Keep a single vivid point, clipped highlight or independent light.
-    if val.max() >= 245 or ((sat >= 85) & (val >= 65)).any():
+    colour = (sat >= 85) & (val >= 65)
+    if val.max() >= 245 or (colour & ((sat >= 95) | (val >= 85))).any():
         return False
     face = val[2:-2, 2:-2]
+    if lamp.score >= .35 or colour.any():
+        # A stronger detection or dim chromatic noise requires a second
+        # structural feature. Look for the sunlit top of a curved hood,
+        # separated from the lower reflector by a band of dark housing.
+        rim = face[:h//3] >= 175
+        if (colour.sum() > 2 or rim.sum() < .5*w or not np.any(np.all(face[h//3:h//2] < 175, axis=1))
+                or (face[0] < 70).mean() > .1
+                or (face[h//2] < 70).mean() < .55 or (face[-2:] >= 175).any()):
+            return False
     if (face < 70).mean() < .4:
         return False
     rows, cols = np.nonzero(face[h//3:] >= 175)
@@ -76,20 +86,28 @@ def red_trim_above_box(image, lamp, pad):
                 and (r-b)[pad:].max() < 50)
 
 
-def _adjoining_print(image, box, hsv):
+def _adjoining_print(image, box, hsv, *, seam=False):
     """Check two continuous, differently coloured surfaces separated by a narrow seam."""
     x, y, right, bottom = box
     w = right-x
     hue, sat, val = hsv
     if (not _mixed_print(*hsv) or _has_lens(*hsv) or _dim_aperture(*hsv)
-            or val[1:-1, 1:-1].min() < 115 or np.median(val) < 170):
+            or val[1:-1, 1:-1].min() < (100 if seam else 115) or np.median(val) < 170):
         return False
     ink = (hue >= 4) & (hue <= 24) & (sat >= 45) & (val >= 110)
     body = ink[1:-1, 1:-1]
-    if (body.mean() < .82 or body.mean(axis=1).min() < .5
-            or not (sat[:, (0, -1)] >= 165).any()):
+    if (body.mean() < (.85 if seam else .82) or body.mean(axis=1).min() < .5
+            or (not seam and not (sat[:, (0, -1)] >= 165).any())):
         return False
     for left in (x-w-1, right+1):
+        if seam:
+            # Independently observe the vertical gap. It must separate two
+            # coloured surfaces, never a dark slot within one housing.
+            column = x-1 if left < x else right
+            stripe = _channels(image, (column, y, column+1, bottom))
+            if (stripe is None or np.median(stripe[1]) >= 45 or np.median(stripe[2]) < 100
+                    or np.median(stripe[2])+15 > np.median(val) or (stripe[1] < 60).mean() < .7):
+                continue
         other = _channels(image, (left, y, left+w, bottom))
         if other is None or not _diffuse_amber_panel(*other) or _has_lens(*other) or _dim_aperture(*other):
             continue
@@ -99,6 +117,26 @@ def _adjoining_print(image, box, hsv):
                                                (v >= 110))[1:-1, 1:-1].mean() >= .85):
             return True
     return False
+
+
+def split_print(image, lamp, pad):
+    """Require a broad unlit foreground and an independent panel across a neutral seam."""
+    if (lamp.color != 'red' or lamp.shape not in ('arrow_left', 'arrow_right', 'unknown')
+            or not lamp.relevant or not 0. < lamp.score < .3 or pad < 1):
+        return False
+    x, y, r, b = box = tuple(map(round, lamp.box))
+    if not (6 <= r-x <= 9 and 2.5*(r-x) <= b-y <= 4*(r-x) and lamp.size_px >= b-y+pad):
+        return False
+    crop = _channels(image, (x-pad, y-pad, r+pad, b+pad))
+    if crop is None:
+        return False
+    h, s, v = crop
+    face = tuple(a[pad:-pad, pad:-pad] for a in crop)
+    if (v.max() >= 240 or face[2].max() >= 230 or s.max() >= 190
+            or ((s >= 95) & (v >= 95) & ((h < 4) | (h > 30) | ((s >= 145) & (v >= 210)))).any()
+            or (face[2] < 100).mean() > .05):
+        return False
+    return _adjoining_print(image, box, face, seam=True)
 
 
 def red_vertical_print(image, lamp, pad, lamps=()):

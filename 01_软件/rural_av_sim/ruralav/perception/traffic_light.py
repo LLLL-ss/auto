@@ -39,7 +39,8 @@ from .lamp_surface import (AmberPanel, PrintReference, _distinct_amber_lens, _sm
                            paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print, margin_amber_strip,
-                           narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade, striped_pair,
+                           narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade,
+                           split_print, striped_pair,
                            check_amber_aperture, diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            red_facade_end, repeated_margin_print, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
@@ -4492,7 +4493,7 @@ class TrafficLightRecognizer:
                 and (diffuse_side_print(img, visible[0]) or paired_printed_amber(img, visible[0], lamps)
                      or (not self.single_red_votes and not self.stop_votes
                          and (_paired_lower_flecks(img, visible[0])
-                              or pale_overhead_reflector(img, visible[0])
+                              or (fresh_single and not weak_red and pale_overhead_reflector(img, visible[0]))
                               or adjacent_ink_strips(
                                   img, visible[0], lamps,
                                   current_pair=(current_amber and not weak_red
@@ -4663,6 +4664,11 @@ class TrafficLightRecognizer:
                                                   or paired_caption(img, lit[0], lamps, _LAMP_PAD))))
                       and self._unlit_margin_neighbours(img, lights, lamps))
                      or (not weak_red and lit[0].color == 'red' and red_facade_end(img, lit[0], _LAMP_PAD, lights))
+                     or (lit[0].color == 'red' and len(lamps) == 1
+                         and all(_current_detection(ob) for ob in lights)
+                         and split_print(img, lit[0], _LAMP_PAD)
+                         and all(classify_lamp(img, ob.box, self.options, ob.score)[0] == 'off'
+                                 and not _small_lens(img, ob.box) for ob in weak_red))
                      or (current_amber and all(_current_detection(ob) for ob in lights)
                          and ((not weak_red and repeated_margin_print(img, lit[0], _LAMP_PAD, lights))
                               or (not weak_red and adjacent_prints(img, lit[0], _LAMP_PAD, lights))

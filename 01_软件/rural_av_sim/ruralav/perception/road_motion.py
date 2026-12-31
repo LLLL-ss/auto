@@ -6,7 +6,7 @@ from dataclasses import replace
 import cv2
 import numpy as np
 
-from ..types import RoadGeometry
+from ..types import RoadGeometry, VisualMotion
 
 
 def ground_motion(motion, previous_prob, current_prob, cam, threshold=.7):
@@ -45,9 +45,9 @@ def ground_motion(motion, previous_prob, current_prob, cam, threshold=.7):
     return transform
 
 
-def measured_curvature(transform, cam):
-    """Curvature in camera-height units from a measured planar rigid motion."""
-    if transform is None:
+def _ground_step(transform, cam):
+    """Fit the same planar rigid motion for turn guidance and forward travel."""
+    if transform is None or np.shape(transform) != (3, 3) or not np.isfinite(transform).all():
         return None
     points = np.array([[cam.width*x,cam.height*y] for y in [.65,.75,.85] for x in [.3,.5,.7]],float)
     moved = cv2.perspectiveTransform(points[:,None,:],transform)[:,0]
@@ -66,7 +66,95 @@ def measured_curvature(transform, cam):
     if distance<.015 or distance>3. or residual>max(.025,.25*distance):
         return None
     curvature = -np.arctan2(rotation[1,0],rotation[0,0])/distance
-    return float(curvature) if abs(curvature)<.3 else None
+    if abs(curvature) < .3:
+        return float(curvature), float(-translation[0]), float(residual)
+    return None
+
+
+def measured_curvature(transform, cam):
+    """Curvature in camera-height units from a measured planar rigid motion."""
+    step = _ground_step(transform, cam)
+    return step[0] if step else None
+
+
+def measured_advance(transform, cam):
+    """Conservative forward metres. Reject reverse and ill-conditioned road fits."""
+    step = _ground_step(transform, cam)
+    return max(0., step[1]-step[2])*cam.height_m if step else 0.
+
+
+def passage_view(image, pavement, obstacles, cam, bottom):
+    """Keep only observed pavement for the next passage measurement."""
+    if (image is None or pavement is None or cam is None or not cam.calibrated
+            or image.shape[:2] != (cam.height, cam.width) or not 0. < bottom <= 1.):
+        return None
+    h, w = image.shape[:2]
+    mask = cv2.resize((pavement >= .9).astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+    top = cam.horizon_v()+.12*h
+    if not 0. < top < bottom*h:
+        return None
+    mask[:int(top)] = mask[int(bottom*h):] = 0
+    mask[:, :w//6] = mask[:, w-w//6:] = 0
+    for ob in obstacles:
+        if not np.isfinite(ob.box).all():
+            return None
+        x, y, r, b = map(round, ob.box)
+        mask[max(0, y-5):max(0, b+5), max(0, x-5):max(0, r+5)] = 0
+    return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), cv2.erode(mask, np.ones((15, 15), np.uint8))
+
+
+def passage_advance(previous, current, cam):
+    """Measure forward motion on both flanks, using the shared ground fit.
+
+    The yaw tracker often spends its corner budget on buildings. Select
+    road features independently while the rear axle is still approaching
+    the last measured footprint. Neither fit may extend a driving path.
+    """
+    if previous is None or current is None or previous[0].shape != current[0].shape:
+        return 0.
+    old, prior = previous
+    gray, mask = current
+    h, w = old.shape
+    groups = []
+    for cols in (slice(0, w//2), slice(w//2, w)):
+        region = np.zeros_like(prior)
+        region[:, cols] = prior[:, cols]
+        points = cv2.goodFeaturesToTrack(old, 70, .01, 6, mask=region, blockSize=5)
+        if points is None or len(points) < 8:
+            return 0.
+        groups.append(points)
+    start = np.vstack(groups)
+    opts = dict(winSize=(15, 15), maxLevel=2)
+    end, ok, error = cv2.calcOpticalFlowPyrLK(old, gray, start, None, **opts)
+    if end is None:
+        return 0.
+    back, valid, _ = cv2.calcOpticalFlowPyrLK(gray, old, end, None, **opts)
+    if back is None:
+        return 0.
+    keep = ((ok & valid).ravel().astype(bool) & (error.ravel() < 10.)
+            & (np.linalg.norm((back-start)[:, 0], axis=1) < .5))
+    a, b = start[keep, 0], end[keep, 0]
+    if len(a) < 12 or not np.isfinite(b).all():
+        return 0.
+    u, v = np.rint(b).astype(int).T
+    inside = (u >= 0) & (u < w) & (v >= 0) & (v < h)
+    ids = np.flatnonzero(inside)
+    inside[ids] &= mask[v[ids], u[ids]] != 0
+    x, y = cam.image_to_ground(*a.T)
+    forward, lateral = cam.image_to_ground(*b.T)
+    use = (inside & (np.abs(y) < 2.) & (np.abs(lateral) < 2.)
+           & np.isfinite(x) & np.isfinite(forward) & (x > 0.) & (forward > 0.))
+    advances = []
+    for sign in (-1, 1):
+        side = use & (sign*y > .15) & (sign*lateral > .15)
+        if side.sum() < 6:
+            return 0.
+        advances.append(float(np.percentile((x-forward)[side], 25)))
+    if min(advances) <= 0. or abs(advances[0]-advances[1]) > .03+.25*min(advances):
+        return 0.
+    flow = VisualMotion(valid=True, points_px=b[use], flow_px=(b-a)[use])
+    transform = ground_motion(flow, prior, mask, cam)
+    return min(measured_advance(transform, cam), *advances)
 
 
 class TurnPathTracker:

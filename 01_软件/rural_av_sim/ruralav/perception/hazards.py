@@ -904,6 +904,16 @@ class HazardDetector:
                 and (consistent_outline(box, prior) or overhang)):
             if same_road_component(*images, _outline(component.box), box):
                 return True
+        # During brake pitch a weak provisional box can overrun both
+        # edges of the published contact. Require a matched contour on
+        # *each* step, a current full detector match, and the same ID.
+        # This transfers identity only. No detector extent or vote is copied.
+        if (track.paired_outline is not None and track.paired_outline == (component.tid, when)
+                and aligned and images is not None
+                and 0. < track.last_t-when <= .35 and all(component.hits)
+                and _iou(_outline(component.box), track.box) >= .75
+                and same_road_component(*images, _outline(component.box), box)):
+            return True
         # FP16 and FP32 corners can straddle the same pixel centre. For
         # identity only, compare the previous exposure on its sample grid.
         # The present pair must agree without rounding. Keep both original
@@ -924,9 +934,10 @@ class HazardDetector:
         candidates = []
         # Keep the last unambiguous pairing for a provisional neural track.
         # A new hit supersedes it. A missed contour cannot reproduce its ID.
+        previous_pairs = {}
         for k in self.tracks:
             if k.last_t == t and not k.shown:
-                k.paired_outline = None
+                previous_pairs[k], k.paired_outline = k.paired_outline, None
         extend = any(k.tid is not None and 0. < t-k.last_t <= self.max_gap for k in prior)
         for box in _contrast_boxes(img, extend_near=extend):
             if (box_overlap(occlusion_mask, np.asarray(box)) > 0.
@@ -1032,12 +1043,23 @@ class HazardDetector:
                 self.next_id += 1
             provisional = [k for k in self.tracks if k.last_t == t and not k.shown
                            and _iou(k.box, box) > 0.]
-            if len(provisional) == 1:
+            # An ambiguous network pairing may not hide a confirmed outline.
+            if (len(provisional) == 1 and provisional[0].cls == 'object'
+                    and tr.previous is not None and 0. < t-tr.previous[1] <= .35
+                    and sum(_iou(c[0], provisional[0].box) > 0. for c in candidates) == 1):
                 k, = provisional
-                if (k.cls == 'object' and consistent_outline(box, k.box) and _iou(k.box, box) >= .70
-                        and sum(_iou(c[0], k.box) > 0. for c in candidates) == 1
-                        and tr.previous is not None and 0. < t-tr.previous[1] <= .35
-                        and same_road_component(img, previous, box, _outline(tr.previous[0]))):
+                prior_box = _outline(tr.previous[0])
+                matched = consistent_outline(box, k.box) and _iou(k.box, box) >= .70
+                # One disputed provisional view may preserve a directly
+                # paired ID. It cannot seed or extend a chain of weak pairs.
+                if (not matched and k.previous is not None and k.previous[1] == tr.previous[1]
+                        and previous_pairs.get(k) == (tr.tid, k.previous[1])
+                        and same_outline(prior_box, k.previous[0]) and _iou(prior_box, k.previous[0]) >= .75
+                        and all(k.hits) and all(tr.hits) and _iou(k.box, box) >= .55
+                        and max(abs(a-b) for a, b in zip(k.box, box)) <= (box[3]-box[1])/3
+                        and _iou(prior_box, box) >= .70):
+                    matched = True
+                if matched and same_road_component(img, previous, box, prior_box):
                     k.paired_outline = (tr.tid, t)
             # This is a corroborated visual component, with no YOLO
             # probability. Retain a distinct provenance for review.
