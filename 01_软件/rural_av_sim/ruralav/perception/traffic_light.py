@@ -44,7 +44,7 @@ from .lamp_surface import (AmberPanel, FixedPrint, PairedPrintReview, PrintRefer
                            check_amber_aperture, diffuse_amber_edge, diffuse_side_print, duplicate_lower_box,
                            red_facade_end, repeated_margin_print, side_amber_reflection, side_housing_strip,
                            separated_yellow_rims, side_casing, side_paint_without_red, unlit_side_candidate,
-                           unresolved_amber_border, weak_facade_neighbour, unlit_capped_print,
+                           unresolved_amber_border, weak_facade_neighbour, unlit_capped_print, repeated_amber_strokes,
                            adjacent_prints, paired_caption, paired_surface_vote, possible_lens)
 
 LIGHT_CLASS = "traffic light"
@@ -4308,6 +4308,7 @@ class TrafficLightRecognizer:
         self.reached_memory = None
         self.distance_memory = None
         self.lead_memory = None
+        self.queue_limits = {}
         self.arrows_separate_t = None
         self.yaw_history: deque = deque()
         self.red_lamps: list = []          # red lamps followed over time: {"u", "v", "size", "t", "votes": deque[(t, shape)]}
@@ -4687,7 +4688,9 @@ class TrafficLightRecognizer:
                     and lit == visible and all(l.box in current_boxes for l in lit)
                     and all(l.color == 'off' or l in lit for l in lamps)
                     and ((corroborated and len(lit) == 1 and lit[0].color == 'yellow'
-                          and lit[0].shape == 'arrow') or self._graphic_set(scene, img, lights, lit))):
+                          and lit[0].shape == 'arrow') or self._graphic_set(scene, img, lights, lit)
+                         or (single_panel and len(lit) == 1
+                             and repeated_amber_strokes(scene, img, lit[0], _LAMP_PAD)))):
                 for lamp in lit:
                     lamp.color, lamp.shape, lamp.size_px = 'off', 'unknown', 0.
                 lit = []
@@ -5110,12 +5113,12 @@ class TrafficLightRecognizer:
             unresolved_amber = border
             if border:
                 lamp.shape = "unknown"
-            x, y, right, bottom = map(round, lamp.box)
-            if (not unresolved_amber and lamp.shape == "unknown" and lamp.score < .35 and 4 <= right-x
-                    and lamp.size_px >= bottom-y >= 1.5*(right-x)
-                    and 0 <= x < right <= self.W and 0 <= y < bottom <= self.H
+            x, y, xmax, bottom = map(round, lamp.box)
+            if (not unresolved_amber and lamp.shape == "unknown" and lamp.score < .35 and 4 <= xmax-x
+                    and lamp.size_px >= bottom-y >= 1.5*(xmax-x)
+                    and 0 <= x < xmax <= self.W and 0 <= y < bottom <= self.H
                     and not _distinct_amber_lens(img, lamp.box)):
-                face = img[y:bottom, x:right]
+                face = img[y:bottom, x:xmax]
                 middle = face[len(face)//3:len(face)-len(face)//3, 1:-1]
                 _, sat, value = cv2.split(cv2.cvtColor(middle, cv2.COLOR_BGR2HSV))
                 unresolved_amber = bool(value.max() < 210 and not ((sat >= 150) & (value >= 110)).any())
@@ -5284,6 +5287,16 @@ class TrafficLightRecognizer:
                 return False
         return True
 
+    def _uncertain_queue_car(self, ob, cam):
+        """A scaled depth estimate alone cannot place a side car in our lane."""
+        if (cam is None or not cam.calibrated or ob.in_corridor or ob.zone != 'far'
+                or ob.cls != 'car' or ob.track_id is None or ob.distance_status != 'low'
+                or math.isfinite(ob.distance_ground_m) or ob.distance_source != 'metric3d'
+                or not 0. < ob.distance_scale < 1. or not 0. < ob.distance_depth_m < math.inf):
+            return False
+        boxes = (ob.box,) if ob.detector_box is None else (ob.box, ob.detector_box)
+        return all(b[2] < cam.cx for b in boxes) or all(b[0] > cam.cx for b in boxes)
+
     def locate_stop(self, signal: TrafficSignal, img, cam, obstacles: list[Obstacle], t: float,
                     vehicle_classes=(), offset_m: float = 0., scale: float = 1., road_mask=None,
                     outside_lane=(), *, visual_stop=None, visual_camera=None) -> None:
@@ -5296,6 +5309,7 @@ class TrafficLightRecognizer:
         """
         supplied = signal.stop
         supplied_metric = signal.stop_measured
+        signal.queue_guard = None
         signal.distant_stop_candidate = False
         fresh = math.isfinite(t) and (self.stop_timestamp is None or t > self.stop_timestamp)
         if fresh:
@@ -5309,6 +5323,7 @@ class TrafficLightRecognizer:
                    and cam is not None and cam.calibrated)
         if not priming and (not signal.enabled or signal.state not in ("red", "yellow")):
             self.stop_memory = self.lead_memory = self.stop_candidate = self.reached_memory = None
+            self.queue_limits.clear()
             self.nearest_marking = math.inf
             return
         o = self.stop_options
@@ -5330,6 +5345,14 @@ class TrafficLightRecognizer:
                         and remembered.track_id in outside_tracks)):
                 self.lead_memory = None
                 cleared_lead = True
+        hold = float(o.get("hold_s", .6))
+        lead_hold = float(o.get("lead_hold_s", max(1.5, hold)))
+        gap = float(o.get("lead_gap_m", 2.0))
+        # Keep an independent history for possible flank traffic. A weak
+        # side range must never overwrite a missed, confirmed queue or bar.
+        if fresh:
+            self.queue_limits = {key: pair for key, pair in self.queue_limits.items()
+                                 if 0. <= t-pair[0] <= lead_hold}
         lead = None
         for ob in obstacles:
             # Keep all boxes for masking the paint below, including a
@@ -5341,6 +5364,8 @@ class TrafficLightRecognizer:
             separated = (priming and ob.lane_outside and ob.observation_age_s == 0.
                          and ob.detection_source == "detector")
             if not ob.in_corridor and (id(ob) in outside_lane or separated):
+                if fresh:
+                    self.queue_limits.pop(ob.track_id, None)
                 continue
             # Do not seed a queue from a tiny, central car during the colour
             # vote itself. It must still be visible on a confirmed red/yellow
@@ -5356,19 +5381,30 @@ class TrafficLightRecognizer:
             range_usable = (ob.distance_valid and not ob.distance_conflict and not ob.distance_borrowed
                             and ob.distance_status not in ("partial", "conflict"))
             if range_usable and math.isfinite(ob.distance_lateral_m) and math.isfinite(ob.distance_forward_m):
-                if abs(ob.distance_lateral_m) <= half and ob.distance_forward_m > 0 \
-                        and (lead is None or ob.distance_forward_m < lead[0]):
+                if abs(ob.distance_lateral_m) <= half and ob.distance_forward_m > 0:
                     if fresh and not signal.turning and self._distant_side_car(ob, cam, offset_m):
                         continue
-                    lead = (float(ob.distance_forward_m), ob)
+                    if (fresh and self._uncertain_queue_car(ob, cam)
+                            and 0. <= ob.observation_age_s <= lead_hold
+                            and sum(other.track_id == ob.track_id for other in obstacles) == 1):
+                        self.queue_limits[ob.track_id] = (t-ob.observation_age_s, ob.distance_forward_m)
+                        continue
+                    if fresh and ob.observation_age_s == 0. and ob.detection_source == 'detector':
+                        self.queue_limits.pop(ob.track_id, None)
+                    if lead is None or ob.distance_forward_m < lead[0]:
+                        lead = (float(ob.distance_forward_m), ob)
             elif ob.zone == "truncated" and ob.box[0] <= self.W/2 <= ob.box[2] and lead is None:
                 lead = (0., ob)
-        hold = float(o.get("hold_s", .6))
+        if self.queue_limits and not priming:
+            # Combining the shortest gap with the oldest exposure bounds
+            # every candidate at any non-negative feedback speed.
+            stamps, distances = zip(*self.queue_limits.values())
+            signal.queue_guard = StopTarget('lead_vehicle', max(0., min(distances)-gap),
+                                           observation_age_s=t-min(stamps) if fresh else math.inf)
         # A queue car can be missed for several camera exposures while the
         # vehicle is braking. Keep its position long enough to avoid falling
         # back to a more distant crosswalk during that brief detector gap.
         lead_age = 0.
-        lead_hold = float(o.get("lead_hold_s", max(1.5, hold)))
         if lead is not None:
             # A flow-propagated box is still useful for masking and braking,
             # but its last detector exposure is the origin of the hold.
@@ -5478,7 +5514,6 @@ class TrafficLightRecognizer:
             if (marking is None or (not marking.reached and (supplied.reached
                     or not math.isfinite(supplied.distance_m) or supplied.distance_m < marking.distance_m))):
                 marking = supplied
-        gap = float(o.get("lead_gap_m", 2.0))
         if lead is not None and marking is None and lead[0] > float(o.get("lead_max_m", 25.)):
             lead = None         # a vehicle far ahead may be beyond the junction: it does not mark where to stop
         lead_margin = float(o.get("lead_margin_m", 1.))

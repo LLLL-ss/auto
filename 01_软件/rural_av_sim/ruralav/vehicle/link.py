@@ -1183,6 +1183,8 @@ class VehicleLink:
             "stop_kind": text(stop, "kind"),
             "stop_distance_m": number(stop, "distance_m"),
             "stop_bar_m": number(stop, "stop_bar_m"),
+            "queue_guard_m": number(getattr(signal, "queue_guard", None), "distance_m"),
+            "queue_guard_age_s": number(getattr(signal, "queue_guard", None), "observation_age_s"),
             "stop_remaining_m": number(self.camera_policy.approach, "remaining_m"),
             "stop_throttle_limit_mps": number(self.camera_policy.approach, "throttle_limit_mps"),
             "stop_measured": bool(getattr(signal, "stop_measured", False)),

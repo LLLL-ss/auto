@@ -433,6 +433,7 @@ class TrafficSignal:
     unresolved_amber: bool = False         # 单帧弱黄灯，色块大于灯箱且没有独立发光孔
     amber_panel_at: float | None = None    # 单次疑似图案的原始画面时间，不能跨候选使用
     amber_panel_verified: bool = False      # 当前画面在同一位置重新确认了未发光图案
+    queue_guard: StopTarget | None = None   # 车道归属未明的车辆只缩短制动距离，不能确定停车点
 
 
 @dataclass

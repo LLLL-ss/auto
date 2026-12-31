@@ -73,7 +73,7 @@ def stop_place_text(stop) -> str:
     """Where to stop, with the estimated distance when one is available."""
     if stop is None:
         return STOP_PLACE["none"]
-    if isinstance(stop, VisualStop):
+    if isinstance(stop, VisualStop) and stop.kind != 'lead_vehicle':
         if stop.kind == "none":
             return stop.note
         if stop.kind == "crosswalk":
@@ -146,7 +146,25 @@ def stop_approach(signal, speed_mps, *, verified_path, moving, reaction, decel, 
     brake = speed_mps*reaction + speed_mps*speed_mps/(2.*decel)
     coast = tracked and math.isfinite(stop.coast_range_m)
 
+    def queue_distance(queue):
+        fresh = signal.raw_state == signal.state and signal.observation_age_s == 0.
+        missed = signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4
+        age = getattr(queue, 'observation_age_s', math.inf)
+        if (queue.kind != 'lead_vehicle' or queue.reached or not (fresh or missed)
+                or not 0. <= age <= 1.5 or not math.isfinite(queue.distance_m)):
+            return -math.inf
+        return queue.distance_m - speed_mps*max(age, signal.observation_age_s)
+
     def bound(distance, *, bar=math.inf, floor=0.):
+        guard = getattr(signal, 'queue_guard', None)
+        if guard is not None:
+            # Apply the sighting age on every chassis update. The floor is
+            # specific to the primary cue (e.g. distant lamps), not the car.
+            if not math.isfinite(distance) or distance <= floor or not guard.stop_bar_m > 0.:
+                return None
+            distance = min(distance, queue_distance(guard))
+            bar = min(bar, guard.stop_bar_m)
+            floor = 0.
         if not (math.isfinite(distance) and distance > max(floor, brake+1.5)
                 and bar > max(2.65, brake+1.5)):
             return None
@@ -157,14 +175,8 @@ def stop_approach(signal, speed_mps, *, verified_path, moving, reaction, decel, 
         return StopApproach(min(distance, bar), cap, coast)
 
     if stop.kind == 'lead_vehicle':
-        fresh = signal.raw_state == signal.state and signal.observation_age_s == 0.
-        missed = signal.raw_state == 'none' and 0. <= signal.observation_age_s <= .4
-        age = getattr(stop, 'observation_age_s', math.inf)
-        if not (fresh or missed) or not 0. <= age <= 1.5:
-            return None
         # The queue gap already excludes the requested vehicle stand-off.
-        distance = stop.distance_m - speed_mps*max(age, signal.observation_age_s)
-        return bound(distance, bar=getattr(stop, 'stop_bar_m', math.inf))
+        return bound(queue_distance(stop), bar=getattr(stop, 'stop_bar_m', math.inf))
     if coast:
         if not stop.approach:
             return None
@@ -889,6 +901,8 @@ class AdvisoryFSM:
         light, carried = self._light_distance(signal, speed_mps, t)
         stop = signal.stop
         place = stop_place_text(stop)
+        if getattr(signal, 'queue_guard', None) is not None:
+            place += '，侧前方车辆车道待确认，保留制动距离'
         name = SIGNAL_TEXT.get(signal.state, "信号灯状态未知")
         if signal.state == "unknown":
             self.right_active = False
@@ -899,7 +913,7 @@ class AdvisoryFSM:
             if isinstance(stop, VisualStop) or stop.kind == 'none':
                 return 'SLOW', f'前方{name}，低速接近，{place}'
             return 'SLOW', f'前方{name}，低速接近，准备在{place}停车'
-        if isinstance(stop, VisualStop):
+        if isinstance(stop, VisualStop) or getattr(signal, 'queue_guard', None) is not None:
             self.right_active = False
             return 'WAIT', f'{name}，停车等待，{place}'
         braking = speed_mps*self.reaction+speed_mps*speed_mps/(2.*self.decel) if moving else math.inf

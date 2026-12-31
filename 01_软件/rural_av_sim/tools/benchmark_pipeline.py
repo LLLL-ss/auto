@@ -41,7 +41,7 @@ SAFETY_FIELDS = ("crosswalk_only", "crosswalk", "blocker_kind", "observation_age
                  "guidance_age_s", "vehicle_anchored",
                  "in_corridor", "distant_stop_candidate", "decision", "advice_reason",
                  "raw_speed_mps", "speed_mps", "lamps", "green_pair_frames", "stop_age_s",
-                 "stop_bar_m", "obstacle_evidence", "refinement", "refinement_adopted")
+                 "stop_bar_m", "queue_guard", "obstacle_evidence", "refinement", "refinement_adopted")
 
 
 def _finite_or_none(value):
@@ -72,6 +72,7 @@ def trace_frame(frame, out, cfg):
     turn, guide = out.steering_wheel_turn, out.road_guidance
     basis = steer_basis(out, cfg["vehicle"], cfg["steering_wheel"]["steering_ratio"])
     stop = out.signal.stop
+    guard = getattr(out.signal, 'queue_guard', None)
     gap = stop.distance_m if stop is not None else math.nan
     decision = getattr(out.advisory, "decision", None)
     if decision is not None:
@@ -89,6 +90,9 @@ def trace_frame(frame, out, cfg):
                 green_pair_frames=int(out.signal.green_pair_frames),
                 stop_age_s=_finite_or_none(stop.observation_age_s) if stop is not None else None,
                 stop_bar_m=_finite_or_none(stop.stop_bar_m) if stop is not None else None,
+                queue_guard=None if guard is None else dict(distance_m=_finite_or_none(guard.distance_m),
+                    age_s=_finite_or_none(guard.observation_age_s), bar_m=_finite_or_none(guard.stop_bar_m),
+                    reached=bool(guard.reached)),
                 obstacle_evidence=_obstacle_evidence(out),
                 crosswalk_only=bool(out.advisory.crosswalk_only), crosswalk=bool(out.advisory.crosswalk),
                 blocker_kind=out.advisory.blocker_kind,

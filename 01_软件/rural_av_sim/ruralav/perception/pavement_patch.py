@@ -320,10 +320,13 @@ def same_road_component(image, previous, box, prior):
     a, t, u, v = prior
     w, h = u-a, v-t
     if not (w >= 10 and 4 <= h <= 24 and w-1 <= r-x <= 1.25*w+1
-            and h-1 <= b-y <= 1.5*h+1 and -2 <= b-v <= 3*h
-            and abs(x+r-a-u) <= w):
+            and h-1 <= b-y <= 1.5*h+1 and b-v >= -2):
         return False
     pad = max(4, round(.007*image.shape[1]))
+    # A fixed number of object heights is a poor motion bound on a flat
+    # face. Outside the usual search window require a measured plane fit.
+    if b-v > 3*h or abs(x+r-a-u) > w:
+        return _expanding_component(image, previous, box, prior, pad)
     if b-v <= 2*h:
         flow = _road_flow(image, previous, box, prior, pad)
         refined = _refine_short_footprint(image, previous, box, prior, pad, flow)
@@ -346,7 +349,35 @@ def same_road_component(image, previous, box, prior):
         if fitted is not None:
             return (1.02 < fitted[0, 0]*scale <= 1.25 and fitted[0, 0]+.04 < fitted[1, 1] <= 1.5/scale
                     and _projected_face(image, previous, box, prior, pad, fitted @ shift))
-    return False
+    return _expanding_component(image, previous, box, prior, pad)
+
+
+def _expanding_component(image, previous, box, prior, pad):
+    # Forward travel expands a road patch more along the viewing direction
+    # than across it. A similarity warp can leave too much residual flow
+    # for LK on short, rapidly approaching contacts. The image midline is
+    # only an initialisation for registration, never a metric horizon.
+    x, y, r, b = box
+    a, t, u, v = prior
+    w, h = u-a, v-t
+    mid = image.shape[0] / 2.
+    if (v <= mid + pad or b-v <= pad or r-x <= w or b-y <= h
+            or abs(x+r-a-u) > r-x or b-v > 3*(b-y)):
+        return False
+    zoom = (b-mid)/(v-mid)
+    if not (1.02 < zoom <= 1.25 and abs(w*zoom-(r-x)) <= 1.
+            and abs(h*zoom**2-(b-y)) <= 1.5):
+        return False
+    seed = np.float64([[zoom, 0., (x+r-zoom*(a+u))/2],
+                       [0., zoom**2, (y+b-zoom**2*(t+v))/2], [0., 0., 1.]])
+    aligned = cv2.warpPerspective(previous, seed, image.shape[1::-1])
+    origin = cv2.perspectiveTransform(np.float64(prior).reshape(2, 1, 2), seed).ravel()
+    residual = _road_flow(image, aligned, box, origin, pad, prealigned=True)
+    if residual is None:
+        return False
+    flow = residual @ seed
+    return (1.02 < flow[0, 0] <= 1.25 and flow[0, 0]+.04 < flow[1, 1] <= 1.5
+            and _projected_face(image, previous, box, prior, pad, flow))
 
 
 def growth_observation(image, pavement, ob, obstacles):

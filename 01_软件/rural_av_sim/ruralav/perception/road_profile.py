@@ -636,7 +636,11 @@ class ContactHistory:
                         ob.compact_box = box
                     ob.road_profile_key = contact_key(ob)
                     if speed <= .03:
-                        self.stopped[ob.track_id] = fixed.get(ob.track_id, now)
+                        # A first zero-speed reading can precede the end of
+                        # brake pitch. Only a fresh measurement against both
+                        # moving views can replace the stationary reference.
+                        # Never refresh it from an identity-only comparison.
+                        self.stopped[ob.track_id] = now
             if speed > .03 and (not history or (b-history[-1].outline[3] >= 3
                                                 and self.travel-history[-1].odometer >= .04)):
                 # Keep distant anchors during a long deceleration. Counting

@@ -2126,7 +2126,7 @@ def unlit_capped_print(image, lamp, pad):
             and ink.sum(axis=0).max() >= .55*h and ink[top:top+height].all(axis=0).any())
 
 
-def _continuous_amber_ink(hue, sat, value, pad, *, paired=False, full_span=False):
+def _continuous_amber_ink(hue, sat, value, pad, *, paired=False, full_span=False, previous=None):
     """Check for two neighbouring bright strokes through all three lamp positions."""
     # The classifier measures a padded silhouette. Check the full margin
     # for other lights and use only the original face to measure the ink.
@@ -2148,6 +2148,14 @@ def _continuous_amber_ink(hue, sat, value, pad, *, paired=False, full_span=False
         seam = (cols[0] in (0, w-1) and (cols == cols[0]).all()
                 and len(rows) >= 3 and np.diff(rows).max() <= 2
                 and (value[other] < 155).all() and (hue[other] >= 140).all())
+        if (not seam and previous is not None and cols[0] in (0, w-1) and (cols == cols[0]).all()
+                and len(rows) >= 3 and (value[other] < 155).all()):
+            # Red wraps at the HSV origin. A dim exterior seam can cross
+            # that boundary and dip below the brightness threshold. Prove
+            # continuity in the intervening samples and in the prior view.
+            rim = np.s_[rows[0]:rows[-1]+1, cols[0]]
+            seam = bool(((hue[rim] >= 140) | (hue[rim] <= 12)).all()
+                        and (sat[rim] >= 60).all() and (value[rim] < 155).all())
         if seam:
             vivid[other] = False
     if (_dim_aperture(hue, sat, value) or vivid.any()
@@ -2170,11 +2178,47 @@ def _continuous_amber_ink(hue, sat, value, pad, *, paired=False, full_span=False
         if seam:
             levels.append(float(np.median(value[rows][:, columns])))
     top, center, bottom = peaks
+    if previous is not None:
+        # Match the *same* long strokes in all three positions. A single
+        # bright slot, a change of colour, or a newly lit core vetoes this.
+        ph, ps, pv = previous
+        if (not seam or ((pv >= 155) & (ps >= 95) & ((ph < 5) | (ph > 36) | (ps >= 225))).any()
+                or ((pv >= 215) & (ps < 65)).sum() > 1 or pv.max() >= 250
+                or ((value >= 215) & (sat < 65)).any()):
+            return False
+        ph, ps, pv = (a[pad:-pad, pad:-pad] for a in previous)
+        old = (ph >= 9) & (ph <= 34) & (ps >= 100) & (pv >= 175)
+        common = columns & (old.mean(axis=0) >= .75)
+        if (_dim_aperture(ph, ps, pv) or not (common[:-2] & common[1:-1] & common[2:]).any()
+                or not (((ph < 5) | (ph >= 140)) & (ps >= 100) & (pv >= 120))[:, cols[0]].any()
+                or (old & bright).sum() < .65*(old | bright).sum()):
+            return False
     if seam:
         return (min(levels) >= 175 and max(levels)-min(levels) <= 18
                 and center <= max(top, bottom) and center <= min(levels)+40
                 and not ((value >= 215) & (sat >= 210)).any())
     return center <= min(max(top, bottom)+8, min(top, bottom)+22)
+
+
+def repeated_amber_strokes(previous, image, lamp, pad):
+    """Review only an isolated, oversized side vote before phase confirmation."""
+    if (lamp.color != 'yellow' or lamp.shape != 'arrow' or not lamp.relevant
+            or not 0. < lamp.score < .4 or pad < 1):
+        return False
+    x, y, r, b = map(round, lamp.box)
+    w, h = r-x, b-y
+    if (not 8 <= w <= 12 or not max(18, 1.75*w) <= h <= 3*w or lamp.size_px < h+2*pad
+            or abs(x+r-image.shape[1]) <= .12*image.shape[1]
+            or min(x, y, image.shape[1]-r, len(image)-b) < 2*pad):
+        return False
+    now = image[y-pad:b+pad, x-pad:r+pad]
+    area = previous[y-2*pad:b+2*pad, x-2*pad:r+2*pad]
+    _, peak, _, (i, j) = cv2.minMaxLoc(cv2.matchTemplate(area, now, cv2.TM_CCOEFF_NORMED))
+    if peak < .6 or max(abs(i-pad), abs(j-pad)) >= pad:
+        return False
+    before = area[j:j+len(now), i:i+now.shape[1]]
+    current, prior = (cv2.split(cv2.cvtColor(a, cv2.COLOR_BGR2HSV)) for a in (now, before))
+    return _continuous_amber_ink(*current, pad, full_span=True, previous=prior)
 
 
 def extended_amber_print(image, lamp, pad):

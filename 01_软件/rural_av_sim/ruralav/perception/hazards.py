@@ -867,6 +867,18 @@ class HazardDetector:
         matches = [k for k, (last, _) in prior_network.items() if _iou(last, box) > 0.]
         if matches != [track] or not prior_network[track][1]:
             return False
+        current = _outline(component.box) if hasattr(component, 'box') else None
+        if not aligned and current is not None and _iou(current, track.box) < .75:
+            # A shadow can widen the first published box. A unique pairing
+            # on the previous exposure and a second independent registration
+            # preserve identity only. Keep both complete measured extents.
+            return (images is not None and track.previous is not None
+                    and getattr(component, 'tid', None) is not None
+                    and track.paired_outline == (component.tid, when)
+                    and track.previous == (prior_network[track][0], when)
+                    and 0. < track.last_t-when <= .35 and all(track.hits) and all(component.hits)
+                    and consistent_outline(current, track.box)
+                    and same_road_component(*images, current, box))
         if track.previous is None:
             # A neural miss can bridge one frame only when the independent
             # contour was published on every exposure and never changed ID.
@@ -1034,7 +1046,9 @@ class HazardDetector:
                 if tr.tid is not None and len(overlap) == 1:
                     ob = overlap[0]
                     if (ob.cls == "object" and ob.classification_source == "detector"
-                            and (_iou(box, ob.box) >= .75 or aligned)
+                            and (_iou(box, ob.box) >= .75 or aligned or (unique
+                                 and consistent_outline(box, ob.box)
+                                 and sum(k.last_t == t and _iou(k.box, box) > 0. for k in self.tracks) == 1))
                             and sum(_iou(c[0], ob.box) > 0. for c in candidates) == 1):
                         fresh = next((k for k in self.tracks if k.tid == ob.track_id
                                       and k.last_t == t and k.shown
@@ -1042,6 +1056,9 @@ class HazardDetector:
                                                                   images=(img, previous))), None)
                         if fresh is not None:
                             fresh.tid = ob.track_id = tr.tid
+                            if not aligned and _iou(box, ob.box) < .75:
+                                ob.compact_box = box
+                                retained = True
                 # Keep a continuously measured, independently confirmed
                 # contour alive during a unique handoff. A later neural
                 # miss can then publish its *current* pixels at score zero.
