@@ -55,6 +55,7 @@ class CameraPolicy:
         self._unverified_rolling_frame = False
         self._crosswalk_only = False
         self._visible_limit_kmh = math.inf
+        self._passage_feedback = False
         self._approach_signal = None
         self.approach = None
         self._awaiting_green_start = False
@@ -127,9 +128,30 @@ class CameraPolicy:
         self._restart_blocked = bool(getattr(result.road_guidance, 'restart_path_blocked', False))
         self._unverified_rolling_frame = (speed_kmh is not None and recorded_speed_kmh(result) >= STOPPED_KMH
                                           and not getattr(result.road_guidance, 'restart_path_verified', False))
+        decision = getattr(result.advisory, 'decision', None)
+        guide = result.road_guidance
+        signal = getattr(result, 'signal', None)
+        # Use the speed error only on a fresh, independently measured roll
+        # after the detector has cleared. A dial, a new start, an unresolved
+        # contact or any other restriction keeps the original pedal bound.
+        self._passage_feedback = bool(
+            target.mode == 'slow' and self.camera_control and current_exposure and fresh and not outage
+            and getattr(decision, 'constraints', ()) == ('passage',) and decision.initial_state == 'CRUISE'
+            and self.controller.motion == 'rolling' and not self.controller.stopping(now)
+            and not self._restart.pending and not was_approaching and not self._obstacle_stop
+            and guide is not None and guide.enabled and guide.valid and guide.vehicle_anchored
+            and guide.restart_path_verified and not self._restart_blocked and not guide.pavement_unverified
+            and guide.observation_age_s == 0. and result.calibrated
+            and signal is not None and signal.enabled and signal.state == signal.raw_state == 'none'
+            and signal.stop is None and not signal.turning
+            and speed_kmh is not None and feedback_source == getattr(result.prediction, 'speed_source', None)
+            and feedback_source not in ('live_operator', 'osd_csv', 'osd_csv_causal', 'constant_assumption')
+            and feedback.observed_at is not None and 0. <= now-feedback.observed_at <= MAX_CAMERA_AGE_S
+            and 0. <= _start_speed_kmh(result) < math.inf and 0. < self._visible_limit_kmh <= 3.6)
+        if self._passage_feedback:
+            speed_kmh = max(speed_kmh, recorded_speed_kmh(result))
         if target.mode in MOVING_MODES and target.valid_until is not None:
             target = self._camera_speed_target(result, target, speed_kmh, feedback_source)
-        decision = getattr(result.advisory, 'decision', None)
         if target.mode in MOVING_MODES and 'approaching_hazard' in getattr(decision, 'constraints', ()):
             # A tentative track can reduce throttle only. Never let SLOW
             # request a new start while the candidate is unresolved.
@@ -287,6 +309,12 @@ class CameraPolicy:
         # before the next speed sample. Subsequent feedback only tightens it.
         demand = self.controller.throttle_for[target.mode]
         available = min(1., 2.*(1.-speed_kmh/limit), limit / (9. if target.mode == 'slow' else 12.))
+        if self._passage_feedback and target.mode == 'slow':
+            # Bound the proportional correction to a quarter of the crawl
+            # request. Taper before the cap, without integrating lost travel
+            # or changing the retained speed limit or the exposure deadline.
+            fraction = speed_kmh / limit
+            available = min(available*1.25, limit/9.*max(0., 1.5-1.6*fraction))
         if available < 1.:
             floor = self.controller.released - int((self.controller.released-demand)*available)
             if floor >= self.controller.released:

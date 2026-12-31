@@ -12,7 +12,7 @@ from .braking import MAX_CAMERA_AGE_S
 def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note='',
                     crosswalk=False, unverified_surface='', signal_pending=False,
                     waiting_for_green=False, occupied_near_path=False, approaching=False,
-                    visible_braking_speed_mps=None) -> Advisory:
+                    visible_braking_speed_mps=None, passing_low=False) -> Advisory:
     """Keep stronger stops and report all vetoes, even when they coincide."""
     constraints = []
     state, reason = advice.state, advice.reason
@@ -44,6 +44,14 @@ def camera_decision(advice: Advisory, guidance, turn, *, opening='', route_note=
             require('steering', 'WAIT', turn.note)
     if route_note:
         require('route', 'SLOW', route_note)
+    # The contact can leave the camera before the rear wheels reach it.
+    # Keep the same speed regime across that transition, including while
+    # other vetoes prevent motion. Never use passage to clear a stop.
+    if passing_low:
+        if not (visible_braking_speed_mps is not None and 0. < visible_braking_speed_mps < math.inf):
+            require('passage', 'WAIT', '低矮目标通过限速不可用，停车等待复核')
+        else:
+            require('passage', 'SLOW', '低矮目标尚未通过后轴，保持低速')
     crosswalk_only = crosswalk and state == 'CRUISE'
     if crosswalk:
         require('crosswalk', 'SLOW', '前方斑马线，减速观察行人')

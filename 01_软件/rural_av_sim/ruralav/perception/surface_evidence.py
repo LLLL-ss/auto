@@ -147,6 +147,8 @@ class PassageLimit:
     speed_key: object = None
     view: tuple | None = None
     geometry: tuple | None = None
+    span_s: float = 0.
+    span_m: float = 0.
 
     def retain(self, camera, footprint, rear_axle, limit):
         left, top, right, _ = footprint
@@ -155,11 +157,17 @@ class PassageLimit:
             return
         # A missing rear offset cannot certify clearance of the rear wheels.
         back = rear_axle if rear_axle is not None and 0. < rear_axle < math.inf else math.inf
+        # Never credit travel before the latest footprint measurement.
+        if self.span_s:
+            self.view = None
+            self.span_s = self.span_m = 0.
         self.remaining_m = max(self.remaining_m, float(max(far))+back)
         self.limit_mps = min(self.limit_mps, limit)
 
     def advance(self, cam, motion, dt, previous, speed, key, view):
         old_view, self.view = self.view, view
+        span_s, span_m = self.span_s, self.span_m
+        self.span_s = self.span_m = 0.
         old_geometry, self.geometry = self.geometry, camera_geometry(cam) if view is not None else None
         old_key = self.speed_key
         if key is None or old_key is None or key > old_key:
@@ -169,11 +177,18 @@ class PassageLimit:
                 or not (0. < previous <= 3. and 0. < speed <= 3.) or not getattr(motion, 'valid', False)
                 or not abs(motion.observation_dt_s-dt) <= .01 or not abs(motion.yaw_rate_deg_s) < 6.):
             return
-        if key is not None and (old_key is None or not key > old_key):
+        if (old_view is None or view is None or (key is None) != (old_key is None)
+                or (key is not None and not key > old_key) or span_s+dt > .6):
             return
-        # A speed sample alone cannot distinguish idling, reverse travel or
-        # a held dial setting. Credit only travel observed on the road.
-        step = min(min(previous, speed)*dt, passage_advance(old_view, view, cam))
+        # At crawl speed the rigid fit cannot resolve consecutive exposures.
+        # Keep a single, non-overlapping baseline across continuous samples.
+        # Speed bounds the measurement but never supplies distance by itself.
+        bound = span_m + min(previous, speed)*dt
+        if bound < .03 and span_s+dt < .35:
+            self.view = old_view
+            self.span_s, self.span_m = span_s+dt, bound
+            return
+        step = min(bound, passage_advance(old_view, view, cam))
         self.remaining_m = max(0., self.remaining_m-step)
         if not self.remaining_m:
             self.limit_mps = math.inf

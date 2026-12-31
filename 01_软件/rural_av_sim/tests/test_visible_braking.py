@@ -112,3 +112,41 @@ def test_near_contact_limits_first_pedal_command_with_or_without_adapter(adapter
     command = c.poll(11.07)
     assert command.kind == 'throttle' and command.value > 200
     assert command.value == (c.released if action.mode == 'coast' else action.throttle_floor)
+
+
+@pytest.mark.parametrize('fault', ['clear', 'driver', 'stale', 'other', 'missing', 'camera_faster',
+                                   'starting', 'blocked', 'red', 'unknown', 'veto', 'contact', 'same'])
+def test_measured_passage_feedback_only_on_fresh_unobstructed_roll(fault):
+    from ruralav.types import TrafficSignal
+    from ruralav.vehicle.camera_policy import CameraFeedback
+    from ruralav.vehicle.controller import DriveTarget
+
+    cfg = load_config()
+    c = VehicleController(cfg['vehicle'])
+    c.engage(10.)
+    c.motion, c.gear, c.steer = 'braked' if fault == 'starting' else 'rolling', 'D', 0
+    policy = CameraPolicy(cfg, c, True)
+    frame = _unconfirmed_frame(cfg, 'pending')
+    frame.obstacles = []
+    frame.signal = TrafficSignal(enabled=True, raw_state=fault if fault in ('red', 'unknown') else 'none')
+    frame.road_guidance = replace(frame.road_guidance, restart_path_verified=fault != 'blocked',
+                                 restart_path_blocked=fault == 'blocked')
+    src = 'live_operator' if fault == 'driver' else 'sensor'
+    frame.prediction = replace(frame.prediction, raw_speed_mps=.5 if fault == 'camera_faster' else .05,
+                               speed_source=src)
+    frame.advisory = camera_decision(Advisory('SLOW' if fault == 'contact' else 'CRUISE'),
+                                     frame.road_guidance, frame.steering_wheel_turn, passing_low=True,
+                                     visible_braking_speed_mps=.38, crosswalk=fault == 'veto')
+    feedback = CameraFeedback(.18, 'can' if fault == 'other' else src, 11.35,
+                              observed_at=10. if fault == 'stale' else 11.)
+    action = policy.evaluate(frame, DriveTarget('slow', 0, 'test'), 11.05, fresh=fault != 'same',
+                             outage=False, feedback=None if fault == 'missing' else feedback)
+    assert policy._passage_feedback == (fault in ('clear', 'camera_faster'))
+    if fault == 'camera_faster':
+        assert action.mode == 'coast'
+    if fault == 'clear':
+        assert 0 < c.released-action.throttle_floor <= (c.released-c.throttle_for['slow'])*.38*3.6/9.*1.25
+        slower = policy.limit_throttle(action, 1.)
+        assert slower.throttle_floor > action.throttle_floor
+        assert policy.limit_throttle(slower, .1) == slower
+        assert policy.limit_throttle(action, 1.36).mode == 'coast'

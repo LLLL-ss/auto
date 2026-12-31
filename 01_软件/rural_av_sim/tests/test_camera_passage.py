@@ -271,3 +271,43 @@ def test_handoff_checks_edge_motion_and_registered_pavement(fault):
     ok = HazardDetector._first_publication(track, component, history, aligned=fault != 'unmatched', images=images)
     assert bool(ok) == (fault == 'clear')
     assert track.tid == 9 and not track.shown
+
+
+@pytest.mark.parametrize('fault', ['none', 'repeat', 'invalid', 'mask', 'stationary', 'reverse',
+                                   'changed_source', 'gap', 'new_contact'])
+def test_subpixel_passage_requires_one_continuous_measured_baseline(fault):
+    from ruralav.perception.surface_evidence import PassageLimit
+
+    limit = PassageLimit(2., .38)
+    image = _asphalt()
+    for i in range(4):
+        dt = .4 if i == 2 and fault == 'gap' else .1
+        motion = VisualMotion(valid=not (i == 2 and fault == 'invalid'), observation_dt_s=dt, yaw_rate_deg_s=0.)
+        distance = {'stationary': 0., 'reverse': -.012}.get(fault, .012)*i
+        moved = cv2.warpPerspective(image, ego_ground_homography(CAM, 1., distance, 0.), (640, 480))
+        key = {'repeat': 1, 'changed_source': None}.get(fault, i) if i == 2 else i
+        view = None if fault == 'mask' and i == 2 else _view(moved)
+        limit.advance(CAM, motion, dt, .12, .12, key, view)
+        if fault == 'new_contact' and i == 2:
+            limit.retain(CAM, (310, 402, 328, 418), 2.9, .37)
+        if i == 2:
+            remaining = limit.remaining_m
+            assert remaining >= 2.
+    if fault == 'none':
+        assert .025 < remaining-limit.remaining_m <= .036001
+        assert limit.span_s == limit.span_m == 0.
+    else:
+        assert limit.remaining_m == remaining
+
+
+@pytest.mark.parametrize('state, cap, expected', [('CRUISE', .39, 'SLOW'), ('WAIT', .39, 'WAIT'),
+                                                  ('STOP', .39, 'STOP'), ('SLOW', .39, 'SLOW'),
+                                                  ('CRUISE', None, 'WAIT'), ('CRUISE', 0., 'WAIT')])
+def test_passage_is_a_shared_caution_until_the_rear_axle_clears(state, cap, expected):
+    from ruralav.planning.camera_decision import camera_decision
+    from ruralav.types import Advisory, RoadGuidanceOutput
+
+    result = camera_decision(Advisory(state), RoadGuidanceOutput(enabled=False), None,
+                             visible_braking_speed_mps=cap, passing_low=True)
+    assert result.state == expected and 'passage' in result.decision.constraints
+    assert result.decision.visible_braking_speed_mps == cap

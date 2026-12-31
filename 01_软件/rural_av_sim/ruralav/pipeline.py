@@ -1619,7 +1619,8 @@ class Pipeline:
             signal=signal, marked=marked, markings=markings, opening=opening, route_note=route_note,
             low_candidates=low_support | {id(ob) for ob in obstacles if id(ob) in paint_only and ob.in_corridor},
             prediction=prediction, surface_hold=surface_hold,
-            approved_covers=approved_covers, approaching=approaching, braking_speed=braking_speed)
+            approved_covers=approved_covers, approaching=approaching, braking_speed=braking_speed,
+            passing_low=bool(near_field is not None and near_field.passage.remaining_m))
         wording = getattr(self, "turn_wording", None)
         if wording is not None and steering_wheel_turn is not None:
             grade = wording.update(steering_wheel_turn.angle_deg, t, steering_wheel_turn.valid)
@@ -1673,7 +1674,7 @@ class Pipeline:
     def _plan_camera_motion(self, road, guidance, primary_guidance, preview_guidance, motion, obstacles,
                             speed_mps, speed_source, speed_key, t, *, signal, marked,
                             markings, opening, route_note, low_candidates, prediction, surface_hold="",
-                            approved_covers=(), approaching=False, braking_speed=None):
+                            approved_covers=(), approaching=False, braking_speed=None, passing_low=False):
         """One behavior/steering transition before display filters, for every input."""
         control_signal = signal
         if (marked is not None and marked.valid
@@ -1726,7 +1727,7 @@ class Pipeline:
                                                   note=f"疑似{opening}侧路口")
         adv = camera_decision(
             adv, guidance, steering_wheel_turn, opening=opening, route_note=route_note,
-            approaching=approaching, visible_braking_speed_mps=braking_speed,
+            approaching=approaching, visible_braking_speed_mps=braking_speed, passing_low=passing_low,
             occupied_near_path=any(ob.in_corridor and ob.zone in ('near', 'truncated')
                                    and ob.cls in HAZARD_CLASSES and id(ob) not in approved_covers
                                    and not confirmed_low_profile(ob) for ob in obstacles),
