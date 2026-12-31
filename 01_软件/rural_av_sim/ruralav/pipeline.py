@@ -1080,12 +1080,11 @@ class Pipeline:
         request = self.refiner is not None and needs_refinement(road, self.refine_conf)
         clipped = None
         straight = motion.valid and abs(motion.yaw_rate_deg_s) < 2.
-        stopped_sample = ClippedReview.stationary_sample(speed_mps, speed_source, speed_key)
         if (request and road.status == 'low' and road.confidence >= .35
                 and road.conf_parts.get('coverage', 0.) >= .95
                 and clipped_near_rows(scan)
                 and not wiper.active and occlusion is None and not near_request
-                and (straight or (not motion.valid and stopped_sample is not None))
+                and straight
                 and not getattr(signal, 'turning', False)
                 and 0. <= speed_mps <= 4. and not any(o.box[3] >= .67*self.H for o in obstacles)
                 and self._refined_frame is None):
@@ -1093,7 +1092,7 @@ class Pipeline:
         # Centerline fits omit full-width rows, so the fit residuals here
         # describe distant edges. Test current near pavement directly.
         repeated = last_trial is not None and last_trial.redundant(
-            t, clipped, straight, stopped_sample, img)
+            t, clipped, speed_mps, img, motion)
         if not repeated:
             self._clipped_review = None
         tm['refinement_redundant'] = int(repeated)
@@ -1119,7 +1118,7 @@ class Pipeline:
                     scan, road, prob, adopted = trial_scan, trial_road, refine_prob, True
             elif (clipped is not None and clipped_near_rows(trial_scan)
                   and clipped_pavement(trial_scan) is not None):
-                self._clipped_review = ClippedReview.record(t, clipped, straight, stopped_sample, img)
+                self._clipped_review = ClippedReview.record(t, clipped, speed_mps, img)
             refine_ms = (time.perf_counter() - refine_start) * 1e3
         self._expect_refinement = (refined and self._clipped_review is None
                                    and getattr(self, "device", None) == "cuda")

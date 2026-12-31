@@ -139,6 +139,88 @@ def split_print(image, lamp, pad):
     return _adjoining_print(image, box, face, seam=True)
 
 
+def _aperture_risk(hue, sat, value, *, padded=False):
+    """Reject even a single emissive or out-of-palette sample in the padded observation."""
+    return (value.max() >= 240 or ((sat >= 210) & (value >= 85)).any()
+            or ((sat >= 95) & (value >= 90) & ((hue < 4) | (hue > 36))).any()
+            or ((sat >= 150) & (value >= 225)).any()
+            or _dim_aperture(hue, sat, value) or (not padded and _has_lens(hue, sat, value)))
+
+
+def _graphic_face(hue, sat, value):
+    """Inspect the whole detector box before borrowing any neighbouring colour."""
+    h, w = value.shape
+    if _aperture_risk(hue, sat, value):
+        return False
+    ink = (hue >= 4) & (hue <= 35) & (sat >= 40) & (value >= 90)
+    core = np.s_[1:-1, 1:-1]
+    if w >= 6:
+        # A diffuse two-colour face with ink at each lamp position.
+        return (_mixed_print(hue, sat, value) and np.median(value) >= 170
+                and value[core].min() >= 90 and ink[core].mean() >= .85
+                and ink[core].any(axis=1).all())
+    # A dim two-tone strip with a cool header, next to a brighter strip.
+    cap = (hue >= 95) & (hue <= 165) & (sat >= 30)
+    body = ink[h//3:-2, 1:-1]
+    return (value.max() < 210 and value[core].max() < 175 and cap[:3].sum(axis=1).max() >= 2
+            and body.any(axis=1).all() and body.mean() >= .6 and np.median(value) < 140)
+
+
+def _divided_surface(hue, sat, value, w):
+    """Require a continuous neutral divider and independent warm artwork beyond it."""
+    h = len(value)
+    for gap in (1, 2):
+        if np.median(sat[:, :gap]) >= 55 or np.median(value[:, :gap]) < 100:
+            continue
+        part = np.s_[:, gap:gap+w-1]
+        hh, ss, vv = hue[part], sat[part], value[part]
+        # A dark stroke in continuous warm ink can be saturated. Exclude
+        # only downward excursions from the auxiliary brightness test.
+        low = (vv < 105) & (hh >= 10) & (hh <= 30)
+        if _aperture_risk(hh, np.where(low, 0, ss), vv) or vv.max() >= 235:
+            continue
+        ink = (hh >= 7) & (hh <= 35) & (ss >= 50) & (vv >= 120)
+        if (np.median(vv) >= 165 and (ink.sum(axis=0) >= .8*h).sum() >= max(2, w//2)
+                and ink[1:-1].any(axis=1).all() and ink.mean() >= .65):
+            return True
+    return False
+
+
+def stable_graphic(previous, image, lamp, pad):
+    """Check the same divided surface in two raw exposures, without using prior labels."""
+    if (previous is None or image is None or previous.shape != image.shape
+            or lamp.color not in ('yellow', 'red') or lamp.shape not in ('unknown', 'arrow', 'arrow_left', 'arrow_right')
+            or not 0. < lamp.score < .5 or not lamp.relevant or pad < 1):
+        return False
+    x, y, r, b = map(round, lamp.box)
+    w, h = r-x, b-y
+    fallback = lamp.size_px == 0. and lamp.color == 'yellow' and lamp.shape == 'unknown' and w >= 6
+    if not (4 <= w <= 12 and max(11, 2*w) <= h <= 3.5*w and (lamp.size_px >= h-1 or fallback)
+            and min(x, y, image.shape[1]-r, len(image)-b) >= pad):
+        return False
+    key = np.s_[y-pad:b+pad, x-pad:r+pad]
+    now, before = image[key], previous[key]
+    if not cv2.matchTemplate(now, before, cv2.TM_CCOEFF_NORMED)[0, 0] >= .82:
+        return False
+    # A new compact colour source can be too small to change correlation.
+    # Compare chroma separately from common exposure changes.
+    delta = now.astype(np.int16)-before
+    if np.ptp(delta, axis=2).max() > 55:
+        return False
+    # Check both raw crops, including every pixel in the classification
+    # margin. Use only the current frame to attribute neighbouring ink.
+    for crop in (now, before):
+        hsv = cv2.split(cv2.cvtColor(crop, cv2.COLOR_BGR2HSV))
+        if _aperture_risk(*hsv, padded=True) or not _graphic_face(*(a[pad:-pad, pad:-pad] for a in hsv)):
+            return False
+    for sign, edge in ((1, r), (-1, x)):
+        lo, hi = sorted((edge, edge+sign*(w+1)))
+        side = _channels(image, (lo, y, hi, b))
+        if side is not None and _divided_surface(*(a[:, ::sign] for a in side), w):
+            return True
+    return False
+
+
 def red_vertical_print(image, lamp, pad, lamps=()):
     """Check a full-height colour vote for a diffuse vertical print."""
     if (lamp.shape not in ('arrow_left', 'arrow_right', 'arrow', 'arrow_up', 'unknown') or lamp.color != 'red'

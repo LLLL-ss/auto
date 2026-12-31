@@ -68,35 +68,26 @@ class ClippedReview:
     """One actual unsuccessful geometry trial, never refreshed by a skip."""
     timestamp: float
     pavement: np.ndarray
-    straight: bool
-    sample: tuple | None = None
     near: np.ndarray | None = None
-
-    @staticmethod
-    def stationary_sample(speed, source, key):
-        if 0. <= speed <= .03 and key is not None and np.isfinite(key):
-            return source, key
-        return None
 
     @staticmethod
     def near_field(image):
         return image[image.shape[0]*5//8:]
 
     @classmethod
-    def record(cls, t, pavement, straight, sample, image):
-        near = cls.near_field(image).copy() if sample is not None else None
-        return cls(t, pavement, straight, sample, near)
+    def record(cls, t, pavement, speed, image):
+        near = cls.near_field(image).copy() if 0. <= speed <= .03 else None
+        return cls(t, pavement, near)
 
-    def redundant(self, t, pavement, straight, sample, image):
-        if not same_clipped_view((self.timestamp, self.pavement), t, pavement):
+    def redundant(self, t, pavement, speed, image, motion):
+        # Every mode needs a current flow observation. Even a fresh speed
+        # measurement cannot rule out a moving camera or a changed scene.
+        if (not motion.valid or not abs(motion.yaw_rate_deg_s) < 2.
+                or not 0. <= speed <= 4. or not same_clipped_view((self.timestamp, self.pavement), t, pavement)):
             return False
-        if straight and self.straight:
-            return True
-        # An unavailable flow pair is not evidence of stillness. Require two
-        # independently measured stops and compare the raw near field as well
-        # as the full semantic mask. No displacement or yaw is inferred here.
-        if (sample is None or self.sample is None or sample[0] != self.sample[0]
-                or sample[1] <= self.sample[1] or self.near is None):
+        if speed > .03:
+            return self.near is None
+        if self.near is None:
             return False
         current = self.near_field(image)
         if current.shape != self.near.shape or min(current.shape[:2]) < 8:

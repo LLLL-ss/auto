@@ -235,17 +235,21 @@ def test_unchanged_local_window_and_weights_do_not_repeat_fits(monkeypatch):
     assert not any(a == b and np.array_equal(wa, wb) for (a, wa), (b, wb) in zip(calls, calls[1:]))
 
 
-@pytest.mark.parametrize('case', ['still', 'moving', 'no_key', 'same_key', 'rewind', 'source',
+@pytest.mark.parametrize('case', ['still', 'moving', 'no_flow', 'yaw', 'invalid', 'transition',
                                   'changed', 'missing', 'old', 'mask', 'global', 'far_edge', 'shape'])
-def test_stopped_review_requires_measured_rest_and_raw_near_field(case):
+def test_clipped_review_requires_current_flow_across_all_speed_sources(case):
     from ruralav.perception.quality import ClippedReview
+    from ruralav.types import VisualMotion
 
     image = np.full((240, 320, 3), 110, np.uint8)
     pavement = np.ones((120, 160), bool)
-    reference = ClippedReview.record(1., pavement.copy(), False, ('sensor', 7), image)
-    key = {'no_key': None, 'same_key': 7, 'rewind': 5}.get(case, 9)
-    sample = ClippedReview.stationary_sample(.2 if case == 'moving' else 0.,
-                                             'other' if case == 'source' else 'sensor', key)
+    motion = VisualMotion(valid=case != 'no_flow', yaw_rate_deg_s=2. if case == 'yaw' else 0.)
+    speed = .2 if case == 'moving' else 0.
+    reference = ClippedReview.record(1., pavement.copy(), speed, image)
+    if case == 'transition':
+        speed = .2
+    if case == 'invalid':
+        speed = np.nan
     if case == 'changed':
         image[188:192, 14:18, 0] = 0
     if case == 'far_edge':
@@ -258,5 +262,6 @@ def test_stopped_review_requires_measured_rest_and_raw_near_field(case):
         image = image[:, :-1]
     if case == 'missing':
         pavement = None
-    assert reference.redundant(1.61 if case == 'old' else 1.5, pavement, False, sample, image) == (case == 'still')
-    assert not reference.redundant(1.7, pavement, False, sample, image)
+    skipped = reference.redundant(1.61 if case == 'old' else 1.5, pavement, speed, image, motion)
+    assert skipped == (case in ('still', 'moving'))
+    assert not reference.redundant(1.7, pavement, speed, image, motion)

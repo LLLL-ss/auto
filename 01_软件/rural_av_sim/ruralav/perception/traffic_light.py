@@ -36,7 +36,7 @@ from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .signal_reference import SignalPairReference, compact_socket_change, reobserve_red_pair
 from .lamp_surface import (AmberPanel, FixedPrint, PairedPrintReview, PrintReference, _distinct_amber_lens, _small_amber_print, _yellow_housing,
-                           paired_printed_amber,
+                           stable_graphic, paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print, margin_amber_strip,
                            narrow_cool_print, pale_overhead_reflector, repeated_red_trim, repeating_facade,
@@ -4293,6 +4293,7 @@ class TrafficLightRecognizer:
         self._amber_panel = None
         self._print_reference = None
         self._fixed_print = None
+        self._previous_scene = None
         self.green_reference = None
         self._lower_pair_guard = ()
         self.pair_votes = deque(maxlen=max(1, self.confirm))
@@ -4334,6 +4335,7 @@ class TrafficLightRecognizer:
                fx: float = math.nan) -> TrafficSignal:
         if not self.enabled:
             return TrafficSignal(enabled=False)
+        scene, self._previous_scene = self._previous_scene, None
         fixed, self._fixed_print = self._fixed_print, None
         previous_t = self.last_t
         if ((self.sim_red_pending or self.stop_heads is not None or self._lower_pair_guard)
@@ -4661,6 +4663,24 @@ class TrafficLightRecognizer:
                 elif not current and proposes_green and not registered:
                     rejected_switch = True
         lit = [l for l in lamps if l.relevant and l.color in ("red", "yellow", "green")]
+        # Check the whole group after the independent socket searches.
+        # Never subtract just one colour from a conflict or unlock a stop.
+        if (uncommitted and not turning and not paired and not divided and not weak_red
+                and not (self.single_red_votes or self.stop_votes or self.divided_votes or self.stop_memory
+                         or self.green_reference or self.stop_candidate or self._lower_pair_guard
+                         or self.red_faces or self.red_lamps or self.sim_red_heads)
+                and self._distant_candidate_lamp is None and self.first_red_pixel is None
+                and math.isfinite(t) and (previous_t is None or t > previous_t)
+                and all(entry[1] == 'none' for entry in self.history)
+                and all(_current_detection(ob) for ob in lights)):
+            if (continuous and scene is not None and scene.shape == img.shape and lit
+                    and lit == visible and all(l.box in current_boxes for l in lit)
+                    and all(l.color == 'off' or l in lit for l in lamps)
+                    and self._graphic_set(scene, img, lights, lit)):
+                for lamp in lit:
+                    lamp.color, lamp.shape, lamp.size_px = 'off', 'unknown', 0.
+                lit = []
+            self._previous_scene = img.copy()
         # Review the isolated raw vote only after every pair and conflict
         # check. Never change a verified phase or create a green vote.
         if (current_single and not turning and not paired and not divided and len(lit) == 1
@@ -5146,6 +5166,26 @@ class TrafficLightRecognizer:
 
     def _cut_housing(self, box):
         return box[1] <= 1 or box[0] <= 1 or box[2] >= self.W-2
+
+    def _graphic_set(self, scene, image, detections, lit):
+        """Require independent evidence for every vote, including weak neighbouring crops."""
+        if len({tuple(ob.box) for ob in detections}) != len(detections):
+            return False
+        if not all(stable_graphic(scene, image, lamp, _LAMP_PAD) for lamp in lit):
+            return False
+        for ob in detections:
+            if any(tuple(ob.box) == lamp.box for lamp in lit):
+                continue
+            if not possible_lens(image, ob.box, _LAMP_PAD):
+                continue
+            color, shape, size = classify_lamp(image, ob.box, self.options, ob.score)
+            if (color == 'yellow' and shape == 'unknown' and is_amber_surface(
+                    image, ob.box, fallback=size == 0., score=ob.score)):
+                continue
+            candidate = TrafficLamp(tuple(ob.box), float(ob.score), color, shape, True, size)
+            if not stable_graphic(scene, image, candidate, _LAMP_PAD):
+                return False
+        return True
 
     def _unlit_margin_neighbours(self, image, detections, lamps):
         """Review subthreshold proposals overlapping the two surfaces as well."""
