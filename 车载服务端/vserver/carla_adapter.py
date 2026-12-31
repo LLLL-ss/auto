@@ -398,6 +398,11 @@ class CarlaSerialDevice:
                     pass
             self._destroy_actors()
             raise
+        self._wheel_reading = None
+        self._wheel_thread = None
+        if self.state.vision_tl14:
+            self._wheel_thread = threading.Thread(target=self._sample_wheels, name="wheel-feedback", daemon=True)
+            self._wheel_thread.start()
         self._control_thread = threading.Thread(target=self._control_loop, name="carla-control", daemon=True)
         self._control_thread.start()
 
@@ -681,7 +686,24 @@ class CarlaSerialDevice:
             return self.carla.VehicleControl(throttle=0.0, brake=1.0, steer=0.0,
                                              reverse=False, manual_gear_shift=True, gear=1)
 
+    def _sample_wheels(self):
+        # The optional front-wheel RPC can take seconds while the renderer
+        # is busy. Never hold the actuator lock during the request. Date the
+        # result from the start of the first read, not from its completion.
+        while not self._stop.wait(.15):
+            started = time.monotonic()
+            value = self._read_wheels()
+            self._wheel_reading = (started, value)
+
     def _wheel_angle(self) -> float | None:
+        if not self.state.vision_tl14:
+            return self._read_wheels()
+        sample = getattr(self, '_wheel_reading', None)
+        if sample is not None and 0. <= time.monotonic() - sample[0] < .25:
+            return sample[1]
+        return None
+
+    def _read_wheels(self) -> float | None:
         try:
             wheels = self.carla.VehicleWheelLocation
             left = self.vehicle.get_wheel_steer_angle(wheels.FL_Wheel)
@@ -1062,6 +1084,8 @@ class CarlaSerialDevice:
         with self._condition:
             self._condition.notify_all()
         self._control_thread.join(timeout=2.0)
+        if self._wheel_thread is not None:
+            self._wheel_thread.join(timeout=2.0)
         try:
             if self.stream is not None:
                 self.stream.shutdown()

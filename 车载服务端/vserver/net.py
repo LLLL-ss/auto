@@ -82,7 +82,7 @@ class NetServer:
             if rest.strip():
                 lines.append(rest.decode("utf-8", "replace").strip())   # 数据报末尾没写结束符也算一行
             for line in lines:
-                self.core.handle_line(line, source, reply)
+                self.core.handle_line(line, source, reply, defer_status=True)
 
     # ------------------------------------------------------------ TCP
     def _tcp_loop(self) -> None:
@@ -124,7 +124,7 @@ class NetServer:
                 if len(buffer) > 4096:
                     buffer = b""
                 for line in lines:
-                    self.core.handle_line(line, source, reply)
+                    self.core.handle_line(line, source, reply, defer_status=True)
         finally:
             with self._lock:
                 self.clients.pop(source, None)

@@ -773,3 +773,32 @@ def test_camera_supersampling_averages_before_encoding_and_records_the_wire_fram
     CarlaSerialDevice._on_image(device, image)
     assert device._frames.info()[0] == 1
     assert len(captured) == 1
+
+
+def test_optional_wheel_rpc_cannot_hold_up_control_or_health(monkeypatch):
+    monkeypatch.setattr(carla_adapter, '_load_carla', lambda: FakeCarla)
+    waiting, release = threading.Event(), threading.Event()
+
+    def blocked_rpc(self):
+        waiting.set()
+        release.wait(3.)
+        return 4.5
+
+    monkeypatch.setattr(CarlaSerialDevice, '_read_wheels', blocked_rpc)
+    monkeypatch.setattr(CarlaSerialDevice, '_start_stream', lambda self: None)
+    device = CarlaSerialDevice(local_lane=True)
+    try:
+        device._frames.publish(b'frame')
+        device.write(b'AT+D249\rAT+C200\r')
+        assert waiting.wait(1.)
+        start = time.monotonic()
+        assert 'WH=' not in device.status_line()
+        assert device.snapshot()['wheel_deg'] is None
+        device.write(b'AT+Y254\rAT+B200\r')
+        assert wait_until(lambda: device.vehicle.controls[-1].brake > .5)
+        assert time.monotonic() - start < .4
+        device._wheel_reading = (start - .5, 3.)
+        assert device._wheel_angle() is None
+    finally:
+        release.set()
+        device.shutdown()

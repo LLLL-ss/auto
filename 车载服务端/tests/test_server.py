@@ -1299,3 +1299,80 @@ def test_shipped_config_and_real_jinnrun():
     assert cfg["network"]["tcp_port"] == 8002 and cfg["network"]["udp_port"] == 8002
     assert cfg["serial"]["port"] == "COM3" and cfg["serial"]["baud"] == 115200
     assert cfg["network"]["allow_upper_machine"] is True
+
+
+@pytest.mark.parametrize('transport', ['tcp', 'udp'])
+@pytest.mark.parametrize('stop', ['AT+B1', 'AT+B200'])
+def test_network_stop_passes_a_blocked_state_query(server, net, transport, stop):
+    reading, release = threading.Event(), threading.Event()
+
+    def slow_state():
+        reading.set()
+        release.wait(3.)
+        return 'STA G=D V=3.0'
+
+    server.dev.status_line = slow_state
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM if transport == 'tcp' else socket.SOCK_DGRAM)
+    with sock:
+        sock.settimeout(2.)
+        sock.connect(('127.0.0.1', net.tcp_port if transport == 'tcp' else net.udp_port))
+        try:
+            sock.sendall(b'AT+STA\r')
+            assert reading.wait(1.)
+            start = len(server.dev.lines)
+            sock.sendall(('AT+Y254\r' + stop + '\r').encode())
+            assert wait_for(lambda: stop in server.dev.lines[start:], .4)
+            assert not release.is_set()
+        finally:
+            release.set()
+        assert sock.recv(2048).startswith(b'STA ')
+
+
+def test_query_worker_keeps_order_and_replies_only_to_requester(server):
+    reading, release = threading.Event(), threading.Event()
+    first, second = [], []
+    values = iter(('STA G=D V=2', 'STA G=D V=1'))
+
+    def state():
+        reading.set()
+        release.wait(2.)
+        return next(values)
+
+    server.dev.status_line = state
+    try:
+        server.handle_line('AT+STA', 'first', first.append, defer_status=True)
+        assert reading.wait(1.)
+        server.handle_line('AT+STA', 'second', second.append, defer_status=True)
+    finally:
+        release.set()
+    assert wait_for(lambda: second)
+    assert first == ['STA G=D V=2'] and second == ['STA G=D V=1']
+
+
+def test_stale_feedback_does_not_replay_heartbeats(server):
+    reading, release = threading.Event(), threading.Event()
+    queries, replies = [], []
+    stamp = [server.clock()]
+    server.clock = lambda: stamp[0]
+
+    def state():
+        queries.append(1)
+        reading.set()
+        release.wait(2.)
+        return 'STA G=D V=3'
+
+    server.dev.status_line = state
+    try:
+        server.handle_line('AT+STA', 'slow', replies.append, defer_status=True)
+        assert reading.wait(1.)
+        for _ in range(15):
+            server.handle_line('AT+STA', 'slow', replies.append, defer_status=True)
+        assert len(server._queries) == 4
+        stamp[0] += 1.8
+    finally:
+        release.set()
+    assert wait_for(lambda: not server._queries)
+    assert queries == [1] and not replies
+    assert server.peer_seen == stamp[0] - 1.8
+    server.handle_line('AT+STA', 'new', replies.append, defer_status=True)
+    assert wait_for(lambda: replies == ['STA G=D V=3'])

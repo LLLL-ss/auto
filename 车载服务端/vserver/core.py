@@ -76,6 +76,10 @@ class VehicleServer:
         self.inflight = None                 # 已从队列取出、正在写串口的指令
         self._projected_gear = "?"           # 排队中的换挡生效后的挡位（检查“先回空挡”用）
         self._t_write = self._t_gear = -math.inf
+        # Keep network readers available for brakes during slow status I/O.
+        # Preserve FIFO order for the client's conservative speed timestamps.
+        self._queries = deque(maxlen=4)
+        self._query_ready = threading.Condition(self._lock)
         self.peer = None                     # 最近一个上位机（转发下位机回传用）：(描述, 回复函数)
         self.peer_seen = -math.inf           # 上位机最近一次有动静（任何指令或 AT+STA）
         self.web_seen = -math.inf            # 本机网页最近一次刷新
@@ -142,7 +146,9 @@ class VehicleServer:
         self.serial.start()
         t = threading.Thread(target=self._sender, name="sender", daemon=True)
         w = threading.Thread(target=self._watchdog, name="watchdog", daemon=True)
-        self._threads += [t, w]
+        reader = threading.Thread(target=self._status_worker, name="vehicle-feedback", daemon=True)
+        self._threads += [t, w, reader]
+        reader.start()
         t.start()
         w.start()
         self.event("INFO", "本机", "", f"启动：串口 {self.serial.port} @ {self.serial.baud}"
@@ -165,6 +171,8 @@ class VehicleServer:
                 time.sleep(.02)
         with self._lock:
             self._stop = True
+            self._queries.clear()
+            self._query_ready.notify_all()
             self._wake.notify_all()
         for t in self._threads:
             t.join(timeout=2.)
@@ -175,7 +183,7 @@ class VehicleServer:
             self._log_file = self._log = None
 
     # ================================================================ 收指令
-    def handle_line(self, line: str, source: str, reply=None) -> None:
+    def handle_line(self, line: str, source: str, reply=None, *, defer_status=False) -> None:
         """上位机经网络发来的一行。reply(text)：给对方回一行（ERR、状态）。"""
         now = self.clock()
         with self._lock:
@@ -190,7 +198,15 @@ class VehicleServer:
             return
         if cmd.kind == "status":
             self.event("RX", source, cmd.text, "状态查询")
-            self._answer_status(source, reply)
+            if defer_status:
+                with self._query_ready:
+                    if not self._stop and len(self._queries) < self._queries.maxlen:
+                        self._queries.append((now, source, reply))
+                        self._query_ready.notify()
+                    else:
+                        self.event("WARN", source, cmd.text, "状态查询队列已满或已停止，未回传")
+            else:
+                self._answer_status(source, reply)
             return
         if cmd.kind == "estop":
             self.event("RX", source, cmd.text, "刹车：立即执行")
@@ -286,10 +302,32 @@ class VehicleServer:
             except OSError:
                 pass
 
-    def _answer_status(self, source: str, reply) -> None:
+    def _status_worker(self) -> None:
+        while True:
+            with self._query_ready:
+                while not self._stop and not self._queries:
+                    self._query_ready.wait()
+                if self._stop:
+                    return
+                stamp, source, reply = self._queries.popleft()
+            try:
+                self._answer_status(source, reply, stamp)
+            except Exception:
+                log.exception("状态查询失败，未回传")
+
+    def _query_expired(self, stamp):
+        # Queued requests cannot keep a disconnected device alive.
+        if stamp is None:
+            return False
+        limit = min(.5, self.watchdog_s) if self.watchdog_s > 0 else .5
+        return self._stop or not 0 <= self.clock() - stamp < limit
+
+    def _answer_status(self, source: str, reply, stamp=None) -> None:
         """AT+STA：串口连着就转给下位机（它的回传随后原样转回），同时立刻回一行本机状态。
 
         串口没连上（又不是模拟车辆）时不回：车辆其实收不到指令，上位机应当发现“车辆不再回传”、关闭自动输出。"""
+        if self._query_expired(stamp):
+            return
         if not self.serial.connected:
             self.event("INFO", source, "AT+STA", "串口未连接：不回状态（上位机会判为车辆不应答）")
             return
@@ -297,6 +335,9 @@ class VehicleServer:
             vehicle_status = self.serial.status_line()
         except OSError as exc:
             self._reject(source, "AT+STA", f"无法读取车辆状态：{exc}", reply)
+            return
+        if self._query_expired(stamp):
+            self.event("WARN", source, "AT+STA", "读取车辆状态超时，未回传")
             return
         if vehicle_status is not None:
             self.event("RX", source, "AT+STA", "读取仿真车辆实时状态")
@@ -306,7 +347,7 @@ class VehicleServer:
                     fields = [part for part in vehicle_status.split()
                               if not part.startswith(("UPPER=", "CTRL=", "HUMAN=", "STAMP="))]
                     vehicle_status = " ".join(fields) + f" {self._control_fields()} STAMP={self._next_stamp()}"
-            self._serial_line(vehicle_status)
+            self._serial_line(vehicle_status, recipient=(source, reply))
             return
         with self._lock:
             line = self.status_line()
@@ -651,7 +692,7 @@ class VehicleServer:
                 self.watchdog_fired = True
 
     # ================================================================ 串口回调
-    def _serial_line(self, text: str) -> None:
+    def _serial_line(self, text: str, *, recipient=None) -> None:
         with self._lock:
             self.last_vehicle_reply, self.last_vehicle_reply_t = text, self.clock()
             match = re.fullmatch(r"([0-9]{1,10})(BrakPressure|BrakePressure|SteeringWheel)", text.strip())
@@ -659,9 +700,9 @@ class VehicleServer:
                 sensor = "steering_wheel" if match.group(2) == "SteeringWheel" else "brake_pressure"
                 self.raw_feedback[sensor] = (int(match.group(1)), datetime.now().isoformat(timespec="milliseconds"),
                                              self.last_vehicle_reply_t)
-            peer = self.peer
+            peer = self.peer if recipient is None else recipient
         self.event("VEH", "车辆", "", text)
-        if peer is not None:
+        if peer is not None and peer[1] is not None:
             try:
                 peer[1](text)
             except OSError:
