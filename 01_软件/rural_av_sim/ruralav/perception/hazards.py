@@ -904,6 +904,21 @@ class HazardDetector:
                 and (consistent_outline(box, prior) or overhang)):
             if same_road_component(*images, _outline(component.box), box):
                 return True
+        # A detector may consistently include the shadow below a small face.
+        # Compare the two *measured* edge offsets over the handoff, without
+        # translating either box for range, height, or a clearance vote.
+        if (aligned and images is not None and track.paired_outline is None
+                and 0. < track.last_t-when <= .35 and len(track.hits) >= 3
+                and .60 <= overlap and box[3]-box[1] >= 8
+                and prior[0] <= box[0] and prior[2] >= box[2]
+                and 0. < prior[1]-box[1] <= 1.5 and 0. < prior[3]-box[3] <= 3.
+                and max(box[0]-prior[0], prior[2]-box[2]) <= 1.
+                and component.tid is not None and all(component.hits)):
+            current = _outline(component.box)
+            residual = [(a-b)-(c-d) for a, b, c, d in zip(track.box, current, prior, box)]
+            if (max(map(abs, residual)) <= .5 and same_outline(current, track.box)
+                    and same_road_component(*images, current, box)):
+                return True
         # During brake pitch a weak provisional box can overrun both
         # edges of the published contact. Require a matched contour on
         # *each* step, a current full detector match, and the same ID.

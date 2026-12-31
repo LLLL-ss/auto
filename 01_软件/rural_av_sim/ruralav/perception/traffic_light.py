@@ -35,7 +35,7 @@ import numpy as np
 from ..types import Obstacle, StopTarget, TrafficLamp, TrafficSignal
 from .autoware_color import AutowareHSVClassifier
 from .signal_reference import SignalPairReference, compact_socket_change, reobserve_red_pair
-from .lamp_surface import (AmberPanel, FixedPrint, PrintReference, _distinct_amber_lens, _small_amber_print, _yellow_housing,
+from .lamp_surface import (AmberPanel, FixedPrint, PairedPrintReview, PrintReference, _distinct_amber_lens, _small_amber_print, _yellow_housing,
                            paired_printed_amber,
                            is_amber_surface, paired_red_stack_pixel, red_trim_above_box, red_vertical_print,
                            adjacent_ink_strips, bordered_amber_graphic, extended_amber_print, margin_amber_strip,
@@ -4702,6 +4702,7 @@ class TrafficLightRecognizer:
         self._empty_red_exposure = (t if continuous and not turning and self.state == "red"
                                     and not any(l.relevant and l.color != "off" for l in lamps)
                                     and previous_t == self.seen_t and self.sim_red_pending else None)
+        previous_lamps = self._last_lamp_objects
         self._last_lamp_objects = tuple(lamps)
         # A detector crop spanning two disconnected painted rims does
         # not measure a bulb diameter. Keep the restrictive raw vote,
@@ -5096,6 +5097,8 @@ class TrafficLightRecognizer:
                     and all(when == t or (color in ('none', 'unknown') and not positions)
                             for when, color, _, positions in self.history)):
                 self._amber_panel = AmberPanel.capture(img, lamps[0], t, _LAMP_PAD)
+            elif raw == 'yellow' and current_pair and clear_history and continuous:
+                self._amber_panel = PairedPrintReview.capture_pair(img, lamps, previous_lamps, t, _LAMP_PAD)
             elif (panel is not None and continuous and 0. < t-panel.stamp <= 20.
                   and (raw == 'none' or (raw == 'unknown' and len(lamps) == 1))):
                 verified = panel.check(img, lamps, lights, _LAMP_PAD)

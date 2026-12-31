@@ -97,11 +97,16 @@ def drive(request, tmp_path):
     return link, step, simulated
 
 
+@pytest.mark.parametrize('paired', [False, True])
 @pytest.mark.parametrize('fault', ['none', 'lost', 'change', 'red', 'blocked'])
-def test_sender_rechecks_the_same_oversized_panel_after_a_brake(drive, fault):
+def test_sender_rechecks_the_same_panel_after_a_brake(drive, fault, paired):
     link, step, simulated = drive
     candidate = TrafficSignal(raw_state='yellow', amber_panel_at=4., lamps=[
         TrafficLamp((310, 190, 320, 211), .26, 'yellow', 'arrow', True, 25.)])
+    if paired:
+        candidate.lamps = [TrafficLamp((310, 190, 316, 205), .24, 'yellow', 'unknown', True, 11.),
+                           TrafficLamp((319, 190, 327, 207), .22, 'off', 'unknown', True, 0.,
+                                       surface_verified=True)]
     assert step(candidate) == protocol.brake(200)
     assert link._start_signal_pending
     for i in range(8):

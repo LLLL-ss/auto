@@ -352,6 +352,14 @@ class AmberRecheck:
                 and signal.lamps[0].size_px > signal.lamps[0].box[3]-signal.lamps[0].box[1] > 0.):
             self.panel_at, self.last = panel_at, stamp
             return False
+        if (first and observed and fresh and stationary and panel_at is not None and math.isfinite(panel_at)
+                and signal.raw_state == 'yellow' and len(signal.lamps) == 2):
+            candidate, anchor = sorted(signal.lamps, key=lambda item: item.color != 'yellow')
+            if (anchor.color == 'off' and anchor.surface_verified and anchor.relevant
+                    and candidate.color == 'yellow' and candidate.shape == 'unknown' and candidate.relevant
+                    and .1 <= candidate.score < .35 and 0. < candidate.size_px <= candidate.box[3]-candidate.box[1]):
+                self.panel_at, self.last = panel_at, stamp
+                return False
         if signal is not None and signal.raw_state not in ('none', 'yellow'):
             # A countdown alone has no straight signal vote. Pause an
             # unresolved single-colour review only for a separate, weak,

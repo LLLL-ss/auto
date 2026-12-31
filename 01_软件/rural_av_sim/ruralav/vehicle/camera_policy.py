@@ -388,7 +388,8 @@ class CameraPolicy:
         # Remember a weak, unresolved candidate in that interval. Release
         # still requires subsequent verified frames with the brake applied.
         candidate_at_rest = (first and verified and 0. <= speed <= .03 * 3.6
-                             and getattr(signal, 'unresolved_amber', False)
+                             and (getattr(signal, 'unresolved_amber', False)
+                                  or getattr(signal, 'amber_panel_at', None) is not None)
                              and getattr(result.advisory, 'blocker_index', None) is None
                              and not c.stopping(now))
         # The operator's zero setting independently holds the car. Finish

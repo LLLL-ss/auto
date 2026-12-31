@@ -240,3 +240,34 @@ def test_provisional_network_class_cannot_hide_an_observed_outline(label):
     current, = found
     assert current.classification_source == 'contrast' and not current.low_profile_confirmed
     assert current.box == (319, 340, 340, 352)
+
+
+@pytest.mark.parametrize('fault', ['clear', 'changed', 'shift', 'missing', 'duplicate', 'gap',
+                                   'prior_id', 'no_id', 'unmatched', 'late', 'short', 'prior_class'])
+def test_handoff_checks_edge_motion_and_registered_pavement(fault):
+    image = _asphalt()
+    image[358:366, 313:323] = 235
+    image[361:364, 309:327] = 235
+    image[358:361, 313:321] = (40, 88, 197)
+    now = image.copy()
+    if fault == 'changed':
+        now[358:361, 313:321] = 235
+    rect = (306, 355, 330, 369)
+    component = _Track(None if fault == 'no_id' else 5, rect, 'object', .4, 5)
+    component.hits.extend([fault != 'gap', True])
+    component.previous = rect, .2
+    current = (309., 359., 328., 368.5)
+    track = _Track(9, current, 'object', .6 if fault == 'late' else .4, 5)
+    track.hits.extend([True] if fault == 'short' else [True, True])
+    track.previous = (309., 359., 327.5, 368.75 if fault == 'shift' else 369.), .2
+    if fault == 'shift':
+        track.box = (309., 359., 328., 368.)
+    if fault == 'prior_id':
+        track.paired_outline = (7, .2)
+    history = {track: (track.previous[0], fault != 'prior_class')}
+    if fault == 'duplicate':
+        history[object()] = history[track]
+    images = None if fault == 'missing' else (now, image)
+    ok = HazardDetector._first_publication(track, component, history, aligned=fault != 'unmatched', images=images)
+    assert bool(ok) == (fault == 'clear')
+    assert track.tid == 9 and not track.shown

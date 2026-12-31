@@ -1372,6 +1372,110 @@ class AmberPanel:
         return bool(_full_height_graphic(*(a[pad:-pad, pad:-pad] for a in hsv)))
 
 
+class PairedPrintReview(AmberPanel):
+    """A new ambiguous colour beside a previously identified printed face.
+
+    Keep the original stop vote. Subsequent confirmation needs independent
+    detections AND a fresh measurement of both fixed faces on each frame.
+    Neither a tracker prediction nor a missing detection can seed a review.
+    """
+    @classmethod
+    def capture_pair(cls, image, lamps, previous, stamp, pad):
+        if (image is None or pad < 1 or len(lamps) != 2 or len(previous) != 1
+                or not np.isfinite(stamp) or not previous[0].surface_verified
+                or previous[0].color != 'off' or not previous[0].relevant):
+            return None
+        lamp, anchor = sorted(lamps, key=lambda item: item.color != 'yellow')
+        if (lamp.color != 'yellow' or lamp.shape != 'unknown' or not lamp.relevant
+                or not anchor.surface_verified or anchor.color != 'off' or not anchor.relevant
+                or not all(.1 <= item.score < .35 and np.isfinite(item.box).all()
+                           for item in (lamp, anchor, previous[0]))
+                or any(abs(a-b) > pad for a, b in zip(previous[0].box, anchor.box))):
+            return None
+        x, y, u, v = map(round, lamp.box)
+        a, b, c, d = map(round, anchor.box)
+        width, height = u-x, v-y
+        if not (4 <= width <= 16 and 2*width <= height <= 3*width
+                and .65*height <= lamp.size_px <= height and width <= c-a <= 2*width
+                and height <= d-b <= 1.3*height and abs(y-b) <= pad
+                and pad <= max(x-c, a-u) <= width
+                and min(x, a, y, b, image.shape[1]-max(c, u), len(image)-max(d, v)) >= pad):
+            return None
+        if (not cls._anchor_clear(image, anchor.box, pad)
+                or not _full_height_graphic(*_channels(image, anchor.box))
+                or not cls._unlit(image, lamp.box, pad)):
+            return None
+        panel = cls(image, lamp.box, stamp, pad)
+        panel.anchor = (a, b, c, d)
+        panel.pattern = image[b:d, a:c].copy()
+        panel.misses = 0
+        panel.ceiling = cv2.dilate(panel.original, np.ones((3, 3), np.uint8))
+        return panel
+
+    @staticmethod
+    def _anchor_clear(image, box, pad):
+        # Correlation over a whole graphic can hide a new single-pixel
+        # highlight. Check the margin too, without discarding the dark hem.
+        x, y, u, v = map(round, box)
+        crop = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+        if crop is None:
+            return False
+        h, s, z = crop
+        other = ((h < 6) | (h > 36)) & (s >= 95) & (z >= 100)
+        if (z.max() >= 235 or ((z >= 210) & (s < 65)).any()
+                or (other & ((z >= 155) | ((h > 36) & (h < 155)))).any()
+                or other[pad:-pad, pad+1:-pad-1].any()
+                or ((s >= 225) & (z >= 110) & ~other).any()):
+            return False
+        face = tuple(a[pad:-pad, pad:-pad] for a in crop)
+        return _diffuse_amber_panel(*face) and not _has_lens(*face) and not _dim_aperture(*face)
+
+    @staticmethod
+    def _unlit(image, box, pad):
+        if possible_lens(image, box, pad) or not _matching_capped_print(image, [box], min_value=100):
+            return False
+        x, y, u, v = map(round, box)
+        h, s, z = _channels(image, (x-pad, y-pad, u+pad, v+pad))
+        return bool(z.max() < 195 and not ((s >= 205) & (z >= 105)).any()
+                    and not ((s >= 110) & (z >= 110) & ((h < 5) | (h > 36))).any())
+
+    def check(self, image, lamps, detections, pad):
+        # Require a fresh weak box immediately after the vote. Permit only
+        # brief gaps between detections while both fixed patterns persist.
+        if image is None or lamps or len(detections) > 1 or pad < 1:
+            return None
+        if detections:
+            item = detections[0]
+            if (not .1 <= item.score < .2 or not np.isfinite(item.box).all()
+                    or any(abs(a-b) > pad for a, b in zip(self.box, item.box))
+                    or not self._unlit(image, item.box, pad)):
+                return None
+            self.misses = 0
+        elif not self.graphic_seen or self.misses >= 2:
+            return None
+        else:
+            self.misses += 1
+        x, y, u, v = self.box
+        a, b, c, d = self.anchor
+        if (min(image.shape[1]-max(u, c), len(image)-max(v, d)) < pad
+                or not self._unlit(image, self.box, pad)):
+            return None
+        current = image[y-pad:v+pad, x-pad:u+pad]
+        if current.shape != self.original.shape:
+            return None
+        _, sat, value = cv2.split(cv2.cvtColor(current, cv2.COLOR_BGR2HSV))
+        change = cv2.subtract(current, self.ceiling).max(axis=2)
+        if ((change > 15) & (sat >= 95) & (value >= 110)).any():
+            return None
+        for crop, template in ((image[y:v, x:u], self.template), (image[b:d, a:c], self.pattern)):
+            if not cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)[0, 0] >= .7:
+                return None
+        if not self._anchor_clear(image, self.anchor, pad):
+            return None
+        self.graphic_seen = True
+        return True
+
+
 def _pale_print(hue, sat, value):
     """Check a broad HSV fallback vote against the light backing in all three slots.
 
