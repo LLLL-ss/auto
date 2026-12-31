@@ -415,6 +415,39 @@ def _wide_contact(cam, now, old, history, pad):
     return _triangle_extent(cam, now, mid, old, direct, first, second)
 
 
+def _intermediate_contact(cam, now, old, direct, history, pad):
+    """Verify a quantised height with a third, spatially separate view.
+
+    A single pixel changes the apparent growth of a six-pixel silhouette
+    considerably. Require the full growth on the direct baseline and a
+    strictly increasing height and nondecreasing width on both independently registered legs.
+    Include the middle frame's full extent in both size estimates.
+    """
+    x, y, u, v = old.outline
+    a, b, c, d = now.outline
+    if (old.luminance or now.luminance or not 1.3 <= old.depth/now.depth <= 1.65
+            or not d-b >= 1.3*(v-y) or d-v < 24 or c-a <= u-x):
+        return None
+    middle = [m for m in history if not m.luminance
+              and old.odometer+.25 < m.odometer < now.odometer-.25
+              and 1.1 <= old.depth/m.depth <= 1.4 and 1.1 <= m.depth/now.depth <= 1.4
+              and v+12 <= m.outline[3] <= d-12
+              and v-y < m.outline[3]-m.outline[1] < d-b
+              and u-x < m.outline[2]-m.outline[0] <= c-a
+              and m.extent[2]-m.extent[0] < now.extent[2]-now.extent[0]]
+    if not middle:
+        return None
+    mid = min(middle, key=lambda m: abs(old.depth/m.depth-m.depth/now.depth))
+    first = _contact_flow(cam, mid, old, pad)
+    second = _contact_flow(cam, now, mid, pad) if first is not None else None
+    if second is None:
+        return None
+    cycle = _triangle_extent(cam, now, mid, old, direct, first, second)
+    if cycle is None:
+        return None
+    return np.maximum(cycle, _project_extent(cam, now, mid, second, (cam.width, cam.height)))
+
+
 def _contact_size(cam, now, eligible, history, pad):
     # A direct observation within the original scale range is mandatory.
     # An older view can replace the second one only after a closed cycle.
@@ -430,12 +463,18 @@ def _contact_size(cam, now, eligible, history, pad):
             observations.append(wide)
     # Stop searching as soon as two geometrically valid views have been
     # measured. No height threshold participates in view selection.
+    anchor = None
     for old in eligible[:6]:
         flow = _contact_flow(cam, now, old, pad)
         if flow is not None:
             observations.append(_project_extent(cam, now, old, flow, size))
+            anchor = (old, flow)
         if len(observations) == 2:
             break
+    if len(observations) == 1 and anchor is not None and len(eligible) >= 2:
+        extra = _intermediate_contact(cam, now, *anchor, history, pad)
+        if extra is not None:
+            observations.append(extra)
     if len(observations) == 2 and all(min(m) > 0. and np.isfinite(m).all() for m in observations):
         return tuple(map(float, np.max(observations, axis=0)))
     return None

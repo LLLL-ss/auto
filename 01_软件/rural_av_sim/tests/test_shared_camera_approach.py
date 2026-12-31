@@ -419,3 +419,43 @@ def test_wide_registration_needs_the_direct_anchor_and_both_measured_steps(monke
         assert (result[1] <= .12) == (fault == 'none')
     else:
         assert result is None
+
+
+@pytest.mark.parametrize('fault', ['none', 'cycle', 'missing_step', 'narrow', 'short', 'tall', 'same_width',
+                                   'luminance', 'stationary', 'thin_baseline', 'tall_detector'])
+def test_intermediate_contact_needs_three_measured_views_and_full_extent(monkeypatch, fault):
+    import ruralav.perception.road_profile as rp
+
+    def view(bottom, height, width, depth, odo):
+        box = (310, bottom-height, 310+width, bottom)
+        return rp._Contact(None, box, box, depth, odo)
+
+    old = view(340, 5, 13, 3.9, 0.)
+    mid = view(353, 5 if fault == 'short' else 6, 13 if fault == 'narrow' else 16, 3.35, .55)
+    near = view(370, 7, 16, 2.85, 1.05)
+    if fault != 'same_width':
+        near = replace(near, extent=(310, 363, 328, 370))
+    if fault == 'luminance':
+        mid = replace(mid, luminance=True)
+    if fault == 'stationary':
+        mid = replace(mid, odometer=0.)
+    if fault == 'thin_baseline':
+        mid = replace(mid, depth=old.depth-.02)
+    if fault == 'tall':
+        mid = replace(mid, extent=(310, 320, 326, 353))
+    if fault == 'tall_detector':
+        near = replace(near, extent=(310, 341, 328, 370))
+
+    def register(cam, to, origin, pad):
+        if fault == 'missing_step' and origin is mid:
+            return None
+        y = to.outline[3]-origin.outline[3]
+        return np.float64([[1., 0., float(fault == 'cycle' and to is mid)], [0., 1., y], [0., 0., 1.]])
+
+    monkeypatch.setattr(rp, '_contact_flow', register)
+    direct = register(CAM, near, old, 4)
+    result = rp._intermediate_contact(CAM, near, old, direct, [old, mid], 4)
+    if fault in ('none', 'tall', 'tall_detector'):
+        assert bool(result[1] <= .12) == (fault == 'none')
+    else:
+        assert result is None
